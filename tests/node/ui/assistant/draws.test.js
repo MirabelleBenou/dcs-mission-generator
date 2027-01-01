@@ -6,6 +6,7 @@ import { briefing, clock, groupById, groups } from '../../../../src/core/views.j
 import { changesOf, proposalOf } from '../../../../src/ui/assistant/changes.js';
 import { draftOn, onMission } from '../../../../src/ui/assistant/draft.js';
 import { pointOf } from '../../../../src/ui/assistant/places.js';
+import { missionSummary } from '../../../../src/ui/assistant/summary.js';
 import { blankDraft, change, env, freshState, run, tables } from './kit.js';
 
 const WAY = { from: { place: 'Homs' }, to: { place: 'Hama' } };
@@ -146,4 +147,31 @@ test('a proposal that is made again on a mission that changed keeps what its dra
   assert.ok(again.ok);
   const kinds = ({ steps }) => steps.map(({ isAim, draw }) => [Boolean(isAim), Boolean(draw)]);
   assert.deepEqual(kinds(again.draft), kinds(draft));
+});
+
+test('« we will be two » in a transport: the crews who come go back for the others, and the summary says by when and how often', () => {
+  const asked = { genre: 'transport', side: 'red', session_min: 120, flights: [{ aircraft: 'Mi-8MT', count: 4 }] };
+  const { draft, isError, answer } = run(blankDraft(), 'draw_mission', { ...asked, expected_players: 2 });
+  assert.equal(isError, false, JSON.stringify(answer));
+  const { lift } = draft.state.meta.generator.summary;
+  assert.deepEqual(lift.loads.map(({ come, trips }) => [come, trips]), [[2, 2]]);
+  const { lastDraw } = missionSummary({ state: draft.state, ...env, english: env.english });
+  assert.equal(lastDraw.expected_players, 2);
+  assert.match(lastDraw.transport.menDownBefore, /^\d\d:\d\d$/);
+  assert.deepEqual(lastDraw.transport.flights.map(({ groups: n, trips, aircraftWithACrew }) => [n, trips, aircraftWithACrew]), [[4, 2, 2]]);
+  const all = run(blankDraft(), 'draw_mission', { ...asked, expected_players: 9 }).draft.state.meta.generator.summary.lift;
+  assert.deepEqual(all.loads.map(({ come, trips }) => [come, trips]), [[4, 1]], 'more than there are seats is everybody');
+});
+
+test('the sizes of two forces and the start of their fight are asked in words, told back, and kept by the next draw', () => {
+  const wanted = { enemy_size: 'large', our_size: 'small', fight_starts: 'before', fight_minutes: 5 };
+  const { draft, answer, isError } = run(blankDraft(), 'draw_mission', { genre: 'support', ...wanted });
+  assert.equal(isError, false, JSON.stringify(answer));
+  assert.match(JSON.stringify(answer), /times our troops/);
+  const again = run(draft, 'draw_mission', { difficulty: 'hard' }).draft;
+  for (const { state } of [draft, again]) {
+    const { forces, fight } = state.meta.generator.order, { lastDraw } = missionSummary({ state, ...env });
+    assert.deepEqual([forces, fight], [{ enemy: 'large', friends: 'small' }, { starts: 'before', minutes: 5 }]);
+    assert.deepEqual(Object.fromEntries(Object.keys(wanted).map((name) => [name, lastDraw[name]])), wanted);
+  }
 });

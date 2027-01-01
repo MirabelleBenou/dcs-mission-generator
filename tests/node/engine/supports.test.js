@@ -17,6 +17,7 @@ import { SUPPORTS } from '../../../src/ui/panels/cards.js';
 import { castFor, roleFor, supportsFor, withAi } from '../../../src/ui/panels/cast.js';
 import { withFoes } from '../../../src/ui/panels/cover.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
+import { reasonsNow } from '../../../src/ui/why.js';
 import { judgeSupport } from './judge_support.js';
 import { apply, blank, judged, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
@@ -43,9 +44,11 @@ test('one to four flights of players, each with up to three supports: everyone i
   for (let i = 0; i < ORDERS; i++) {
     const random = createRandom('support', i), genre = pick(random, Object.keys(GENRES)), side = pick(random, ['blue', 'red']);
     const period = pick(random, ['coldWar', 'modern']), setting = settingOf(blank(), { genre, side, period, seed: `P${i}` });
-    const wanted = Array.from({ length: 1 + Math.floor(random() * 4) }, () => {
-      const flight = card(pick(random, types), { count: 1 + Math.floor(random() * 4) });
-      const role = random() < 0.3 ? pick(random, ['strike', 'cap', 'sead']) : undefined;
+    const wanted = Array.from({ length: 1 + Math.floor(random() * 4) }, (_, nth) => {
+      // in a mission of transport, somebody has room for the men
+      const isCarrier = genre === 'transport' && nth === 0;
+      const flight = card(pick(random, isCarrier ? [null, 'Mi-24P', 'UH-1H'] : types), { count: 1 + Math.floor(random() * 4) });
+      const role = !isCarrier && random() < 0.3 ? pick(random, ['strike', 'cap', 'sead']) : undefined;
       const one = role && roleFor({ ...flight, role }, setting, tables) === role ? { ...flight, role } : flight;
       const offered = supportsFor(one, setting, tables).filter((what) => castFor(what, setting, tables).length);
       return [one, ...offered.filter(() => random() < 0.5)];
@@ -219,6 +222,9 @@ test('a cover that is there after its flight is told so, and a station far from 
   const there = teamIn(again).find((one) => one.served?.id === served.id), { startS } = clock(again);
   const why = there.group.meta.why.find(({ code }) => code.startsWith('ON_STATION'));
   assert.deepEqual(why, { code: 'ON_STATION_AT', params: { fromS: startS + there.onStationS, untilS: startS + there.untilS } });
+  const moved = apply(again, [{ op: 'set_date_time', input: { startS: startS + 3600 } }], terrain);
+  const now = reasonsNow({ state: moved, terrain }, there.group, there.group.meta.why).find(({ code }) => code === 'ON_STATION_AT');
+  assert.deepEqual(now.params, { fromS: startS + 3600 + there.onStationS, untilS: startS + 3600 + there.untilS }, 'by the clock of today');
   assert.ok(teamIn(again).every((one) => one.group.meta.why.every(({ params }) => !(params?.before < 0 || params?.after < 0))));
   // these start an hour after everybody, and stay where they are: too late, or for nobody any more when the objective is no longer there.
   // One in two is asked for the same place: on a map as wide as the Persian Gulf, no two draws are near each other by chance

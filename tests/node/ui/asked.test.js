@@ -8,10 +8,11 @@ import { engineOrder, freshOrder, lastForm, orderFor, outOfOrder, settingOf, wit
 import { FLIGHT_ROLES, flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
 import { coversIn, withCast, withFoes } from '../../../src/ui/panels/cover.js';
 import { SUPPORTS, isPiloted, supportOf, withoutFlight } from '../../../src/ui/panels/cards.js';
-import { castFor, castForGenre, firstYear, lacksAttack, recast, roleFor, supportsFor, withAi } from '../../../src/ui/panels/cast.js';
+import { castFor, chosenRole, castForGenre, firstYear, lacksAttack, recast, roleFor, supportsFor, withAi
+  } from '../../../src/ui/panels/cast.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
 import { groups } from '../../../src/core/views.js';
-import { apply, blank, tables } from '../engine/mission_kit.js';
+import { apply, blank, orderWith, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
 
 const HIND = { type: 'Mi-24P', count: 4 };
@@ -30,6 +31,28 @@ test('one flight is enough: each genre draws with what the form starts from', ()
 test('in close support the friendly forces are not asked for twice', () => {
   const asked = (genre) => engineOrder({ ...started(), genre, friendly: true }, blank()).extras.friendly;
   assert.deepEqual([asked('support'), asked('strike')], [false, true]);
+});
+
+test('the sizes of two forces are only asked of a close support, and only those that somebody chose', () => {
+  const asked = (changes) => engineOrder({ ...started(), genre: 'support', ...changes }, blank()).forces;
+  assert.deepEqual([asked({}), asked({ theirSize: undefined, ourSize: undefined })], [undefined, undefined]);
+  assert.deepEqual(asked({ theirSize: 'large' }), { enemy: 'large' });
+  assert.deepEqual(asked({ theirSize: 'large', ourSize: 'small' }), { enemy: 'large', friends: 'small' });
+  assert.equal(asked({ genre: 'strike', theirSize: 'large' }), undefined);
+});
+
+test('the sizes that were chosen are those of the next draw', () => {
+  const { operations } = drawn({ ...started(), genre: 'support', seed: 'SIZE', theirSize: 'large', ourSize: 'small' });
+  const { theirSize, ourSize } = lastForm(apply(blank(), operations, flatland));
+  assert.deepEqual([theirSize, ourSize], ['large', 'small']);
+});
+
+test('what a training was asked of its two forces is what « Generate… » starts from', () => {
+  const order = orderWith({ genre: 'support', forces: { enemy: 'large' }, fight: { starts: 'before', minutes: 5 } });
+  const state = apply(blank(), draw(order, { terrain: flatland, state: blank(), tables }).operations, flatland);
+  assert.equal(lastForm(state), null, 'as a training, it keeps no form');
+  const { theirSize, ourSize, fightStart, fightMinutes } = orderFor(state, started());
+  assert.deepEqual([theirSize, ourSize, fightStart, fightMinutes], ['large', 'any', 'before', 5]);
 });
 
 test('a mission of the first version, whose order has no genre, is a strike', () => {
@@ -116,8 +139,11 @@ test('a new order has one flight of players, up to the draw and without support;
 
 test('without a role, a flight does what the kind of mission asks, or what its aircraft can', () => {
   const roleIn = (genre, type, year = 2008) => roleFor({ type }, { genre, side: 'blue', year, seed: 'A' }, tables);
-  assert.deepEqual(Object.keys(GENRES).map((genre) => roleIn(genre, 'F-16C_50')), ['strike', 'support', 'strike', 'sead']);
-  assert.deepEqual(Object.keys(GENRES).map((genre) => roleIn(genre, null)), ['strike', 'support', 'strike', 'sead']);
+  assert.deepEqual(Object.keys(GENRES).map((genre) => roleIn(genre, 'F-16C_50')), ['strike', 'support', 'strike', 'sead', 'support']);
+  assert.deepEqual(Object.keys(GENRES).map((genre) => roleIn(genre, null)), ['strike', 'support', 'strike', 'sead', 'transport']);
+  assert.deepEqual(['UH-1H', 'Mi-24P', 'AH-64D_BLK_II'].map((type) => roleIn('transport', type)), ['transport', 'transport', 'support']);
+  assert.equal(roleFor({ type: 'Mi-8MT', role: 'transport' }, { genre: 'strike', side: 'red', year: 1985, seed: 'A' }, tables), 'strike',
+    'who takes men has nobody to take in another kind of mission');
   assert.deepEqual([['strike', 'F-15C'], ['airDefence', 'A-10A'], ['airDefence', 'Mi-24P'], ['strike', 'C-130J-30']]
     .map((one) => roleIn(...one)), ['cap', 'strike', 'strike', null]);
   assert.equal(roleIn('strike', 'F-16C_50', 1983), 'strike', 'before its time, it still does what it was made for');
@@ -235,7 +261,7 @@ test('without a choice, the draw takes what suits the genre, the side and the ye
         for (const main of mains) {
           assert.ok(kinds.flat().includes(main.type) && main.cast, `${main.type} for ${genre}`);
           assert.equal(roleFor(main, setting, tables), role);
-          assert.equal(flightRole({ type: main.type, role }, setting.year, tables), role);
+          assert.equal(chosenRole({ type: main.type, role }, setting, tables), role);
           assert.equal(main.role, undefined, 'nobody chose what it does');
           models.add(main.type);
           rotors[genre] = rotors[genre] || isRotor(main);
@@ -243,7 +269,7 @@ test('without a choice, the draw takes what suits the genre, the side and the ye
         assert.deepEqual(seeds.map((seed) => castIn({ ...order, seed })[0]), mains);
       }
   assert.ok(models.size > 8);
-  assert.deepEqual(rotors, { strike: false, support: true, interdiction: true, airDefence: false });
+  assert.deepEqual(rotors, { strike: false, support: true, interdiction: true, airDefence: false, transport: true });
 });
 
 test('nobody is drawn a helicopter that is to have an escort', () => {

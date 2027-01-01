@@ -23,9 +23,14 @@ const CREWS = {
     [HINDS, ai('Mirage-F1CE', 'cap'), ai('F-4E-45MC', 'strike'), ai('F-16C_50', 'sead')], []],
 };
 
+/** Somebody has to have room for men in a mission of transport, and nobody is taken by a flight that is not there yet. */
+const CARRIERS = [[HINDS], [{ type: 'Mi-8MT', count: 2 }], [{ type: 'UH-1H', count: 4 }, { type: 'Mi-24P', count: 2, role: 'support' }],
+  [HINDS, ai('Mirage-F1CE', 'cap'), ai('Mi-8MT', 'transport')]];
+const crewsFor = (genre, period) => (genre === 'transport' ? CARRIERS : CREWS[period]);
+
 function orderOf(genre, i) {
   const random = createRandom('training', `${genre}.${i}`), period = pick(random, Object.keys(DATES));
-  const flights = pick(random, CREWS[period]).map((flight) => ({ ...flight }));
+  const flights = pick(random, crewsFor(genre, period)).map((flight) => ({ ...flight }));
   if (flights.length && random() < 0.2) flights[0].airfieldId = pick(random, bases).id;
   return orderWith({
     genre, period, seed: `R${i}`, side: pick(random, ['blue', 'red']), difficulty: pick(random, LEVELS), lang: pick(random, ['fr', 'en']),

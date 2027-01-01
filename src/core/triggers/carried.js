@@ -12,7 +12,8 @@ const MESSAGE_S = 15,
 /** DCS takes the number of a mark from 1 to 100. */
 const MARKS = 100;
 
-const after = (seconds) => ({ predicate: 'c_time_after', seconds });
+const after = (seconds) => ({ predicate: 'c_time_after', seconds }),
+  inTime = (seconds) => ({ predicate: 'c_time_before', seconds });
 const isUp = (flag) => ({ predicate: 'c_flag_is_true', flag }),
   isDown = (flag) => ({ predicate: 'c_flag_is_false', flag }),
   under = (flag, value) => ({ predicate: 'c_flag_less', flag, value }),
@@ -52,6 +53,9 @@ export function marking(id, side, marks) {
   return shown.length ? [once([after(1)], shown.map(markOf))] : [];
 }
 
+/** One more group is down, or lost: for its sentence, and for the one that counts those of the whole team. */
+const counted = (flags, what) => [count(flags[what]), ...(flags.team ? [count(flags.team[what])] : [])];
+
 /** One aircraft: men climb aboard, are aboard, get off, are on the ground, or are lost with it. */
 function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneId, fromZoneId, keys, men }, flags) {
   const [landed, aboard, arrived] = ['LANDED', 'ABOARD', 'ARRIVED'].map((name) => `${flags.own}_${name}_${i + 1}`),
@@ -69,11 +73,11 @@ function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneI
     eachTime(leaves, [lower(arrived), raise(arrived), ...toCrew(unit, keys.leaving)]),
     eachTime(
       [upFor(arrived, leaveS), ...leaves],
-      [lower(arrived), lower(aboard), lower(full), count(flags.delivered), load(unit, 0), ...toCrew(unit, keys.delivered)],
+      [lower(arrived), lower(aboard), lower(full), ...counted(flags, 'delivered'), load(unit, 0), ...toCrew(unit, keys.delivered)],
     ),
     eachTime(
       [isUp(aboard), { predicate: 'c_unit_dead', unit }],
-      [lower(aboard), lower(full), lower(arrived), lower(landed), count(flags.lost), ...toSide(side, keys.lost)],
+      [lower(aboard), lower(full), lower(arrived), lower(landed), ...counted(flags, 'lost'), ...toSide(side, keys.lost)],
     ),
   ];
 }
@@ -86,24 +90,53 @@ const passedOver = ({ troops, side }, { keys }, flags) =>
   troops.map((group, j) =>
     once(
       [after(1), under(flags.taken, j + 1), ...(j ? [over(flags.taken, j - 1)] : []), { predicate: 'c_group_dead', group }],
-      [count(flags.taken), count(flags.lost), ...toSide(side, keys.fallen)],
+      [count(flags.taken), ...counted(flags, 'lost'), ...toSide(side, keys.fallen)],
     ),
   );
+
+/** The counters of a sentence: how many of its groups are aboard, down, and lost; `ended`: one of its ends was told. */
+const countersOf = (own) => ({ taken: `${own}_TAKEN`, delivered: `${own}_DELIVERED`, lost: `${own}_LOST`, ended: `${own}_ENDED` });
+
+/**
+ * The ends of a transport, of which one is told: enough groups are down, in time when there is an hour; or too many are lost; or the hour
+ * has passed.
+ * @param {{ delivered: string, lost?: string, ended: string }} flags
+ * @param {{ total: number, enough: number, beforeS?: number, side: string, keys: Record<string, string>, wins: object[] }} asked  `wins`:
+ *   what a success does
+ */
+export function endsOf({ delivered, lost, ended }, { total, enough, beforeS, side, keys, wins }) {
+  const before = beforeS ? [inTime(beforeS)] : [],
+    told = beforeS ? [raise(ended)] : [],
+    isLate = keys.late && [after(beforeS), isDown(ended)];
+  return [
+    ...(wins.length || told.length ? [once([over(delivered, enough - 1), ...before], [...wins, ...told])] : []),
+    ...(beforeS && isLate ? [once(isLate, toSide(side, keys.late))] : []),
+    ...(lost && keys.failed ? [once([over(lost, total - enough), ...before], [...toSide(side, keys.failed), ...told])] : []),
+  ];
+}
+
+/** What a success does: it is told, and counted. */
+export const winsOf = (side, key, points, flag) => [...toSide(side, key), ...(points > 0 ? [count(flag, points)] : [])];
+
+/** All the groups of a team, whichever flight takes them: the sentences that carry them count them, and this one has the ends. */
+export const togetherRules = ({ enough, groups, points, side, beforeS }, { keys }, { own, points: flag }) =>
+  endsOf(countersOf(own), { total: groups, enough, beforeS, side, keys, wins: winsOf(side, keys.text, points, flag) });
 
 /**
  * The rules of the sentence, in the order in which DCS has to read them: three for each group, one of them before the aircraft, five for
  * each aircraft, and the ends. With the men of two groups of different sizes, an aircraft weighs the larger one: nothing tells which group
- * it takes.
+ * it takes. With an hour (`beforeS`), only what is on the ground before it is a success.
  * @param {object} values  `{ flightId, troops, enough, points, side, manKg, boardS, leaveS, … }`
  * @param {import('./sentences.js').Made} made
- * @param {{ id: number, own: string, points: string }} named  the number of the sentence, its flag, and the one that counts the points
+ * @param {{ id: number, own: string, points: string, teamFlag: (id: number) => string }} named  the number of the sentence, its flag, the
+ *   one that counts the points, and that of the sentence of its team
  */
-export function carryingRules(values, made, { id, own, points: pointsFlag }) {
-  const { troops, enough = troops.length, points, side } = values,
+export function carryingRules(values, made, { id, own, points: pointsFlag, teamFlag }) {
+  const { troops, enough = troops.length, points, side, beforeS, countedIn } = values,
     { zoneId, fromZoneId, unitIds, groupIds, keys } = made;
-  const flags = { own, taken: `${own}_TAKEN`, delivered: `${own}_DELIVERED`, lost: `${own}_LOST` };
-  const isLast = (j) => j === troops.length - 1,
-    wins = [...toSide(side, keys.text), ...(points > 0 ? [count(pointsFlag, points)] : [])];
+  const flags = { own, ...countersOf(own), ...(countedIn && { team: countersOf(teamFlag(countedIn)) }) },
+    wins = winsOf(side, keys.text, points, pointsFlag);
+  const isLast = (j) => j === troops.length - 1;
   return [
     ...marking(id, side, [
       [fromZoneId, keys.fromMark],
@@ -115,7 +148,6 @@ export function carryingRules(values, made, { id, own, points: pointsFlag }) {
       once([over(flags.taken, j)], [{ predicate: 'a_deactivate_group', group }, ...(isLast(j) ? toSide(side, keys.nobodyLeft) : [])]),
     ),
     ...groupIds.map((group, j) => once([over(flags.delivered, j)], [{ predicate: 'a_activate_group', group }])),
-    ...(wins.length ? [once([over(flags.delivered, enough - 1)], wins)] : []),
-    ...(keys.failed ? [once([over(flags.lost, troops.length - enough)], toSide(side, keys.failed))] : []),
+    ...endsOf(flags, { total: troops.length, enough, beforeS, side, keys, wins }),
   ];
 }

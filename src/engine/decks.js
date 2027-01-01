@@ -78,12 +78,3 @@ export const placesFor = (world, place, { category, type }) => (place.isDeck ? r
 
 /** What ties a point to it, in the words of the core. */
 export const tieTo = ({ id, isDeck, unitId }) => (isDeck ? { padId: unitId } : { airbaseId: id });
-
-/** Where a deck will be so many seconds after the start: its group goes from point to point at their hours, and stops at the last one. */
-export function whereAt({ x, y, route }, seconds) {
-  const next = route.findIndex(({ etaS }) => etaS > seconds), [start] = route;
-  const [from, to] = next > 0 ? [route[next - 1], route[next]] : [route.at(-1) ?? { x, y }, null];
-  const share = to ? (seconds - from.etaS) / (to.etaS - from.etaS) : 0;
-  const at = next === 0 ? start : { x: from.x + (to ? to.x - from.x : 0) * share, y: from.y + (to ? to.y - from.y : 0) * share };
-  return start ? { x: x + at.x - start.x, y: y + at.y - start.y } : { x, y };
-}

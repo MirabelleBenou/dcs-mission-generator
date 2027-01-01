@@ -5,6 +5,7 @@ import { distance } from '../geo.js';
 import { NAMES_IN_FULL } from '../dictionary.js';
 import { mission } from '../edit.js';
 import { referencesTo } from '../references.js';
+import { isLife } from '../life.js';
 import { isScript } from '../scripts.js';
 import { standsFor } from '../stands.js';
 import { MODULES, countryHas, countryInfo, typeInfo, vehicleTypes } from '../tables.js';
@@ -70,7 +71,9 @@ export const describeMission = readOp({
   input: fields({}),
   returns: { mission: 'the summary', kept: 'what goes back into the file as it came: `[{ what, count }]`' },
   run({ state, tables }) {
-    const all = groups(state),
+    const everything = groups(state),
+      all = everything.filter((g) => !isLife(g)),
+      life = everything.length - all.length,
       sentences = sentencesOf(state, tables),
       { title } = briefing(state),
       { preset, temperatureC, winds, dynamic } = weather(state);
@@ -98,6 +101,7 @@ export const describeMission = readOp({
         ]),
       ),
       units: all.reduce((n, g) => n + g.units.length, 0),
+      ...(life > 0 && { life }), // what is there for the eye alone, counted nowhere else
       playerFlights: flights.slice(0, USUAL_LIMIT),
       objective: state.meta.objective,
       targets: state.meta.targets.length,

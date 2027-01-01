@@ -8,8 +8,8 @@ import { bounded, drawingMatrix, fitTo, panned, scaleBarM, toScreen, zoomed } fr
 const SVG = 'http://www.w3.org/2000/svg';
 const HIT_PX = 22, TAP_PX = 6, CROWDED_PX = 14, APART_PX = 40, NEAR_M = 330, WHEEL = 1.15, NAMES_K = 1.2, FAR_K = 0.5, CHAR_PX = 7.5;
 const CLOSE_K = 2.6, SMALL_K = 1, FREE_SHOWN = 3;
-const RADIUS = { own: 11, flight: 10, free: 7, taken: 5, next: 5, small: 4 };
-const ORDER = ['own', 'flight', 'free', 'taken', 'next', 'small'];
+const RADIUS = { own: 11, flight: 10, free: 7, static: 5, taken: 5, next: 5, small: 4 };
+const ORDER = ['own', 'flight', 'free', 'taken', 'static', 'next', 'small'];
 const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 function svg(tag, attributes = {}, ...children) {
@@ -26,7 +26,7 @@ const mark = (sheltered, r, type) => (sheltered
 
 /** A stand as it is drawn, at 0, 0. */
 export function standMark({ stand: { sheltered }, kind, n }) {
-  const r = RADIUS[kind], parts = [mark(sheltered, r, 'mg-mark')];
+  const r = RADIUS[kind], parts = [mark(sheltered || kind === 'static', r, 'mg-mark')];
   if (kind === 'own') parts.unshift(mark(sheltered, r + 5, 'mg-halo'));
   if (n !== null) {
     const number = svg('text', { class: 'mg-num', 'text-anchor': 'middle', y: 4 });

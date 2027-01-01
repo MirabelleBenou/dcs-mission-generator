@@ -1,4 +1,4 @@
-"""The ground, one class per 100 m cell.
+"""The ground, one class per 100 m cell, or finer on the theatres that say so.
 
 The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield; an edition may lack some. Inside the zones of the
 F10 tiles, what was read there completes them. A 100 m cell is free when three quarters of it is; otherwise it takes the class that covers
@@ -9,6 +9,7 @@ most of it. A cell that holds a building or a taxiway is never free.
 """
 import json
 
+import cv2
 import numpy as np
 
 from layers import edges_of, edition_of, polygon_edges
@@ -83,11 +84,12 @@ def airfield_edges(airfields):
 
 
 def cells_of(points, grid):
-    """The cells that hold at least one of the points."""
-    row = np.floor((grid.north - points[:, 0]) / CELL_M).astype(int)
-    column = np.floor((points[:, 1] - grid.west) / CELL_M).astype(int)
-    on_map = (row >= 0) & (row < grid.rows) & (column >= 0) & (column < grid.columns)
-    cells = np.zeros((grid.rows, grid.columns), bool)
+    """The cells of the ground that hold at least one of the points."""
+    size, shape = CELL_M / grid.finer, (grid.rows * grid.finer, grid.columns * grid.finer)
+    row = np.floor((grid.north - points[:, 0]) / size).astype(int)
+    column = np.floor((points[:, 1] - grid.west) / size).astype(int)
+    on_map = (row >= 0) & (row < shape[0]) & (column >= 0) & (column < shape[1])
+    cells = np.zeros(shape, bool)
     cells[row[on_map], column[on_map]] = True
     return cells
 
@@ -129,11 +131,11 @@ def add_cover(fine, grid, first_row, cover):
     np.copyto(under, seen, where=(under == FREE) & (seen != FREE) & (seen != UNSEEN))
 
 
-def classify(fine, free_share=FREE_SHARE):
-    """The class of each cell from the classes of its fine cells."""
-    rows, columns = fine.shape[0] // FINE, fine.shape[1] // FINE
-    whole = FINE * FINE
-    shares = np.stack([(fine == c).reshape(rows, FINE, columns, FINE).sum((1, 3), dtype=np.uint8) for c in range(5)])
+def classify(fine, free_share=FREE_SHARE, side=FINE):
+    """The class of each cell from the classes of its fine cells, `side` along a side."""
+    rows, columns = fine.shape[0] // side, fine.shape[1] // side
+    whole = side * side
+    shares = np.stack([(fine == c).reshape(rows, side, columns, side).sum((1, 3), dtype=np.uint8) for c in range(5)])
     taken = np.argmax(shares[1:], 0).astype(np.uint8) + 1
     out = np.where(shares[FREE] >= free_share * whole, FREE, taken).astype(np.uint8)
     out[shares[AIRFIELD] >= AIRFIELD_SHARE * whole] = AIRFIELD
@@ -150,15 +152,26 @@ def far_from(airfields, grid, metres):
     return out
 
 
-def sea_cells(cover, grid):
-    """The cells of the grid that a cover says wholly under water; the cover is that of zoom 11, not cut by --besides."""
-    out = np.empty((grid.rows, grid.columns), bool)
+def sea_cells(cover, grid, finer=1):
+    """The cells of the grid, or so many times finer ones, that a cover says wholly under water; it is that of zoom 11, not cut by
+    --besides."""
+    out, side = np.empty((grid.rows * finer, grid.columns * finer), bool), FINE // finer
     for row in range(0, grid.rows, BAND):
         rows = min(BAND, grid.rows - row)
         fine = np.zeros((rows * FINE, grid.columns * FINE), np.uint8)
         add_cover(fine, grid, row * FINE, cover)
-        out[row:row + rows] = (fine == WATER).reshape(rows, FINE, grid.columns, FINE).all((1, 3))
+        out[row * finer:(row + rows) * finer] = (fine == WATER).reshape(rows * finer, side, grid.columns * finer, side).all((1, 3))
     return out
+
+
+def unseen_cells(cover, grid):
+    """How many fine cells of the grid no tile of a cover shows: what nobody has read is not bare ground."""
+    drawn, north, west = cover
+    top, left = (north - grid.north) * FINE // CELL_M, (grid.west - west) * FINE // CELL_M
+    rows = slice(max(0, top), max(0, top + grid.rows * FINE))
+    columns = slice(max(0, left), max(0, left + grid.columns * FINE))
+    seen = sum(np.count_nonzero(drawn[rows][first:first + BAND, columns] != UNSEEN) for first in range(0, grid.rows * FINE, BAND))
+    return grid.rows * grid.columns * FINE ** 2 - seen
 
 
 def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None, concrete_m=None):
@@ -168,7 +181,8 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
              (WATER, polygon_edges(layers, 'eau', theatre))]
     fields = airfield_edges(airfields)
     far = far_from(airfields, grid, concrete_m) if concrete_m else None
-    out = np.empty((grid.rows, grid.columns), np.uint8)
+    finer = grid.finer
+    out = np.empty((grid.rows * finer, grid.columns * finer), np.uint8)
     for row in range(0, grid.rows, BAND):
         rows = min(BAND, grid.rows - row)
         fine = np.zeros((rows * FINE, grid.columns * FINE), np.uint8)
@@ -179,7 +193,7 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
         if far is not None:
             fine[(fine == AIRFIELD) & np.kron(far[row:row + rows], np.ones((FINE, FINE), bool))] = FREE
         fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
-        out[row:row + rows] = classify(fine, free_share)
+        out[row * finer:(row + rows) * finer] = classify(fine, free_share, FINE // finer)
     for first in range(0, len(buildings), MANY):
         out[cells_of(building_points(buildings[first:first + MANY]), grid) & (out == FREE)] = TOWN
     out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
@@ -188,9 +202,22 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
     return out
 
 
+def without_words(drawn):
+    """The names that the map writes on the sea have the colour of the concrete: with no land within 500 m, it is one of them."""
+    far = 500 // (CELL_M // FINE)
+    for first in range(0, len(drawn), 10 * BAND):
+        top = max(0, first - far)
+        part = drawn[top:first + 10 * BAND + far]
+        concrete = part == AIRFIELD
+        if concrete.any():
+            land = np.uint8((part == FREE) | (part == FOREST) | (part == TOWN))
+            part[concrete & (cv2.dilate(land, np.ones((2 * far + 1,) * 2, np.uint8)) == 0)] = WATER
+    return drawn
+
+
 def read_cover(path):
     with np.load(path) as f:
-        return (f['cover'], int(f['north']), int(f['west'])), str(f['source'])
+        return (without_words(f['cover']), int(f['north']), int(f['west'])), str(f['source'])
 
 
 def main():
@@ -208,7 +235,7 @@ def main():
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
     # the sea cover is as large as the theatre: only its cells are kept, before the other covers are read
-    sea = sea_cells(read_cover(a.sea)[0], grid_of(a)) if a.sea else None
+    sea = sea_cells(read_cover(a.sea)[0], grid_of(a), grid_of(a).finer) if a.sea else None
     covers = [read_cover(path) for path in a.cover]
     cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways) if a.taxiways else [],
                    np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share, sea, a.concrete_within)

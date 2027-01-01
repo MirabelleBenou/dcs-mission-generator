@@ -3,8 +3,10 @@
  * what can be measured again is, what is no longer true goes away, and the rest says that it dates from the draw.
  */
 import { distance, headingTo } from '../core/geo.js';
+import { limitOf } from '../core/lift-hour.js';
 import { timesOf, wayLengthM } from '../core/session.js';
-import { groupById } from '../core/views.js';
+import { teamOf } from '../core/team.js';
+import { clock, groupById, groups } from '../core/views.js';
 import { angleBetween } from '../engine/geometry.js';
 import { nearestPlace } from '../engine/place.js';
 import { el } from './dom.js';
@@ -13,7 +15,7 @@ import { baseTitle, fromPlace } from './names.js';
 import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
-import { anyTypeName, hourText, spoken, yearsText } from './words.js';
+import { anyTypeName, hourText, number, spoken, yearsText } from './words.js';
 
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {
@@ -29,6 +31,9 @@ const WRITTEN = {
   headingDeg: deg => ({ towards: spoken().towards(deg), heading: spoken().heading(deg) }),
   fromS: seconds => ({ from: hourText(seconds) }),
   untilS: seconds => ({ until: hourText(seconds) }),
+  atS: seconds => ({ time: hourText(seconds) }),
+  clearM: metres => ({ clear: distanceText(metres) }),
+  type: name => ({ type: anyTypeName(name) }),
 };
 
 /** A reason that is said in several ways: which one goes with its values. */
@@ -36,7 +41,10 @@ const VARIANTS = {
   ALREADY_ON_MAP: ({ widthM }) => (widthM ? '' : '.length'),
   WEAPON_RANGE: ({ coversObjective }) => (coversObjective ? '' : '.short'),
   ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
-  ROUTE: ({ groundMin, airMin }) => (groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
+  TRIPS: ({ trips, groups }) => (groups === 1 ? '.single' : trips > 1 ? '.again' : ''),
+  MEN_GET_OFF: ({ place, groups: count }) => `${place ? '.from' : ''}${count === 1 ? '.single' : ''}`,
+  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground'
+    : airMin ? '.air' : ''),
 };
 
 /** @param {{ code: string, params?: Object }} reason */
@@ -110,16 +118,41 @@ function facing({ headingDeg }, front) {
 /** What hangs on a place, and cannot be measured here. */
 const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'ON_THE_ROAD',
   'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP',
-  'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
+  'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'THEN_COMES_TO_OURS', 'THEN_GOES_TO_THEM',
+  'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
   'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'KEEPS_THE_SKY_OF', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE',
-  'FAR_FROM_ENEMY', 'OUT_OF_THEIR_REACH', 'ALONG_THE_FRONT'];
+  'FAR_FROM_ENEMY', 'OUT_OF_THEIR_REACH', 'ALONG_THE_FRONT',
+  'MEN_GET_OFF', 'MEN_WAIT', 'MEN_AT_THE_BASE', 'OPEN_GROUND', 'OUT_OF_RANGE_THERE', 'BESIDE_THE_WAY', 'COMES_TOO_LATE',
+  'TRIPS', 'LANDS_AT'];
+
+/**
+ * What is told by the clock, in seconds after midnight: read in the mission as it is now, whose hour may have changed since the draw. Null
+ * when there is no such hour any more.
+ * @type {Object<string, (state: Object, group: import('../core/views.js').GroupView | null, then: Object) => Object | null>}
+ */
+const BY_THE_CLOCK = {
+  MEN_IN_TIME: (state, group) => hourOfMen(state, group, lift => limitOf(state, lift)),
+  COMES_TOO_LATE: (state, group) => hourOfMen(state, group, ({ lateS }) => lateS),
+  ON_STATION_AT(state, group, then) {
+    const there = group && teamOf(state, groups(state))?.members.find(one => one.group.id === group.id), { startS } = clock(state);
+    return there ? { fromS: startS + there.onStationS, untilS: startS + there.untilS } : then;
+  },
+};
+
+/** What the last draw noted says nothing of a group that was there before it. */
+function hourOfMen(state, group, hourIn) {
+  const { lift } = state.meta.generator?.summary ?? {}, seconds = lift && !(group && !isOfLastDraw(state, group)) && hourIn(lift);
+  return Number.isFinite(seconds) ? { atS: clock(state).startS + seconds } : null;
+}
 
 /**
  * Where the players find the objective, or null. One that drives starts elsewhere: it is as far from there now as it was at the draw.
+ * Men get off at the mark of the drop-off, whatever becomes of those who hold the place.
  * @param {import('../core/state.js').State} state @param {Object} [summary]  what the last draw noted
  */
-export function goalOf(state, { objective, start, contact } = {}) {
+export function goalOf(state, { objective, start, contact, lift } = {}) {
   const goal = objectiveOf(state);
+  if (lift) return { ...goal, x: lift.drop.x, y: lift.drop.y };
   if (!goal || !start || contact?.stance === 'advances') return goal;
   return { ...goal, x: goal.x + objective.x - start.x, y: goal.y + objective.y - start.y };
 }
@@ -130,15 +163,19 @@ export function goalOf(state, { objective, start, contact } = {}) {
  * @param {{ code: string, params?: Object }[]} reasons
  * @returns {{ code: string, params: Object, old: boolean }[]}  `old`: true at the time of the draw, and nobody can say since
  */
-export function reasonsNow({ state, terrain }, group, reasons) {
+export function reasonsNow({ state, terrain }, group, all) {
+  // what a flight that takes men waits for is on the ground, and not in the air
+  const isCarrying = all.some(({ code }) => code === 'TRIPS');
+  const reasons = all.map(({ code, params }) => ({ code, params: code in BY_THE_CLOCK ? BY_THE_CLOCK[code](state, group, params)
+    : code === 'ROUTE' && isCarrying ? { ...params, isCarrying } : params })).filter(({ params }) => params !== null);
   const { summary } = state.meta.generator ?? {}, goal = goalOf(state, summary), here = group ?? goal;
   const hasMoved = (group && (group.meta.touched || !isOfLastDraw(state, group))) || !goal || !summary?.objective
     || distance(summary.objective, goal) > MOVED_M;
   if (!hasMoved) {
     return reasons.flatMap(({ code, params = {} }) => {
       const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg)
-        : code === 'ROUTE' && group?.route.length > 1 ? asFlown(group.route) : params;
-      return said ? [{ code, params: said, old: false }] : [];
+        : code === 'ROUTE' && group?.route.length > 1 ? { ...asFlown(group.route), ...(isCarrying && { isCarrying }) } : params;
+      return said ? [{ code, params: said, old: code === 'STRONGER' && areForcesTouched(state) }] : [];
     });
   }
   const now = { here, goal, base: summary?.base, terrain, rangeM: reasons.find(({ code }) => code === 'WEAPON_RANGE')?.params.rangeM };
@@ -148,6 +185,15 @@ export function reasonsNow({ state, terrain }, group, reasons) {
     return [{ code, params: measured || params, old: !measured && (code in MEASURED || OF_THE_DRAW.includes(code)) }];
   });
 }
+
+/** Did somebody touch one of the two forces of a close support, or take it away? How strong they were is then no news. */
+export function areForcesTouched(state) {
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  return friendsId !== undefined && [groupId, friendsId].map(id => groupById(state, id)).some(group => !group || group.meta?.touched);
+}
+
+/** What the draw said of two forces, and that is past since somebody touched them. @param {{ code: string }} refused */
+export const isPast = (state, { code }) => code.startsWith('FORCE_') && areForcesTouched(state);
 
 /** A draw takes away what nobody touched or locked: what is held may be older than the last one, unless its site has a place in it. */
 function isOfLastDraw(state, group) {
@@ -172,6 +218,7 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     type: params.type && anyTypeName(params.type), ...(params.served && { served: anyTypeName(params.served) }),
     ...(params.wanted && wantedText(params)), ...(params.base && { from: fromPlace(baseTitle(params.base)) }),
     ...(isTooFar && params.base && { base: fromPlace(baseTitle(params.base)) }),
+    ...(params.ratio && { ratio: number(params.ratio) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
     ...(params.ship && { ship: anyTypeName(params.ship) }),

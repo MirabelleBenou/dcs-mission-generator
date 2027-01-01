@@ -9,12 +9,13 @@ import { completeValues } from './recipes.js';
 import { happens, startOf } from './starts.js';
 
 const MOST = 3;
-/** By genre, from the one that suits it best. The end of the mission closes each list. */
+/** By genre, from the one that suits it best. The end of the mission closes each list, but that of the transport. */
 const BY_GENRE = {
   strike: ['ambush', 'reactToLosses', 'playerNear', 'reinforceAtTime'],
   support: ['reinforceMaybe', 'ambush', 'playerNear', 'reinforceAtTime'],
   interdiction: ['ambush', 'reinforceMaybe', 'playerNear'],
   airDefence: ['playerNear', 'reactToLosses', 'reinforceMaybe'],
+  transport: ['reinforceMaybe', 'playerNear', 'ambush'],
 };
 const LAST = 'endMission';
 
@@ -26,7 +27,9 @@ const LAST = 'endMission';
 export function proposalsFor(ctx, wish) {
   const { generator } = ctx.state.meta;
   if (!generator) return [];
-  const wanted = [LAST, ...(BY_GENRE[generator.order?.genre] ?? BY_GENRE.strike)],
+  // no sentence ends a mission when men are on the ground: that it is a success is told by the one that carries them
+  const isCarried = generator.order?.genre === 'transport',
+    wanted = [...(isCarried ? [] : [LAST]), ...(BY_GENRE[generator.order?.genre] ?? BY_GENRE.strike)],
     there = new Set(sentencesOf(ctx.state, ctx.tables).map(({ recipe }) => recipe)),
     room = MOST - wanted.filter((recipe) => there.has(recipe)).length;
   // who a flight is sent against is there when it comes, awake

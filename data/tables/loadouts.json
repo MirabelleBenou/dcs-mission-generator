@@ -1,5 +1,5 @@
 {
-"note":"What a flight takes for a role, from a year on: ours, checked against pylons.json. pylons: the CLSID by station. fuelShare: the share of the internal fuel, when a full tank would be too heavy. origin: ours, or mission when the same weapons were read in a mission saved by the DCS editor. unarmed: the types that carry no weapon. short: by CLSID, how many and of what, in French and in English, as in the names of the loadouts (empty: what is only there to help).",
+"note":"What a flight takes for a role, from a year on: ours, checked against pylons.json. pylons: the CLSID by station. fuelShare: the share of the internal fuel, when a full tank would be too heavy. origin: ours, or mission when the same weapons were read in a mission saved by the DCS editor. notAboard: what DCS did not count aboard when we tried it; another loadout of the year goes before it. unarmed: the types that carry no weapon. short: by CLSID, how many and of what, in French and in English, as in the names of the loadouts (empty: what is only there to help).",
 "unarmed":[
 "A-50",
 "An-26B",
@@ -276,7 +276,7 @@
 "{LAU-7 - AIM-9L}":[1,"AIM-9L","AIM-9L"],
 "{LAU-7 - AIM-9M}":[1,"AIM-9M","AIM-9M"],
 "{LAU-7 wtip - AIM-9J}":[1,"AIM-9J","AIM-9J"],
-"{LAU_34_AGM_45A}":[1,"AGM-45A","AGM-45A"],
+"{LAU_34_AGM_45A}":[1,"AGM-45A","AGM-45A"],"{LAU_34_AGM_45B}":[1,"AGM-45B","AGM-45B"],
 "{LAU_7_AGM_122_SIDEARM}":[1,"AGM-122","AGM-122"],
 "{M260_M151}":[1,"panier de roquettes","rocket pod"],
 "{M299_4xAGM_114L}":[4,"AGM-114L","AGM-114L"],
@@ -514,7 +514,8 @@
 {"id":"strike-1992","roles":["strike"],"from":1992,"name":{"fr":"4 × GBU-12, Pave Spike, 3 × AIM-7M, réservoir","en":"4 × GBU-12, Pave Spike, 3 × AIM-7M, tank"},"pylons":{"3":"{HB_F4E_GBU-12_2x}","5":"{HB_F4E_AIM-7M}","6":"{HB_PAVE_SPIKE_ON_ADAPTER_IN_AERO7}","7":"{F4_SARGENT_TANK_600_GAL}","8":"{HB_F4E_AIM-7M}","9":"{HB_F4E_AIM-7M}","11":"{HB_F4E_GBU-12_2x}","14":"{HB_ALE_40_30_60}"},"origin":"ours"},
 {"id":"cas-1969","roles":["cas"],"from":1969,"name":{"fr":"6 × Mk 82 Snakeye, 6 × Rockeye, 3 × AIM-7E-2, 2 × réservoir","en":"6 × Mk 82 Snakeye, 6 × Rockeye, 3 × AIM-7E-2, 2 × tank"},"pylons":{"1":"{F4_SARGENT_TANK_370_GAL}","3":"{HB_F4E_MK-82_Snakeye_3x}","5":"{HB_F4E_AIM-7E-2}","7":"{HB_F4E_ROCKEYE_6x}","8":"{HB_F4E_AIM-7E-2}","9":"{HB_F4E_AIM-7E-2}","11":"{HB_F4E_MK-82_Snakeye_3x}","13":"{F4_SARGENT_TANK_370_GAL_R}"},"origin":"ours"},
 {"id":"cas-1977","roles":["cas"],"from":1977,"name":{"fr":"6 × AGM-65B, 6 × Rockeye, 3 × AIM-7F, 2 × réservoir","en":"6 × AGM-65B, 6 × Rockeye, 3 × AIM-7F, 2 × tank"},"pylons":{"1":"{F4_SARGENT_TANK_370_GAL}","3":"{HB_F4EAGM-65B_LAU88_3x_Left}","5":"{HB_F4E_AIM-7F}","7":"{HB_F4E_ROCKEYE_6x}","8":"{HB_F4E_AIM-7F}","9":"{HB_F4E_AIM-7F}","11":"{HB_F4EAGM-65B_LAU88_3x_Right}","13":"{F4_SARGENT_TANK_370_GAL_R}","14":"{HB_ALE_40_30_60}"},"origin":"ours"},
-{"id":"sead-1969","roles":["sead"],"from":1969,"name":{"fr":"2 × AGM-45A, 6 × Rockeye, 3 × AIM-7E-2, 2 × réservoir","en":"2 × AGM-45A, 6 × Rockeye, 3 × AIM-7E-2, 2 × tank"},"pylons":{"1":"{F4_SARGENT_TANK_370_GAL}","3":"{LAU_34_AGM_45A}","5":"{HB_F4E_AIM-7E-2}","7":"{HB_F4E_ROCKEYE_6x}","8":"{HB_F4E_AIM-7E-2}","9":"{HB_F4E_AIM-7E-2}","11":"{LAU_34_AGM_45A}","13":"{F4_SARGENT_TANK_370_GAL_R}"},"origin":"ours"}
+{"id":"sead-1969","roles":["sead"],"from":1969,"name":{"fr":"2 × AGM-45A, 6 × Rockeye, 3 × AIM-7E-2, 2 × réservoir","en":"2 × AGM-45A, 6 × Rockeye, 3 × AIM-7E-2, 2 × tank"},"pylons":{"1":"{F4_SARGENT_TANK_370_GAL}","3":"{LAU_34_AGM_45A}","5":"{HB_F4E_AIM-7E-2}","7":"{HB_F4E_ROCKEYE_6x}","8":"{HB_F4E_AIM-7E-2}","9":"{HB_F4E_AIM-7E-2}","11":"{LAU_34_AGM_45A}","13":"{F4_SARGENT_TANK_370_GAL_R}"},"origin":"ours","notAboard":{"weapon":"Shrike","type":"F-4E"}},
+{"id":"sead-1972","roles":["sead"],"from":1972,"name":{"fr":"2 × AGM-45B, 6 × Rockeye, 3 × AIM-7E-2, 2 × réservoir","en":"2 × AGM-45B, 6 × Rockeye, 3 × AIM-7E-2, 2 × tank"},"pylons":{"1":"{F4_SARGENT_TANK_370_GAL}","3":"{LAU_34_AGM_45B}","5":"{HB_F4E_AIM-7E-2}","7":"{HB_F4E_ROCKEYE_6x}","8":"{HB_F4E_AIM-7E-2}","9":"{HB_F4E_AIM-7E-2}","11":"{LAU_34_AGM_45B}","13":"{F4_SARGENT_TANK_370_GAL_R}"},"origin":"ours"}
 ],
 "F-5E":[
 {"id":"cap-1973","roles":["cap"],"from":1973,"name":{"fr":"2 × AIM-9B, réservoir","en":"2 × AIM-9B, tank"},"pylons":{"1":"{AIM-9B}","4":"{0395076D-2F77-4420-9D33-087A4398130B}","7":"{AIM-9B}"},"origin":"ours"},

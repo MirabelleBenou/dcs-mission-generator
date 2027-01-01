@@ -68,6 +68,11 @@ export class Roads {
     return { ...this.#project(point, k), headingDeg: (degrees + 360) % 180, ...this.#rankOf(edgeOf[k]) };
   }
 
+  /** Does a road or a track pass within so many metres? The same answer as `nearest`, for much less where the distance is short. */
+  passesBy(point, withinM) {
+    return this.segments.some(point, withinM, (k) => this.#project(point, k).distanceM <= withinM);
+  }
+
   /**
    * The roads that pass within a radius, each whole from one junction to the next: they may go on past the radius.
    * @param {{ x: number, y: number }} point @param {number} radiusM

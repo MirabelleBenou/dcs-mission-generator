@@ -189,19 +189,20 @@ export function textField({ label, value = '', onChange, check = () => '', type 
 
 /**
  * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
- * @param {{ label: string, value: number, onChange: (value: number) => string|void, min?: number, max?: number, step?: number,
- *   unit?: string, name?: string, bare?: boolean, hideLabel?: boolean, says?: (value: number) => string }} options
- *   `bare`: without − and +, for a number that nobody counts one by one; `says`: how it is written, « 070 »;
- *   `onChange` may return the reason of a refusal
+ * @param {{ label: string, value: number|null, onChange: (value: number|null) => string|void, min?: number, max?: number, step?: number,
+ *   unit?: string, name?: string, bare?: boolean, hideLabel?: boolean, optional?: boolean, says?: (value: number) => string }} options
+ *   `bare`: without − and +, for a number that nobody counts one by one; `optional`: it may be empty, which is null; `says`: how it is
+ *   written, « 070 »; `onChange` may return the reason of a refusal
  */
-export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare, hideLabel, says = String }) {
+export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare, hideLabel, optional,
+  says = String }) {
   const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
   const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
     name: name && `${name}${way > 0 ? '+' : '-'}`, onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
   const [less, more] = [move(-1), move(1)];
   const show = () => {
-    control.value = says(value);
-    less.disabled = value <= min;
+    control.value = value === null ? '' : says(value);
+    less.disabled = value === null || value <= min;
     more.disabled = value >= max;
   };
   const take = next => {
@@ -218,8 +219,9 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
   const element = field({ label, control, around, hideLabel });
   if (hideLabel) control.setAttribute('aria-label', label);
   control.addEventListener('change', () => {
-    const typed = control.value.trim() === '' ? NaN : Number(control.value.trim().replace(',', '.'));
-    if (typed >= min && typed <= max && Number.isFinite(typed)) take(typed);
+    const isEmpty = control.value.trim() === '', typed = isEmpty ? NaN : Number(control.value.trim().replace(',', '.'));
+    if (isEmpty && optional) take(null);
+    else if (typed >= min && typed <= max && Number.isFinite(typed)) take(typed);
     else element.refuse(max === Infinity ? t('kit.atLeast', { min }) : t('kit.between', { min, max }));
   });
   show();

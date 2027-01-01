@@ -60,12 +60,23 @@ export function samplesOf(points, stepM) {
 export function distanceToPath(p, points) {
   let nearest = Infinity;
   for (let i = 1; i < points.length; i++) {
-    const [a, b] = [points[i - 1], points[i]];
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    // it is asked millions of times: nothing is made here that has to be thrown away
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dy = b.y - a.y;
     const share = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
     nearest = Math.min(nearest, Math.hypot(a.x + dx * share - p.x, a.y + dy * share - p.y));
   }
   return nearest;
+}
+
+/** Is a polyline that near to this point? It is known at the first leg that is. */
+export function isNearPath({ x, y }, points, metres) {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], dx = b.x - a.x, dy = b.y - a.y;
+    const share = Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const [alongX, alongY] = [a.x + dx * share - x, a.y + dy * share - y];
+    if (Math.abs(alongX) < metres && Math.abs(alongY) < metres && Math.hypot(alongX, alongY) < metres) return true;
+  }
+  return false;
 }
 
 /** Where two segments cross, or null. Two that only share an end do not cross. */

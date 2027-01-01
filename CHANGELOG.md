@@ -13,6 +13,154 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.13.0 — 2027-01-01
+
+**Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
+aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **DCS has
+played it with flights of the AI**: eight came down and four left between sixteen parked statics, and none was hindered. Not with players
+yet; the page says so.
+
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or
+  the way of a column, nor under a shelter or in a building that the map knows. Beside a large building that you put by hand, look: its
+  size is not always known. The stands for planes alone, which may be in a hangar, are left alone where the airfield has more of the
+  others. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the rest is taken;
+  half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
+  nothing moves, and the draw, the threat and the briefing stay the same.
+- **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
+  clusters with gaps, and the trucks of its side. Nearly ninety countries have a line of their own, among the aircraft that DCS gives them,
+  and their own colours when DCS has them. For a year of which we know nothing about a country, what was common on its side that year: in
+  the west transports and helicopters only; in the east fighters and trainers too (a MiG-21 in 1985, say).
+- **It goes when the base changes hands**, and it does not keep a country on a side: both are said.
+- **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
+  (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.
+- **A pad in the field** gets helicopters in the grass, tents, stores and a windsock around it, never on it. On an empty map, the page
+  offers a helicopter base to put.
+- On the map, one sign for each base from afar, each thing from close; an eye hides them. In the list, one line. A parked aircraft and what
+  stands around it move together. On the F10 map of DCS, nothing of it shows.
+- A new draw takes the life away, draws the same mission as without it, and puts it back. A flight that you put on one of its stands takes
+  the stand, and the page says it. What you moved or locked stays when it is drawn again.
+- The order of « Generate… » has it too, and the assistant: « put some life on the base ».
+- By hand, the same equipment is in the list of the buildings, and any static can stand on a parking stand.
+
+**The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
+parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
+tied to the ship: they move and turn with it. Played in DCS on eight ships: everyone who left came back, and nothing slid.
+
+- **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
+  come back, more for a big one, nor on a catapult or the landing area; on a lift, only where DCS was seen to go around it.
+- Open today: every ship with a known deck that no flight uses; with helicopters alone aboard, the Tarawa and the Invincible; with planes,
+  the Nimitz class, the Forrestal and the Kuznetsov of 2017, which then have aircraft alone, on the very places where DCS was seen to go around
+  them. The others, and helicopters alone on those three, wait for a trial, and the page says so. Where players may appear during the game,
+  nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- **No more than a hundred things in one place**, those that the mission had included: in DCS, 100 in one view cost 12 % of the pictures
+  a second, 200 cost 44 %, and nothing once they are behind one's back. The page says how many it leaves out.
+- A flight that is added afterwards, a ship that is changed or taken away: what was in the way leaves the deck, and it is said.
+- **By hand**: « Put on the deck », on the sheet of a ship, opens the plan of its deck. Choose an aircraft, a tractor or a man: a touch on
+  a free place puts it; the others say whose way it would be in, or what it touches, and take it all the same if you insist. A new check
+  says it too. The plan of the deck of a flight shows what stands there.
+- In 3D, a ship whose deck is known has its true outline, with its island and its lifts.
+
+**A fifth kind of mission: « Transport ».** Squads wait, helicopters take them to troops of ours, before a given hour.
+
+- The draw chooses a pick-up 5 to 15 km from the base, or beside the airfield in an easy mission, and a drop-off on our side or just in front,
+  held by our troops. Each aircraft has 60 m of open ground, without a wood, a house, a road or a railway. Nothing that fires reaches either
+  place; the guns and the short missiles are beside the way, and the route goes round them. In a hard mission, a patrol gets there after the hour.
+- One squad for each aircraft, and never more men than it takes: eight at most, fewer when the flights are many or the aircraft is heavy. One
+  aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in a SH-60B. Say how many aircraft will have a crew, and
+  the others go back for the rest: the session and the hour count it, with the time that the AI was seen to stay on the ground.
+- The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. The flights of players are one
+  success: three groups in four of all of them, so that one lost aircraft among four is no failure; of one or two groups, all. Each message says which
+  drop-off it is about.
+- Put the hour H back, and the time limit and the late patrol go with it, which the page says beside the button. A check says when the routes bring the men down after the limit,
+  when the way of a flight no longer goes by the men or the drop-off, and when the AI would come where nobody waits. A flight that you moved
+  or locked keeps its men and its drop-off in the next draw.
+- The result and the briefing say who waits, where, how many, by what hour, and what may come after it. That hour is one and the same in the
+  result, the briefing, the notes and the sentences of the triggers: change the hour of the mission, or the limit itself, and all of them
+  follow; take the limit away, and none of them says an hour. A training starts at the hour that the mission has now.
+- A training, a new draw of one group,
+  the notes of whoever runs the mission and the assistant know this kind of mission.
+- Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.
+- **Played in DCS by the AI, not by players yet.** The exact slope and the power lines cannot be seen here: look at both places before you fly.
+
+**« Troops are in place »**, a new trigger sentence: it counts the squads that a flight of the AI has put down at a place, with a share that
+is enough, a time limit and a mark on the F10 map. A drawn transport has one for each flight of the AI.
+
+**« Carry troops » can have a time limit**, among its settings and told in its sentence (« before 06:35 »), with a text when it has passed. One end is told: in time, too late, or no longer
+possible. Men who get off no longer stand on a railway.
+
+**In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a
+half after the first shot, before the pilots came.
+
+- **The two forces wait for the players**, and neither fires nor moves until a flight is near, whatever the hour: one that is late finds no
+  graveyard, and one that is early does not wait over an empty field. The result, the reasons and the briefing say that first. From then on
+  the time counts. Armoured carriers then need some five minutes to be in range, and fire about two minutes after the flights are over the
+  objective: DCS showed it, to half a minute.
+- **Tanks do not wait for that**: the fight begins as the flights arrive, and the page and the briefing say which side has tanks. In DCS, T-55
+  and M-60 opened with high explosive a few seconds after they woke, 3.8 km apart, and three minutes before the planes came: these found two
+  T-55 left out of seven. Forces that are in range of each other as they wake now do so when a flight is about a minute from the objective,
+  some 3 km for a helicopter and 10 for a plane. DCS has not played it this way yet.
+- The hour of the first shots is only given for flights that are on time, and follows them when you change their base, their start or their
+  way. Nobody knows how long ours hold, and no number of minutes is promised.
+- With helicopters and planes of players together, the fight waits for the helicopters; from the hour at which these should be there, it is
+  enough that the planes came, and the briefing says so. Helicopters that are later than that may find it over: when you send them later,
+  the page and the briefing give the hour at which it then begins, and a check says that it is without them, with « Set the others by » to
+  put it right.
+- A force of yours that has ours in range from where it stands, and that you make the objective, only wakes as the flights arrive.
+- How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs, nor to a place from
+  where nobody would fire.
+- Two forces that you lock go on waiting when you draw something else, for the flights that are left, or for any aircraft of their side.
+- « A fight waits for the players » is a new sentence of the triggers, for two ground forces of two vehicles at least that you placed. Seen in
+  DCS with flights of the AI, not with players yet. It says when a force or a flight has changed sides, when another sentence holds the same
+  two forces, and when they are too near each other or too far to fight.
+
+**The fight of a close support is yours to set**, in « Generate… » under « The fight ».
+
+- **The size of each force**: small (3 to 4 vehicles), medium (5 to 7) or large (8 to 11), tanks and armoured vehicles alone being counted;
+  or for the draw to choose, as before. Without a word, ours are a little weaker than the enemy, by the difficulty; a size that you choose
+  goes before that. Nothing is refused: the result says how many vehicles are on each side and how strong one is against the other, and
+  warns when one crushes the other. Where there is no room for a size, or when it is more than the flights can meet, the nearest one below
+  is taken, and that is said. Another draw, a training and the assistant keep your choice.
+- **When it begins**: as the flights arrive, as before; before the flights arrive, with one to ten minutes, tanks and lighter vehicles alike;
+  or from the start, without waiting, and the page says by how long the flights are then late. Two forces do not wake when a flight is more
+  than 60 km away, nor close to its base: when that leaves fewer minutes than you asked, the page says how many. The result, the briefing
+  and the organiser's sheet say what you chose, and a link of the result goes to what starts the fight. DCS has not played these two yet.
+- **A close support says first what it is**, before and after the draw: our troops are fighting the enemy, the flights come to destroy it, and
+  this enemy is the objective.
+
+**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
+of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
+
+- The generator draws strikes, air defence and transports there, and ships at sea for the flights that are to leave from one. It does not offer
+  a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
+  road in the south of Guam, hardly anywhere else.
+- The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
+- The relief is that of the real world, and not that of DCS: often to fifteen metres, sometimes to seventy and more. The ground of the game may
+  be steeper: one place in ten of a draw was steeper in DCS than its limit, one building in four. The page says it: look before the flight.
+- An island as small as 25 m is seen by the ships that the draw puts.
+- DCS was asked about 19,000 points of the map of today: no bare ground of the page is in its sea, and one point of its land in fifty is water
+  for the page. The map of 1944 was not asked.
+- On a map of 1944, Normandy too, the form says that the mission is of another year, and why no date of 1944 is proposed.
+
+**What DCS has shown since.**
+
+- **The ground of the Persian Gulf and of Normandy was asked to DCS**: of 6,000 places where the generator puts something, none is in the
+  water, and the stands and the tower frequencies are all right. **Their roads are not quite those of the game**: read on the F10 map, they
+  cross where the game does not. On the Gulf, a column that an interdiction was after turned back half way. The roads of the game itself,
+  as Syria, Germany, the Caucasus and the Marianas have them, come next; until then, look at the way of a column in DCS.
+- **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says,
+  also when you send the flight later.
+- A cold start is longer on a large airfield (14 minutes) and shorter on a ship (6). With its engines running, a helicopter is in the air in a
+  minute, and a plane in three.
+- Columns are reckoned at the speed that DCS gives them on each map, light armour across the fields too.
+- **A plane that takes fuel finds the tanker at its point**: the tanker starts a little later for it. When it cannot, for it serves another
+  flight or has an hour of its own, the page says that joining it and coming back takes 10 to 16 minutes more. The racetrack on the map is the
+  one that DCS flies.
+- **F-4E that hunt radars**: in our test, DCS counted no AGM-45A aboard, and the page says so where this loadout is chosen. From 1972 on, they
+  get the AGM-45B, which this aircraft has fired in DCS; the one that we write has not been seen yet.
+- A deck that has room for the planes and the helicopters of a mission is no longer said to be full.
+- The temperatures that DCS allows, by season, are known for Germany and the Caucasus.
+
 ## MG-V0.12.0 — 2027-01-01
 
 **Describe the mission, and see it before you accept it.** The button « Assistant » of the bar opens a panel, a sheet at the bottom of a

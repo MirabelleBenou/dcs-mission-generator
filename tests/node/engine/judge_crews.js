@@ -61,6 +61,8 @@ export function judgeCrews({ after }, order, result, { terrain, tables }) {
 /** The weapons are those of the role, and of the year, or the maker is told. */
 function checkCargo({ name, type, role, group }, { after, order, told, tables, say }) {
   if (group.meta?.source !== 'generated' || group.meta.touched) return;
+  // who takes men somewhere goes without weapons: what he weighs is for `judge_transport.js`
+  if (role === 'transport') return;
   const known = loadoutsOf(tables, type);
   if (!known.length) { if (!told('UNARMED', type)) say('K7 nothing to fight with', name); return; }
   const { table } = indexOf(after.docs.mission.root).groups.get(group.id);
@@ -69,7 +71,9 @@ function checkCargo({ name, type, role, group }, { after, order, told, tables, s
   const same = known.filter((one) => Object.entries(one.pylons).map(([n, clsid]) => `${n} ${clsid}`).toSorted().join() === carried);
   const year = Number(order.date.slice(0, 4));
   const isFit = same.some(({ roles }) => roles.some((r) => ARMED_FOR[role].includes(r)));
-  if (!isFit) say('K7 weapons of another role', name, `${type} ${role} ${year}`);
+  // one that found nothing to strike beside the way of the men keeps what it has, and waits: it is told
+  const isIdle = order.genre === 'transport' && role === 'cap' && told('NOTHING_TO_OPEN', type);
+  if (!isFit && !isIdle) say('K7 weapons of another role', name, `${type} ${role} ${year}`);
   const isSaid = told('WEAPONS_TOO_RECENT', type) || told('AIRCRAFT_TOO_RECENT', type);
   if (!same.some(({ from }) => from <= year) && !isSaid) say('K7 too recent', name);
 }
@@ -82,7 +86,7 @@ function checkDeeds({ name, type, role, crew, atS, targetId, group }, { after, s
   const isRotorEscort = group.category === 'helicopter' && group.task === 'Escort';
   deeds.filter(({ task }) => ALLOWED[task] && !ALLOWED[task].includes(group.task) && !isRotorEscort)
     .forEach(({ task }) => say('K5 DCS takes it away', name, `${task} ${group.task}`));
-  const strikes = ['strike', 'support'].includes(role) || atS !== undefined;
+  const strikes = ['strike', 'support'].includes(role) || (atS !== undefined && role !== 'transport');
   const aim = targetId === undefined ? site : all.find((g) => g.id === targetId);
   const bombs = deeds.find(({ task }) => task === 'bombPoint'), attacks = deeds.find(({ task }) => task === 'attackGroup');
   if (strikes && !bombs && !attacks && !told('UNARMED', type) && !told('AI_CANNOT_STRIKE', type) && !told('AI_CANNOT_ATTACK', type)) {

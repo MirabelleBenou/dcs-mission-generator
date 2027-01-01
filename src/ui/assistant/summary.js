@@ -6,16 +6,19 @@ import { rangeOf } from '../../core/budget.js';
 import { check } from '../../core/checks.js';
 import { distance } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
+import { limitOf } from '../../core/lift-hour.js';
 import { heldGroups } from '../../core/locks.js';
 import { runOperation } from '../../core/ops/registry.js';
 import { roleOf } from '../../core/tasks.js';
 import { briefing, clock, groupOfUnit, groups, weather } from '../../core/views.js';
 import { lastForm } from '../panels/asked.js';
+import { isLife } from '../../core/life.js';
 import { driveOf } from '../../engine/drive.js';
 import { kindOfSlot } from '../../engine/names.js';
 import { objectiveOf } from '../titles.js';
 import { hourOf, sunOf } from './hours.js';
 import { sortOf } from './order.js';
+import { lifeSaid } from './life.js';
 import { landmarkOf, whereabouts } from './places.js';
 import { checkSaid, inEnglish, keptSaid, warningSaid, withoutScripts } from './said.js';
 import { scriptsIn } from './scripts.js';
@@ -101,13 +104,28 @@ export function roleInDraw(state, { meta: { slot }, task }, asked = null) {
 function lastOrder(state, terrain, airports = {}) {
   const form = lastForm(state);
   if (!form) return undefined;
-  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly } = form;
+  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly, crews } = form;
   const kind = sortOf(state) ?? form.objective;
   return { genre, side, session_min: sessionMin, difficulty, objective: { kind, ...(near && { near: whereabouts(terrain, near) }),
     ...(column && { from: column.from, to: column.to }) },
     patrols, fighters, friendly, flights: flights.map(({ type, count, role, crew, airfieldId, for: serves }) => ({ aircraft: type, count,
       ...(role && { role }), ...(crew && { crew }), ...(airfieldId && { from: airports[airfieldId] }),
-      ...(serves !== undefined && { serves }) })) };
+      ...(serves !== undefined && { serves }) })), ...(genre === 'transport' && liftSaid(state, crews)),
+    ...(genre === 'support' && form.theirSize && { enemy_size: form.theirSize, our_size: form.ourSize }),
+    ...(genre === 'support' && form.fightStart && { fight_starts: form.fightStart,
+      ...(form.fightStart === 'before' && { fight_minutes: form.fightMinutes }) }) };
+}
+
+/** What a transport asks of those who fly it: by when the men are down, how many groups are enough, and how often each flight goes. */
+function liftSaid(state, crews) {
+  const { lift } = state.meta.generator?.summary ?? {};
+  if (!lift) return {};
+  const { loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name, byS = limitOf(state, lift);
+  return { ...(crews && { expected_players: crews }), transport: {
+    ...(byS !== null && { menDownBefore: hourOf(clock(state).startS + byS) }),
+    ...(team && { enoughGroupsOfAllPlayers: `${team.enough} of ${team.groups}` }),
+    flights: loads.map(({ groupId, groups: count, men, trips, come, enough, isTeam }) => ({ flight: nameOf(groupId), groups: count,
+      menInEach: men, aircraftWithACrew: come, trips, ...(!isTeam && { enoughGroups: enough }) })) } };
 }
 
 /** The sky and the sun, as the model reads them: the hour alone does not say that it is night. */
@@ -125,7 +143,8 @@ export const missionSummary = (where, known) => withoutScripts(inEnglish(where, 
 
 function summed({ state, terrain, tables }, { isFresh = false } = {}) {
   const { mission, kept, warnings } = runOperation({ state, terrain, tables }, 'describe_mission', {});
-  const all = groups(state), held = heldGroups(state), objective = objectiveOf(state), { title, situation } = briefing(state);
+  const all = groups(state).filter((group) => !isLife(group)), life = lifeSaid({ state, terrain });
+  const held = heldGroups(state), objective = objectiveOf(state), { title, situation } = briefing(state);
   const checks = findings({ state, terrain, tables }), { airports } = tables.theatres.theatres[state.theatre] ?? {};
   return {
     map: state.theatre, ground: terrain ? (terrain.isBare ? 'only the airfields of this map are known' : 'known') : 'not loaded',
@@ -133,7 +152,7 @@ function summed({ state, terrain, tables }, { isFresh = false } = {}) {
     title, ...dayOf(state), ...(situation && { situation: short(situation) }),
     count: mission.groups, objective: objective && { ...objective.ref, title: objective.title, where: whereabouts(terrain, objective),
       ...(objective.ref.kind === 'target' && { fixed: 'it is part of the map: nothing moves it, another draw chooses another one' }) },
-    lastDraw: lastOrder(state, terrain, airports), sentences: mission.sentences,
+    ...(life && { lifeOfTheBases: life }), lastDraw: lastOrder(state, terrain, airports), sentences: mission.sentences,
     groups: all.length <= MOST_GROUPS ? all.map((group) => groupLine({ state, terrain, tables, held }, group))
       : `${all.length} groups: ask list_objects for those you need`,
     ...(kept.length && { keptAsIs: keptSaid(kept) }), ...(warnings.length && { toKnow: warnings.map(warningSaid) }),

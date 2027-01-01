@@ -20,11 +20,13 @@ const OFF = {
     Rostock: [54.4, 12], Kiel: [54.6, 10.5], Wilhelmshaven: [53.95, 7.9],
     'the German Bight': [54.1, 7.6], 'the North Sea': [54.5, 6], 'the Baltic, off Ustka': [55, 16.5],
   },
+  MarianaIslands: { 'Apra Harbor': [13.45, 144.5], Saipan: [15.2, 145.66], 'the north of Pagan': [18.5, 145.8], 'the west': [16, 144] },
+  MarianaIslandsWWII: { 'Apra Harbor': [13.45, 144.5], Tinian: [15, 145.55], 'the west': [16, 144] },
   Normandy: { Cherbourg: [49.8, -1.65], 'the Seine bay': [49.55, -0.5], Brighton: [50.6, -0.1], 'the middle of the Channel': [50.1, -0.5] },
   PersianGulf: { Fujairah: [25.2, 56.6], Dubai: [25.45, 55.05], 'the middle of the Gulf': [26, 53.5], 'the Gulf of Oman': [24.6, 58.5] },
   Syria: { Latakia: [35.5, 35.5], 'the south of Cyprus': [34.4, 33], Haifa: [32.9, 34.7] },
 };
-const BEYOND_TILES = { Caucasus: 1, GermanyCW: 3, Normandy: 0, PersianGulf: 0, Syria: 0 };
+const BEYOND_TILES = { Caucasus: 1, GermanyCW: 3, MarianaIslands: 0, MarianaIslandsWWII: 0, Normandy: 0, PersianGulf: 0, Syria: 0 };
 const known = new Map();
 /** A map as the page opens it, and as its file says it. */
 async function both(theatre) {

@@ -110,6 +110,14 @@ function keptLines(state, { stays, left }) {
   ];
 }
 
+/** How many were given under each name since the page was opened: the same title may be drawn twice in the same minute. */
+const given = new Map();
+function ownName(name) {
+  const n = (given.get(name) ?? 0) + 1;
+  given.set(name, n);
+  return n > 1 ? `${name}_${n}.miz` : `${name}.miz`;
+}
+
 /**
  * Draws one and hands its file.
  * @param {import('./app.js').App} app
@@ -118,7 +126,7 @@ function keptLines(state, { stays, left }) {
  */
 export async function giveTraining(app, wanted) {
   try {
-    const { state, refused } = trainingToGive(app, wanted), name = `${datedName({ title: briefing(state).title }, new Date())}.miz`;
+    const { state, refused } = trainingToGive(app, wanted), name = ownName(datedName({ title: briefing(state).title }, new Date()));
     giveFile(name, await saveMiz(state));
     const metres = distance(state.meta.generator.summary.objective, app.store.state.meta.generator.summary.objective);
     return { told: t('training.given', { name, distance: distanceText(metres) }), refused };

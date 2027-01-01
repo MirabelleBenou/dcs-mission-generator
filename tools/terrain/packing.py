@@ -18,7 +18,7 @@ def pack_grid(cells, grid):
     index = np.where(uniform, blocks[:, 0], MIXED).astype(np.uint8)
     mixed = blocks[~uniform]
     pairs = (mixed[:, 0::2] | mixed[:, 1::2] << 4).astype(np.uint8)
-    meta = {'north': grid.north, 'west': grid.west, 'cellM': CELL_M, 'rows': rows, 'columns': columns}
+    meta = {'north': grid.north, 'west': grid.west, 'cellM': CELL_M * grid.rows // rows, 'rows': rows, 'columns': columns}
     return index.tobytes() + pairs.tobytes(), meta
 
 

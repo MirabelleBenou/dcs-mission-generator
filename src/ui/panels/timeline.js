@@ -9,10 +9,11 @@ import { loadTables } from '../../core/tables.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
-import { hourAt } from '../../export/carried.js';
+import { hourAt } from '../../core/lift-hour.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
+import { limitText } from '../late.js';
 import { letterOf, lettersIn } from '../letters.js';
 import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
@@ -24,7 +25,7 @@ const LEAST_MIN = 20;                                      // on each side of H
 const STEPS_MIN = [5, 10, 15, 20, 30, 60];
 const MOST_STEPS = 3;                                      // on each side of H: their numbers have room at 390 px
 /** What a flight does has the picture of the kind of mission that is about the same thing. */
-const ROLE_ICONS = { strike: 'bridge', support: 'tank', sead: 'radar', cap: 'cap', escort: 'escort' };
+const ROLE_ICONS = { strike: 'bridge', support: 'tank', sead: 'radar', cap: 'cap', escort: 'escort', transport: 'lift' };
 
 /**
  * The scale of the bars, H in the middle.
@@ -126,7 +127,8 @@ const gapText = ({ gapS }) => t('timeline.gap', { sign: gapS > 0 ? '+' : '−', 
 function apart(app, { members }, { group: { id, name }, gapS }) {
   const others = members.filter(({ group, key }) => group.id !== id && key !== null);
   return el('div', { class: 'mg-notice mg-time-apart', role: 'note' },
-    t(gapS > 0 ? 'timeline.late' : 'timeline.early', { name, minutes: Math.round(Math.abs(gapS) / MINUTE) }),
+    [t(gapS > 0 ? 'timeline.late' : 'timeline.early', { name, minutes: Math.round(Math.abs(gapS) / MINUTE) }),
+      others.length > 0 && limitText(app.store.state)].filter(Boolean).join(' '),
     others.length > 0 && el('div', { class: 'mg-row' }, button({ label: t('timeline.follow', { name }), icon: 'time',
       name: `timeline.follow.${id}`, onClick: () => act(app, 'set_team_hour', { groupId: id }, 'op.teamHour') })));
 }

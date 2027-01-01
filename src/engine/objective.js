@@ -3,6 +3,7 @@
 import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
 import { meetFriends, seesAcross, withReach } from './contact.js';
+import { sizesAsked, smallerSizes, withSize } from './force_size.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { isInSession, teamAtHand } from './bases.js';
 import { GENRES } from './genres.js';
@@ -10,6 +11,7 @@ import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
 import { BEYOND_M, isBeyondLine, isFoughtOnLine, reachesBeyond } from './line.js';
+import { searchLanding } from './landing.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -85,7 +87,24 @@ export function chooseScene(world, random, bases) {
   return nearer.code ? further : { ...nearer, isAnywhere: true };
 }
 
+/**
+ * The sizes that were asked for the two forces of a close support go before the kind of these, and before the base. `isTooDear`: the enemy
+ * is smaller than that, because the flights could not meet it.
+ */
 function tryKinds(world, random, kinds, bases) {
+  let failure = null, isTooDear = false;
+  for (let sizes = sizesAsked(world.order.forces); sizes;) {
+    const scene = tryEach({ ...world, sizes }, random, kinds, bases);
+    if (scene && !scene.code) return { ...scene, ...(isTooDear && { isTooDear }) };
+    failure = failure || scene;
+    const less = smallerSizes(sizes, scene?.code);
+    isTooDear ||= scene?.code === 'BUDGET_SPENT' && less?.enemy !== sizes.enemy;
+    sizes = less;
+  }
+  return failure;
+}
+
+function tryEach(world, random, kinds, bases) {
   let failure = null;
   for (const kind of kinds) {
     const search = SEARCH_OF_GENRE[world.order.genre] || SEARCHES[kind] || searchSite;
@@ -170,9 +189,9 @@ function withinBudget(world, template, site, complete) {
 }
 
 /** Close support: a site of the enemy, with our force in front of it. */
-function searchContact(asked, random, kind, base) {
-  const world = { ...asked, means: withReach(asked.means) };
-  return searchSite(world, random, kind, base, meetFriends(world, random, base));
+function searchContact({ sizes: { enemy, friends }, ...asked }, random, kind, base) {
+  const world = { ...asked, means: withReach(withSize(asked.means, enemy)) };
+  return searchSite(world, random, kind, base, meetFriends(world, random, base, friends));
 }
 
 /** Near a place, the nearest bridge. Anywhere, one whose deck was measured if there is one: a zone drawn around another may miss it. */
@@ -235,7 +254,7 @@ export function runwayObjective({ means, budgetAt }, airfield, runway) {
 }
 
 const SEARCHES = { bridge: searchBridge, building: searchBuilding, runway: searchRunway };
-const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
+const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch, transport: searchLanding };
 
 /** On the side of the line where an objective may be; anywhere, on a map that has none. */
 const isAcross = (world, p, base) => !world.line || isBeyondLine(world, p, base);

@@ -12,9 +12,11 @@ import { keepInStep } from '../triggers/in_step.js';
 import { requireHeld } from '../locks.js';
 import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
-import { groupById } from '../views.js';
+import { airbaseSides, groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
+import { inTheWayOf, strangersOfLife } from '../life.js';
+import { inTheWayAboard } from '../life-aboard.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addShips, addStatic, placeTemplate } from './add.js';
 import { setRescue, setShip, turnIntoWind } from './ships.js';
@@ -41,6 +43,7 @@ import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
 import { setBriefingMaps } from './maps.js';
 import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setEvent, setGenerator } from './frame.js';
+import { setLifeWith } from './life.js';
 import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
@@ -61,24 +64,7 @@ const applyBatch = defineOp({
   ],
   returns: { results: 'what each operation returned', diff: 'the ids of the groups added, changed and removed' },
   run(ctx, { operations, dryRun = false }) {
-    const results = [],
-      changed = [],
-      warnings = [];
-    let { state } = ctx;
-    operations.forEach(({ op, input }, index) => {
-      if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
-      if (registry.get(op)?.kind === 'file') throw new Refusal('NOT_IN_A_BATCH', { index, op });
-      const {
-        state: next,
-        changed: refs,
-        warnings: said,
-        ...returned
-      } = attempt(() => runOperation({ ...ctx, state }, op, withEarlier(input, results)), { index, op });
-      state = next;
-      changed.push(...refs);
-      warnings.push(...said);
-      results.push(returned);
-    });
+    const { state, changed, warnings, results } = runAll(ctx, operations);
     return {
       state: dryRun ? ctx.state : state,
       changed: dryRun ? [] : distinct(changed),
@@ -88,6 +74,35 @@ const applyBatch = defineOp({
     };
   },
 });
+
+/**
+ * Operations one after the other, each on what the last one gave. `$0` in an input is the first of them. `put` runs some of them its own
+ * way: it gives what the operation does, or null for the others.
+ */
+function runAll(ctx, operations, put = () => null) {
+  const results = [],
+    changed = [],
+    warnings = [];
+  let { state } = ctx;
+  operations.forEach(({ op, input }, index) => {
+    if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
+    if (registry.get(op)?.kind === 'file') throw new Refusal('NOT_IN_A_BATCH', { index, op });
+    const now = { ...ctx, state };
+    const done = attempt(() => {
+      // the pieces of a life count from the first of them, not from that of the batch
+      const ready = op === 'set_life' ? input : withEarlier(input, results);
+      return put(now, op, ready) ?? runOperation(now, op, ready);
+    }, { index, op });
+    const { state: next, changed: refs, warnings: said = [], ...returned } = done;
+    state = next;
+    changed.push(...refs);
+    warnings.push(...said);
+    results.push(returned);
+  });
+  return { state, changed, warnings, results };
+}
+
+const setLife = setLifeWith(runAll);
 
 function attempt(run, where) {
   try {
@@ -207,6 +222,7 @@ const registry = new Map(
     setBriefingLine,
     setBriefingMaps,
     setGenerator,
+    setLife,
     setEvent,
     setDrawings,
     showDrawings,
@@ -238,7 +254,24 @@ function withFollowers(ctx, op, result) {
   return state === followed.state ? followed : { ...followed, state, changed: distinct([...followed.changed, ...changed]) };
 }
 
-function withMoves(ctx, op, result) {
+/** What gave life to a stand, or to a deck, makes way for the aircraft that uses it. */
+function withRoomMade(ctx, result) {
+  const { state: now, changed } = result, isSame = now === ctx.state || !changed;
+  const ashore = isSame ? [] : inTheWayOf(now, changed), aboard = isSame ? [] : inTheWayAboard(ctx.state, now, changed, ctx.tables);
+  const isHanded = ({ kind, id }) => kind === 'airbase' && airbaseSides(now)[id] !== airbaseSides(ctx.state)[id];
+  const handed = isSame ? [] : changed.filter(isHanded);
+  const strangers = handed.flatMap(({ id }) => strangersOfLife(now, ctx.terrain, id));
+  const ids = [...new Set([...ashore, ...aboard, ...strangers])];
+  if (!ids.length) return result;
+  const refs = ids.map((id) => ({ kind: 'group', id })),
+    { state } = deleteObjects.run({ ...ctx, state: result.state }, { refs, evenIfReferenced: true });
+  const said = [['LIFE_MADE_WAY', ids.length - aboard.length - strangers.length], ['LIFE_LEFT_DECK', aboard.length],
+    ['LIFE_CHANGED_SIDE', strangers.length]].filter(([, n]) => n > 0);
+  return { ...result, state, warnings: [...result.warnings, ...said.map(([code, n]) => ({ code, params: { n }, refs: [] }))] };
+}
+
+function withMoves(ctx, op, asked) {
+  const result = withRoomMade(ctx, asked);
   const { state: landed, landing } = result.state === ctx.state ? { ...result, landing: [] } : aboard(ctx, result),
     { state, followed } = followObjective(ctx, ctx.state, landed, result.changed),
     flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));

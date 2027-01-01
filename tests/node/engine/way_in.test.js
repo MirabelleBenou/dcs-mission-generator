@@ -8,11 +8,12 @@ const objective = { x: 1000, y: 2000 };
 /** Defences whose short range stands `offDeg` from the way that is expected, and players who turn by `turnDeg` when they see it. */
 function game({ offDeg, turnDeg, slot = 'short' }) {
   const asked = [];
-  const defended = ({ approach }, leftOut) => {
+  const defended = ({ objective: met, approach }, leftOut) => {
     asked.push({ from: approach.arrivalDeg, leftOut });
     const isThere = !leftOut.includes(slot), arrivalDeg = approach.arrivalDeg + (isThere ? turnDeg[asked.length - 1] ?? turnDeg.at(-1) : 0);
     const groups = isThere ? [{ slot, units: [offset(objective, approach.arrivalDeg - offDeg, 2500)] }] : [];
-    return { forces: { groups }, routed: { flights: [{ part: 'support' }, { part: 'main', route: { arrivalDeg } }] } };
+    const flights = [{ part: 'support' }, { part: 'main', route: { arrivalDeg } }];
+    return { forces: { groups }, met: { objective: met }, routed: { flights } };
   };
   return { asked, defended };
 }

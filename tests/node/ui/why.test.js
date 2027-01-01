@@ -13,7 +13,7 @@ import { checksSummary, whyNotLooked } from '../../../src/ui/panels/checks.js';
 import { written } from '../../../src/ui/refusals.js';
 import { targetName } from '../../../src/ui/names.js';
 import { objectiveOf } from '../../../src/ui/titles.js';
-import { reasonsNow, whyText } from '../../../src/ui/why.js';
+import { isPast, reasonsNow, whyText } from '../../../src/ui/why.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 
 const tables = loadTables(), texts = JSON.parse(fs.readFileSync('src/i18n/fr.json', 'utf8'));
@@ -173,4 +173,14 @@ test('106 km at 180 km/h take 35 minutes, whatever is waited before; the sentenc
   const held = timesOf([start, at(28, 560), at(38, 760 + 1200, { timeLocked: true }), at(106.2, 3324)]);
   assert.deepEqual(held, { flownMin: 35, groundMin: 0, airMin: 20 });
   assert.equal(said(held), 'Route de 106 km, 35 min de vol, plus 20 min d’attente en l’air');
+});
+
+test('how strong two forces were dates from the draw once somebody gave vehicles to one of them, and warns of nothing', () => {
+  const order = orderWith({ genre: 'support', seed: 'A', forces: { enemy: 'large' } }), { after } = play(order, terrain, blank());
+  const store = createStore(after, { terrain, tables }), crushed = { role: 'objective', code: 'FORCE_CRUSHED' };
+  assert.deepEqual([says(ofDraw(store), 'STRONGER').old, isPast(store.state, crushed)], [false, false]);
+  const { friendsId } = after.meta.generator.summary.success;
+  assert.ok(store.run('add_unit', { groupId: friendsId }).ok);
+  assert.deepEqual([says(ofDraw(store), 'STRONGER').old, isPast(store.state, crushed)], [true, true]);
+  assert.equal(isPast(store.state, { code: 'FRIENDS_GONE' }), false);
 });

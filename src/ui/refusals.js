@@ -17,6 +17,8 @@ const WRITTEN = {
   side: sideName,
   theatre: theatreName,
   earliestS: hourText,
+  downS: hourText,
+  limitS: hourText,
   minimum: Math.ceil,
   maximum: Math.floor,
   detour: number,

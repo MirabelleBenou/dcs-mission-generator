@@ -15,6 +15,7 @@ import { LEVELS } from '../../../src/engine/templates.js';
 import { flatland } from './flatland.js';
 import { judgeJoint } from './judge_joint.js';
 import { DATES, apply, blank, firstMission, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { startMinAt } from './judge.js';
 import { terrain as syria } from './theatre.js';
 
 const SAID_BY_THE_DRAW = { ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
@@ -56,7 +57,8 @@ test('helicopters leave first, and each one is told when to start its engines', 
   const isFar = ({ result }) => result.summary.distanceM > 75000;
   for (let i = 0, isFound = false; !isFound; i++) {
     const mission = play(joint({ seed: i ? `S1x${i}` : 'S1' }), syria), [cap, attack, main] = teamIn(mission.after).flights;
-    assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [780, 900]);
+    const hinds = groups(mission.after).find(({ id }) => id === main.groupId), at = { after: mission.after, terrain: syria };
+    assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [startMinAt(hinds, at) * 60, 900]);
     isFound = isFar(mission);
     if (isFound) assert.ok(main.takeOffS < cap.takeOffS && cap.takeOffS < attack.takeOffS);
     assert.ok(i < 20, 'no objective is far');
@@ -241,6 +243,8 @@ test('any set of one to six flights, any genre: everybody has his place, or it i
       const [role, crew] = [pick(random, [undefined, ...FLIGHT_ROLES]), pick(random, ['players', 'players', 'ai'])];
       return { type: pick(random, types), count: 1 + Math.floor(random() * 4), crew, ...(role && { role }) };
     });
+    // in a mission of transport, somebody has room for the men
+    if (genre === 'transport') flights[0] = { type: pick(random, ['Mi-8MT', 'UH-1H']), count: flights[0].count };
     const order = orderWith({ genre, period, seed: `T${i}`, side: pick(random, ['blue', 'red']), difficulty: pick(random, LEVELS),
       sessionMin: pick(random, [60, 90, 120, 180]), players: { flights }, extras: { fighters: random() < 0.4, patrols: random() < 0.4 } });
     const { result } = play(order, syria);

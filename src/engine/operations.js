@@ -5,12 +5,14 @@ import { PAD_SERVICES } from '../core/pad-trucks.js';
 import { supportInput } from '../core/support-place.js';
 import { SESSION } from '../core/limits.js';
 import { hasChannelFor } from '../core/radios.js';
-import { SHIP_POINT, startUpMinOf } from '../core/session.js';
+import { SHIP_POINT } from '../core/session.js';
 import { countryHas } from '../core/tables.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
+import { nameOfStop, shortOf, wordsFor, writeCarriages, writeMen } from './boarding.js';
 import { altitudeOf } from './climb.js';
-import { tieTo, whereAt } from './decks.js';
+import { whereAt } from '../core/ship-return.js';
+import { tieTo } from './decks.js';
 import { isBackToShip } from './flights.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
@@ -24,12 +26,13 @@ import { pieceOf, templateInput } from './templates.js';
 import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
-  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyObjective, whyOnAirfield, whyPad, whyPost,
-  whyRoute, whySecond,
+  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyLate, whyObjective, whyOnAirfield,
+  whyPad, whyPost, whyRoute, whySecond,
 } from './why.js';
 
 /** The role that a sort of group plays; every other one is air defence. */
-const ROLE_OF = { close: 'close', patrol: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly', second: 'objective' };
+const ROLE_OF = { close: 'close', patrol: 'patrol', late: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly',
+  second: 'objective' };
 /** What a group that comes with an objective is, in the name of its site. */
 const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD' };
 /** Helicopters find their ship again at a point of their own, once it has gone so far. */
@@ -80,12 +83,17 @@ export function writeOperations(world, scene, drawn, flights) {
   const airbases = writeFront(context, drawn);
   const { site, friends, ...objective } = writeObjective(context, drawn.airfield);
   push('set_objective', objective);
-  const signals = [...world.mission.signals, ...writeSignal(context, { site, friends, enemy: objective.groupId })];
+  const fight = { site, friends, enemy: objective.groupId };
+  const signals = [...world.mission.signals, ...world.mission.fights, ...writeSignal(context, fight)];
   if (scene.base.pad?.isNew) context.padId = writeFarp(context, scene);
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
   const isTeam = flights.some((f) => f.hours);
   context.flightNames = namesOf(flights, context.nameFor);
+  // the men wait before anybody comes for them
+  const isCarrying = Boolean(scene.objective.pickup), men = isCarrying ? writeMen(context, flights) : null;
+  context.words = isCarrying ? wordsFor(world, flights) : new Map();
+  context.late = drawn.groups.find(({ slot }) => slot === 'late');
   // in the order in which they were given their stands: those over the objective first
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
     .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
@@ -94,7 +102,9 @@ export function writeOperations(world, scene, drawn, flights) {
   const firstOf = (target) => (target.isObjective ? objective.groupId : `$${slots[target.slot]}.groupIds.0`);
   const idOf = (target) => target.groupId ?? (target.isAirfield ? `$${context.airfield}.groupId`
     : withRadar(target, firstOf(target), { operations, tables: world.tables }));
+  signals.push(...writeWaiting(context, fight, written));
   const refused = isTeam ? [...writeTasks(context, flights, written, idOf), ...lostSupports(flights, written)] : [];
+  const lift = isCarrying ? writeCarriages(context, flights, { written, men, words: context.words }) : null;
   const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
   const together = isTeam ? packageOf(context, flights, written, idOf, given.commonMhz) : null;
   // the briefing finds each flight of a team by its slot
@@ -106,7 +116,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
   const notes = { airbases, routes, signals, success, tuned: tunedBy(context, flights, written, given),
-    ...(together && { package: together }) };
+    ...(lift && { lift }), ...(together && { package: together }) };
   return { operations, owners: owners.map((slot) => (slot === null ? null : written[slot].name)), slots, refused, notes };
 }
 
@@ -155,6 +165,21 @@ function writeSignal({ world, scene, push }, { site, friends, enemy }) {
   return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', ...signal, menuText }];
 }
 
+/** What keeps the two forces asleep until the players come near. `waits`: the two, for the next draw to know them again. */
+function writeWaiting({ world, scene, push }, { site, friends, enemy }, written) {
+  const { contact } = scene.story;
+  if (!contact?.waits) return [];
+  const { distanceM, slots, later, around } = contact.waits, recipe = 'fightWaits', { lang, side } = world.order;
+  const [groupId, otherId] = around === 'enemy' ? [enemy, friends] : [friends, enemy];
+  const idsOf = (some) => some?.map((slot) => written[slot].ref
+    ?? [...scene.flights, ...scene.others].find((f) => f.slot === slot)?.group?.id).filter(Boolean);
+  const flights = idsOf(slots), others = flights?.length ? idsOf(later?.slots) : [];
+  const index = push('add_trigger', { recipe, name: world.tables.triggerRecipes.recipes[recipe].title[lang],
+    values: { groupId, otherId, distanceM, side, ...(flights?.length && { flights }),
+      ...(others?.length && { others, othersAfterS: later.afterS, othersM: later.withinM }) } });
+  return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', waits: [groupId, otherId] }];
+}
+
 /**
  * Notes the draw in the mission. The next one starts from it: which airfields and which routes are ours, how often a slot was asked.
  * There, a slot is its groups: a place in the batch means nothing once the batch has run.
@@ -200,6 +225,7 @@ function writeObjective(context, airfield) {
   const { objective } = scene;
   if (airfield) context.airfield = writeAirfield(context, airfield);
   if (objective.given) return { ...objective.given, ...writeFriends(context) };
+  if (objective.pickup) return writeHolder(context);
   if (objective.template) {
     const site = nameFor('objective');
     const notes = { role: 'objective', slot: 'objective', why: whyObjective(world, scene) };
@@ -212,6 +238,13 @@ function writeObjective(context, airfield) {
   }
   const { x, y, ...target } = objective.target || runwayTarget(objective);
   return { targetId: `$${push('add_target', { ...target, pos: { x, y }, source: 'generated' })}.targetId` };
+}
+
+/** The troops who hold the place where men get off: they are what the mission is about. */
+function writeHolder(context) {
+  const { world, scene, nameFor } = context, notes = { role: 'friendly', slot: 'objective', why: whyObjective(world, scene) };
+  const at = writeTemplate(context, { ...scene.objective.holder, name: nameFor('friendly') }, notes, world.order.side);
+  return { groupId: `$${at}.groupIds.0` };
 }
 
 /** The force to help, a site of its own: whoever takes ours in hand does not take the enemy's with it. */
@@ -267,6 +300,7 @@ function writeForce(context, plan) {
 
 function whyOf(world, scene, plan) {
   if (plan.slot === 'decoy') return whyDecoy(world, scene, plan);
+  if (plan.slot === 'late') return whyLate(world, scene, plan);
   if (plan.route || plan.isHalted) return whyColumn(world, scene, plan);
   if (kindOfSlot(plan.slot) === 'second') return whySecond(world, scene, plan);
   return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(world, scene, plan);
@@ -307,11 +341,11 @@ function writePost({ world: { state, tables, terrain, order: { side } }, push, n
  * @returns {{ index?: number, ref?: number|string, name: string, noted?: object }} index: the place of the operation that adds it; ref: its
  *   group, when its route is ours; noted: what we wrote, to know the next time what is still ours
  */
-function writeFlight({ world, scene, push, flightNames, padId }, flight) {
+function writeFlight({ world, scene, push, flightNames, padId, words }, flight) {
   const { base, category, crew, hours } = flight;
   // of a route that is not ours, what we wrote last is still what tells it from ours
   if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
-  const points = pointsOf(world, flight, padId);
+  const points = pointsOf(world, flight, padId, words.get(flight.slot));
   // beside a pad, in a row to the east, as `besidePad` found it clear
   const start = base.airfield ? { start: 'parkingCold', ...tieTo(base.airfield) }
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
@@ -354,6 +388,8 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
       why: whyRoute(flight, scene.objective, world.order.startS) },
   });
   if (deed?.task) push('set_task', { groupId: `$${index}.groupId`, task: deed.task, touch: false });
+  // with its men aboard, it would be too heavy with its tanks full
+  if (flight.lift?.fuelShare) push('set_payload', { groupId: `$${index}.groupId`, fuelShare: flight.lift.fuelShare, touch: false });
   return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`), deed };
 }
 
@@ -370,8 +406,8 @@ const startingAs = ({ start: cold, ...place }, chosen, isDeck = false) => ({
 const notedPoint = ({ pos, altM, speedKmh, etaS, airbaseId, padId }) => (
   { ...pos, altM, speedKmh, ...(etaS !== undefined && { etaS }), ...(airbaseId && { airbaseId }), ...(padId && { padId }) });
 
-/** The route as the core takes it: a pace, and an hour where one is kept. */
-function pointsOf(world, flight, padId) {
+/** The route as the core takes it: a pace, and an hour where one is kept. `words`: those of the men that it carries. */
+function pointsOf(world, flight, padId, words) {
   const { base, route, category, kmh, overS, hours } = flight;
   const [, ...ahead] = route.points;
   const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
@@ -380,32 +416,45 @@ function pointsOf(world, flight, padId) {
     if (flight.isUnlocked) return undefined;
     if (i === 0 && hours) return Math.round(hours.onStationS - flyingS(flight, 1, route.key));
     if (i === 0) return overS === undefined ? undefined : hourOfFirst(flight);
+    // a flight that stays where its men climb aboard, or get off, has an hour where it goes next: what it waits is then in its route
+    if (route.points[i].waitS) return hourAt(i + 1);
     // the racetrack is flown once more to its end, then home
     return isOnStation(flight) && i + 1 === route.last ? Math.round(hours.untilS + flyingS(flight, route.key, route.last)) : undefined;
+  };
+  /** When it is at a point, from its hour over the objective. */
+  const hourAt = (at) => {
+    const key = route.points.findIndex((p) => p.name === 'OBJ'), fromS = hours?.onStationS ?? overS;
+    if (fromS === undefined) return undefined;
+    return Math.round(at <= key ? fromS - flyingS(flight, at, key) : fromS + flyingS(flight, key, at));
   };
   const isOnSea = (p) => isBackToShip(flight) && world.terrain.ground(p) === 'water';
   const points = ahead.map((p, i) => {
     const etaS = etaOf(i);
     return {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
-      pos: placeOf(p), name: p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
-      ...altitudeOf(flight), ...(isOnSea(p) && { altRef: 'MSL' }), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      pos: placeOf(p), name: words ? nameOfStop(words, p, i + 1) : p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
+      ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }),
+      ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };
   });
   const ship = isBackToShip(flight) ? shipAtReturn(flight) : null;
-  // the landing is tied to the ship, and written where it is at the start: the point before it says where to look for it
-  return ship ? points.toSpliced(-1, 0, { pos: placeOf(ship), name: SHIP_POINT, speedKmh: kmh, ...altitudeOf(flight), altRef: 'MSL' })
+  // the landing is tied to the ship, and written where it is at the start: the point before it says where to look for it, and when
+  return ship ? points.toSpliced(-1, 0, { pos: placeOf(ship), name: SHIP_POINT, speedKmh: kmh, etaS: ship.atS, ...altitudeOf(flight),
+    altRef: 'MSL' })
     : points;
 }
 
-/** Where the ship of a flight is when that one is back; null when it has hardly moved. */
+/** Where the ship of a flight is when that one is back, and at what hour that is; null when it has hardly moved. */
 function shipAtReturn(flight) {
-  const { base: { airfield: deck }, category, hours, overS, route: { minutes, minutesToObjective } } = flight;
-  const atS = overS ?? (startUpMinOf(flight) + minutesToObjective) * 60;
-  const place = whereAt(deck, hours?.endS ?? atS + (SESSION[category].overMin + minutes - minutesToObjective) * 60);
-  return distance(place, deck) < SHIP_MOVED_M ? null : place;
+  const { base: { airfield: deck }, category, crew, hours, part, overS, route: { minutes, minutesToObjective } } = flight;
+  // the AI leaves as soon as it has fired; the players have their time over the objective, which the hours of a team count for everyone
+  const stayS = SESSION[category].overMin * 60, isGone = crew === 'ai';
+  const backS = hours ? hours.endS - (isGone && part === 'main' ? stayS : 0)
+    : overS + (isGone ? 0 : stayS) + (minutes - minutesToObjective) * 60;
+  const atS = Math.round(backS), place = whereAt(deck, atS);
+  return distance(place, deck) < SHIP_MOVED_M ? null : { ...place, atS };
 }
 
 const isOnStation = ({ part }) => part === 'cap' || part === 'sead';

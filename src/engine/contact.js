@@ -1,22 +1,23 @@
 /**
- * Close support: a friendly force and a stronger enemy that see each other, and the players who come to its help. One of the two is still
- * on its way when the mission starts, so that the fight begins when the players are near: a force that fought since the first minute would
- * be gone before they come.
+ * Close support: a friendly force and a stronger enemy, and the players who come to its help. Both wait for the players, out of range of
+ * each other, and the fight begins as these come near (`waiting.js`): in DCS, a force that is under fire is gone in a minute and a half.
+ * One of the two then goes to the other, to a place from where they see each other.
  */
 
 import { threatPoints } from '../core/budget.js';
 import { distance, headingTo } from '../core/geo.js';
-import { teamPlacer } from './bases.js';
+import { heldOnFields } from './drive.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
-import { readyMin } from './hours.js';
 import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HELD_SHARE, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
-import { comesInMin } from '../core/session.js';
+import { heldIn, sizesAsked, smallerSizes } from './force_size.js';
+import { FOREIGN_AIRFIELD_M } from '../core/limits.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
-import { holdsMin, reachesFar, rolling, strengthOf, trimmedTo } from './strength.js';
+import {
+  cutTo, opensAtM, reachM, reachesFar, rolling, shortestOnTheMoveM, standsAgainst, strengthOf, trimmedTo,
+} from './strength.js';
 import { findTemplate, inUse, resolverFor } from './templates.js';
 
 /** Between the middles of the two forces, when the weaker one stands on the side of its base. */
@@ -31,16 +32,15 @@ const PLACE_TRIES = 16;
 /** How much stronger the enemy is. Our crews are those of a normal mission, whatever its own. */
 const STRONGER = { easy: 1.25, normal: 1.4, hard: 1.55 };
 const FRIENDS_LEVEL = 'normal';
-/** How far the force that moves still has to go, at what speeds that are written it does so across the fields, and from where. */
-const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 60, tries: 24 };
-/** With a front line, from a base that is too far for the session: the fight begins without the players, and it is said. */
-const LONGEST_WAIT_MIN = 45;
+/**
+ * The force that comes waits further than any weapon of either goes, by `clearM`, and at most `moreM` behind that. From there it drives for
+ * `minutes` across the fields before the first shot, as far as the speeds that are written allow: that is the time that the players have.
+ */
+const ADVANCE = { clearM: 250, moreM: 2500, leastM: 600, minutes: 5, kmh: [8, 24], spreadDeg: 60, tries: 24 };
 /** Its way there: free ground on each side, no steep slope, and nobody close to its flanks. */
 const LANE = { everyM: 100, halfWidthM: 100, steepestDeg: 20, clearM: 100 };
 /** The two forces see each other when this share of their vehicles do, pair by pair. */
 const SEEN_SHARE = 0.75;
-/** The fight is on when half of the vehicles, pair by pair, are in range of one another. */
-const FIGHT_SHARE = 0.5;
 const FIGHT_STEP_M = 50;
 const HOLDING_SHARE = 0.6;
 const LINE_ROAD_M = 60;
@@ -52,41 +52,62 @@ const GUNS_BEHIND_M = 1500;
 /**
  * What turns a site of the enemy into a contact: gives `(site, template) => objective`, null when the ground does not allow it.
  * The objective is the place where the enemy fights; `friends` is the force to help, `advance` which of the two is still on its way.
+ * @param {string|null} [size] that of our force, when it was asked for: whatever the enemy is then worth, they fight
  */
-export function meetFriends(world, random, base) {
+export function meetFriends(world, random, base, size = null) {
   const { terrain } = world;
   const isHolding = random() < HOLDING_SHARE;
+  // the force that answers a template is the same at every site where that one is tried
+  const answers = new Map();
+  const answerTo = (template) => {
+    if (!answers.has(template)) {
+      const friends = friendsAgainst(world, template.units, template.level, size);
+      answers.set(template, { friends, strength: friends && compared(world, friends.units, template.units, template.level) });
+    }
+    return answers.get(template);
+  };
   return (site, template) => {
-    const friends = friendsAgainst(world, template.units, template.level);
-    const strength = friends && compared(world, friends.units, template.units, template.level);
-    if (!friends || holdsMin(strength.own, strength.foe) < HOLDS_AT_LEAST_MIN) return null;
+    const { friends, strength } = answerTo(template);
+    if (!friends || !(size || standsAgainst(strength.own, strength.foe))) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
       const turned = at && siteAt(world, template, site, { side: world.enemy, face: at, isSame: true });
       if (!turned || !areInSight(terrain, at.units, turned.units)) continue;
       const line = { ...turned, roadM: site.roadM, template, friends: { ...at, template: friends } };
-      const moved = isHolding ? enemyAdvances(world, random, line, base) : friendsAdvance(world, random, line, base);
+      const moved = isHolding || isOutranged(world, friends.units, template.units) ? enemyAdvances(world, random, line, base)
+        : friendsAdvance(world, random, line, base);
       if (moved && keepsApart(world, moved)) return { ...moved, strength };
     }
     return null;
   };
 }
 
+/** Ours do not go to those whose weapons reach further than theirs: none of them would come near enough to fire. */
+const isOutranged = ({ means: { tables } }, ours, theirs) => reachM(theirs, tables) > shortestOnTheMoveM(ours, tables);
+
 /**
  * The same in front of a force of the enemy that is already in the mission, and that nobody moves: ours come up to it, or wait for it when
- * it is on its way.
+ * it is on its way, or when it reaches further than they do.
  * @param {{ x: number, y: number, units: object[], level: string, isMoving: boolean }} foe where it fights, with its units there
  * @returns {{ friends: object, advance: object|null, strength: object }|null}
  */
 export function friendsFacing(world, random, foe, base) {
-  const friends = friendsAgainst(world, foe.units, foe.level);
+  let sizes = sizesAsked({ friends: world.order.forces?.friends });
+  for (; sizes; sizes = smallerSizes(sizes, 'NO_PLACE')) {
+    const found = facedBy(world, random, { foe, base }, friendsAgainst(world, foe.units, foe.level, sizes.friends));
+    if (found) return found;
+  }
+  return null;
+}
+
+function facedBy(world, random, { foe, base }, friends) {
   const strength = friends && compared(world, friends.units, foe.units, foe.level);
   for (let i = 0; friends && i < 4 * PLACE_TRIES; i++) {
     // where the user put the enemy, there may be neither road nor water in front of it
     const at = facing(world, random, foe, friends, base, i < 2 * PLACE_TRIES);
     if (!at || !areInSight(world.terrain, at.units, foe.units)) continue;
     const line = { x: foe.x, y: foe.y, units: foe.units, friends: { ...at, template: friends } };
-    if (foe.isMoving) return { friends: line.friends, advance: null, strength };
+    if (foe.isMoving || isOutranged(world, friends.units, foe.units)) return { friends: line.friends, advance: null, strength };
     const moved = friendsAdvance(world, random, line, base);
     if (moved) return { friends: moved.friends, advance: moved.advance, strength };
   }
@@ -116,8 +137,11 @@ export const compared = ({ means: { tables } }, ours, theirs, level) => ({
   own: strengthOf(ours, FRIENDS_LEVEL, tables), foe: strengthOf(theirs, level, tables),
 });
 
-/** A force of ours, tanks against tanks, that the enemy outweighs by what the difficulty says; null when nothing was in service. */
-function friendsAgainst({ means, order, mission }, foes, level) {
+/**
+ * A force of ours, tanks against tanks, that the enemy outweighs by what the difficulty says; null when nothing was in service. Of a `size`
+ * that was asked for, it comes as near to that as its bounds let it.
+ */
+function friendsAgainst({ means, order, mission }, foes, level, size) {
   const { tables, year } = means;
   const tanks = foes.filter(({ type }) => tables.vehicles.types[type]?.family === 'tank').length;
   const kind = 2 * tanks > foes.length ? 'armour' : 'mechanised';
@@ -125,12 +149,14 @@ function friendsAgainst({ means, order, mission }, foes, level) {
   const id = [...OBJECTIVES[kind][family], ...DEFENCES[family].line].find((t) => inUse(findTemplate(t, tables), year));
   if (!id) return null;
   const resolve = resolverFor({ year, side: order.side, country: mission.countryOf(order.side) }, tables);
-  const force = rolling(resolve(id, 'hard'), tables);
+  const company = rolling(resolve(id, 'hard'), tables);
   // whoever is cut from the end, somebody who can answer the enemy stays
-  const units = [...force.units].sort((a, b) => Number(reachesFar(b, tables)) - Number(reachesFar(a, tables)));
-  const whole = { ...force, units, level: FRIENDS_LEVEL, skill: resolve(id, FRIENDS_LEVEL).skill, moving: true };
+  const units = [...company.units].sort((a, b) => Number(reachesFar(b, tables)) - Number(reachesFar(a, tables)));
+  const whole = { ...company, units, level: FRIENDS_LEVEL, skill: resolve(id, FRIENDS_LEVEL).skill, moving: true };
   const worth = strengthOf(foes, level, tables) / STRONGER[means.difficulty];
-  return worth > 0 ? { ...trimmedTo(whole, worth, FRIENDS_LEVEL, tables), threatPoints: 0 } : null;
+  if (!(worth > 0)) return null;
+  const force = trimmedTo(whole, worth, FRIENDS_LEVEL, tables);
+  return { ...(size ? cutTo(whole, heldIn(size, force.units.length)) : force), threatPoints: 0 };
 }
 
 /** How far to look, and which way, from a place where the enemy may stand: as shares of what `facing` draws. */
@@ -162,7 +188,7 @@ function facing(world, random, site, friends, base, needsLine = true) {
 }
 
 function areInSight(terrain, ours, theirs) {
-  const nearest = Math.min(...ours.flatMap((a) => theirs.map((b) => distance(a, b))));
+  const nearest = apartM(ours, theirs);
   return nearest >= NEAREST_M && nearest <= FARTHEST_M && seesEnough(terrain, ours, theirs);
 }
 
@@ -179,34 +205,28 @@ function seesEnough(terrain, ours, theirs) {
   return false;
 }
 
-/** Of all the pairs that two forces make, the share of which something is true. */
-const shareOfPairs = (ours, theirs, isTrue) => ours.reduce((sum, a) => sum + theirs.filter((b) => isTrue(a, b)).length, 0)
-  / (ours.length * theirs.length);
+/** How far apart two forces are, from the one of each that is the nearest to the other. */
+export const apartM = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b) => distance(a, b))));
 
-/** Are two forces at grips, at these places? */
-export const isFight = (ours, theirs) => shareOfPairs(ours, theirs, (a, b) => distance(a, b) < FARTHEST_M) >= FIGHT_SHARE;
-
-/** How far a force drives, its first vehicle to its place on the line, before the fight is on. */
-function metresToFight(units, to, foes) {
+/** How far a force drives, its first vehicle to its place on the line, before the first shot, fired at `rangeM`; null: nobody fires. */
+function metresToFight(units, to, foes, rangeM) {
   const [from] = units;
   const lengthM = distance(from, to);
-  const enough = Math.ceil(FIGHT_SHARE * units.length * foes.length);
-  for (let metres = 0; metres < lengthM;) {
+  for (let metres = 0; ;) {
     const by = { x: (to.x - from.x) * metres / lengthM, y: (to.y - from.y) * metres / lengthM };
-    const there = units.map((u) => ({ x: u.x + by.x, y: u.y + by.y }));
-    if (isFight(there, foes)) return metres;
-    // the pair that will make it a fight is still so far away: nobody drives further than that before it is on
-    const apart = there.flatMap((a) => foes.map((b) => distance(a, b))).sort((a, b) => a - b)[enough - 1];
-    metres += Math.max(1, Math.floor((apart - FARTHEST_M) / FIGHT_STEP_M)) * FIGHT_STEP_M;
+    const leftM = apartM(units.map((u) => ({ x: u.x + by.x, y: u.y + by.y })), foes) - rangeM;
+    if (leftM <= 0) return metres;
+    if (metres === lengthM) return null;
+    // nobody drives further than that before it is on
+    metres = Math.min(lengthM, metres + Math.max(1, Math.floor(leftM / FIGHT_STEP_M)) * FIGHT_STEP_M);
   }
-  return lengthM;
 }
 
 /** What lies between two forces: `road`, `water`, or null for nothing but fields. */
 export function lineBetween(terrain, a, b) {
   const between = samplesOf([a, b], LANE.everyM).slice(3, -3);
   if (between.some((p) => terrain.ground(p) === 'water')) return 'water';
-  return between.some((p) => terrain.roads.nearest(p, LINE_ROAD_M)) ? 'road' : null;
+  return between.some((p) => terrain.roads.passesBy(p, LINE_ROAD_M)) ? 'road' : null;
 }
 
 /**
@@ -221,7 +241,7 @@ function keepsApart({ terrain, means: { tables } }, { x, y, units, friends, adva
   return [middles, places].some((ends) => {
     const isWet = samplesOf(ends, WATER.everyM).map((p) => terrain.ground(p) === 'water');
     return isWet.some((_, i) => isWet.slice(i, i + WATER.inARow).filter(Boolean).length === WATER.inARow)
-      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.nearest(p, 2 * LINE_ROAD_M));
+      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.passesBy(p, 2 * LINE_ROAD_M));
   });
 }
 
@@ -251,31 +271,27 @@ function friendsAdvance(world, random, line, base) {
   return start && { ...line, friends: { ...friends, units: start.units }, advance: { by: 'friends', ...start } };
 }
 
-/** The others of a team have no base yet: each will leave from the nearest that has room for it. */
-const othersReadyMin = (world, base, objective) => teamPlacer(world)(base, objective)
-  .map(({ flight, place }) => readyMin(flight, place ?? base, objective, world.order.sessionMin));
-
-/** Where a force starts, further back than its place on the line, with fields all the way. */
+/** Where a force waits, out of range and further back than its place on the line, with fields all the way, and how fast it then comes. */
 function startOf(world, random, roll, place, foe, side, base) {
-  const { terrain, mission } = world;
+  const { terrain, mission, means: { tables } } = world;
   const isHome = homeGround(world, side);
-  const minutes = Math.max(comesInMin(world.players, base, place) + ROUND_ABOUT_MIN, ...othersReadyMin(world, base, place));
-  const [least, most] = ADVANCE.metres;
-  // slower than this, it would be there long before the players
-  const waitedMin = world.line && world.isTooFar ? Math.min(minutes, LONGEST_WAIT_MIN) : minutes;
-  const leastToFightM = ADVANCE.kmh[0] * HELD_SHARE.fields / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
-  const wantedM = Math.min(most, Math.max(least, minutes / 60 * ADVANCE.usualKmh * 1000));
+  const outOfRangeM = Math.max(reachM(roll.units, tables), reachM(foe.units, tables)) + ADVANCE.clearM;
+  const rangeM = opensAtM(foe.units, roll.units, tables), held = heldOnFields(roll.units, tables);
+  const leastM = Math.max(ADVANCE.leastM, outOfRangeM - distance(place, foe));
   const others = mission.groups.filter((g) => g.side !== side && ['blue', 'red'].includes(g.side) && g.category === 'vehicle');
   for (let i = 0; i < ADVANCE.tries; i++) {
-    const lengthM = Math.max(least, wantedM * (1 - i / ADVANCE.tries / 2));
+    const lengthM = leastM + ADVANCE.moreM * i / ADVANCE.tries;
     const from = travel(place, headingTo(foe, place) + between(random, -ADVANCE.spreadDeg, ADVANCE.spreadDeg), lengthM);
     if (distance(from, base) < FOREIGN_AIRFIELD_M || others.some((g) => distance(g, from) < FARTHEST_M)) continue;
     if (!isHome(from) || !isOpenLane(world, from, place, roll.radiusM + LANE.clearM)) continue;
     const start = siteAt(world, roll, from, { side, face: place });
-    if (!start || !fits(terrain, start.units, place, foe.units)) continue;
-    const fightM = metresToFight(start.units, place, foe.units);
-    if (fightM < leastToFightM) continue;
-    return { from: { x: from.x, y: from.y }, to: { x: place.x, y: place.y }, units: start.units, radiusM: roll.radiusM, fightM };
+    // whether they see each other from there is asked last: it costs the most
+    if (!start || apartM(start.units, foe.units) < outOfRangeM) continue;
+    const fightM = metresToFight(start.units, place, foe.units, rangeM);
+    if (fightM === null || fightM < ADVANCE.leastM || !fits(terrain, start.units, place, foe.units)) continue;
+    const [slowest, fastest] = ADVANCE.kmh, heldKmh = fightM / (ADVANCE.minutes * 60) * 3.6;
+    const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / held)) * 10) / 10;
+    return { from: { x: from.x, y: from.y }, to: { x: place.x, y: place.y }, units: start.units, radiusM: roll.radiusM, speedKmh };
   }
   return null;
 }
@@ -299,26 +315,24 @@ function isOpenLane({ terrain, ground }, from, to, clearM) {
 /** What a force drives through, for those of its side who place themselves after it. */
 export const laneOf = ({ from, to, radiusM }) => ({ line: [from, to], halfWidthM: radiusM + LANE.clearM });
 
-/**
- * Gives the force that moves the pace that begins the fight shortly before the players: on its way, as soon as the two are in range.
- * @param {number} arrivalS the hour of the players over the objective, in seconds from the start
- * @returns {object} the objective, with the route of the force that moves
- */
-export function timeAdvance(objective, arrivalS) {
-  const { advance, friends } = objective;
-  const [slowest, fastest] = ADVANCE.kmh;
-  const heldKmh = advance.fightM / (arrivalS - CONTACT_LEAD_MIN * 60) * 3.6;
-  const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / HELD_SHARE.fields)) * 10) / 10;
+/** The objective, with the route of the force that comes to the other. */
+export function withAdvance(objective) {
+  const { advance, friends } = objective, { speedKmh } = advance;
   const routeTo = ({ x, y }) => [{ x, y, speedKmh, formation: 'Rank' }];
   return advance.by === 'enemy' ? { ...objective, route: routeTo(objective) }
     : { ...objective, friends: { ...friends, route: routeTo(friends) } };
 }
 
-/** What the briefing and the triggers need to know: who comes to whom, where our force fights, how long it lasts alone. */
-export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS) {
+/**
+ * What the briefing and the triggers need to know: who comes to whom, where our force fights, when the first shot is fired.
+ * @param {number} atS its hour, in seconds from the start of the mission
+ * @param {{ drivesS: number }} [waits] for two forces that wait for the players: how long after they are let go; 0 for most tanks, which
+ *   open with high explosive from where they wake
+ */
+export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, waits) {
   return {
     stance: advance && advance.by === 'friends' ? 'advances' : 'holds', x, y, line, atS,
-    ratio: Math.round(foe / own * 100) / 100, holdsMin: holdsMin(own, foe),
+    ratio: Math.round(foe / own * 100) / 100, ...(waits && { waits }),
   };
 }
 

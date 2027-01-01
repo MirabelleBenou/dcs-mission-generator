@@ -2,6 +2,7 @@
  * Reads a mission after a draw and says which rules it breaks. It knows the terrain, the tables and the mission, and nothing of how the
  * generator works: it borrows no function from it, so that a mistake there is not made twice here.
  */
+import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { airbaseSides, clock, groups } from '../../../src/core/views.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -20,6 +21,15 @@ const FIGHTER_POINTS = 2;
 export function startMinOf({ category, units, type = units[0].type, count = units.length }) {
   if (category === 'plane') return 15;
   return (type === 'Mi-8MT' ? 16 : 10) + (count > 2 ? (count - 2) * 1.5 : 0);
+}
+/** The same once one knows where it leaves from: six minutes on a ship, fourteen at least where the longest runway has 2,600 m. */
+export function startMinAt(group, { after, terrain }) {
+  const { category, units: [{ type }], route: [{ padUnitId, airbaseId }] } = group, usual = startMinOf(group);
+  if (category === 'plane') return usual;
+  const isAboard = padUnitId && groups(after).some((g) => g.category === 'ship' && g.units.some(({ id }) => id === padUnitId));
+  if (isAboard) return type === 'Mi-8MT' ? 16 : 6;
+  const field = terrain.airfields.find(({ id }) => id === airbaseId);
+  return field?.runways.some(({ lengthM }) => lengthM >= 2600) ? Math.max(14, usual) : usual;
 }
 /** By kind of aircraft: the minutes over the objective, then the speed from end to end, and the most in any case. */
 export const WAY = {
@@ -69,7 +79,9 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   const all = groups(after);
   // the flight that keeps the route of its author is no part of the draw
   const kept = new Set(result.refused.filter(({ code }) => code === 'ROUTE_KEPT').map(({ params }) => params.groupId));
-  const drawn = all.filter((g) => !old.has(g) && !(kept.has(g.id) && result.summary.package));
+  // the men who get off are put by the sentence that carries them: `judge_transport.js` and the tests of the triggers look at them
+  const landed = new Set(sentencesOf(after, tables).flatMap(({ made }) => made?.groupIds ?? []));
+  const drawn = all.filter((g) => !old.has(g) && !landed.has(g.id) && !(kept.has(g.id) && result.summary.package));
   const enemy = order.side === 'blue' ? 'red' : 'blue';
   const ofEnemy = drawn.filter((g) => g.side === enemy);
   const { objective, base } = result.summary;
@@ -84,7 +96,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   drawn.filter((g) => g.category === 'static').forEach((g) => checkRoads(g, terrain, tables.statics.types, say));
   checkNeighbours(drawn.filter(onGround), all, say);
   checkAirfields(drawn.filter(onGround), airbaseSides(after), terrain, say);
-  checkSites(drawn, all, say);
+  checkSites(drawn, all.filter((g) => !landed.has(g.id)), say);
   checkHelicopterBases(ofEnemy.filter(onGround), all, order.side, say);
   checkBudget(ofEnemy, all.filter((g) => old.has(g) && g.side === enemy), result.summary, weights, rangeOf, say);
   checkYears(ofEnemy, Number(clock(after).date.slice(0, 4)), tables.serviceYears.vehicles, say);
@@ -96,7 +108,8 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (has(MEDIUM_SAM) && result.summary.distanceM < rangeOf(g) + 15000) say('M4 medium range too close to the base', g);
     if (has(MEDIUM_SAM) && (far < 6800 || far > 15400)) say('M4 medium range place', g, Math.round(far));
     // in close support they stand behind the line of contact, wherever the players come from
-    const isOnLine = order.genre === 'support';
+    // beside the way of men who are taken somewhere, they stand on a flank: `judge_transport.js` says where
+    const isOnLine = order.genre === 'support' || order.genre === 'transport';
     if (has(SHORT_SAM) && !isSecond(g) && !isOnLine && away > 95) say('M4 short range off the axis', g, Math.round(away));
     if (has(WARNING_RADAR) && !isSecond(g) && !isOnLine && away < 75) say('M4 radar in front', g, Math.round(away));
     // the axis is known to 20 degrees when the group is placed, and a site close to the objective sees the difference
@@ -364,6 +377,8 @@ function checkPace(g, weights, say) {
 function checkFlight(g, { tables, before, after, site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
   const told = new Set(result.refused.map((r) => r.code));
   if (told.has('ROUTE_KEPT')) return;
+  // who takes men somewhere goes by where they wait: `judge_transport.js` follows him
+  if (order.genre === 'transport') return;
   if (g.route.length < 6) { say('M8 no route', g, g.route.length); return; }
   const at = (name) => g.route.findIndex((p) => p.name === name);
   const [over, end] = [at('OBJ'), g.route.length - 1];

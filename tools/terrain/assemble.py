@@ -19,9 +19,9 @@ import zlib
 
 import numpy as np
 
-from ground import FREE, read_cover, sea_cells
+from ground import FREE, read_cover, sea_cells, unseen_cells
 from packing import unpack_grid
-from theatres import GRIDS, Grid
+from theatres import CELL_M, GRIDS, Grid
 
 MAGIC = b'DMGT'
 VERSION = 2
@@ -93,16 +93,25 @@ def read_section(path, name):
 
 
 def sea_faults(ground, slope, sea):
-    """How many cells of the sea are left free, and how many have a slope: a file must have neither."""
-    return int(np.count_nonzero(sea & (ground == FREE))), int(np.count_nonzero(sea & (slope > 0)))
+    """How many cells of the sea are left free, and how many have a slope: a file must have neither. The ground and `sea` may have finer
+    cells than the slope."""
+    rows, columns = slope.shape
+    whole = sea.reshape(rows, sea.shape[0] // rows, columns, sea.shape[1] // columns).all((1, 3))
+    return int(np.count_nonzero(sea & (ground == FREE))), int(np.count_nonzero(whole & (slope > 0)))
 
 
-def guard(directory, cover):
-    """Stops before a file whose sea is not one, `cover` being that of zoom 11, whole."""
+def guard(directory, cover, some_unread=False):
+    """Stops before a file whose sea is not one, `cover` being that of zoom 11, whole: every cell of the map is on one of its tiles, unless
+    it is said that some are not."""
     grids = {name: (unpack_grid(data, meta), meta) for name, data, meta, _ in read_sections(directory) if name in ('ground', 'slope')}
-    meta = grids['ground'][1]
+    meta = grids['slope'][1]
     grid = Grid(meta['north'], meta['west'], meta['rows'], meta['columns'])
-    free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea_cells(read_cover(cover)[0], grid))
+    drawn = read_cover(cover)[0]
+    unseen = 0 if some_unread else unseen_cells(drawn, grid)
+    if unseen:
+        raise SystemExit(f'{unseen} cells of 25 m are on no tile of zoom 11: read those tiles, or say --some-unread; no file is written')
+    sea = sea_cells(drawn, grid, CELL_M // grids['ground'][1]['cellM'])
+    free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea)
     if free or sloped:
         raise SystemExit(f'the sea of zoom 11: {free} cells left free, {sloped} with a slope; no file is written')
 
@@ -135,9 +144,10 @@ def main():
     where.add_argument('--file', help='one file, no index (a test terrain)')
     p.add_argument('--onto', help='a terrain file whose sections stay, but for those that the directory has')
     p.add_argument('--sea', help='the cover of zoom 11, whole: the file is refused if its sea is free or has a slope')
+    p.add_argument('--some-unread', action='store_true', help='the tiles stop before the map does: what they do not show is left free')
     a = p.parse_args()
     if a.sea:
-        guard(a.sections, a.sea)
+        guard(a.sections, a.sea, a.some_unread)
     data, header = assemble(a.sections, a.theatre, a.edition, a.onto)
     for s in header['sections']:
         print(f'{s["name"]:10} {s["rawBytes"]:>10} -> {s["bytes"]:>9}')

@@ -5,12 +5,13 @@ import { groups } from '../../../src/core/views.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { deckId } from '../../../src/engine/decks.js';
 import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
-import { largeBases, seaTest, terrain } from './theatre.js';
+import { genresAnywhere, largeBases, seaTest, terrain } from './theatre.js';
 
 /** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic, the Black Sea, the Gulf of Oman, the Channel.
  * Nobody looks at that of a map without a sea. */
 const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 },
-  PersianGulf: { x: -107000, y: 66000 }, Normandy: { x: 45000, y: -20000 } }[THEATRE] ?? largeBases[0];
+  PersianGulf: { x: -107000, y: 66000 }, Normandy: { x: 45000, y: -20000 },
+  MarianaIslands: { x: 190000, y: 60000 }, MarianaIslandsWWII: { x: 190000, y: 60000 } }[THEATRE] ?? largeBases[0];
 const carrier = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], route: [{ pos: { x: SEA.x + 40000, y: SEA.y } }] };
 const atSea = () => {
   const { state, unitIds: [ship] } = runOperation({ state: blank(), terrain, tables }, 'add_ships', carrier);
@@ -71,6 +72,7 @@ const awayM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 seaTest('four helicopters leave from the ship that is chosen for them, to the land, and find it again where it has gone', () => {
   const { state, ship } = shipOf('LHA_Tarawa', 40000);
   for (const [i, genre] of ['strike', 'interdiction', 'airDefence', 'support'].entries()) {
+    if (!genresAnywhere.includes(genre)) continue;
     const flights = [{ ...HINDS, airfieldId: deckId(ship) }];
     const { after, result } = play(orderBy(flights, `helo${i}`, { genre }), terrain, state);
     assert.ok(result.summary, JSON.stringify(result.refused));
@@ -79,14 +81,27 @@ seaTest('four helicopters leave from the ship that is chosen for them, to the la
     assert.deepEqual([route[0].padUnitId, route.at(-1).padUnitId, route.at(-1).type, units.length], [ship, ship, 'land', 4]);
     assert.notEqual(terrain.ground(result.summary.objective), 'water');
     // 30 km/h, from the first of its points towards the second
-    // the engines and the time over the objective are not in the hours of a route that has none of its own
-    const sailedM = (back.etaS + 15 * 60 + (route[1].timeLocked ? 0 : 13 * 60)) / 3.6 * 30;
+    // the hour that the point says is the one at which the ship is there, with the engines and the time over the objective in it
+    const over = route.find(({ name }) => name === 'OBJ');
+    assert.ok(back.timeLocked && back.etaS - over.etaS > 15 * 60, `${genre}: ${back.etaS - over.etaS} s`);
+    const sailedM = back.etaS / 3.6 * 30;
     const share = Math.min(1, sailedM / awayM(way[0], way[1]));
     const there = { x: way[0].x + (way[1].x - way[0].x) * share, y: way[0].y + (way[1].y - way[0].y) * share };
     assert.equal(back.name, 'SHIP');
-    assert.ok(awayM(back, there) < 4000, `${genre}: ${Math.round(awayM(back, there))} m from its ship`);
+    assert.ok(awayM(back, there) < 100, `${genre}: ${Math.round(awayM(back, there))} m from its ship`);
     route.slice(1, -1).forEach((p) => assert.equal(p.altRef, terrain.ground(p) === 'water' ? 'MSL' : 'AGL', p.name));
   }
+});
+
+seaTest('helicopters that the AI flies leave as soon as they have fired: the hour at the ship is the one of their pace', () => {
+  const { state, ship } = shipOf('LHA_Tarawa', 40000);
+  const { after, result } = play(orderBy([{ ...HINDS, crew: 'ai', airfieldId: deckId(ship) }], 'helo0'), terrain, state);
+  assert.ok(result.summary, JSON.stringify(result.refused));
+  const { route } = groups(after).find((g) => g.route[0].padUnitId === ship), at = route.findIndex(({ name }) => name === 'SHIP');
+  const over = route.findIndex(({ name }) => name === 'OBJ');
+  const flownS = route.slice(over, at).reduce((sum, p, i) => sum + awayM(p, route[over + i + 1]) / (route[over + i + 1].speedKmh / 3.6), 0);
+  const wayS = route[at].etaS - route[over].etaS;
+  assert.ok(Math.abs(wayS - flownS) < 0.1 * flownS, `${wayS} s home, ${Math.round(flownS)} at its pace`);
 });
 
 seaTest('a deck with one place takes one helicopter: two of them go elsewhere, and it is said', () => {

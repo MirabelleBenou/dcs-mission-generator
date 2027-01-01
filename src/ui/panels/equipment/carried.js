@@ -28,6 +28,9 @@ export const massOf = (type, load) => takeOffMass(loadTables(), type, load);
 
 const isSame = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(station => a[station] === b[station]);
 
+/** What DCS did not count aboard when this loadout was tried, or nothing. */
+export const notAboardText = ({ notAboard } = {}) => (notAboard ? t('load.notAboard', notAboard) : null);
+
 /** The loadout of our tables that an aircraft has, or undefined. */
 export const readyMade = (type, { pylons }) => loadoutsOf(loadTables(), type).find(ready => isSame(ready.pylons, pylons));
 

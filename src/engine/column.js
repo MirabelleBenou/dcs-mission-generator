@@ -4,7 +4,7 @@ import { distance } from '../core/geo.js';
 import { groundProblem } from '../core/ground.js';
 import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
-import { isNearRail } from './rails.js';
+import { isNearRail } from '../core/rails.js';
 
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;

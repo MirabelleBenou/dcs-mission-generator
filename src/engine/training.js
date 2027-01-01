@@ -4,9 +4,10 @@
  */
 
 import { distance } from '../core/geo.js';
+import { lifeOf } from '../core/life.js';
 import { runOperation } from '../core/ops/registry.js';
 import { withMeta } from '../core/state.js';
-import { briefing, groups } from '../core/views.js';
+import { briefing, clock, groups } from '../core/views.js';
 import { carried, pick as fieldsOf, placesIn } from './carry.js';
 import { draw } from './draw.js';
 import { GENRES } from './genres.js';
@@ -47,7 +48,8 @@ const NOT_GOOD = new Set(['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'NO_STAND
 /** The sites of a training are numbered from here: none has the name of one of the mission. */
 const NUMBERS_FROM = [51, 1, 101];
 /** What the notes of a training keep of its order: who plays, and what the checks count with. No draw can be made from it again. */
-const OF_THE_ORDER = ['genre', 'period', 'side', 'lang', 'sessionMin', 'difficulty', 'seed'];
+const OF_THE_ORDER = ['genre', 'period', 'side', 'lang', 'sessionMin', 'difficulty', 'seed', 'forces',
+  'fight'];
 /** What the draw says to the user at its screen, and that is no use to whoever flies it. */
 const FOR_THE_SCREEN = new Set(['FAR_FROM_ASKED', 'FARP_POSSIBLE']);
 
@@ -109,7 +111,7 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order, front,
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
   const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES, { kinds } = GENRES[order.genre];
   const objective = given || { ...order.objective, near, ...(front && { behindM }), ...(isLoose && { kind: pick(random, kinds) }) };
-  const asked = { ...order, seed, objective };
+  const life = lifeOf(state)?.asked, asked = { ...order, seed, objective, ...(life && { life }) };
   const result = draw(asked, { terrain, state: empty, tables, namesFrom: numbersFrom(state) });
   if (!result.summary) return { problem: result.refused[0] };
   const routed = new Set(result.summary.routes?.map((r) => r.groupId));
@@ -174,16 +176,18 @@ function nearby(random, { terrain, isThere }, { x, y }, { askedM: [least, most],
 const othersLike = ({ bridges, airfields }, { kind }) => (
   { bridge: bridges, runway: airfields.flatMap(({ runways }) => runways.slice(0, 1)) }[kind] ?? []);
 
-/** What was asked for the mission, for the flights that are there, and nothing of where. */
+/** What was asked for the mission, for the flights that are there and at the hour that it has now, and nothing of where. */
 function orderOf(state, { flights }, { easier, lang }) {
   const { order, summary } = state.meta.generator;
-  const { genre, period, date, startS, side, sessionMin, difficulty, objective = {}, players = {}, extras } = order;
+  const { startS } = clock(state);
+  const { genre, period, date, side, sessionMin, difficulty, objective = {}, players = {}, extras, forces, fight } = order;
   const { kinds } = GENRES[genre];
   const kind = [objective.kind, summary.kind].find((one) => kinds.includes(one)) ?? 'any';
   const level = easier ? LEVELS[Math.max(0, LEVELS.indexOf(difficulty) - 1)] : difficulty;
   const isTeam = Boolean(summary.package), placeOf = (id) => flights.findIndex(({ wasId }) => wasId === id);
   return {
     genre, lang: lang ?? order.lang ?? 'fr', period, date, startS, side, sessionMin, difficulty: level, extras: extras ?? { patrols: true },
+    ...(forces && { forces }), ...(fight && { fight }),
     objective: { kind, ...(objective.sam && { sam: objective.sam }) },
     players: {
       flights: flights.map(({ groupId, role, crew, airfieldId, isFromPad, isRetuned, isChosen, servesId }) => ({

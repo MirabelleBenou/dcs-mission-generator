@@ -13,6 +13,7 @@ import { bytesOf, chooseFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message } from './kit.js';
 import { onTheatre, showTheatre, theatre as shownTheatre, theatreName } from './rp.js';
+import { hasWorldRelief } from './terrain_sources.js';
 import { sha256 } from './sha256.js';
 
 const ADDRESS = 'https://raw.githubusercontent.com/MirabelleBenou/dcs-mission-generator/main/data/terrain/';
@@ -59,7 +60,7 @@ export function followTerrain(app, { index, bare, usual }) {
     listeners.forEach(fn => fn(status));
   };
   const retry = () => load(status.theatre);
-  const render = () => element.replaceChildren(...lineOf(status, index[status.theatre], app.terrain?.heightsWithinM, { retry, choose }));
+  const render = () => element.replaceChildren(...lineOf(status, index[status.theatre], app.terrain, { retry, choose }));
 
   /** Runs what gives a terrain; only the last one asked for counts. */
   async function take(theatre, give) {
@@ -174,8 +175,8 @@ async function keepTerrain(theatre, file, bytes) {
 
 // ---- the line
 
-/** `within`: how good the relief is, on a map where it was read on the F10 map. */
-function lineOf({ phase, theatre, received, total, why }, entry, within, { retry, choose }) {
+/** `terrain`: what is open; its relief is known to so many metres only, on a map where it is not read in the files of the game. */
+function lineOf({ phase, theatre, received, total, why }, entry, terrain, { retry, choose }) {
   const name = theatre && theatreName(theatre);
   if (phase === 'bare') return [el('p', {}, el('b', {}, t('terrain.bare.title', { name })), ' ', t('terrain.bare.text'))];
   if (phase === 'loading') {
@@ -183,7 +184,8 @@ function lineOf({ phase, theatre, received, total, why }, entry, within, { retry
     return [el('p', {}, text), el('progress', { max: total, value: received, 'aria-label': text })];
   }
   if (phase === 'reading') return [el('p', { class: 'mg-reading' }, el('i', { 'aria-hidden': 'true' }), t('terrain.reading', { name }))];
-  if (phase === 'ready' && within) return [el('p', { class: 'mg-note' }, t('terrain.drawnHeights'))];
+  if (phase === 'ready' && terrain?.heightsWithinM)
+    return [el('p', { class: 'mg-note' }, t(hasWorldRelief(terrain.sources) ? 'terrain.worldHeights' : 'terrain.drawnHeights'))];
   if (phase !== 'missing') return [];
   const actions = [
     NETWORK.includes(why) && button({ label: t('terrain.retry'), onClick: retry }),

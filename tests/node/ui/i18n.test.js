@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { t, useLanguage } from '../../../src/ui/i18n.js';
+import { toldTexts } from '../../../src/ui/life.js';
 
 const root = new URL('../../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -52,6 +53,21 @@ test('a text takes its parameters, its numbers and its plural from the language'
   useLanguage('en', { 'groups.one': '{n} group', 'groups.other': '{n} groups' });
   assert.equal(t('groups', { n: 0 }), '0 groups');
   assert.equal(t('groups', { n: 1316 }), '1,316 groups');
+});
+
+test('what the life of a base could not do agrees with how many it put', () => {
+  const said = (code, placed) => toldTexts([{ code, params: { base: 'Hama', ship: 'Tarawa', placed, wanted: 16 } }])[0];
+  const words = { fr: { FEWER_AIRCRAFT: 'appareil', FEWER_BY_PAD: 'hélicoptère', DECK_FEWER: 'appareil' },
+    en: { FEWER_AIRCRAFT: 'aircraft', FEWER_BY_PAD: 'helicopter', DECK_FEWER: 'aircraft' } };
+  const plural = (language, word) => (word === 'aircraft' ? word : `${word}s`);
+  for (const [language, codes] of Object.entries(words)) {
+    useLanguage(language, texts[language]);
+    const of = language === 'fr' ? 'sur' : 'out of';
+    for (const [code, word] of Object.entries(codes)) {
+      assert.ok(said(code, 1).includes(`: 1 ${word} ${of} 16`), said(code, 1));
+      assert.ok(said(code, 3).includes(`: 3 ${plural(language, word)} ${of} 16`), said(code, 3));
+    }
+  }
 });
 
 test('a missing text is said in the console and shows its key', context => {

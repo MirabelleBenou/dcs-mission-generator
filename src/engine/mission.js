@@ -18,7 +18,7 @@ const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
  * @param {object} tables
  * @param {string} enemy the side that the players fight
  */
-export function readMission({ state, kept, last, fromSunk = [], heldSides, signals }, terrain, tables, enemy) {
+export function readMission({ state, kept, last, fromSunk = [], heldSides, signals, fights = [], lifts = [] }, terrain, tables, enemy) {
   const all = groups(state);
   const owners = airbaseSides(state);
   const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]), isKnown: a.id in owners }));
@@ -37,6 +37,8 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
     threats,
     standing: all.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
     keptSites: circlesOfSites(kept),
+    /** The men of the last draw who wait to be taken, and that somebody holds where they are. */
+    keptMen: kept.filter((g) => g.meta.slot === 'pickup' && g.category === 'vehicle' && !g.dead),
     keptUnits: kept.filter((g) => ['vehicle', 'static'].includes(g.category)).reduce((sum, g) => sum + g.units.length, 0),
     pads: all.filter(isPad).map((g) => (
       { id: g.units.find(({ kind }) => kind === 'Heliports').id, x: g.x, y: g.y, side: g.side, name: g.name })),
@@ -45,7 +47,13 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
     /** The same as it was before the draw took its ship away. */
     groupBefore: (id) => fromSunk.find((g) => g.id === id) ?? all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
-    last, heldSides, signals,
+    last, heldSides, signals, fights,
+    /** Whom a flight that keeps its way takes, and where: `{ troops, from, to }`, or null. */
+    liftOf: ({ group }) => {
+      const lift = group && lifts.find(({ flightId }) => flightId === group.id);
+      const troops = lift?.troops.filter((id) => all.some((g) => g.id === id)) ?? [];
+      return troops.length ? { ...lift, troops } : null;
+    },
 
     /** The slots that sites of the last draw still fill, when this draw strikes the same place. */
     filledAround: (objective) => new Set(last.objective && distance(last.objective, objective) < SAME_PLACE_M

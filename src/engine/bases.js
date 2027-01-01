@@ -50,12 +50,16 @@ export function reachOf(paces, sessionMin, category, waitsUntilMin) {
 export const isInSession = ({ players: { reach, flights } }, point, base) => (flights.length
   ? flights.every((f) => distance(point, f.base ?? base) <= f.farthestM) : distance(point, base) <= reach.mostM);
 
-/** Has this airfield room for all these flights at once, whichever stands the first ones take? */
+/**
+ * Has this airfield room for all these flights at once, whichever stands the first ones take? On a ship, planes and helicopters have places
+ * of their own, as `roomOnPad` counts them: DCS had two F-14 and two UH-1H together on a Forrestal.
+ */
 export function hasRoom(world, airfield, flights) {
-  let taken = 0;
+  const taken = {};
   return flights.every((f) => {
-    taken += f.count;
-    return placesFor(world, airfield, f) >= taken;
+    const sort = airfield.isDeck ? f.category : 'any';
+    taken[sort] = (taken[sort] ?? 0) + f.count;
+    return placesFor(world, airfield, f) >= taken[sort];
   });
 }
 
@@ -120,6 +124,24 @@ function basesAtLine(world, random) {
     });
   }
   return bases;
+}
+
+/** As far as this from men who wait, a helicopter still leaves from home. */
+const HOME_OF_MEN_M = 20000;
+
+/**
+ * The bases for men who wait somewhere already, since somebody holds them there: that of the last draw, then the nearest ones. The usual
+ * ones when there is none, or when somebody chose one.
+ */
+export function basesForMen(world, random, place) {
+  const { mission, order, players: { flights } } = world;
+  const near = flights.some((f) => f.base || f.pad) ? []
+    : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
+    .filter((a) => (a.side === order.side || a.side === null) && distance(a, place) <= HOME_OF_MEN_M && isSafe(world, a));
+  const isLast = ({ id }) => id !== undefined && id === mission.last.baseId;
+  const bases = near.toSorted((a, b) => isLast(b) - isLast(a) || distance(a, place) - distance(b, place))
+    .map((a) => roomAt(world, a, flights)).filter(Boolean);
+  return bases.length ? bases : candidateBases(world, random);
 }
 
 const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');

@@ -50,8 +50,8 @@ function stopsOf(state, { id, route }) {
   });
 }
 
-/** What the flights of the AI are told. */
-const told = memo((state) =>
+/** What the flights of the AI are told. @type {(state: object) => Carriage[]} */
+export const liftsOfAi = memo((state) =>
   groups(state)
     .filter(({ category }) => category === 'helicopter')
     .flatMap((flight) => {
@@ -67,8 +67,14 @@ const told = memo((state) =>
     }),
 );
 
+/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, while it still takes as many groups. */
+export function crewsOf({ meta }, { id, units }, count) {
+  const load = [meta.generator?.summary?.lift?.loads ?? []].flat().find((one) => one?.groupId === id && one.groups === count);
+  return Number.isInteger(load?.come) && load.come > 0 ? Math.min(load.come, units.length) : units.length;
+}
+
 /** Everything that is carried in the mission. @returns {Carriage[]} */
-export const carriages = (state, tables) => [...bySentence(state, tables), ...told(state)];
+export const carriages = (state, tables) => [...bySentence(state, tables), ...liftsOfAi(state)];
 
 /** How a group is carried, or undefined. */
 export const carriageOf = (state, tables, groupId) => carriages(state, tables).find(({ troops }) => troops.includes(groupId));

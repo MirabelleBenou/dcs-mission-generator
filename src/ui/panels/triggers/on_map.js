@@ -19,7 +19,7 @@ function pointsOf({ store: { state } }, { zoneId, values }) {
   const zone = zones(state).find(({ id }) => id === zoneId), { targets } = state.meta;
   const thing = ({ kind, id }) => (kind === 'group' ? groupById(state, id) : kind === 'target' ? targets.find(one => one.id === id) : null);
   const named = Object.entries(values).flatMap(([field, value]) => (field.endsWith('Id') ? groupById(state, value)
-    : field === 'troops' ? value.map(id => groupById(state, id)) : value?.kind ? thing(value) : null));
+    : Array.isArray(value) ? value.map(id => groupById(state, id)) : value?.kind ? thing(value) : null));
   return [...(zone ? HEADINGS.map(deg => offset(zone, deg, zone.radiusM)) : []), ...named.filter(Boolean)].map(({ x, y }) => ({ x, y }));
 }
 

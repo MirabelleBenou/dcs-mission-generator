@@ -7,9 +7,10 @@ from common import ROOT
 import build_mission_generator as builder
 import bundle
 
-AIRFIELDS = {'Caucasus': 21, 'GermanyCW': 247, 'Nevada': 17, 'Normandy': 89, 'PersianGulf': 29, 'Syria': 224}
+AIRFIELDS = {'Caucasus': 21, 'GermanyCW': 247, 'MarianaIslands': 8, 'MarianaIslandsWWII': 11, 'Nevada': 17, 'Normandy': 89,
+             'PersianGulf': 29, 'Syria': 224}
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
-DRAWN_HEIGHTS = json.loads((ROOT / 'src' / 'i18n' / 'fr.json').read_text(encoding='utf-8'))['terrain.drawnHeights']
+WORDS = json.loads((ROOT / 'src' / 'i18n' / 'fr.json').read_text(encoding='utf-8'))
 
 
 @pytest.mark.parametrize('theatre', INDEX)
@@ -24,9 +25,10 @@ def test_it_has_its_terrain_without_a_network_and_without_the_device(open_page, 
     assert page.locator('#theatre option').evaluate_all('all => all.map(one => one.value)') == [theatre]
     assert asked == [offline_page.as_uri()]
     page.wait_for_timeout(300)
-    # nothing is missing; where the relief was read on contour lines, that alone is said
-    drawn = [DRAWN_HEIGHTS] if page.evaluate('missionGenerator.terrain.heightsWithinM') else []
-    assert [text for text in page.locator('.mg-status').all_inner_texts() if text] == drawn
+    # nothing is missing; where the relief was read on contour lines, or is that of the real world, that alone is said
+    said = WORDS['terrain.worldHeights' if theatre.startswith('Mariana') else 'terrain.drawnHeights']
+    about = [said] if page.evaluate('missionGenerator.terrain.heightsWithinM') else []
+    assert [text for text in page.locator('.mg-status').all_inner_texts() if text] == about
 
 
 def test_the_page_keeps_answering_while_it_reads_a_file_that_it_carries(open_page):

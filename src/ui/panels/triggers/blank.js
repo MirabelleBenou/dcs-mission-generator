@@ -1,6 +1,7 @@
 /** The choice that opens under a sentence when one of its blanks is touched, and the fields of its settings. */
 import { distance } from '../../../core/geo.js';
-import { groups, zones } from '../../../core/views.js';
+import { isLife } from '../../../core/life.js';
+import { groupById, groups, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, numberField, segmented, select, slider, textField } from '../../kit.js';
@@ -14,7 +15,7 @@ import { pickBlank } from './spot.js';
 import { choicesIn, fullName, recipeOf } from './words.js';
 import { changeAll, listed } from './write.js';
 
-const SIDES = ['red', 'blue', 'neutrals'];
+const SIDES = ['red', 'blue', 'neutrals'], SIDES_THAT_FIGHT = ['red', 'blue'];
 const MINUTE_S = 60;
 const NOBODY = '';
 
@@ -57,15 +58,16 @@ const FIELDS = {
   place: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   target: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   metres: (app, options) => [options.blank.shownIn === 'm' ? inUnits(heightField(), options, 50) : inUnits(wayField(), options, 1)],
-  seconds(app, { label, name, value, set, blank: { shownIn, min, max } }) {
-    const size = shownIn === 's' ? 1 : MINUTE_S, shown = Math.round(value / size * 10) / 10;
+  seconds(app, { label, name, value = null, set, blank: { shownIn, min, max, optional } }) {
+    const size = shownIn === 's' ? 1 : MINUTE_S, shown = value === null ? null : Math.round(value / size * 10) / 10;
     return [numberField({ label, name, unit: shownIn, value: shown, step: shown >= 10 ? 5 : 1, min: Math.max(shownIn === 's' ? min : .1, 0),
-      max: Math.floor(max / size), onChange: typed => set(Math.max(min, Math.round(typed * size))) })];
+      max: Math.floor(max / size), optional, onChange: typed => set(typed === null ? null : Math.max(min, Math.round(typed * size))) })];
   },
   percent: (app, { label, name, value, set, blank: { min, max } }) =>
     [slider({ label, name, value, min, max, says: percent => `${percent} %`, onChange: set })],
-  number(app, { label, name, sentence: { values: { troops } }, value = troops?.length, set, blank: { min, max, unit, counts } }) {
-    const bounds = counts ? { min, max: troops.length, step: 1 } : { min, max, step: 10 };
+  number(app, { label, name, sentence, value = sentence.values.troops?.length, set, blank: { min, max, unit, counts } }) {
+    const { troops, groups: all } = sentence.values;
+    const bounds = counts ? { min, max: troops?.length ?? all, step: 1 } : { min, max, step: 10 };
     return [numberField({ label, name, value, unit, ...bounds, onChange: set })];
   },
   text(app, { label, name, value = '', set, blank: { optional } }) {
@@ -128,9 +130,18 @@ const withGone = (lines, value) => {
   return all.some(line => line.value === valueOf(value)) ? lines : [{ value: valueOf(value), label: t('triggers.goneThing') }, ...lines];
 };
 
-function groupOptions({ store: { state } }, { blank: { categories, none }, value, sentence }) {
+/** Is a group on the side that faces that of the group of another blank? There is no fight between two forces of one side. */
+function facesIt(state, { blank: { facing }, sentence }) {
+  const side = facing && groupById(state, sentence.values[facing])?.side;
+  return group => !side || (SIDES_THAT_FIGHT.includes(group.side) && group.side !== side);
+}
+
+function groupOptions({ store: { state } }, { blank, value, sentence }) {
+  const { categories, none } = blank, isFoe = facesIt(state, { blank, sentence });
   const others = Object.entries(sentence.values).filter(([field, id]) => field.endsWith('Id') && id !== value).map(([, id]) => id);
-  const lines = bySide(state, ({ id, category }) => categories.includes(category) && !others.includes(id));
+  // what is there for the eye has nothing to do in a sentence, but where a file says it already
+  const lines = bySide(state, group => categories.includes(group.category) && !others.includes(group.id)
+    && (!isLife(group) || group.id === value) && (isFoe(group) || group.id === value));
   return withGone(none ? [{ value: NOBODY, label: none[language()] }, ...lines] : lines, value);
 }
 
@@ -144,7 +155,8 @@ function placeOptions(app, { blank: { type }, value }) {
   const lines = [
     ...(objective && (objective.ref.kind === 'group' || marked.some(({ id }) => id === objective.ref.id))
       ? [{ value: objectiveValue, label: t('triggers.objectiveNamed', { name: objective.title }) }] : []),
-    ...bySide(state, () => true).map(({ group, options }) => ({ group, options: options.filter(line => line.value !== objectiveValue) })),
+    ...bySide(state, group => !isLife(group) || value?.id === group.id)
+      .map(({ group, options }) => ({ group, options: options.filter(line => line.value !== objectiveValue) })),
     { group: t('triggers.targets'), options: marked.map(target => ({ value: `target ${target.id}`, label: targetTitle(state, target) }))
       .filter(line => line.value !== objectiveValue) },
     { group: t('triggers.zones'), options: named.map(({ id, name }) => ({ value: `zone ${id}`, label: name })) },

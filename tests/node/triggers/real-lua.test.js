@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { get } from '../../../src/core/lua.js';
 import { checkLua } from '../../../src/core/triggers/lua-check.js';
 import { textsOf } from '../core/helpers.js';
-import { CONVOY, EXAMPLES, TARGET, inRealLua, playing, storeWithTriggers } from './helpers.js';
+import { CONVOY, EXAMPLES, HAWK, TARGET, inRealLua, playing, storeWithTriggers } from './helpers.js';
 
 const noLua = inRealLua([]) === null && 'there is no Lua 5.1 here (pip install lupa)';
 const HELICOPTER = 'blue HELICOPTER',
@@ -95,6 +95,28 @@ const STORIES = [
     [
       [2, 'a_group_stop', CONVOY],
       [20, 'a_group_resume', CONVOY],
+    ],
+  ],
+  [
+    'fightWaits',
+    {},
+    { until: 90, events: [{ at: 20, inside: [HELICOPTER] }] },
+    [
+      [2, 'a_group_off', HAWK],
+      [2, 'a_group_off', TARGET],
+      [20, 'a_group_on', HAWK],
+      [20, 'a_group_on', TARGET],
+    ],
+  ],
+  [
+    'fightWaits',
+    { flights: [11, 14] },
+    { until: 90, events: [{ at: 20, inside: [HELICOPTER] }, { at: 30, inside: ['group 14'] }] },
+    [
+      [2, 'a_group_off', HAWK],
+      [2, 'a_group_off', TARGET],
+      [30, 'a_group_on', HAWK],
+      [30, 'a_group_on', TARGET],
     ],
   ],
   ['flightLanded', {}, { events: [{ at: 6, landed: ['112'] }] }, [[6, 'a_out_text_delay_s', 'blue', 'Aboard.', 15, false, 0]]],

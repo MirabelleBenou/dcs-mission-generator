@@ -1,4 +1,5 @@
 /** Which country a thing belongs to. DCS wants one for everything; the screen asks for a side. */
+import { isLife } from '../core/life.js';
 import { countryHas } from '../core/tables.js';
 import { countriesOfSides, groups } from '../core/views.js';
 
@@ -14,7 +15,10 @@ export function countryFor(state, tables, { side, category, types }) {
   const ids = new Set(countriesOfSides(state)[side]), { countries, sides } = tables.countries;
   const usual = sides.coldWar[side] ?? [], names = Object.keys(countries).filter(name => ids.has(countries[name].id));
   const present = new Map();
-  for (const group of groups(state)) if (group.side === side) present.set(group.country, (present.get(group.country) ?? 0) + 1);
+  // what gives life to a base is in the colours of somebody who may have nothing else there
+  for (const group of groups(state).filter(one => one.side === side && !isLife(one))) {
+    present.set(group.country, (present.get(group.country) ?? 0) + 1);
+  }
   const rank = name => (usual.includes(name) ? usual.indexOf(name) : usual.length);
   return names.filter(name => types.every(type => countryHas(tables, name, category, type)))
     .sort((a, b) => (present.get(b) ?? 0) - (present.get(a) ?? 0) || rank(a) - rank(b))[0] ?? null;

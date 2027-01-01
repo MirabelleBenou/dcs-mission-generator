@@ -87,6 +87,7 @@ function loaded(tables, { category, type, there }, unit, { pylons, fuelShare, ..
 
 export const setPayload = defineOp({
   name: 'set_payload',
+  touches: true,
   summary: 'Gives aircraft of one type a loadout, or weapons by station, fuel, flares, chaff and rounds; what is not given stays.',
   input: fields({
     'groupId?': ID,

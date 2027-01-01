@@ -1,0 +1,112 @@
+{
+ "note": [
+  "What gives life to the deck of a ship. Kept by hand. The places are those of decks.json, by their name there.",
+  "marginM: what is kept around the middle of a place where an aircraft leaves or comes back; more for a big one: half of its length and besideM.",
+  "levels: the share of the places of a deck that are taken, then how many pieces of gear and how many men.",
+  "decks: by type of ship. places: the order in which they are taken, as a name, or [name, heading from that of the ship, type that DCS parks there: for it alone the island and the lifts, drawn by us, are not asked]; `none`: no flight uses the ship; `helicopter`: helicopters alone do; `plane`: a plane does. open: false as long as DCS has not shown that nobody is hindered: nothing is put on such a deck while flights use it. bare: neither the gear nor the men, for they were not there when DCS showed it. A fourth value: how many planes came back then; with more, the place stays free. returns: where DCS puts the planes that come back, in order, by name or as [ahead, to starboard] when that is none of its places; helicopters take the third place and those after it.",
+  "Where the places come from. Tarawa, Invincible: along the starboard side, away from the seven places to port where helicopters leave and come back (seen in DCS). Seen in DCS on 1 January 2027, four planes that leave and come back (three on the Kuznetsov) between the statics, all of them: Roosevelt with A8, A9, A21 and A15, where those that come back then go on to A16; Lincoln; Forrestal with A6, which is on a lift; Kuznetsov, where one passed at 4 m from A4, that is no longer taken with planes. The five of the Nimitz class have one deck. Kuznetsov, both: along the island, for planes leave and come back aft. A17 and A18 of the Nimitz class, beside the landing area, only without planes. Those of a ship that nobody uses: off its lifts, its catapults and its landing area, half of what it has at most.",
+  "crew: whose men it has. None on the Nimitz class: the Supercarrier module has its own, and they move. gear, men: where they stand, [ahead, to starboard, heading from that of the ship].",
+  "aircraft: type, first and last year aboard, from public histories; a type stands for its family; `few`: one at most.",
+  "kit: what a piece of gear is, by whose ship it is, with its first year. Those of the United States were read in a mission made with the DCS editor."
+ ],
+ "marginM": 12,
+ "besideM": 4,
+ "levels": {
+  "light": {"share": 0.5, "gear": 1, "men": 2},
+  "normal": {"share": 0.75, "gear": 2, "men": 4},
+  "rich": {"share": 1, "gear": 3, "men": 7}
+ },
+ "kit": {
+  "usa": [["CV_59_MD3", 1965], ["AS32-p25", 1988]],
+  "any": [["TugHarlan", 1945], ["FireExtinguisher03", 1945]]
+ },
+ "crews": {
+  "usa": {"from": 1965, "men": [["us carrier tech", "yellow"], ["us carrier tech", "green"], ["us carrier tech", "red"], ["us carrier tech", "brown"], ["us carrier tech", "purple"], ["Carrier Airboss", null]]}
+ },
+ "decks": [
+  {"types": ["LHA_Tarawa"], "kit": "usa", "crew": "usa",
+   "places": {
+    "none": {"at": ["A1", "A2", "A3", "A4", "A7", "A6"]},
+    "helicopter": {"open": true, "at": ["A1", "A2", "A3", "A4", "A7", "A6"]},
+    "plane": {"open": false, "at": ["A7"]}
+   },
+   "returns": ["A8", "A5", "A6"],
+   "gear": [[33.5, 14, 270], [-52, 13.5, 270], [-51.5, 8.5, 0]],
+   "men": [[34.5, 8.5, 250], [36, 7.5, 200], [-50.5, 11, 300], [-53.5, 9.5, 120], [33, 9.5, 90], [-54, 15, 30], [34.5, 11.5, 180]],
+   "aircraft": [["UH-1H", 1976, 2014], ["AH-1W", 1986, 2015], ["AV8BNA", 1985, 2015], ["CH-53E", 1981, 2015, "few"]]},
+  {"types": ["hms_invincible"], "kit": "any",
+   "places": {
+    "none": {"at": ["A1", "A2", "A4"]},
+    "helicopter": {"open": true, "at": ["A1", "A2"]},
+    "plane": {"open": false, "at": []}
+   },
+   "gear": [[49, 9, 270], [-53, 8, 270]],
+   "aircraft": [["AV8BNA", 1980, 2010], ["SA342L", 1980, 2005]]},
+  {"types": ["Stennis", "CVN_71", "CVN_72", "CVN_73", "CVN_75"], "kit": "usa",
+   "places": {
+    "none": {"at": ["A8", "A9", "A21", "A1", "A2", ["A17", 0]]},
+    "helicopter": {"open": false, "at": ["A8", "A9", "A21", ["A17", 0]]},
+    "plane": {"open": true, "bare": true, "at": [["A8", 270, "FA-18C_hornet"], ["A9", 270, "FA-18C_hornet"], ["A21", 270, "FA-18C_hornet"], ["A15", 270, "FA-18C_hornet", 4]]}
+   },
+   "returns": ["A10", "A11", "A12", [-106, -8], [-94, -7], "A15", "A16", "A17"],
+   "gear": [[-33, 28, 270], [46, 27, 270]],
+   "aircraft": [["FA-18C_hornet", 1987, 2019], ["F-14A-135-GR", 1974, 2004], ["F-14B", 1988, 2006], ["S-3B", 1975, 2009, "few"], ["SH-60B", 1984, 2015, "few"]]},
+  {"types": ["Forrestal"], "kit": "usa", "crew": "usa",
+   "places": {
+    "none": {"at": ["A10", "A9", "A4"]},
+    "helicopter": {"open": false, "at": ["A10", "A9"]},
+    "plane": {"open": true, "bare": true, "at": [["A6", 270, "F-14A-135-GR"]]}
+   },
+   "returns": ["A7", "A8", "A9", "A10"],
+   "gear": [[-10, 27, 270], [34.5, 24, 0]],
+   "men": [[-8, 21, 270], [-9.5, 23, 200], [33, 20, 250]],
+   "aircraft": [["F-14A-135-GR", 1974, 1993], ["S-3B", 1975, 1993, "few"], ["SH-60B", 1984, 1993, "few"]]},
+  {"types": ["CV_1143_5"], "kit": "any",
+   "places": {
+    "none": {"at": [["A12", 330, "Su-33"], ["A9", 270], ["A2", 270]]},
+    "helicopter": {"open": false, "at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A11", 330, "Su-33"]]},
+    "plane": {"open": true, "bare": true, "at": [["A12", 330, "Su-33"], ["A11", 330, "Su-33"]]}
+   },
+   "returns": ["A15", "A3", "A2"],
+   "gear": [[43, 20, 270], [-35.5, 20, 270]],
+   "aircraft": [["Su-33", 1991, null], ["Ka-27", 1991, null]]},
+  {"types": ["KUZNECOW"], "kit": "any",
+   "places": {
+    "none": {"at": [["A4", 270], ["A5", 270], ["A9", 0]]},
+    "helicopter": {"open": false, "at": [["A8", 330], ["A7", 330, "Su-33"]]},
+    "plane": {"open": false, "at": [["A8", 330], ["A7", 330, "Su-33"]]}
+   },
+   "gear": [[-33, 24, 270]],
+   "aircraft": [["Su-33", 1991, null], ["Ka-27", 1991, null]]},
+  {"types": ["ara_vdm"], "kit": "any",
+   "places": {
+    "none": {"at": ["A1", "A9", "A10"]},
+    "helicopter": {"open": false, "at": ["A1", "A9", "A10"]},
+    "plane": {"open": false, "at": []}
+   },
+   "gear": [[10, 14, 270]],
+   "aircraft": [["UH-1H", 1969, 1997]]},
+  {"types": ["Essex"], "kit": "any",
+   "places": {
+    "none": {"at": ["A16", ["A28", 0], "A13", "A14", "A10", "A11"]},
+    "helicopter": {"open": false, "at": []},
+    "plane": {"open": false, "at": []}
+   },
+   "gear": [[41, 11.5, 270]],
+   "aircraft": [["F4U-1D", 1943, 1955]]},
+  {"types": ["atconveyor"], "kit": "any",
+   "places": {
+    "none": {"at": ["A2", "A3", "A4"]},
+    "helicopter": {"open": false, "at": []},
+    "plane": {"open": false, "at": []}
+   },
+   "aircraft": [["AV8BNA", 1980, 1982], ["SA342L", 1980, 1982]]},
+  {"types": ["Type_071"], "kit": "any",
+   "places": {
+    "none": {"at": ["H2"]},
+    "helicopter": {"open": false, "at": []},
+    "plane": {"open": false, "at": []}
+   },
+   "aircraft": [["Ka-27", 2007, null]]}
+ ]
+}

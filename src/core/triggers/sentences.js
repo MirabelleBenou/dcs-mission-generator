@@ -10,7 +10,7 @@
  *   middle of the men to where one lands for them
  * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence
  */
-import { carryingRules, landedIn, marking } from './carried.js';
+import { carryingRules, endsOf, landedIn, marking, togetherRules, winsOf } from './carried.js';
 
 /** The counter that every sentence adds its points to. */
 export const POINTS_FLAG = 'MG_POINTS';
@@ -22,6 +22,7 @@ export const LOAD_AT = ['start', 'afterLibraries'];
 const MESSAGE_S = 15;
 const CHOSEN = 1,
   ANSWERED = 2;
+const CAME = 1;
 const UNIT_TYPES = { plane: 'AIRPLANE', helicopter: 'HELICOPTER' };
 const SMOKE_COLOURS = { green: '0', red: '1', white: '2', orange: '3', blue: '4' };
 
@@ -55,6 +56,9 @@ function near({ flightId, side, aircraft }, { zoneId: zone }) {
   return types.map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
 }
 
+/** The same for several flights that one waits for: the first of them is enough. */
+const nearOne = ({ flights, side }, made) => (flights ? flights.flatMap((flightId) => near({ flightId }, made)) : near({ side }, made));
+
 function menuItem(side, key, flag) {
   const item = { predicate: 'a_add_radio_item_for_coalition', coalitionlist: side, radiotext: key, KeyDict_radiotext: key };
   return once([after(1)], [{ ...item, flag, value: CHOSEN }]);
@@ -69,11 +73,23 @@ const WRITERS = {
   groupDestroyed: ({ target, points, side }, made) => [
     once([destroyed(target, made)], [...message(side, made.keys.text), ...counted(points)]),
   ],
-  troopsCarried: (values, made, own, id) => carryingRules(values, made, { id, own, points: POINTS_FLAG }),
+  troopsCarried: (values, made, own, id) => carryingRules(values, made, { id, own, points: POINTS_FLAG, teamFlag: flagOf }),
+  troopsTogether: (values, made, own) => togetherRules(values, made, { own, points: POINTS_FLAG }),
   loadDelivered: ({ points, side }, { unitIds: [cargo], zoneId: zone, keys }, flag, id) => [
     ...marking(id, side, [[zone, keys.toMark]]),
     once([{ predicate: 'c_cargo_unhooked_in_zone', cargo, zone }], [...message(side, keys.text), ...counted(points)]),
   ],
+  // men whom the AI puts down are the same as those who climbed aboard: a group counts once all of it is there
+  troopsArrived: ({ troops, enough = troops.length, points, side, beforeS }, { zoneId: zone, keys }, flag, id) => {
+    const there = `${flag}_THERE`,
+      oneMore = { predicate: 'a_inc_flag', flag: there, value: 1 },
+      ends = { total: troops.length, enough, beforeS, side, keys, wins: winsOf(side, keys.text, points, POINTS_FLAG) };
+    return [
+      ...marking(id, side, [[zone, keys.toMark]]),
+      ...troops.map((group) => once([{ predicate: 'c_all_of_group_in_zone', group, zone }], [oneMore])),
+      ...endsOf({ delivered: there, ended: `${flag}_ENDED` }, ends),
+    ];
+  },
   playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],
   ambush: (values, made) => [
     once([after(1)], [{ predicate: 'a_group_off', group: values.groupId }]),
@@ -92,6 +108,17 @@ const WRITERS = {
     once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
+  // `others` are there too early for the rest: that they came, within a wider zone, is remembered, and only counts from their hour on
+  fightWaits: (values, made, flag) => {
+    const { groupId, otherId, others: flights, othersAfterS } = values,
+      switched = (predicate) => [groupId, otherId].map((group) => ({ predicate, group }));
+    const asleep = once([after(1)], switched('a_group_off')),
+      wakes = fromSecond2(nearOne(values, made));
+    if (!flights) return [asleep, once(anyOf(wakes), switched('a_group_on'))];
+    const passed = fromSecond2(nearOne({ flights }, { zoneId: made.fromZoneId })),
+      comes = once(anyOf(passed), [{ predicate: 'a_set_flag_value', flag, value: CAME }]);
+    return [asleep, comes, once(anyOf([...wakes, [after(othersAfterS), flagIs(flag, CAME)]]), switched('a_group_on'))];
+  },
   flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
     once(anyOf(unitIds.map((unit) => landedIn(unit, zoneId))), message(side, keys.text)),
   ],

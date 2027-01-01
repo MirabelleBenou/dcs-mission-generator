@@ -1,6 +1,8 @@
 /** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
-import { GENRES } from '../../engine/genres.js';
+import { GENRES, genresOn } from '../../engine/genres.js';
 import { FIRST_YEAR } from '../../engine/order.js';
+import { LIFE_LEVELS } from '../../core/life.js';
+import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -11,14 +13,16 @@ import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { sideName, spoken } from '../words.js';
 import {
-  DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn,
+  DIFFICULTIES, SESSIONS, USUAL_DATES, YEAR_OF_MAP, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn, yearFor,
 } from './asked.js';
 import { withCast } from './cover.js';
+import { fightPart } from './order_fight.js';
 import { othersPart } from './order_flights.js';
 import { foesNote, playersPart } from './order_players.js';
 import { canTrain, trainingParts } from './order_training.js';
 
-const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', training: 'training' };
+const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', transport: 'lift',
+  training: 'training' };
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -29,11 +33,11 @@ const FAMILIES = {
  * @param {Object} order  what the form holds
  * @param {(changes: Object) => void} set
  * @param {string} why  why nothing can be drawn, or ''
- * @param {{ asked: Object|null, ask: (changes: Object|null) => void }} training  a training is made from the mission that is open: it asks
- *   for nothing else, and `asked` is null as long as the order is for a mission
+ * @param {{ asked: Object|null, ask: (changes: Object|null) => void, theatre: string }} training  a training is made from the mission that
+ *   is open: it asks for nothing else, and `asked` is null as long as the order is for a mission; `theatre`: the map of the order
  */
 export function orderForm(app, order, set, why, training) {
-  const parts = [missionPart, playersPart, othersPart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, playersPart, othersPart, lifePart, objectivePart, fightPart, enemyPart, seedPart];
   const body = training.asked ? [trainingPart(app, order, set, training)]
     : [app.store && keptPart(app.store.state), ...parts.map(part => part(app, order, set, training))];
   return el('div', {},
@@ -50,18 +54,25 @@ function keptPart(state) {
   return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
-/** The four genres first: what the next questions are about. Another genre has other objectives, and other flights. */
-function genreChoice(app, { genre, objective }, set, { asked, ask }) {
+/**
+ * The five genres first: what the next questions are about. Another genre has other objectives, and other flights. One that has no place on
+ * the map is not offered, and that is said.
+ */
+function genreChoice(app, { genre, objective }, set, { asked, ask, theatre }) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
   const choose = value => {
     ask(value === 'training' ? {} : null);
     if (value !== 'training') set({ genre: value, objective: GENRES[value].kinds.includes(objective) ? objective : 'any' });
   };
-  const values = Object.keys(PICTURES).filter(value => value !== 'training' || canTrain(app));
+  const here = genresOn(theatre, loadTables());
+  const values = Object.keys(PICTURES).filter(value => (value === 'training' ? canTrain(app) : here.includes(value)));
   const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
     options: values.map(value => ({ value, label: label(value) })) });
-  return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)));
+  return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)),
+    !asked && genre === 'support' && note(t('genre.support.more')),
+    !asked && genre === 'transport' && note(t('genre.transport.untried')),
+    ...Object.keys(GENRES).filter(value => !here.includes(value)).map(value => note(t(`genre.${value}.notHere`))));
 }
 
 /** The kind of mission is still there, to come back to another one. */
@@ -98,6 +109,12 @@ function tooEarly(app, order, change) {
     el('div', { class: 'mg-row' }, button({ label: t('order.tooEarly.move', first), name: 'order.tooEarly', onClick: move })));
 }
 
+/** The bases and the towns of a map of 1944 under the aircraft of today: that is said, and why no date of 1944 is proposed. */
+function mapOfBefore(app, { period, date }, theatre) {
+  const map = YEAR_OF_MAP[theatre], year = yearFor(app.store?.state, period, date);
+  return map && year >= FIRST_YEAR && note(t('order.mapOfBefore', { map: String(map), year: String(year), first: String(FIRST_YEAR) }));
+}
+
 function missionPart(app, order, change, training) {
   const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
   // the flights are cast for what these say
@@ -108,6 +125,7 @@ function missionPart(app, order, change, training) {
   return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
     dateChoice(app, order, change),
     tooEarly(app, order, change),
+    mapOfBefore(app, order, training.theatre),
     genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
@@ -115,15 +133,16 @@ function missionPart(app, order, change, training) {
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
       change({ sessionMin: Number(value) }),
       options: sessionsWith(sessionMin).map(value => ({ value: String(value), label: `${value} min` })) }),
-    GENRES[genre].keepsHours && note(t('order.session.hours')),
+    GENRES[genre].keepsHours && note(t(genre === 'transport' ? 'order.session.trips' : 'order.session.hours')),
   ].filter(Boolean) });
 }
 
 function objectivePart(app, { genre, objective, near, mediumRange }, set) {
-  const chosen = app.store && chosenObjective(app.store.state), title = t('order.objective');
+  const isDrop = genre === 'transport', chosen = app.store && chosenObjective(app.store.state);
+  const title = t(isDrop ? 'order.drop' : 'order.objective');
   if (chosen) {
     return section({ id: 'order.objective', title, summary: chosen.title,
-      body: [note(t('order.objective.chosen', { objective: chosen.title })),
+      body: [note(t(isDrop ? 'order.drop.chosen' : 'order.objective.chosen', { objective: chosen.title })),
         // a target of the map stands still: the other genres are about troops
         genre !== 'strike' && chosen.ref.kind === 'target' && notice({ title: t('order.objective.wrong'), text: t('draw.NOT_FOR_GENRE') }),
       ].filter(Boolean) });
@@ -134,7 +153,8 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
   const towns = (app.terrain?.towns ?? []).filter(isTown).sort((a, b) => a.name.localeCompare(b.name));
   return section({ id: 'order.objective', title, open: false,
     summary: `${objective === 'any' ? t('order.any') : t(`objective.${objective}`)}${near ? `, ${near.name}` : ''}`, body: [
-      select({ label: t('order.nature'), name: 'order.nature', value: objective, onChange: value => set({ objective: value }),
+      // men are taken to troops of ours: there is nothing else to choose but where
+      !isDrop && select({ label: t('order.nature'), name: 'order.nature', value: objective, onChange: value => set({ objective: value }),
         options: [{ value: 'any', label: t('order.any') }, ...kinds] }),
       objective === 'samSite' && tick({ label: t('order.mediumRange'), name: 'order.mediumRange', value: mediumRange,
         onChange: on => set({ mediumRange: on }) }),
@@ -145,8 +165,16 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
           const town = towns.find(item => item.name === name);
           set({ near: town ? { name, x: town.x, y: town.y } : null });
         } }),
-      note(t('order.objective.help')),
+      note(t(isDrop ? 'order.drop.help' : 'order.objective.help')),
     ].filter(Boolean) });
+}
+
+/** The bases of the players look lived in, or not: the rest is set once the mission is there. */
+function lifePart(app, { life }, set) {
+  const value = life?.level ?? 'none', options = ['none', ...LIFE_LEVELS].map(level => ({ value: level, label: t(`life.level.${level}`) }));
+  return section({ id: 'order.life', title: t('life.title'), open: false, summary: t(`life.level.${value}`).toLowerCase(), body: [
+    segmented({ label: t('life.level'), name: 'order.life', value, options,
+      onChange: level => set({ life: level === 'none' ? null : { ...life, level } }) }), note(t('life.order')), note(t('life.unseen'))] });
 }
 
 function enemyPart(app, order, set) {

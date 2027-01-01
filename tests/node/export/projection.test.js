@@ -5,10 +5,11 @@ import { distance } from '../../../src/core/geo.js';
 import { loadTables } from '../../../src/core/tables.js';
 import { fromLatLon, hasProjection, mgrsOf, squareOf, toLatLon } from '../../../src/export/projection.js';
 import { bareTerrain } from '../../../src/terrain/bare.js';
+import { openTerrain } from '../../../src/terrain/terrain.js';
 
 /** Points as the code of Mission Plan gives them: theatre, x, y, latitude, longitude, MGRS. */
 const POINTS = JSON.parse(fs.readFileSync(new URL('./mission_plan_points.json', import.meta.url), 'utf8'));
-const METRES_PER_DEGREE = 111320;
+const METRES_PER_DEGREE = 111320, TERRAINS = new URL('../../../data/terrain/', import.meta.url);
 
 test('a point has the same latitude, longitude and MGRS as in Mission Plan, on every map that has a projection', () => {
   for (const [theatre, x, y, lat, lon, mgrs] of POINTS) {
@@ -32,10 +33,12 @@ const REAL = [
   ['MarianaIslandsWWII', 'Agana', 13.4834, 144.796],
 ];
 
-test('the airfields of Iraq and of the Marianas of 1944 are where the real ones are', () => {
-  const tables = loadTables();
+test('the airfields of Iraq and of the Marianas of 1944 are where the real ones are', async () => {
+  const tables = loadTables(), files = JSON.parse(fs.readFileSync(new URL('index.json', TERRAINS), 'utf8')), maps = {};
   for (const [theatre, name, lat, lon] of REAL) {
-    const airfield = bareTerrain(theatre, tables).airfields.find((one) => one.name === name);
+    maps[theatre] ??= files[theatre] ? await openTerrain(new Uint8Array(fs.readFileSync(new URL(files[theatre].file, TERRAINS))), tables)
+      : bareTerrain(theatre, tables);
+    const airfield = maps[theatre].airfields.find((one) => one.name === name);
     const off = distance(airfield, fromLatLon(theatre, { lat, lon }));
     assert.ok(off < 2000, `${theatre}, ${name}: ${off} m`);
   }

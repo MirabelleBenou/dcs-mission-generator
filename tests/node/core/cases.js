@@ -130,6 +130,7 @@ export const WORKS = {
   set_country_side: { country: 'Finland', side: 'blue' },
   set_event: { event: { event_id: 'e', occ_date: '2027-01-06', titre: 'Fulda', debut: '2027-01-06T20:00:00Z' } },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_life: { asked: { level: 'normal', kinds: ['stands', 'pads'], where: 'players', seed: 'A' } },
   set_drawings: { layers: [{ id: 'l1', name: 'Drawn', visible: true, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }] },
   show_drawings: { layerId: 'l1', to: 'all' },
   write_drawings: { drawings: [{ kind: 'circle', to: 'blue', name: 'Ring', colour: '#ff0000', pos: FREE, radiusM: 5000 }] },
@@ -137,8 +138,7 @@ export const WORKS = {
   set_briefing_maps: { blue: DOT },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
-    mode: 'preset',
-    preset: 'RainyPreset1',
+    mode: 'preset', preset: 'RainyPreset1',
     cloudBaseM: 900,
     winds: [{ altM: 0, fromDeg: 270, speedKmh: 18 }],
     fog: { visibilityM: 2000, thicknessM: 100 },
@@ -147,8 +147,7 @@ export const WORKS = {
   apply_batch: {
     label: 'Both',
     operations: [
-      { op: 'add_group', input: tanks },
-      { op: 'delete_objects', input: { refs: [group('$0.groupId')] } },
+      { op: 'add_group', input: tanks }, { op: 'delete_objects', input: { refs: [group('$0.groupId')] } },
       { op: 'add_static', input: depot },
     ],
   },
@@ -189,6 +188,7 @@ export const REFUSED = [
   ['new_mission', 'UNKNOWN_THEATRE', { theatre: 'Atlantis' }],
   ['new_mission', 'BAD_VALUE', { theatre: 'Syria', date: '1985-02-29' }],
 
+  ['set_life', 'OPERATION_FAILED', { asked: null, operations: [{ op: 'add_static', input: {} }] }],
   ['add_group', 'UNKNOWN_TYPE', { ...tanks, units: [{ type: 'T-1000' }] }],
   ['add_group', 'UNKNOWN_COUNTRY', { ...tanks, country: 'Atlantis' }],
   ['add_group', 'TYPE_NOT_IN_COUNTRY', { ...tanks, units: [{ type: 'M-1 Abrams' }] }],
@@ -225,11 +225,11 @@ export const REFUSED = [
   ['add_flight', 'HEADING_FROM_ROUTE', { ...inTheAir, headingDeg: 5, route: [waypoint] }],
 
   ['add_static', 'UNKNOWN_SHAPE', { ...depot, type: 'Eiffel tower' }],
-  ['add_static', 'UNKNOWN_COUNTRY', { ...depot, country: 'Atlantis' }],
-  ['add_static', 'COUNTRY_ON_OTHER_SIDE', { ...depot, side: 'blue' }],
-  ['add_static', 'BAD_GROUND', { ...depot, pos: WOOD }],
-  ['add_static', 'OUTSIDE_THEATRE', { ...depot, pos: NOWHERE }],
+  ['add_static', 'UNKNOWN_COUNTRY', { ...depot, country: 'Atlantis' }], ['add_static', 'COUNTRY_ON_OTHER_SIDE', { ...depot, side: 'blue' }],
+  ['add_static', 'BAD_GROUND', { ...depot, pos: WOOD }], ['add_static', 'OUTSIDE_THEATRE', { ...depot, pos: NOWHERE }],
   ['add_static', 'NAME_TAKEN', { ...depot, name: 'Depot' }],
+  ['add_static', 'NEED_ONE_TARGET', { ...depot, onShip: { shipId: 142, aheadM: 45, rightM: 14 } }, [AFLOAT]],
+  ['add_static', 'NO_DECK_THERE', { side: 'red', country: 'USSR', type: 'Warehouse', onShip: { shipId: 13, aheadM: 0, rightM: 0 } }],
 
   ['place_template', 'UNKNOWN_TYPE', withPiece({ type: 'T-1000' })],
   ['place_template', 'UNKNOWN_COUNTRY', { ...site, country: 'Atlantis' }],

@@ -47,6 +47,11 @@ export function menRoom(tables, type, manKg = tables.transports.manKg) {
 /** As many men as are asked, but no more than the cabin of a type takes; all of them where it has none, or where nobody knows its room. */
 export const menFor = (tables, type, men) => Math.min(men, menRoom(tables, type) || men);
 
+/** Three men are a squad: the smallest cabin of DCS has room for them. */
+export const LEAST_SQUAD = 3;
+/** Is it one that takes a squad somewhere? What the generator offers « Transport » to. */
+export const takesSquad = (tables, type) => hasCabin(tables, type) === true && menFor(tables, type, LEAST_SQUAD) >= LEAST_SQUAD;
+
 // ---------------------------------------------------------------- the time that the AI takes
 
 /** From the point where it comes for them to its wheels on the ground. */
@@ -59,6 +64,12 @@ export function stopOfAi(job, men) {
   const { eachS, leastS } = ON_THE_GROUND[job];
   return { approachS: APPROACH_S, groundS: Math.max(leastS, eachS * men) };
 }
+
+/**
+ * How wide the place is where the men of a flight of the AI are counted. The first aircraft lands at its point; a wingman was seen 67 m
+ * from it, with his men 58 m further on: each one more may be as much further.
+ */
+export const arrivalM = (aircraft) => Math.max(150, 100 * aircraft);
 
 /** The squads that some men make, no more than `most` in each: as few as can be, and as even. @returns {number[]} */
 export function squadSizes(men, most) {

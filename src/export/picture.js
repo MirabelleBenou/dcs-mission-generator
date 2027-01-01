@@ -18,7 +18,7 @@
  * @typedef {{ thing: string, system: string | null, airfield: string | null, place: Place, radiusM: number, moves: boolean, ours: boolean,
  *   counts: Record<string, number>, types: string[], defences: import('./systems.js').System[],
  *   size: { headingDeg: number | null, lengthM: number | null, widthM: number | null } | null }} Objective  `radiusM`: it is within
- * @typedef {{ genre: string, stance: 'holds' | 'advances' | null, atS: number | null, holdsMin: number | null, troops: Seen | null,
+ * @typedef {{ genre: string, stance: 'holds' | 'advances' | null, atS: number | null, isUrgent: boolean, troops: Seen | null,
  *   end: { place: Place, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
@@ -46,6 +46,7 @@
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
 import { carriageOf } from '../core/carriage.js';
+import { isLife } from '../core/life.js';
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset, headingTo } from '../core/geo.js';
@@ -115,7 +116,7 @@ export function isTown({ name }) {
 export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
   const tables = loadTables(),
-    all = groups(state).filter((g) => g.units.length),
+    all = groups(state).filter((g) => g.units.length && !isLife(g)),
     found = wanted ?? sideOfPlayers(state, all),
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
@@ -126,7 +127,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       surprises: surprisesIn(state, all),
     },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
-    story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
+    // it is told from the side that attacks, or from that of the men who are taken somewhere
+    story = isOurs && state.meta.generator?.summary?.genre !== 'transport' ? null : storyOf(state, all, side),
     site = siteOf(context, all, side, { ours: isOurs, story }),
     others = enemy.filter((g) => !site?.groups.includes(g)),
     told = others.filter((g) => isTold(context, g)),
@@ -425,7 +427,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }, story
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
 function toldOf(context, story) {
-  const { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin } = story;
+  const { genre, friends, stance, atS, isUrgent, end, signal, stops, waves, startUpMin, byS, lateS } = story;
   const { state, intel, tables } = context,
     hour = (seconds) => toldHour({ genre }, seconds, { startS: clock(state).startS, intel }),
     isTold = genre !== 'interdiction' || intel !== 'none';
@@ -433,13 +435,17 @@ function toldOf(context, story) {
     genre,
     stance,
     atS: atS === null || !isTold ? null : hour(atS),
-    holdsMin,
+    // without intelligence, nobody says that the enemy has tanks
+    ...(story.waits && { waits: { ...story.waits, tanks: intel === 'none' && story.waits.tanks !== 'ours' ? null : story.waits.tanks } }),
+    ...(story.atOnce && { atOnce: true }),
+    isUrgent,
     troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,
     signal: signal && { colour: signal.colour, menuText: signal.menuText },
     stops,
     waves,
     startUpMin,
+    ...(byS !== undefined && { byS: byS === null ? null : hour(byS), lateS: lateS === null || intel === 'none' ? null : hour(lateS) }),
     ...(story.nobody && { nobody: true }),
   };
 }

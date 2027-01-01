@@ -4,12 +4,14 @@ import { blankMission } from '../blank.js';
 import { addEntry, setText } from '../dictionary.js';
 import { followText } from '../languages.js';
 import { mission, sideOfCountry } from '../edit.js';
+import { isLife, makesWay } from '../life.js';
 import { briefing, clock, groups } from '../views.js';
 import { countryInfo } from '../tables.js';
 import { EVENT } from '../meta.js';
 import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
-import { LONG_TEXT, NAME, REFUSALS, SIDE, TEXT, TITLE, defineOp, fields } from './define.js';
+import { LONG_TEXT, NAME, REFUSALS, SIDE, TEXT, TITLE, defineOp, fields, runChecked } from './define.js';
+import { deleteObjects } from './remove.js';
 
 const DATE = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const START = { type: 'integer', minimum: 0, maximum: 86399 };
@@ -52,16 +54,21 @@ export const setDateTime = defineOp({
 
 export const setCountrySide = defineOp({
   name: 'set_country_side',
-  summary: 'Puts a country on a side, as long as it has nothing in the mission.',
+  summary: 'Puts a country on a side, as long as it has nothing in the mission. What gave life to a base in its colours goes away.',
   input: fields({ country: NAME, side: SIDE }),
   refuses: [REFUSALS.unknownCountry, { code: 'COUNTRY_IN_USE', when: 'the country has groups in the mission: `count` says how many' }],
-  run({ state, tables }, { country, side }) {
-    const info = countryInfo(tables, country);
+  run(ctx, { country, side }) {
+    const { tables } = ctx,
+      info = countryInfo(tables, country);
     if (!info) throw new Refusal('UNKNOWN_COUNTRY', { country });
-    const now = sideOfCountry(state, info.id);
+    const now = sideOfCountry(ctx.state, info.id);
     if (now === side) return {};
-    const count = groups(state).filter((group) => group.countryId === info.id).length;
+    const his = groups(ctx.state).filter((group) => group.countryId === info.id),
+      forTheEye = his.filter((group) => isLife(group) && makesWay(ctx.state, group.id)),
+      count = his.length - forTheEye.length;
     if (count) throw new Refusal('COUNTRY_IN_USE', { country, count });
+    const refs = forTheEye.map(({ id }) => ({ kind: 'group', id })),
+      state = refs.length ? runChecked(deleteObjects, ctx, { refs, evenIfReferenced: true }).state : ctx.state;
     const { root } = state.docs.mission,
       members = (name) => get(root, 'coalitions', name);
     const without = now
@@ -75,7 +82,11 @@ export const setCountrySide = defineOp({
         )
       : root;
     const joined = append(isTable(members(side)) ? members(side) : fromJS({}), info.id)[0];
-    return { state: withRoot(state, 'mission', setIn(without, ['coalitions', side], joined)), changed: [{ kind: 'mission', id: 'sides' }] };
+    return {
+      state: withRoot(state, 'mission', setIn(without, ['coalitions', side], joined)),
+      changed: [...refs, { kind: 'mission', id: 'sides' }],
+      warnings: refs.length ? [{ code: 'LIFE_CHANGED_SIDE', params: { n: refs.length }, refs: [] }] : [],
+    };
   },
 });
 

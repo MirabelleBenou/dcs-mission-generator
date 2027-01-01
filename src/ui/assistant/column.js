@@ -5,7 +5,7 @@
  */
 import { freeName, usedNames } from '../../core/edit.js';
 import { distance, pathLength } from '../../core/geo.js';
-import { HELD_SHARE } from '../../core/limits.js';
+import { heldOnRoad } from '../../core/limits.js';
 import { Refusal } from '../../core/refusal.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { columnOf, unitsOnPath } from '../../engine/column.js';
@@ -49,7 +49,7 @@ export function withColumn(draft, { from, to, kind = 'convoy', side, level }, en
   if (wayM < SHORTEST_M) throw new Refusal('TOO_CLOSE', { from: from.place, to: to.place });
   const others = groups(state).flatMap(({ units }) => units);
   const ground = { isClear: (unit) => others.every((other) => distance(unit, other) >= FREE_M) };
-  const speedKmh = Math.round(Math.min(PACE_KMH.most, Math.max(PACE_KMH.least, wayM / DRIVES_S * 3.6 / HELD_SHARE.road)));
+  const speedKmh = Math.round(Math.min(PACE_KMH.most, Math.max(PACE_KMH.least, wayM / DRIVES_S * 3.6 / heldOnRoad(terrain.theatre))));
   const route = [{ pos: { x: Math.round(path.points.at(-1).x), y: Math.round(path.points.at(-1).y) }, speedKmh, formation: 'On Road' }];
   const name = freeName(localName(template.name), usedNames(state).group);
   for (let headM = lengthM; headM <= lengthM + LOOKS_M.within; headM += LOOKS_M.every) {
