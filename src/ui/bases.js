@@ -8,6 +8,7 @@ import { roomOnPad } from '../core/starts.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
 import { t } from './i18n.js';
+import { baseTitle } from './names.js';
 import { groupTitle } from './titles.js';
 import { distanceText } from './units.js';
 import { anyTypeName } from './words.js';
@@ -56,7 +57,7 @@ export function basesFor(store, flight, end) {
     return lengthM === null ? {} : { short: { lengthM, type } };
   };
   const fields = store.run('list_airbases', { limit: 1000 }).airbases.filter(({ x }) => x !== undefined)
-    .map(({ id, name, x, y, side: theirs }) => judged({ key: `base ${id}`, isPad: false, id, name, side: theirs, x, y,
+    .map(({ id, name, x, y, side: theirs }) => judged({ key: `base ${id}`, isPad: false, id, name: baseTitle(name), side: theirs, x, y,
       free: [side, 'neutrals'].includes(theirs) ? roomAt(id) : null, ...shortFor(id) }));
   const tables = loadTables(), theirs = groups(store.state).filter(group => group.side === side),
     roomOn = id => (end === 'end' ? null : roomOnPad({ state: store.state, tables }, id, { category, groupId }));

@@ -7,6 +7,7 @@ import { radiosOf, settingsOf } from '../../../src/core/equipment.js';
 import { defaultLivery, liveriesOf } from '../../../src/core/liveries.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
+import { trucksFor } from '../../../src/core/pad-trucks.js';
 import { changedLines, handMadeTerrain, smallStore, tables, textsOf, undoesAll } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
@@ -211,4 +212,28 @@ test('an airfield open to those who come during the game has the list of the air
   does('set_airbase', { padId: 81, dynamicSpawn: true });
   assert.deepEqual(stock(store.state, 'warehouses', 81).aircrafts.helicopters, { 'Mi-8MT': { initialAmount: 100, linkDynTempl: 14 } });
   undoesAll(store, before);
+});
+
+test('the trucks of a pad are chosen by what they bring, before or after they are there', async () => {
+  const { store, does } = await smallStore({ terrain: handMadeTerrain() });
+  const typesOf = (id) => groupById(store.state, id).units.map(({ type }) => type);
+  const { serviceGroupId } = does('add_farp', { ...FARP, trucks: { fuel: 'ATZ-10', power: null } });
+  assert.deepEqual(typesOf(serviceGroupId), ['ATZ-10', 'Ural-375', 'SKP-11']);
+  const { groupId } = does('add_farp', { ...FARP, pos: at(1000, 30000), services: false });
+  const { serviceGroupId: trucks } = does('set_pad_trucks', { groupId, trucks: { ammunition: 'Ural-4320T' } });
+  assert.deepEqual(typesOf(trucks), ['Ural-4320T']);
+  does('set_pad_trucks', { groupId, trucks: { ammunition: 'Ural-375', fuel: 'ATMZ-5' } });
+  assert.deepEqual(typesOf(trucks), ['Ural-375', 'ATMZ-5']);
+  const pad = groupById(store.state, groupId).units[0];
+  assert.ok(groupById(store.state, trucks).units.every(({ x, y }) => Math.hypot(x - pad.x, y - pad.y) < 150));
+  // the last one that goes takes its group with it
+  const { serviceGroupId: none } = does('set_pad_trucks', { groupId, trucks: { ammunition: null, fuel: null } });
+  assert.deepEqual([none, groupById(store.state, trucks) ?? null], [null, null]);
+});
+
+test('the trucks of a year: those that came since are apart, with their year; a year of the model ends nothing', () => {
+  const { usual, others } = trucksFor(tables, 'fuel', 'CJTF Blue', 1980);
+  assert.deepEqual([usual, others], [['ATMZ-5', 'ATZ-10', 'r11_volvo_drivable'],
+    [{ type: 'M978 HEMTT Tanker', why: 'since', year: 1982 }]]);
+  assert.ok(trucksFor(tables, 'ammunition', 'CJTF Blue', 1986).usual.includes('Ural-375'));
 });

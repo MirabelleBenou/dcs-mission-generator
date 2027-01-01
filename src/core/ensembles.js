@@ -22,7 +22,7 @@ import { get, list } from './lua.js';
 import { findGroup, findUnit, findZone } from './edit.js';
 import { distance, normalDeg, offset } from './geo.js';
 import { AI_SKILLS, ORDERS, TITLE } from './ops/define.js';
-import { isServiceTruck } from './ops/farp.js';
+import { isServiceTruck } from './pad-trucks.js';
 import { GROUP_KEYS, setGroup } from './ops/groups.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { LOOK } from './looks.js';

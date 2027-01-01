@@ -13,6 +13,18 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+**Known defects put right.**
+
+- The trucks of a FARP can be chosen, on a placed pad and in the order: the usual types of the year first, then the others with why.
+- A weapon reach of more than 60 km is drawn as a line only; a shorter one is hatched lightly and leaves the map readable.
+- On a short landscape screen, the templates show the filters, a long list and the chosen one side by side.
+- « Go by the tanker » is beside the check that says the fuel is short, and at the head of the route.
+- Airfields that DCS names by a code read as « Hospital 01 » or « Helipad 01 », with the name of DCS beside.
+- One length for the way of a flight, one family of units on the card of a tanker, and « Undo » says which setting of a circuit it takes back.
+- The 3D view of a flotilla opens close on its ships and can be recentred.
+- On a phone: the steppers of a circuit are no longer cut, the name of the map has more room, and small buttons are 44 px high.
+- The ship of a draw keeps its distance from every patch of land, however small: the two that were left out are land in DCS.
+
 **Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
 name, the map and the length, and gives one flight of players for each aircraft type that those present have ticked. Nothing is drawn by
 itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to

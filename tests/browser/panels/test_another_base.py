@@ -1,5 +1,6 @@
 """Another base for a flight, on the map: dragged onto an airfield, or « Base… » and a finger on it."""
 import math
+import re
 
 import pytest
 
@@ -26,6 +27,15 @@ def scene(online, width=1440, touch=False, height=844, **options):
     now = mission.page.evaluate(ROUTE, id)
     fields = [field for field in mission.page.evaluate(FIELDS, [id, 'Mi-24P']) if field['id'] != now[0]['airbaseId']]
     return mission, Editor(mission.page, touch), name, id, now, fields
+
+
+def read(mission, name):
+    """An airfield as a sentence names it: what its code of DCS means, then the code; any other name as it is."""
+    found = re.fullmatch(r'(HMed|H_med_orig_|HC|HI|HS|HL|HT|HStad)(\d+)', name)
+    if not found:
+        return name
+    what = 'hospital' if found[1] in ('HMed', 'H_med_orig_') else 'heliport'
+    return f"{mission.text(f'base.name.{what}')} {found[2]} ({name})"
 
 
 def view(mission, *places):
@@ -70,11 +80,11 @@ def test_a_flight_is_dragged_from_its_base_to_another_and_its_hours_follow(onlin
     editor.move((x + to_x) / 2, (y + to_y) / 2)
     editor.move(to_x + 6, to_y + 4)                                    # near enough: the base draws it in
     hint = page.locator('.mg-hint')
-    assert hint.inner_text() == mission.text('base.free.other', base=other['name'], n=other['free'])
+    assert hint.inner_text() == mission.text('base.free.other', base=read(mission, other['name']), n=other['free'])
     assert page.locator('.mg-base .mg-yes').count() and ends(mission, id) == (other['id'], other['id'])
     editor.release()
     assert page.locator('.mg-base').count() == 0 and hint.is_hidden()
-    assert editor.message().startswith(mission.text('base.done.both', name=name, base=other['name']))
+    assert editor.message().startswith(mission.text('base.done.both', name=name, base=read(mission, other['name'])))
     route = page.evaluate(ROUTE, id)
     assert route[1]['etaS'] != now[1]['etaS'] and route[1]['x'] == now[1]['x']
     page.locator('#toast button').click()                              # its former return, one touch away
@@ -117,7 +127,7 @@ def test_a_base_is_touched_on_the_map_and_one_that_is_full_proposes_another(onli
     assert bar.locator('p[role=status]').inner_text() == mission.text('base.pick.start.pad', name=name)
     view(mission, (enemy['x'], enemy['y']), (enemy['x'] + 4000, enemy['y'] + 4000))
     editor.tap((enemy['x'], enemy['y']))
-    assert mission.text('base.enemy', base=enemy['name']) in bar.inner_text() and ends(mission, id)[0] == now[0]['airbaseId']
+    assert mission.text('base.enemy', base=read(mission, enemy['name'])) in bar.inner_text() and ends(mission, id)[0] == now[0]['airbaseId']
     press(page.locator('[name="pick.rather"]'))
     start, landing = ends(mission, id)
     assert start not in (now[0]['airbaseId'], enemy['id']) and landing == now[-1]['airbaseId']
@@ -156,9 +166,9 @@ def test_the_bar_of_a_refused_base_stays_whole_and_another_tab_closes_it(online,
     view(mission, (small['x'], small['y']), (small['x'] + 4000, small['y'] + 4000))
     editor.tap((small['x'], small['y']))
     key = 'base.short.one' if small['free'] == 1 else 'base.short.other'
-    assert mission.text(key, base=small['name'], n=small['free'], count=4) in bar.inner_text()
+    assert mission.text(key, base=read(mission, small['name']), n=small['free'], count=4) in bar.inner_text()
     rather = page.locator('[name="pick.rather"]')
-    assert rather.is_visible() and small['name'] not in rather.inner_text()
+    assert rather.is_visible() and read(mission, small['name']) not in rather.inner_text() and small['name'] not in rather.inner_text()
     assert page.evaluate(ASTRAY) == [] and page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     mission.tab('briefing')
     assert bar.count() == 0 and page.locator('.mg-base').count() == 0
@@ -179,13 +189,13 @@ def test_a_base_far_away_is_given_and_what_is_said_of_the_delay_goes_once_the_ot
     view(mission, (now[0]['x'], now[0]['y']), (far['x'], far['y']))
     editor.tap((far['x'], far['y']))
     assert ends(mission, id) == (far['id'], far['id'])
-    late = page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=far['name']))
+    late = page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=read(mission, far['name'])))
     late.wait_for()
     assert 'min plus tard' in late.text_content() and page.locator('.mg-time-line.mg-apart b').inner_text() == name
     before = page.evaluate(TEAM)[name]
     mission.field(f'timeline.follow.{id}').click()
     page.wait_for_function('() => !document.querySelector(".mg-apart")')
-    assert page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=far['name'])).count() == 0
+    assert page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=read(mission, far['name']))).count() == 0
     assert page.evaluate(TEAM)[name] == before                          # the one that the others are set by stays where it is
     page.keyboard.press('Control+z')
     assert page.locator('.mg-apart b').inner_text() == name
@@ -204,7 +214,9 @@ def test_the_next_draw_says_that_the_flight_still_leaves_from_the_base_that_was_
         mission.button('order.again').click()
         page.wait_for_function('was => missionGenerator.store.state.meta.generator.order.seed !== was', arg=seed)
         assert ends(mission, id)[0] == other['id']
-        page.locator('#toast.show', has_text=mission.text('order.keptBase', name=name, base=other['name'])).wait_for()
+        spoken = read(mission, other['name'])                         # French elides before a vowel or a mute h
+        of = ('d’' if spoken.startswith(('A', 'E', 'É', 'I', 'O', 'U', 'Hé', 'Hô')) else 'de ') + spoken
+        page.locator('#toast.show', has_text=mission.text('order.keptBase', **{'name': name, 'from': of})).wait_for()
 
 
 def test_the_point_where_it_lands_goes_to_another_base_alone(online):

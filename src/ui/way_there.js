@@ -3,8 +3,9 @@
  * as it is met.
  */
 import { distance } from '../core/geo.js';
+import { isAircraft } from '../core/kinds.js';
 import { roadLegs } from '../core/route.js';
-import { timesOf } from '../core/session.js';
+import { timesOf, wayLengthM } from '../core/session.js';
 import { loadTables } from '../core/tables.js';
 import { teamOf } from '../core/team.js';
 import { groups, tasksAt } from '../core/views.js';
@@ -54,8 +55,12 @@ function firingPoint(state, { id, route }, objective) {
 export const asFlown = (reason, way) => (reason.code === 'FLIGHT_FROM_BASE' && way?.base === reason.params.base
   ? { ...reason, params: { ...reason.params, distanceM: way.distanceM, minutes: way.minutes ?? reason.params.minutes } } : reason);
 
-/** The length of a route, on its roads where it follows them. */
-export const routeLengthM = (route, terrain) => roadLegs(route, terrain).reduce((sum, { lengthM }) => sum + lengthM, 0);
+/**
+ * The length of the way of a group: on its roads where it follows them; that of a flight is counted as the checks and the draw count it,
+ * from the middle of its airfield.
+ */
+export const routeLengthM = ({ category, route }, terrain) => (isAircraft(category) ? wayLengthM(route)
+  : roadLegs(route, terrain).reduce((sum, { lengthM }) => sum + lengthM, 0));
 
 /** Whom a flight is the support of comes first: by the name that this one has now. */
 function servesOf(state, { id }) {
