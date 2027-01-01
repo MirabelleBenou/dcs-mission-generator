@@ -1,5 +1,4 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
-import { draw } from '../../engine/draw.js';
 import { showDraw } from '../map/map.js';
 import { kindOfSlot } from '../../engine/names.js';
 import { calledAs } from '../../core/support.js';
@@ -9,14 +8,13 @@ import { loadTables } from '../../core/tables.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
-import { localName } from '../names.js';
 import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { drawnText } from '../why.js';
-import { engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, periodOfDate,
-  redrawnIn, withPad, withPlaces,
+import { flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, periodOfDate, redrawnIn, withPad,
   withoutPlaces } from './asked.js';
+import { batchOf } from './batch.js';
 import { watchDraw } from './drawn.js';
 import { freshMission } from './fresh.js';
 import { orderForm } from './order_form.js';
@@ -225,12 +223,11 @@ function placed(...asked) {
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
   const state = app.store?.state ?? freshMission(form.period, form.date);
-  const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
-  if (!drawn.operations.length) return drawnText(drawn.refused[0]);
+  const isNamed = Boolean(app.store && titleOf(app)), { drawn, operations } = batchOf(form, state, { terrain, tables, tries, isNamed });
+  if (!operations.length) return drawnText(drawn.refused[0]);
   const isAsked = !flightsThere(state, form.side).length;
-  const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
-  const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
-    ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
+  const store = app.store ?? createStore(state, { terrain, tables });
+  const batch = { label: 'op.generate', operations };
   if (!app.store) app.openMission(store);
   const done = store.run('apply_batch', batch, 'op.generate');
   if (!done.ok) return refusalText(done.error);

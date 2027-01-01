@@ -123,6 +123,10 @@ const KINDS = {
       y,
       units: units.length,
     })),
+  unit: (state) =>
+    groups(state).flatMap(({ id: groupId, name: groupName, side, country, category, units }) =>
+      units.map(({ id, name, type, x, y }) => ({ id, name, type, side, country, category, x, y, groupId, groupName })),
+    ),
   zone: (state) => zones(state).map(({ id, name, shape, x, y, radiusM }) => ({ id, name, type: shape, x, y, radiusM })),
   target: (state) => state.meta.targets.map(({ id, kind, x, y, zoneId }) => ({ id, name: '', type: kind, x, y, zoneId })),
   trigger: (state) => triggers(state).map(({ index, name, rules, actions }) => ({ id: index, name, type: 'trigger', rules, actions })),
@@ -165,7 +169,7 @@ const NO_CENTER = { code: 'RADIUS_WITHOUT_CENTER', when: '`radiusM` without `nea
 
 export const listObjects = readOp({
   name: 'list_objects',
-  summary: 'Lists the groups, zones, targets, triggers, drawings or files, filtered.',
+  summary: 'Lists the groups, units, zones, targets, triggers, drawings or files, filtered.',
   input: fields({
     kind: { enum: Object.keys(KINDS) },
     'side?': SIDE,
@@ -176,7 +180,7 @@ export const listObjects = readOp({
     ...PAGE,
   }),
   refuses: [NO_CENTER],
-  returns: { items: 'id, name, type, side, place, number of units', ...PAGED },
+  returns: { items: 'id, name, type, side, place, number of units; of a unit, its `groupId`', ...PAGED },
   run({ state }, { kind, side, category, text, near: center, radiusM, limit, cursor }) {
     const matches = holds(text),
       items = KINDS[kind](state).filter(

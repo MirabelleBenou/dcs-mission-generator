@@ -35,7 +35,7 @@ import { deleteObjects } from './remove.js';
 import { lockGroups, setGroup } from './groups.js';
 import { copySettings } from './settings.js';
 import { changeSide, changeSides } from './sides.js';
-import { addUnit, setFlightType, setUnit } from './units.js';
+import { addUnit, setFlightType, setGroupType, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
@@ -102,7 +102,7 @@ function attempt(run, where) {
  * The input with every text `$0.groupId` replaced by what the first operation returned under that name; `$0.unitIds.1` is the second of a
  * list.
  */
-function withEarlier(value, results) {
+export function withEarlier(value, results) {
   if (Array.isArray(value)) return value.map((item) => withEarlier(item, results));
   if (typeof value === 'object' && value !== null)
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withEarlier(v, results)]));
@@ -119,7 +119,8 @@ function distinct(refs) {
   return [...new Map(refs.map((ref) => [`${ref.kind} ${ref.id}`, ref])).values()];
 }
 
-function diffOf(before, after) {
+/** The ids of the groups that one state has and the other has not, and of those that changed in between. */
+export function diffOf(before, after) {
   const [old, now] = [before, after].map((state) => indexOf(state.docs.mission.root)),
     byTable = new Map(old.all.map((placement) => [placement.table, placement]));
   const changed = ({ id, table, side, countryId }) => {
@@ -168,6 +169,7 @@ const registry = new Map(
     addUnit,
     setUnit,
     setFlightType,
+    setGroupType,
     setPayload,
     setTask,
     addTask,

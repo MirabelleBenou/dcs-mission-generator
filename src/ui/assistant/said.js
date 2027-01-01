@@ -1,0 +1,51 @@
+/**
+ * What the program says with codes, as the model reads it: each code with its sentence, that of the page, in English, whatever language
+ * the page speaks. Nothing that goes to a model holds a code that it would have to guess. No DOM.
+ */
+import { inLanguage, t } from '../i18n.js';
+import { whyNotLooked, wrongText } from '../panels/checks.js';
+import { refusalText, warningText, written } from '../refusals.js';
+import { whyText } from '../why.js';
+import { firstText } from '../words.js';
+
+/** Runs something whose texts are for the model. @template T @param {{ english: object }} env @param {() => T} run @returns {T} */
+export const inEnglish = ({ english }, run) => inLanguage('en', english, run);
+
+const MOST_NAMED = 12;
+
+/** A check in a sentence, with the groups that it is about. */
+export const checkSaid = ({ code, severity, params, refs = [] }) => ({ code, severity, says: wrongText({ code, params }),
+  groups: [...new Set(refs.filter(({ kind }) => kind === 'group').map(({ id }) => id))].slice(0, MOST_NAMED) });
+
+export const warningSaid = ({ code, params }) => ({ code, says: warningText({ code, params: params ?? {} }) });
+
+/** What a file holds that no operation changes. */
+const KEPT = { triggers: 'triggers that the file came with', goals: 'goals', drawings: 'drawings', scripts: 'scripts',
+  otherFiles: 'other files', linkedZones: 'zones that follow a unit', linkedStatics: 'statics that follow a unit' };
+export const keptSaid = (kept) => kept.map(({ what, count }) => `${count} ${KEPT[what]}`);
+
+const problemSaid = ({ code, params = {} }) => ({ code, ...(params.field && { field: params.field }),
+  says: firstText([`check.TRIGGER_TO_SEE.${code}`, 'check.TRIGGER_TO_SEE.wrong'], written(params)) });
+const skippedSaid = ({ code, ...one }) => ({ ...one, code,
+  says: code === 'OTHER_KIND' ? 'This group is not of the same kind.' : refusalText({ code }) });
+const notLookedSaid = ({ code, why, types }) => ({ code,
+  says: `${t(`check.${code}`)}: ${whyNotLooked(why, { ...(types && { types }) }, code)}` });
+
+/** How each list of codes is said, by the name that it has in what an operation returns. */
+const LISTS = { findings: checkSaid, notLooked: notLookedSaid, warnings: warningSaid, problems: problemSaid, skipped: skippedSaid,
+  why: whyText };
+const isCoded = (item) => typeof item === 'object' && item !== null && typeof item.code === 'string';
+
+/** The same value with a sentence wherever there was a code. @param {*} value @param {object} tables */
+export function withSentences(value, tables) {
+  if (Array.isArray(value)) return value.map((item) => withSentences(item, tables));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, listSaid(name, item, tables)]));
+}
+
+function listSaid(name, item, tables) {
+  const isFull = Array.isArray(item) && item.length > 0;
+  if (isFull && name === 'traps') return item.map((code) => tables.triggerRecipes.traps[code].en);
+  if (isFull && LISTS[name] && item.every(isCoded)) return item.map((one) => LISTS[name](one));
+  return withSentences(item, tables);
+}

@@ -16,8 +16,8 @@ def set_theme(page, theme):
 
 # our elements that are in sight, and a short name for each
 OURS = """
-const PLACES = ['#mg', '.mg-bottom', '.mg-tools', '.mg-commands', '.mg-window', '.mg-card-map', '.mg-folded-list', '.mg-pick', '.mg-3d',
-  '#rp-prof'];
+const PLACES = ['#mg', '.mg-bottom', '.mg-tools', '.mg-commands', '.mg-window', '.mg-helper', '.mg-card-map', '.mg-folded-list',
+  '.mg-pick', '.mg-3d', '#rp-prof'];
 const shown = [...document.querySelectorAll(PLACES.map(place => `${place} *`).join())]
   .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('svg'));
 const name = e => `${e.tagName.toLowerCase()}.${e.className} "${e.textContent.trim().slice(0, 30)}"`;
@@ -69,7 +69,7 @@ EDGES = '() => {' + SEEN + """
 # what is chosen, without its tint or without its bar of three pixels
 CHOSEN = '() => {' + SEEN + """
   const out = [], on = '[aria-selected=true], [aria-checked=true], [aria-pressed=true]:not(.mg-quiet), [aria-current]';
-  for (const e of shown.filter(e => e.matches(on) && e.closest('#mg, .mg-tools, .mg-bottom, .mg-window'))) {
+  for (const e of shown.filter(e => e.matches(on) && e.closest('#mg, .mg-tools, .mg-bottom, .mg-window, .mg-helper'))) {
     const style = getComputedStyle(e), around = layers(e.parentElement);
     const tint = between(mixed([...around, style.backgroundColor]), mixed(around));
     const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(side => style[`border${side}Width`] === '3px'

@@ -89,6 +89,17 @@ test('a frequency that somebody chose stays as long as a radio takes it', async 
   assert.equal(frequency(), 305);
 });
 
+test('the vehicles of a group change together, or those of one type, each in its place', async () => {
+  const { store, does } = await scene(), units = [{ type: 'T-55', count: 3 }, { type: 'Ural-375', count: 1 }];
+  const { groupId } = does('add_group', { side: 'red', country: 'USSR', pos: at(1000, 2000), units });
+  const before = groupById(store.state, groupId), { unitIds } = does('set_group_type', { groupId, from: 'T-55', type: 'T-72B' });
+  const after = groupById(store.state, groupId);
+  assert.deepEqual(after.units.map(({ type }) => type), ['T-72B', 'T-72B', 'T-72B', 'Ural-375']);
+  assert.deepEqual(unitIds, before.units.slice(0, 3).map(({ id }) => id));
+  assert.deepEqual(after.units.map(({ x, y, name }) => [x, y, name]), before.units.map(({ x, y, name }) => [x, y, name]));
+  assert.deepEqual(does('set_group_type', { groupId, type: 'Ural-375' }).unitIds.length, 3, 'who has the type already stays as he is');
+});
+
 test('the aircraft of a flight change together, in one step, and what the old type had goes away', async () => {
   const { store, does, refuses } = await scene();
   const { groupId } = does('add_flight', { ...TIGER, count: 4, role: 'cap' }),

@@ -163,7 +163,7 @@ function compose(order, context, isAdvising) {
   const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
   return {
     operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,
-    name: missionName(random('name')),
+    name: missionName(random('name'), read.order.startS),
     refused,
     summary: { ...summary, slots },
   };

@@ -163,7 +163,7 @@ function drawCommands(app, commands, others) {
   const command = options => button({ ...options, iconOnly: true });
   commands.replaceChildren(
     command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
-      onClick: () => (store ? showMission(app) : showOnMap()) }),
+      onClick: () => (store || app.draft ? showMission(app) : showOnMap()) }),
     command({ label: named('undo', store?.undoLabel), icon: 'undo', name: 'undo', disabled: !store?.canUndo, onClick: () => undo(app) }),
     command({ label: named('redo', store?.redoLabel), icon: 'redo', name: 'redo', disabled: !store?.canRedo,
       onClick: () => redo(app) }),

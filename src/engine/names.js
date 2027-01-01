@@ -11,11 +11,16 @@ const ADJECTIVES = [
   ['ROUGE', 'RED'], ['GRIS', 'GREY'], ['NOIR', 'BLACK'], ['SEC', 'DRY'], ['DORÉ', 'GOLDEN'], ['BLANC', 'WHITE'],
   ['LOINTAIN', 'DISTANT'], ['SILENCIEUX', 'SILENT'], ['DU SOIR', 'EVENING'], ['DU MATIN', 'MORNING'],
 ];
+/** The moment of the day, from that hour on: a title that names one names that of the mission. */
+const MOMENTS = [[22, ['DE NUIT', 'NIGHT']], [17, ['DU SOIR', 'EVENING']], [11, ['DE PLEIN JOUR', 'DAYLIGHT']],
+  [4, ['DU MATIN', 'MORNING']], [0, ['DE NUIT', 'NIGHT']]];
+const momentOf = (startS) => MOMENTS.find(([from]) => startS >= from * 3600)[1];
+const isMoment = ([french]) => MOMENTS.some(([, [name]]) => name === french);
 
-/** Two words that are the same mission in both languages. */
-export function missionName(random) {
+/** Two words that are the same mission in both languages. @param {() => number} random @param {number} startS  when the mission starts */
+export function missionName(random, startS) {
   const noun = pick(random, NOUNS);
-  const adjective = pick(random, ADJECTIVES);
+  const drawn = pick(random, ADJECTIVES), adjective = isMoment(drawn) ? momentOf(startS) : drawn;
   return { fr: `${noun[0]} ${adjective[0]}`, en: `${adjective[1]} ${noun[1]}` };
 }
 

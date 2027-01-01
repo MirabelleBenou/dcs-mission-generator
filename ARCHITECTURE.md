@@ -29,7 +29,7 @@ src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
 data/tables/bare_maps.json   the maps without a terrain file: airfields, stands and open sea; and the open sea of the others (tools/tables/build_bare_maps.py; section 7)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
-tools/                       makers of data/, release and housekeeping scripts
+tools/                       makers of data/, release and housekeeping scripts; assistant/, a bench to play the model (section 13)
 tests/node/                  node --test: core, terrain, engine, export
 tests/browser/               pytest + Playwright: the built page
 ```
@@ -152,12 +152,12 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 | | operations |
 |---|---|
-| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
+| ask | `describe_mission`, `list_objects` (groups, units, zones, targets, triggers, drawings, files), `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
 | put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `set_pad_trucks`, `place_template`, `place_ensemble`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | ships | `set_ship`, `set_rescue`, `turn_into_wind` |
 | transport | `carry_troops`, `leave_troops`, `set_load` |
-| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
+| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_group_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
 | tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
@@ -221,7 +221,7 @@ set_weather({
 
 - `src/core/job-roles.js`: `taskServing(tables, { category, type, country, task, sparesGround? }, job, kind?)`, the task of DCS in which a flight can be told a job of `jobs.js`: `null` when its own will do, `undefined` when none would. `roleFor` asks it for a flight of the mission; the screen and the generator both go by it. `targetKind` and `hasRadar` say what a target is.
 - `src/core/tasks.js`: `automaticActions(ctx, { category, type, country, task })`, the actions that the DCS editor puts at the first point of a flight for its task, marked `auto`; without them a patrol fires at nobody. `set_task({ groupId, task })` changes them with the task; the actions that somebody added stay, only their number follows. It leaves the weapons as they are. « Ground Attack », « Escort » and « Intercept » come with rules of behaviour and no target: somebody has to add one.
-- `set_unit({ type })` on a flight of one: the same role, with the task, the weapons and the fuel of the new type, and its frequency unless a radio takes the old one. In a flight that the file has with several types, only the aircraft is armed again. `set_flight_type({ groupId, type })` does it for all the aircraft of a flight at once.
+- `set_unit({ type })` on a flight of one: the same role, with the task, the weapons and the fuel of the new type, and its frequency unless a radio takes the old one. In a flight that the file has with several types, only the aircraft is armed again. `set_flight_type({ groupId, type })` does it for all the aircraft of a flight at once; `set_group_type({ groupId, from?, type })` for the vehicles of a group, all of them or those of one type.
 - A ground group with an early warning radar gets the action `EWR` that DCS gives it: without it, it warns nobody.
 - `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`; `withWeapons(tables, type, pylons, wanted)`, what an aircraft carries once some stations were given something else: what does not go with them leaves, what they need elsewhere comes, null when they cannot be together. What our tables ignore, a weapon or a station (`isBeyondTables`), stays as long as nobody gives its own station something else: no choice made elsewhere takes it away, the opposite station included, and one that cannot be beside it is not offered. `set_payload` takes it when an aircraft of the flight carries it already there.
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
@@ -902,3 +902,30 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.
 
 **The carriers** (`src/export/carriers.js`): the briefing of a side tells its own, in the situation and in the frequencies; the helicopter that guards one is told with it, and not among the flights of the AI.
+
+## 13 · The assistant — `src/ui/assistant/`
+
+Somebody says what he wants; a model answers by calling tools; they work on a **draft**; the user applies it or not. Only `panel.js`, `thread.js` and `setup.js` touch the DOM: the rest runs in Node.
+
+**The draft** (`draft.js`) is `{ base, isFresh, state, steps }`, frozen: each batch that goes through gives another one. `base` is the state that it starts from, `steps` the batches with what they returned. The store never hears of it. `app.draft = { base, store, session }` lends it to the map alone: `map.js` draws its scene from it, neither edited nor read, so that no hand can take anything, and `map/draft.js` marks what changes (`diffOf`). « Apply » is `store.replace(draft.state, 'op.assistant')`: one step of undo, and the very state that was shown. When the mission changes in the meantime, `onMission` runs the steps again on what it has become; a refusal ends the proposal.
+
+**The tools** (`tools.js`): `read_mission` (the operations of kind `read`, and `list_templates`), `find_place`, `measure_way`, `describe_operations`, `draw_mission`, `change_mission`, `start_again`. `runTool(draft, { name, input }, env)` gives `{ draft, answer, isError, doing, refused }` and never throws a refusal. `env` is `{ terrain, tables, language, english, freshState, newSeed }`, `english` being the texts of the page in English.
+
+- A point may be said: `{ place: 'Aleppo', towards: 'N', km: 12 }`, in any input (`places.js`). A model that had to give metres would make them up. `onRoad: true` takes the nearest road from there.
+- `draw_mission` (`order.js`) fills the form of « Generate… », so that the next draw of the page starts from it; `batchOf` of `panels/batch.js` is what both run. `flights.js` reads the flights: « F-16 » is a type that somebody can fly, and who serves another flight is of the AI.
+- **A column between two places** (`objective.from`, `objective.to`; `column.js`): the generator draws the roads of its columns itself, and cannot be told both ends. The column is put on the road first, and given to it as a group on its way (`objective.groupId`), which it knows how to meet. The form keeps `column`, so that another objective takes it away and another difficulty makes it again.
+- While no mission is open, the year that is asked starts the empty mission again, with what the last draw was asked; once one is open, the draw changes its day, as the form does.
+- `change_mission` (`put.js`) is `apply_batch`, with the usual country of a side, `put_template` for a template that the page would work out, and the closest free ground within 3 km for what the ground refuses or what would stand on something else: `aside` says how far.
+- **What is not his**: `NOT_HIS` in `put.js` (files, scripts, padlocks, the notes of the generator and of the map), the fields `meta`, `touch` and `locked`, a task that runs a script, and all of a locked group, its settings included. A new operation of the core is his as soon as it is in the registry: put it in `NOT_HIS` if it should not be, and give it its name in `LABELS` of `changes.js` if it is (a test asks for it).
+
+**What the user reads** is never taken from the model: `proposalOf` (`changes.js`) reads the steps and the two states. The words of the model are shown as text, apart.
+
+**Nothing in silence.** `sinceLast` (`since.js`) compares two states and says what another draw changed: bases, aircraft, sites. The model gets it against the draft before the draw (`sinceLastDraw`), the user against the last proposal. What a card of the order became otherwise than asked is in `told` of the step, a flight without a place in `notPlaced`.
+
+**What the model reads** is in English and holds no code alone: `said.js` runs what makes an answer with the English texts (`inLanguage` of `i18n.js`), and `withSentences` puts the sentence of the page beside each code; a new list of codes takes a line in `LISTS`. The operations themselves run in the language of the page, for their names and their texts go in the mission. `prompt.js` holds the rules and the names of the operations, a line each; `describe_operations` gives the input of those that it needs (`signature.js` writes a schema in one line; `HINTS` of `hints.js` says what a schema cannot). `summary.js` sums the mission up. What comes from a mission was written by other people: it goes between marks that say so, and whatever it says, the model only has these tools, on a draft that somebody looks at.
+
+**Who answers.** `talk.js` is the loop: twelve turns, the last one without tools; a limit of cost or of tokens; when it breaks or is stopped, neither the draft nor the conversation has moved. `claude.js` is the only file that knows the service, its address (`ADDRESS`), its errors and its prices: another service takes its place there. By copy and paste, `textToPaste` gives the same rules with the inputs written out, and `reply.js` reads calls, operations or an order in whatever surrounds them.
+
+**The key** lives in the closure of `key.js`, and on the device if the box is ticked. Only `claude.js` reads it, for one header to one address. It is never put in `app`, in the thread, in an error or in a log; `tests/browser/panels/test_assistant.py` looks for it in all that leaves the page.
+
+**The bench**: `node tools/assistant/bench.js start <folder> --request 2`, then `answer <folder> <file>`. It shows what the model would get, runs what it answers and goes on, without a network. `requests.json` holds twenty requests to try after a change of the texts.

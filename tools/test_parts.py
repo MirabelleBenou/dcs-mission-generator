@@ -41,6 +41,7 @@ PARTS = ['''
     map/test_units.py map/test_by_hand.py
     panels/test_after_the_draw.py
     panels/test_another_base.py
+    panels/test_assistant.py
     panels/test_big.py
     panels/test_display.py
     panels/test_equipment.py
