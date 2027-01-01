@@ -2,12 +2,13 @@
 import { roleFor, targetKind } from '../../../core/job-roles.js';
 import { strangeTo } from '../../../core/jobs.js';
 import { loadTables } from '../../../core/tables.js';
+import { withoutCabin } from '../../../core/transport.js';
 import { groupById, tasksAt } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { note, section, select } from '../../kit.js';
 import { sortable } from '../../sortable.js';
-import { taskName } from '../../words.js';
+import { anyTypeName, taskName } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { ASKED, FAMILIES, givingOf, suggestions } from './jobs.js';
 import { pickTarget } from './target.js';
@@ -30,7 +31,13 @@ function tasksBody(app, group, points) {
   };
   const lists = points.flatMap((entries, index) => (entries.length
     ? [el('h4', { class: 'mg-task-point' }, pointName(group, index)), listOf(entries, index)] : []));
-  return [adder(app, group), note(t('tasks.unseen.text')), ...lists, note(t('tasks.text'))];
+  return [adder(app, group), noCabin(group), note(t('tasks.unseen.text')), ...lists, note(t('tasks.text'))].filter(Boolean);
+}
+
+/** Why « Embarquer » is not in the list of a helicopter. */
+function noCabin({ category, units }) {
+  const type = category === 'helicopter' ? withoutCabin(loadTables(), units.map(one => one.type)) : undefined;
+  return type !== undefined && note(t('tasks.noCabin', { type: anyTypeName(type) }));
 }
 
 /** DCS does the tasks of a point one after the other: another order. The one that is open stays open. */

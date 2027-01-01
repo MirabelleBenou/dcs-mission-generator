@@ -83,7 +83,8 @@ function details(app, sentence) {
   return [
     fields.side && !sentence.values.flightId && sideField({ sentence, set: side => change(app, sentence, 'side', side) }),
     ...traps.map(trap => note(all[trap][language()])),
-    (unseen || Object.keys(sentence.values).some(name => fields[name]?.unseen)) && note(t('triggers.unseen')),
+    (unseen || Object.keys(sentence.values).some(name => fields[name]?.unseen))
+      && note(t(unseen === 'players' ? 'triggers.unseen.players' : 'triggers.unseen')),
     sentence.zoneId && note(aboutZone(app.store, sentence)),
     ...settingsOf(sentence, (field, blank) => settingField(app, { sentence, field, blank, done: () => {},
       set: value => change(app, sentence, field, value) })),

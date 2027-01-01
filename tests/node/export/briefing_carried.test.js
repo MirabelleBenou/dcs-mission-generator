@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { writeBriefing } from '../../../src/export/briefing.js';
+import { carriageOf } from '../../../src/core/carriage.js';
+import { clock, groupById } from '../../../src/core/views.js';
+import { tables } from '../core/helpers.js';
 import { LEVELS } from '../../../src/export/picture.js';
 import { storeWithTriggers, withTroops } from '../triggers/helpers.js';
 
@@ -38,6 +41,20 @@ test('the players read who waits, where, what to do, how long to wait, and when 
   has(execution, 'PILOTS : départ du sol, cap', 'vers la prise, à 3', 'vers la dépose, à 1');
   for (const intel of LEVELS) has(linesOf({ intel }).objective, 'emmener 16 fantassins');
   has(linesOf({ lang: 'en' }).objective, 'Land at the “Prise” mark on the F10 map and wait for 20 s');
+});
+
+test('the hours of the AI are those at which it is on the ground: the approach, and the time that the men take', async () => {
+  const { does, store, linesOf } = await mission();
+  const flight = { type: 'Mi-8MT', count: 1, player: false },
+    { flightId } = does('carry_troops', { groupIds: [FIRST, SECOND], flight, to: DROP, menEach: 24, language: 'fr' });
+  const startS = clock(store.state).startS,
+    [, pick, drop] = groupById(store.state, flightId).route,
+    told = (etaS) => new Date((startS + etaS) * 1000).toISOString().slice(11, 16).replace(/^0?(\d+):(\d+)$/, '$1 h $2');
+  // 16 men: a minute to come down, 112 s to climb aboard, and a minute again
+  const { fromS, toS } = carriageOf(store.state, tables, FIRST).hours;
+  assert.deepEqual([Math.round(fromS - pick.etaS), Math.round(toS - drop.etaS)], [60, 232]);
+  const all = Object.values(linesOf()).flat().join('\n');
+  assert.ok(all.includes(told(fromS)), `${told(fromS)}\n${all}`);
 });
 
 test('the settings of the sentence are those of the briefing: the wait, the marks, how many groups make a success', async () => {
