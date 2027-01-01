@@ -3715,7 +3715,7 @@
  "life.side": "Camp de la base",
  "life.keepFree": "Places gardées libres",
  "life.keepFree.help": "En plus d’une place pour chaque appareil qui se pose ici. Le reste n’est jamais pris qu’à moitié.",
- "life.unseen": "Pas encore essayé dans DCS : le nombre d’objets et leur place restent à confirmer dans le jeu. En cas de doute, commencez par « Léger ».",
+ "life.unseen": "DCS l’a joué avec des vols de l’IA ; pas encore avec des joueurs. En cas de doute, commencez par « Léger ».",
  "life.order": "Les bases des joueurs ont l’air habitées, et le tirage reste le même. Où et quoi se règlent ensuite, dans la mission.",
  "life.sign.one": "Vie, {n}",
  "life.sign.other": "Vie, {n}",

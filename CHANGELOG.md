@@ -49,8 +49,9 @@ T-72 by T-55 and make it rain », « further from the town ».
 
 **Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
 aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
-on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been
-tried in DCS yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **DCS has
+played it with flights of the AI**: eight came down and four left between sixteen parked statics, and none was hindered. Not with players
+yet; the page says so.
 
 - **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or
   the way of a column, nor against what you put there yourself, nor under a shelter or in a building that the map knows. The stands for

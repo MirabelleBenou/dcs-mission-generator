@@ -1,7 +1,7 @@
 {
  "note": [
   "What gives life to a base. Kept by hand.",
-  "levels: by level, the ceiling of the mission (statics) and the number of bases; then, by base, how many aircraft, how many things around them, how many camps beside it, and how many helicopters in the grass around a pad. They wait for a measure in DCS.",
+  "levels: by level, the ceiling of the mission (statics) and the number of bases; then, by base, how many aircraft, how many things around them, how many camps beside it, and how many helicopters in the grass around a pad. Measured in DCS: 100 things in sight take 12 images in a hundred, 200 nearly half; those behind, none.",
   "hosts: by map, then by side, the countries whose base it is when nobody of a real country flies from there, the first that the mission has on that side; from, until: in which years. joint: the task forces, that fly everything.",
   "families: what a country was equipped with; the others, in the west.",
   "formerly: whose aircraft a country flew before it was one, or flies for want of its own: [whose, last year] (null: always).",

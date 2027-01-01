@@ -3715,7 +3715,7 @@
  "life.side": "Side of the base",
  "life.keepFree": "Stands kept free",
  "life.keepFree.help": "Besides one stand for each aircraft that lands here. Of the rest, never more than half is taken.",
- "life.unseen": "Not tried in DCS yet: how many objects, and where they stand, is still to be confirmed in the game. When in doubt, start with “Light”.",
+ "life.unseen": "DCS has played it with flights of the AI; not with players yet. When in doubt, start with “Light”.",
  "life.order": "The bases of the players look lived in, and the draw stays the same. Where and what is set afterwards, in the mission.",
  "life.sign.one": "Life, {n}",
  "life.sign.other": "Life, {n}",
