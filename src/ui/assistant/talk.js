@@ -44,7 +44,8 @@ export function createTalk(service) {
       return { draft: now, say, refused, short, spent };
     };
     for (let turn = 1; ; turn++) {
-      const messages = [...exchanges.flat(), ...own], room = purse.next(JSON.stringify([system, tools, messages]).length, turn === MOST_TURNS);
+      const messages = [...exchanges.flat(), ...own];
+      const room = purse.next(JSON.stringify([system, tools, messages]).length, turn === MOST_TURNS);
       // not even a last word is left: it ends there, with what was done so far
       if (!room) {
         short = 'cost';

@@ -193,8 +193,11 @@ const DOING_READ = { describe_mission: 'assistant.does.mission', check_mission: 
 const CHANGES = ['draw_mission', 'change_mission'];
 
 /** The steps that are new remember what their places were measured from: if it moves, they are no longer where they were asked. */
-const aimedAt = (next, draft, aims) => (next === draft || !aims.length ? next : Object.freeze({ ...next,
-  steps: Object.freeze(next.steps.map((step) => (draft.steps.includes(step) ? step : Object.freeze({ ...step, aims: [...new Set(aims)] })))) }));
+function aimedAt(next, draft, aims) {
+  if (next === draft || !aims.length) return next;
+  const own = [...new Set(aims)], withThem = (step) => (draft.steps.includes(step) ? step : Object.freeze({ ...step, aims: own }));
+  return Object.freeze({ ...next, steps: Object.freeze(next.steps.map(withThem)) });
+}
 
 /** The tools as an API takes them. @param {import('./order.js').Env} env */
 export const toolList = (env) => Object.entries(TOOLS).map(([name, { description, input }]) => (

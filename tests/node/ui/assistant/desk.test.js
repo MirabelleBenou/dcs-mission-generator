@@ -142,7 +142,8 @@ test('what was put by hand is never taken for what the proposal put', async () =
   await desk.ask('Quatre T-55.');
   const [{ groupId }] = madeIn({ sent }, 1);
   const follow = [{ op: 'move_objects', input: { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 5000 } },
-    { op: 'set_group_type', input: { groupId, type: 'T-72B' } }, { op: 'delete_objects', input: { refs: [{ kind: 'group', id: groupId }] } }];
+    { op: 'set_group_type', input: { groupId, type: 'T-72B' } },
+    { op: 'delete_objects', input: { refs: [{ kind: 'group', id: groupId }] } }];
   for (const operation of follow) {
     const more = deskOn([...proposes(TANKS), ...proposes(operation)]), { store } = more.app;
     await more.desk.ask('Quatre T-55.');
@@ -183,7 +184,8 @@ test('a draw that waits follows what has nothing to do with it, and does the ver
   const draws = answer(use('draw_mission', { genre: 'strike', objective: { kind: 'depot', near: { place: 'Homs' } } }));
   const { app, desk } = deskOn([draws, answer(words('Voilà.'))]);
   await desk.ask('Une frappe.');
-  const placesIn = (state) => groups(state).filter(({ meta }) => meta.source === 'generated').map(({ id, name, x, y }) => [id, name, x, y]);
+  const isDrawn = ({ meta }) => meta.source === 'generated';
+  const placesIn = (state) => groups(state).filter(isDrawn).map(({ id, name, x, y }) => [id, name, x, y]);
   const before = placesIn(app.draft.store.state), far = { ...handMade, pos: { x: 150000, y: 100000 } };
   const mine = app.store.run('add_group', far);
   assert.ok(mine.ok, JSON.stringify(mine.error));

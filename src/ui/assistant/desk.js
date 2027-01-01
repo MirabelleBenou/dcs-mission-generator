@@ -52,7 +52,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   let draft = null, news = '', spentInAll = 0, unpriced = 0, isApplying = false;
   /** What the card of that proposal says besides what changes, and the request that it answers. */
   let about = { refused: [], seen: undefined, request: '' };
-  /** What became of each proposal: 'applied', 'dropped', or the one that took its place. A text may come back long after it was prepared. */
+  /** What became of each proposal: 'applied', 'dropped', or the one that took its place. A text may come back long afterwards. */
   const fates = new WeakMap();
 
   const env = () => ({ terrain: app.terrain, tables: loadTables(), language: language(), newSeed, freshState,
@@ -244,7 +244,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     get thread() { return thread; },
     get working() { return working; },
     get isWaiting() { return draft !== null; },
-    /** What the requests of this page cost at most, whatever came of them; `tokens`: those of a model whose price the page does not know. */
+    /** What the requests of this page cost at most, whatever came of them; `tokens`: those of a model without a known price. */
     get spentInAll() { return { dollars: spentInAll, tokens: unpriced }; },
     ask,
     retry,

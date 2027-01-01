@@ -151,7 +151,7 @@ const costing = (usage, ...content) => {
 };
 const looks = (usage) => costing(usage, use('find_place', { name: 'Homs' }));
 
-test('the price of a call is at most what the service bills: the cache that is written, and what Haiku costs past a hundred thousand', () => {
+test('the price of a call is at most what the service bills: the cache that is written, and the price of a long call', () => {
   assert.equal(dollarsOf(SONNET, { input: 1e6, output: 1e6 }), 12);
   assert.equal(dollarsOf(SONNET, { input: 1e6, output: 0, written: 1e6 }), 2.5);
   assert.ok(Math.abs(dollarsOf(HAIKU, { input: 1e5, output: 1000 }) - 0.0105) < 1e-9);
@@ -182,17 +182,19 @@ test('when there is no room for one more answer, it ends with what was done, and
     costing({ input_tokens: 39000, output_tokens: 100 }, words('Trop tard.')));
   const { short, draft } = await ask(talk, { purse: createPurse({ model: SONNET, limit: 0.05 }) });
   assert.deepEqual([short, groups(draft.state).length <= 1, sent.length <= 2], ['cost', true, true]);
-  const tokens = createPurse({ model: OPUS, limit: 2 }), many = talkWith(looks({ input_tokens: 195000, output_tokens: 100 }), answer(words('x')));
+  const tokens = createPurse({ model: OPUS, limit: 2 });
+  const many = talkWith(looks({ input_tokens: 195000, output_tokens: 100 }), answer(words('x')));
   await ask(many.talk, { purse: tokens });
   assert.ok(tokens.spent.tokens <= 200000 && tokens.spent.dollars === null, 'of a model without a price, tokens are the limit');
 });
 
 test('what was paid counts, even when nothing comes of the request', async () => {
-  const purse = createPurse({ model: SONNET, limit: 2 }), { talk } = talkWith(looks({ input_tokens: 10000, output_tokens: 100 }), { status: 500 },
-    { status: 500 }, { status: 500 }, { status: 500 });
+  const purse = createPurse({ model: SONNET, limit: 2 }), down = { status: 500 };
+  const first = looks({ input_tokens: 10000, output_tokens: 100 });
+  const { talk } = talkWith(first, down, down, down, down);
   assert.equal(await codeOf(ask(talk, { purse })), 'BUSY');
   assert.ok(Math.abs(purse.spent.dollars - 0.021) < 1e-9);
-  const cut = createPurse({ model: SONNET, limit: 2 }), gone = talkWith(looks({ input_tokens: 10000, output_tokens: 100 }), new TypeError('gone'));
+  const cut = createPurse({ model: SONNET, limit: 2 }), gone = talkWith(first, new TypeError('gone'));
   assert.equal(await codeOf(ask(gone.talk, { purse: cut })), 'NETWORK');
   assert.ok(cut.spent.dollars > 0.1, 'nobody knows what became of the last one: it counts in full');
 });
@@ -202,7 +204,10 @@ test('what the service gives is checked before anything is made of it', async ()
   for (let i = 0, at = deep; i < 200; i++) at.push(at = []);
   const wrong = [null, [], { content: 3 }, { content: [3] }, { content: [{ type: 'text' }] }, { content: [{ type: 'tool_use', name: 7 }] },
     { content: [{ type: 'tool_use', id: 'a', name: 'find_place', input: { name: deep } }] }];
-  for (const body of wrong) assert.equal(await codeOf(ask(talkWith({ status: 200, body: JSON.stringify(body) }).talk)), 'NOT_READ', String(body));
+  for (const body of wrong) {
+    const { talk } = talkWith({ status: 200, body: JSON.stringify(body) });
+    assert.equal(await codeOf(ask(talk)), 'NOT_READ', String(body));
+  }
 });
 
 test('the key goes to one address: a service that sends elsewhere is not followed', async () => {

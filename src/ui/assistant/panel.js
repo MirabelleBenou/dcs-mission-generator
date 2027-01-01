@@ -128,8 +128,8 @@ export function buildAssistant(app, terrain) {
       } })));
   }
 
-  const actions = { get isHeld() { return Boolean(desk.working); }, apply: desk.apply, drop: desk.drop, retry: desk.retry, again: desk.again,
-    paste: desk.paste, setup() {
+  const actions = { get isHeld() { return Boolean(desk.working); }, apply: desk.apply, drop: desk.drop, retry: desk.retry,
+    again: desk.again, paste: desk.paste, setup() {
     isSetup = true;
     render();
     thread.scrollIntoView({ block: 'start' });

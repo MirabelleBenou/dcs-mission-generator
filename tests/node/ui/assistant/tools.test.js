@@ -174,7 +174,7 @@ test('a proposal is said in the words of the page, and a thing done several time
 });
 
 test('what is no operation has no name of code on the card, and a size that no map could draw is refused', () => {
-  const start = blankDraft(), refused = [{ op: 'change_mission', error: { code: 'BAD_VALUE', params: {} } }, { op: 'nope', error: { code: 'X', params: {} } }];
+  const start = blankDraft(), error = { code: 'BAD_VALUE', params: {} }, refused = [{ op: 'change_mission', error }, { op: 'nope', error }];
   assert.ok(proposalOf(start, env, refused).refused.every((text) => !/_/.test(text)));
   const target = ['add_target', { kind: 'building', pos: COUNTRYSIDE, lengthM: 1e300, widthM: 3 }];
   assert.equal(run(start, 'change_mission', { operations: [{ op: target[0], input: target[1] }] }).answer.refused, 'BAD_VALUE');

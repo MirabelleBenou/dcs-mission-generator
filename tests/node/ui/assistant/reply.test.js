@@ -44,12 +44,14 @@ test('nothing of an answer is lost in silence: all its blocks are read, and one 
   const same = json({ calls: [draw] });
   assert.deepEqual(callsIn(`${same}\n\n${same}`), ['draw_mission'], 'the same block twice is one');
   const whole = json({ say: 'Voilà.', calls: [draw, { tool: 'change_mission', input: { operations: [TANKS, rain] } }] }, null, 1);
-  for (const cut of [whole.slice(0, -4), whole.slice(0, whole.indexOf('"rain"')), whole.replace('"strike"', '"strike'), `${same}\n${whole.slice(0, -9)}`])
-    assert.throws(() => readReply(cut), ({ code }) => ['CUT_REPLY', 'NOTHING_TO_READ'].includes(code), cut.slice(-60));
-  const unknown = runReply(readReply(json({ say: 'x', calls: [{ tool: 'rm', input: {} }, { tool: 'change_mission', input: { operations: [TANKS] } }] })),
-    { draft: blankDraft(), env });
+  const cuts = [whole.slice(0, -4), whole.slice(0, whole.indexOf('"rain"')), whole.replace('"strike"', '"strike'),
+    `${same}\n${whole.slice(0, -9)}`];
+  const isRefused = ({ code }) => ['CUT_REPLY', 'NOTHING_TO_READ'].includes(code);
+  for (const cut of cuts) assert.throws(() => readReply(cut), isRefused, cut.slice(-60));
+  const some = [{ tool: 'rm', input: {} }, { tool: 'change_mission', input: { operations: [TANKS] } }];
+  const unknown = runReply(readReply(json({ say: 'x', calls: some })), { draft: blankDraft(), env });
   assert.deepEqual([groups(unknown.draft.state).length, unknown.refused.map(({ error }) => error.code)], [1, ['UNKNOWN_TOOL']]);
-  assert.match(unknown.back, /1\. rm: .*UNKNOWN_TOOL/);
+  assert.match(unknown.back, /1\. rm: [^]*UNKNOWN_TOOL/);
 });
 
 test('the text that the page prepared is no answer, and one that goes down for ever neither', () => {

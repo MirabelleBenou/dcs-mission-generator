@@ -93,7 +93,8 @@ export const changesOf = (draft, env, refused, seen) => Object.entries(proposalO
 
 /** Why a proposal no longer holds: what moved under it, by name, or what an operation refuses now. */
 export function lostText(draft, state, { error, theirs = [] }) {
-  const named = error.params?.keys ?? theirs, names = [...new Set(named.map((key) => nameOfThing(key, [state, draft.base])).filter(Boolean))];
+  const named = (error.params?.keys ?? theirs).map((key) => nameOfThing(key, [state, draft.base]));
+  const names = [...new Set(named.filter(Boolean))];
   if (names.length) return t('assistant.lost.named', { names: listText(names) });
   return error.code === 'CHANGED_SINCE' ? t('assistant.lost.other') : refusalText(error);
 }
@@ -121,7 +122,8 @@ function linesOf(draft, env, last) {
 
 /** What was changed or taken away of what the draw had just put: nobody saw it as it was. */
 function sinceTheDraw(drawn, state, isCounted) {
-  const own = differences(drawn, state).filter(({ kind, id }) => kind === 'group' && groupById(drawn, id) && isCounted(groupById(drawn, id)));
+  const isOwn = (group) => group && isCounted(group);
+  const own = differences(drawn, state).filter(({ kind, id }) => kind === 'group' && isOwn(groupById(drawn, id)));
   return wordsOf(own, drawn, state).lines;
 }
 
@@ -150,7 +152,8 @@ function drawLines({ base, state }, env) {
     moving?.goesTo && { label: null, detail: goesText(moving) },
     bases.length && { label: null, detail: t('assistant.base', { base: bases.join(', ') }) },
     count && { label: null, detail: t('order.placed', { count }) },
-    former.length && { label: null, detail: t('assistant.says.redrawn', { count: countText(former) || t('count.groups', { n: former.length }) }) },
+    former.length && { label: null,
+      detail: t('assistant.says.redrawn', { count: countText(former) || t('count.groups', { n: former.length }) }) },
   ].filter(Boolean);
 }
 /** Where a column goes: that is what it does, whatever was asked. */

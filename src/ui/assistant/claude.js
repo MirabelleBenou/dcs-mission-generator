@@ -46,7 +46,8 @@ const LONGEST_WAIT_S = 60;
 /**
  * @param {{ fetch: typeof fetch, keyOf: () => string | null, modelId: () => string,
  *   wait: (ms: number, signal?: AbortSignal) => Promise<void>, onWait?: (seconds: number) => void }} parts
- * @returns {{ send: (request: { system: string, tools: object[], messages: object[], isLast: boolean, most?: number, signal?: AbortSignal })
+ * @returns {{ send: (request: { system: string, tools: object[], messages: object[], isLast: boolean, most?: number,
+ *   signal?: AbortSignal })
  *   => Promise<{ content: object[], stopReason: string, usage: Spent }> }}
  */
 export function claudeService({ fetch: call, keyOf, modelId, wait, onWait = () => {} }) {
@@ -100,8 +101,8 @@ function withMark(messages) {
 
 const isText = (value) => typeof value === 'string';
 /** A block that is not what the service gives is no answer: nothing further on has to wonder. */
-const isBlock = (block) => typeof block === 'object' && block !== null && isText(block.type) && (block.type !== 'text' || isText(block.text))
-  && (block.type !== 'tool_use' || (isText(block.id) && isText(block.name) && typeof (block.input ?? {}) === 'object'));
+const isBlock = (block) => typeof block === 'object' && block !== null && isText(block.type)
+  && (block.type !== 'text' || isText(block.text)) && (block.type !== 'tool_use' || (isText(block.id) && isText(block.name) && typeof (block.input ?? {}) === 'object'));
 
 /** Is a value no deeper than so many lists one in the other? Without going down into it one call after the other. */
 export function isShallow(value) {

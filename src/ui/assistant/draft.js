@@ -35,7 +35,7 @@ import { requireNoScript } from './scripts.js';
 /** Nobody puts as many things by hand while a proposal waits. */
 const ROOM = 1000;
 
-/** @returns {Draft} @param {object} state @param {boolean} [isFresh] @param {number | null} [floor]  that of the draft that it takes up again */
+/** @returns {Draft} @param {object} state @param {boolean} [isFresh] @param {number | null} [floor]  that of the draft it takes up again */
 export const draftOn = (state, isFresh = false, floor = isFresh ? null : highestNumber(state) + ROOM) => (
   Object.freeze({ base: state, isFresh, floor, state, steps: Object.freeze([]) }));
 
@@ -100,7 +100,8 @@ export function onMission(draft, state, ctx) {
     error: { code: 'CHANGED_SINCE', params: { keys } } });
   const wanted = effectOf(draft.base, draft.state), aims = draft.steps.flatMap((step) => step.aims ?? []);
   if (!again.ok) return { ...again, theirs: theirs.filter((key) => wanted.has(key) || aims.includes(key)) };
-  const made = effectOf(state, again.draft.state), touched = theirs.filter((key) => wanted.has(key) || made.has(key) || aims.includes(key));
+  const made = effectOf(state, again.draft.state);
+  const touched = theirs.filter((key) => wanted.has(key) || made.has(key) || aims.includes(key));
   const isOther = wanted.size !== made.size || [...wanted].some(([key, said]) => made.get(key) !== said);
   if (touched.length || isOther) return lost(touched);
   const inTheWay = touching(again.draft.state, theirs, [...made.keys()]);

@@ -200,7 +200,8 @@ export function nextIds(state, units = 1) {
 }
 
 /** The highest number of anything that operations number. */
-export const highestNumber = (state) => highestOf([...Object.values(highestIds(mission(state))), ...state.meta.targets.map(({ id }) => id)]);
+export const highestNumber = (state) =>
+  highestOf([...Object.values(highestIds(mission(state))), ...state.meta.targets.map(({ id }) => id)]);
 
 /** The names that are taken, in several sets, and those that are being given. */
 class Taken {

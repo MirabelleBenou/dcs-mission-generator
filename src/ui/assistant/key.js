@@ -15,7 +15,8 @@ export const holdsKey = (text) => RE_INSIDE.test(text);
 
 /**
  * @param {Storage | null} storage  that of the device, or null where there is none
- * @param {{ hear?: (listener: (event: { key: string | null, newValue: string | null }) => void) => void, onForgotten?: () => void }} [windows]
+ * @param {{ hear?: (listener: (event: { key: string | null, newValue: string | null }) => void) => void,
+ *   onForgotten?: () => void }} [windows]
  *   `hear`: what another window of the page does to the device; `onForgotten`: the key was erased there
  * @returns {{ has: () => boolean, isKept: () => boolean, read: () => string | null, take: (typed: string, isToKeep: boolean) => boolean,
  *   forget: () => void }}  `take` gives false for what cannot be a key
