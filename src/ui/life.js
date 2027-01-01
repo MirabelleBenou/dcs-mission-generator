@@ -35,6 +35,7 @@ export function lifeByBase({ state, terrain }) {
 
 /** « Hama : 3 appareils sur 8… », for each thing that could not be done. @param {{ code: string, params: object }[]} told */
 export const toldTexts = told => told.map(({ code, params }) => t(`life.told.${code}`, { ...params,
+  ...('placed' in params && { n: params.placed }),                     // « 1 appareil sur 16 »
   ...(params.base && { base: baseTitle(params.base) }) }));
 
 /** What the last one told, or nothing. */

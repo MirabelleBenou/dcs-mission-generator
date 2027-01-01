@@ -109,3 +109,34 @@ def test_at_each_size_everything_is_under_the_finger(online, size):
         box = button(mission, name).bounding_box()
         assert box['height'] >= 40 and box['x'] >= 0 and box['x'] + box['width'] <= SIZES[size][0] + 1, name
     assert mission.page.evaluate('document.documentElement.scrollWidth') <= SIZES[size][0]
+
+
+#: What the sign of the base covers, and what answers under a finger at its middle and near the top and the bottom of its zone.
+SIGN = """() => {
+  const sign = document.querySelector('.mg-life-sign'), box = sign.getBoundingClientRect();
+  const zone = parseFloat(getComputedStyle(sign, '::before').height), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const under = [...document.querySelectorAll('.mg-mark:not(.mg-life-mark), .mg-tag[data-grip] > span')]
+    .map(mark => mark.getBoundingClientRect())
+    .filter(one => one.width && one.left < box.right && box.left < one.right && one.top < y + zone / 2 && y - zone / 2 < one.bottom);
+  const grips = [-zone / 2 + 2, 0, zone / 2 - 2].map(away => document.elementFromPoint(x, y + away)?.closest('[data-grip]')?.dataset.grip);
+  return { text: sign.textContent, zone, under: under.length, grips };
+}"""
+
+
+@pytest.mark.parametrize('size', ('tablet', 'phone'))
+def test_from_afar_the_sign_is_under_no_group_and_takes_a_finger(online, size):
+    mission = park(online(*SIZES[size], touch=True))
+    mission.tab('mission')
+    button(mission, 'life.give').click()
+    button(mission, 'life.line').click()
+    mission.page.locator('.mg-life .mg-set-pieces button').first.click()
+    assert mission.page.locator('[data-tab=map]:visible').get_attribute('aria-selected') == 'true', 'the base is shown'
+    mission.page.wait_for_function("document.querySelectorAll('.mg-life-mark').length > 5")
+    said = mission.text('life.sign.other', n=life(mission))
+    for presses in (3, 2):                                          # from 17 or 16: still signs after both
+        for _ in range(presses):
+            mission.page.locator('.leaflet-container').press('-')
+            mission.page.wait_for_timeout(300)
+        seen = mission.page.evaluate(SIGN)
+        assert seen['text'] == said and seen['zone'] >= 44 and not seen['under'], seen
+        assert all(grip and grip.startswith('life ') for grip in seen['grips']), seen

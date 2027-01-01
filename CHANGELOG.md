@@ -27,7 +27,8 @@ yet; the page says so.
   nothing moves, and the draw, the threat and the briefing stay the same.
 - **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
   clusters with gaps, and the trucks of its side. Nearly ninety countries have a line of their own, among the aircraft that DCS gives them,
-  and their own colours when DCS has them; for a year of which we know nothing, a transport and a helicopter of their side.
+  and their own colours when DCS has them. For a year of which we know nothing about a country, what was common on its side that year: in
+  the west transports and helicopters only; in the east fighters and trainers too (a MiG-21 in 1985, say).
 - **It goes when the base changes hands**, and it does not keep a country on a side: both are said.
 - **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
   (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.

@@ -157,10 +157,10 @@ export function labelLayer() {
     .map(({ place: text, way, ...label }) => ({ ...label,
       spots: [...placesAtStart(way), ...placesAround(way)].map(spot => ({ ...spot, text, align: 'centre' })) }));
 
-  const boxesOf = ({ leads, things, close }) => {
+  const boxesOf = ({ leads, things, close, signs }) => {
     const units = things.filter(({ key }) => close.has(key)).flatMap(({ view }) => view.units).slice(0, MOST_UNITS);
     return [...[...leads.map(({ thing }) => thing.view), ...units].map(spotOf).map(({ x, y }) => [x - 15, y - 15, x + 15, y + 15]),
-      ...drawnNames()];
+      ...signs ?? [], ...drawnNames()];
   };
 
   return {
