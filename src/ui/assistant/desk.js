@@ -16,6 +16,7 @@
  * @property {object} [params]    what its sentence needs
  * @property {string} [request]   what to ask again
  * @property {import('./draft.js').Draft} [from]  what a text to paste was prepared on
+ * @property {() => Object} [reword]  what the card says, written again in the language of the page: the parts that change
  *
  * @typedef {{ draft: import('./draft.js').Draft, about: object, before: object, after: object }} Applied  a proposal that was applied,
  *   what its card said besides what changes, and the mission before and after
@@ -35,7 +36,7 @@ import { NEWS, textToPaste } from './prompt.js';
 import { createPurse } from './purse.js';
 import { readReply, runReply } from './reply.js';
 import { missionSummary } from './summary.js';
-import { createTalk } from './talk.js';
+import { createTalk, openingLetters } from './talk.js';
 
 /**
  * @param {import('../app.js').App} app
@@ -79,8 +80,14 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   }
 
   const add = (entry) => { thread = [...thread, entry]; };
-  const mark = (status, why) => {
-    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, status, why } : entry));
+  /** `lost`: says why the proposal no longer holds, when that is what becomes of it. */
+  const mark = (status, lost) => {
+    thread = thread.map((entry) => (entry.status === 'waiting'
+      ? { ...entry, status, ...(lost && withReason(entry.reword, lost)) } : entry));
+  };
+  const withReason = (reword, lost) => {
+    const both = () => ({ ...reword?.(), why: lost() });
+    return { why: lost(), reword: both };
   };
 
   /** The proposal is what the map shows, and nothing but that: the mission is still that of the store. */
@@ -96,9 +103,9 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     // the user may have changed the mission in the meantime
     const held = app.store && made.base !== app.store.state ? onMission(made, app.store.state, env()) : { ok: true, draft: made };
     if (!held.ok) {
-      const why = lostText(made, app.store.state, held);
-      drop('lost', why);
-      return add({ kind: 'answer', say, short, spent, proposal: null, status: 'lost', why, request });
+      const state = app.store.state, lost = () => lostText(made, state, held);
+      drop('lost', lost);
+      return add({ kind: 'answer', say, short, spent, proposal: null, status: 'lost', request, ...withReason(undefined, lost) });
     }
     const next = held.draft, seen = now();
     const isProposal = isChanged(next) && next !== draft;
@@ -106,13 +113,34 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       mark('old');
       propose(isChanged(next) ? next : null);
     }
-    const proposal = isProposal || refused.length ? proposalOf(next, env(), refused, seen) : null;
+    const card = isProposal || refused.length ? worded(next, refused, seen) : {};
     if (isProposal) about = { refused, seen, request };
-    add({ kind: 'answer', say, short, spent, request, ...(proposal && { proposal }), ...(isProposal && { status: 'waiting' }) });
+    add({ kind: 'answer', say, short, spent, request, ...card, ...(isProposal && { status: 'waiting' }) });
     if (back) add({ kind: 'paste', text: back, isBack: true, from: next, request });
     if (isProposal) queueMicrotask(() => draft === next && show(next));         // once the panel and the band have their size
     return undefined;
   }
+
+  /** What a card says of a proposal, and how to say it again in another language. */
+  function worded(made, refused, seen) {
+    const reword = () => ({ proposal: proposalOf(made, env(), refused, seen) });
+    return { ...reword(), reword };
+  }
+
+  /** The map that a card was drawn on may have been left since: its lines then stay as they were. */
+  const rewrite = (onProposal = () => {}) => {
+    thread = thread.map((entry) => {
+      try {
+        const again = entry.reword?.();
+        if (again?.proposal) onProposal(entry.proposal, again.proposal);
+        return again ? { ...entry, ...again } : entry;
+      } catch (error) {
+        console.error(error);
+        return entry;
+      }
+    });
+    tell();
+  };
 
   /** Whoever asks, and whatever breaks: the mission is not touched, and what waited still waits. */
   async function work(request, run) {
@@ -240,16 +268,19 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       if (held.draft !== made.draft) fates.set(made.draft, held.draft);
       else fates.delete(made.draft);
       propose(held.draft);
-      renew({ status: 'waiting', proposal: proposalOf(held.draft, env(), refused, seen) });
+      renew({ status: 'waiting', ...worded(held.draft, refused, seen) });
       queueMicrotask(() => draft === held.draft && show(draft));
-    } else renew({ status: 'lost', why: lostText(made.draft, app.store.state, held) });
+    } else {
+      const state = app.store.state;
+      renew({ status: 'lost', ...withReason(undefined, () => lostText(made.draft, state, held)) });
+    }
     tell();
   }
 
-  function drop(status = 'dropped', why = '') {
+  function drop(status = 'dropped', lost) {
     if (!draft) return;
     fates.set(draft, 'dropped');
-    mark(status, why);
+    mark(status, lost);
     news = status === 'dropped' ? NEWS.dropped : NEWS.changed;
     propose(null);
     tell();
@@ -274,11 +305,11 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     followUndo();
     if (!draft) return void (news = thread.length ? NEWS.changed : '');
     if (app.store.state === draft.base) return;
-    const again = onMission(draft, app.store.state, env());
-    if (!again.ok) return drop('lost', lostText(draft, app.store.state, again));
+    const again = onMission(draft, app.store.state, env()), held = draft, { state } = app.store;
+    if (!again.ok) return drop('lost', () => lostText(held, state, again));
     propose(again.draft);
-    const proposal = proposalOf(again.draft, env(), about.refused, about.seen);
-    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, proposal } : entry));
+    const card = worded(again.draft, about.refused, about.seen);
+    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, ...card } : entry));
     tell();
   });
 
@@ -290,6 +321,11 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   }
 
   return {
+    /** What a request would send now; undefined as long as the ground is not there to say it. */
+    get letters() {
+      if (!app.terrain) return undefined;
+      return openingLetters(now(), env());
+    },
     get thread() { return thread; },
     get working() { return working; },
     get isWaiting() { return draft !== null; },
@@ -307,6 +343,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     /** The same thing asked once more, on what the mission has become. */
     again: ({ request }) => (choices.get().way === 'paste' ? prepare(request) : ask(request)),
     stop: () => working?.stop(),
+    rewrite,
     /** Takes the map to the proposal again: it has more room, or less. */
     showAgain: () => draft && show(draft),
     /** The words go away; what waits is dropped with them, for nothing would say any more what it is. */

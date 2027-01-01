@@ -16,9 +16,10 @@ const DEEPEST_ZOOM = 17;
 const leadOf = (scene, grip) => scene?.leads.find(({ thing }) => thing.key === grip);
 
 /** All that a symbol stands for when a choice is to be made: the objective comes first, without asking. */
-export function foldedUnder(scene, grip) {
+export function foldedUnder(scene, grip, isRead = false) {
   const lead = leadOf(scene, grip);
-  return lead?.under.length && !lead.thing.objective ? [lead.thing, ...lead.under] : [];
+  // in a proposal nothing is chosen to be changed: all of the pile is offered, the objective with the rest
+  return lead?.under.length && (isRead || !lead.thing.objective) ? [lead.thing, ...lead.under] : [];
 }
 
 /** What the symbol in hand hides from the finger, with itself; nothing when it hides nothing. */
@@ -115,7 +116,7 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     // and a ship takes a flight as an airfield does: the tool says so when it does not take the aircraft
     const ship = mode() === 'edit' && tool.name === 'flight' && shipAt(grip);
     if (ship) return void tapGround(ship);
-    const things = foldedUnder(sceneNow(), grip);
+    const things = foldedUnder(sceneNow(), grip, app.isDraft);
     if (things.length) offer(things);
     else if (kind === 'insert') insertPoint(session, id);
     else if (kind === 'point') session.selection.set(pointRef(session, session.selection.get().point === id ? null : id));

@@ -50,7 +50,8 @@ export function storyOf(state, all, side) {
   if (summary.success.groupId !== objective.group || summary.success.targetId !== objective.target) return null;
   const group = all.find((g) => g.id === objective.group) ?? null;
   const told = TOLD[summary.genre](summary, group, all, side);
-  return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side) };
+  return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side),
+    ...(summary.success.nobody && { nobody: true }) };
 }
 
 const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };

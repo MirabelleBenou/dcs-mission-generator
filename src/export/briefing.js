@@ -470,7 +470,7 @@ function objectiveLines(picture, words) {
 
 /** What the mission is won with, and the smoke that shows who is who. */
 function successLines({ objective: { thing }, story, startS }, words) {
-  if (!story) return [];
+  if (!story || story.nobody) return [];
   const { genre, stance, end, signal, stops } = story,
     lines = [];
   if (genre === 'interdiction' && end) {

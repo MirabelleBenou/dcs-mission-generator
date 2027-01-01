@@ -107,6 +107,9 @@
   .mg-a-thread > *, .mg-a-foot { box-sizing: border-box; width: 100%; max-width: 720px; margin-inline: auto; }
   .mg-a-thread > .mg-a-ask { width: fit-content; margin-right: 0; }
   .mg-draft-band { left: 64px; }
+  /* with the sheet open there is little map left: the band takes as little of it as it can */
+  .mg-assisted .mg-draft-band { flex-wrap: nowrap; padding: 4px 10px; font-size: 12px; line-height: 1.3; }
+  .mg-assisted .mg-draft-band > .mg-icon { display: none; }
   /* what was touched is said above the sheet, where the map shows */
   .mg-assisted .mg-card-map { bottom: calc(min(56dvh, 620px) + 10px); max-height: calc(100% - min(56dvh, 620px) - 20px); }
 }
@@ -124,3 +127,5 @@
 }
 
 @media (max-height: 480px) { .mg-assistant { height: calc(100dvh - var(--mp-top, 60px) - var(--mg-bottom)); } }
+/* the list of a pile goes over the band, which would hide its first rows */
+.mg-drafting .mg-folded-list { z-index: 1150; }

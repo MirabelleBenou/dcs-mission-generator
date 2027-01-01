@@ -17,3 +17,14 @@ test(`every genre finds its enemy from ${FIRST_YEAR} on, for both sides, and not
   assert.deepEqual([...new Set(drawnIn(FIRST_YEAR))], ['drawn']);
   assert.ok(drawnIn(FIRST_YEAR - 1).includes('NOT_IN_SERVICE'));
 });
+
+test('a year that the catalogue has nothing for says that once, and promises no destruction', () => {
+  for (const side of ['blue', 'red']) {
+    const order = orderWith({ side, date: '1944-06-07', seed: 'first', extras: { fighters: true, patrols: true, friendly: true },
+      players: { flights: [{ type: 'F-5E-3', count: 2 }] } });
+    const { summary, refused } = draw(order, { terrain, state: blank(), tables, tries: {} });
+    assert.deepEqual(refused.map(({ code }) => code).filter((code) => code !== 'DATE_OUT_OF_PERIOD' && code !== 'AIRCRAFT_TOO_RECENT'),
+      ['NOTHING_IN_CATALOGUE']);
+    assert.deepEqual([summary.success.nobody, summary.unspent.points], [true, 0]);
+  }
+});
