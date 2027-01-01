@@ -82,6 +82,19 @@ class Terrain {
     return this.isSeaBeyond(point) ? 'water' : this.groundClasses[value];
   }
 
+  /** The side of a cell of the ground, in metres. */
+  get groundCellM() {
+    return this.#ground.cellM;
+  }
+
+  /**
+   * Is there nothing but water in the square of 16 cells of a point? A quick answer for the open sea.
+   * @param {{ x: number, y: number }} point
+   */
+  isAllWater(point) {
+    return this.#ground.isEven(point, this.groundClasses.indexOf('water'));
+  }
+
   /**
    * Where the tiles of the map stop, its file says free ground whose slope nobody knows, even far out at sea. There, and only there, the
    * coastline tells: 2 km and more from the coast it is the open sea, as flat as the sea of the file, and at 0.

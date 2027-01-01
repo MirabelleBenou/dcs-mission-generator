@@ -38,6 +38,13 @@ export class BlockGrid {
     return column & 1 ? pair >> 4 : pair & 15;
   }
 
+  /** Does the whole block of a point hold this value? One look for 256 cells. */
+  isEven(point, value) {
+    const row = Math.floor((this.north - point.x) / this.cellM), column = Math.floor((point.y - this.west) / this.cellM);
+    if (!(row >= 0 && row < this.rows && column >= 0 && column < this.columns)) return false;
+    return this.place[(row >> 4) * this.blocksAcross + (column >> 4)] === -1 - value;
+  }
+
   /** The side of a block, in metres, and the middles of the blocks that do not hold this value and nothing else. */
   blocksBesides(value) {
     const sideM = this.cellM * BLOCK, middles = [];

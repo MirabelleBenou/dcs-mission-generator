@@ -27,8 +27,12 @@ function toLeg({ x, y }, a, b) {
 function landIn(terrain, [minX, maxX], [minY, maxY]) {
   const rows = Math.ceil((maxX - minX) / CELL_M), columns = Math.ceil((maxY - minY) / CELL_M), land = new Uint8Array(rows * columns);
   const at = (r, c) => ({ x: minX + (r + 0.5) * CELL_M, y: minY + (c + 0.5) * CELL_M });
+  const isLand = (p) => !WET.includes(terrain.ground(p)), { groundCellM: fineM } = terrain;
+  // every cell of a finer ground is read, but where the sea is open
+  const inside = Array.from({ length: CELL_M / fineM }, (_, n) => (n + 0.5) * fineM - CELL_M / 2);
+  const holdsLand = (p) => !terrain.isAllWater(p) && inside.some((dx) => inside.some((dy) => isLand({ x: p.x + dx, y: p.y + dy })));
   for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
-    if (!WET.includes(terrain.ground(at(r, c)))) land[r * columns + c] = 1;
+    if (fineM < CELL_M ? holdsLand(at(r, c)) : isLand(at(r, c))) land[r * columns + c] = 1;
   }
   // 1: land, 2: of a small patch at the level of the sea, 3: of a larger one
   const patches = [];
