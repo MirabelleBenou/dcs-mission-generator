@@ -321,6 +321,8 @@ def test_the_tool_of_the_buildings_puts_a_crate_of_the_mass_that_one_wants(onlin
     page.wait_for_function("missionGenerator.session.tool.get().options.mass?.kg === 1200")
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     page.evaluate("missionGenerator.session.tool.set('building', { type: 'barrels_cargo' })")
-    assert page.locator('[name="crate.mass"]:visible').input_value() == '480'
+    # the bar is written again once the hand has left the field, one turn of the page later: the mass is the usual one of this crate then
+    page.wait_for_function("""[...document.querySelectorAll('[name="crate.mass"]')]
+      .filter(one => one.checkVisibility()).map(one => one.value).join() === '480'""")
     page.evaluate("missionGenerator.session.tool.set('building', { type: '.Command Center' })")
     assert page.locator('[name="crate.mass"]:visible').count() == 0

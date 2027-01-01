@@ -267,7 +267,9 @@ const STARTS = {
   reinforceMaybe: (scene, { called, isAsked }) => (called ? { spawnId: called.id, ...hourFor(scene, called, isAsked) } : 'called'),
   reactToLosses(scene, { called }) {
     if (!called) return 'called';
-    const watched = [scene.main, ...scene.enemies.toSorted(byNearest(scene.middle))].find(
+    // what is ours to hold is no loss of the enemy
+    const held = scene.main?.side === scene.side ? [] : [scene.main];
+    const watched = [...held, ...scene.enemies.toSorted(byNearest(scene.middle))].find(
       (group) =>
         group &&
         ON_THE_GROUND.includes(group.category) &&

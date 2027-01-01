@@ -59,7 +59,7 @@ export function writeMen({ world, scene, push, nameFor }, flights) {
 function bySentence({ world: { tables, order: { lang, side } }, scene, push }, { groupId, troops, words, pickup, drop }) {
   const recipe = recipeOf(tables, RECIPE), enough = enoughOf(troops.length);
   const values = { ...words, flightId: groupId, troops, to: placeOf(drop), from: placeOf(pickup), side, radiusM: MARK_RADIUS_M,
-    beforeS: scene.story.byS, late: recipe.fields.late.withHour[lang], ...(enough < troops.length && { enough }) };
+    beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
   return `$${push('add_trigger', { recipe: RECIPE, name: recipe.title[lang], values })}.sentenceId`;
 }
 

@@ -21,16 +21,17 @@ import { addTrigger, deleteTrigger, setTrigger } from './triggers.js';
 import { addWaypoint, deleteWaypoint } from './waypoints.js';
 import { ID, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
-export const SQUAD = 8,
-  /** The sentence that takes men somewhere. */
-  RECIPE = 'troopsCarried';
+/** How many men a squad has, when nobody says it. */
+export const SQUAD = 8;
+/** The sentence that takes men somewhere. */
+export const RECIPE = 'troopsCarried';
 /** How close to the men a flight of the AI may land. */
 const CLEAR_M = 30;
 /** From how far the men come to a flight of the AI. */
 export const WAIT_M = 200;
 /** A flight of the AI comes low and slow, its point short of the place: as in the mission where DCS was seen to do it. */
-export const LOW = { altM: 80, altRef: 'AGL', speedKmh: 160 },
-  SHORT_M = 700;
+export const LOW = { altM: 80, altRef: 'AGL', speedKmh: 160 };
+export const SHORT_M = 700;
 const COMES_FROM_M = 6000;
 const groupRef = (id) => ({ kind: 'group', id });
 
