@@ -6,20 +6,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { isLife, lifeOf } from '../../../src/core/life.js';
+import { setIn } from '../../../src/core/lua.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { draw } from '../../../src/engine/draw.js';
 import { KINDS_READY, lifeFor } from '../../../src/engine/life/index.js';
 import { trainingFrom } from '../../../src/engine/training.js';
-import { headingOn, reserveOf } from '../../../src/engine/life/stands.js';
+import { headingOn, reserveOf, underTheSky } from '../../../src/engine/life/stands.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { angleBetween } from '../../../src/engine/geometry.js';
 import { headingTo } from '../../../src/core/geo.js';
 import { bareTerrain } from '../../../src/terrain/bare.js';
 import { textsOf } from '../core/helpers.js';
-import { judgeLife, lifeOfMission, tooRecent } from './judge_life.js';
+import { judgeLife, landingOn, lifeOfMission, mayTake, tooRecent } from './judge_life.js';
 import { THEATRE, apply, blank, orderWith, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
@@ -28,6 +30,14 @@ const LEVELS = ['light', 'normal', 'rich'];
 const flies = ({ units: [{ kind }] }) => kind === 'Planes' || kind === 'Helicopters';
 const FLOWN = { 1975: ['UH-1H', 'F-4E-45MC', 'Mi-8MT', 'MiG-21Bis'], 1985: ['Mi-24P', 'A-10A', 'F-4E-45MC', 'MiG-21Bis', 'AH-64D_BLK_II'],
   2005: ['F-16C_50', 'FA-18C_hornet', 'Su-25T', 'Ka-50_3', 'AH-64D_BLK_II', 'C-130J-30'] };
+
+/** How far a point is from the strip itself, whatever our code says of it. */
+function alongRunwayM({ x, y, headingDeg, lengthM }, p) {
+  const angle = headingDeg * Math.PI / 180, [north, east] = [p.x - x, p.y - y];
+  const ahead = Math.abs(north * Math.cos(angle) + east * Math.sin(angle));
+  const right = Math.abs(east * Math.cos(angle) - north * Math.sin(angle));
+  return Math.hypot(Math.max(0, ahead - lengthM / 2), right);
+}
 
 /** An order drawn from its number alone: a year, a side, what is flown and from where, and how much life. */
 function orderNumber(i) {
@@ -46,7 +56,7 @@ const without = ({ operations }) => operations.filter(({ op }) => op !== 'set_ge
 const codesOf = (state) => check(state, { terrain, tables }).filter(({ status }) => status === 'wrong').map(({ code }) => code);
 
 test(`${MANY} missions of ${THEATRE} are given life, and nothing of it is where it must not be`, () => {
-  const count = { missions: 0, pieces: 0, aircraft: 0, types: new Set(), empty: 0 };
+  const count = { missions: 0, pieces: 0, aircraft: 0, types: new Set(), empty: 0, full: 0, landings: 0, met: 0 };
   for (let i = 0; i < MANY * 3 && count.missions < MANY; i++) {
     const { order, life } = orderNumber(i), drawn = draw(order, { terrain, state: blank(), tables });
     if (!drawn.operations.length) continue;
@@ -66,13 +76,21 @@ test(`${MANY} missions of ${THEATRE} are given life, and nothing of it is where 
     const bare = runOperation({ state: lived, terrain, tables }, 'set_life', { asked: null }).state;
     assert.deepEqual(textsOf(bare), textsOf(plain), `${said}: something is left of it`);
     count.pieces += pieces.length;
-    count.empty += pieces.length === 0;
     const parked = pieces.filter(flies);
     parked.forEach(({ units: [{ type }] }) => count.types.add(type));
     count.aircraft += parked.length;
+    const homes = new Set(groups(plain).filter(({ players }) => players > 0).map(({ route }) => route[0].airbaseId));
+    const fields = terrain.airfields.filter(({ id }) => homes.has(id)), landing = fields.flatMap(({ id }) => landingOn(plain, id));
+    // nothing at all, for the rule leaves no stand there, or for another reason, which is to be rare
+    const isFull = fields.length > 0 && fields.every((at) => mayTake(plain, at, asked.keepFree).most < 1);
+    if (!pieces.length) count[isFull ? 'full' : 'empty']++;
+    count.landings += landing.length > 0;
+    count.met += landing.some(({ players }) => !players);
   }
-  const { missions, pieces, aircraft, types, empty } = count;
-  console.log(`${THEATRE}: ${missions} missions, ${pieces} pieces, ${aircraft} aircraft of ${types.size} types, ${empty} without any`);
+  const { missions, pieces, aircraft, types, empty, full, landings, met } = count;
+  console.log(`${THEATRE}: ${missions} missions, ${pieces} pieces, ${aircraft} aircraft of ${types.size} types, ${full} without any `
+    + `as no stand is left and ${empty} for another reason; somebody lands at the base in ${landings}, the AI in ${met}`);
+  assert.ok(landings > 0, 'nobody ever lands where the life is: the judge has nothing to see');
   assert.ok(count.missions >= MANY * 0.9 && count.empty <= count.missions * 0.2 && count.types.size > 5);
 });
 
@@ -136,6 +154,16 @@ test('a pad in the field has helicopters and a camp around it, and none on it', 
   const has = (test) => pieces.some(({ units: [unit] }) => test(unit));
   assert.ok(pieces.length > 12 && has(({ type }) => type === 'Windsock') && has(({ kind }) => kind === 'Infantry'));
   for (const piece of pieces) assert.ok(Math.hypot(piece.x - pos.x, piece.y - pos.y) >= 30 + 45, piece.name);
+  // a helicopter that comes down in the open, as the file of another tool may have it, where the camp would be: the camp goes elsewhere
+  const camp = pieces.find(({ units: [{ kind }] }) => kind === 'Infantry'), away = { x: pos.x + 20000, y: pos.y };
+  const flown = apply(state, [{ op: 'add_flight', input: { side: 'red', country: 'USSR', type: 'Mi-24P', count: 1, start: 'air',
+    player: false, pos: away, route: [{ pos: { x: camp.x, y: camp.y } }] } }], terrain);
+  for (const [type, action] of [['Land', 'Landing'], ['LandingReFuAr', 'LandingReFuAr']]) {
+    const { root } = flown.docs.mission, { path } = indexOf(root).all.find(({ category }) => category === 'helicopter');
+    const landed = setIn(setIn(root, [...path, 'route', 'points', 2, 'type'], type), [...path, 'route', 'points', 2, 'action'], action);
+    const met = lifeOfMission(give({ ...flown, docs: { ...flown.docs, mission: { ...flown.docs.mission, root: landed } } }));
+    assert.ok(met.length > 12 && met.every((piece) => Math.hypot(piece.x - camp.x, piece.y - camp.y) >= 50), type);
+  }
 });
 
 test('a base that nobody flies from is given life when it is shown, on the side that is said', () => {
@@ -163,6 +191,41 @@ test('of the stands that are left, half at most, once those that land have their
   };
   const two = [{ type: 'Mi-24P', category: 'helicopter' }, { type: 'Mi-24P', category: 'helicopter' }];
   assert.deepEqual([taken([], 0), taken([], 4), taken(two, 4), taken(two, 30)], [10, 8, 7, 0]);
+});
+
+test('a flight that lands keeps its stands, whichever way it lands, and the AI has half as many aircraft before it', () => {
+  const landing = (type, more = {}) => ({ op: 'add_flight', input: { side: 'red', country: 'USSR', type: 'Mi-24P', count: 4, start: 'air',
+    player: false, pos: { x: field.x + 30000, y: field.y },
+    route: [{ pos: { x: field.x, y: field.y }, type, airbaseId: field.id }], ...more } });
+  const plain = atBase(), parkedIn = (state) => lifeOfMission(give(state, { level: 'rich' })).filter(flies);
+  const everywhere = parkedIn(plain), toRunway = (p) => Math.min(...field.runways.map((runway) => alongRunwayM(runway, p)));
+  for (const type of ['land', 'landRefuelRearm']) {
+    const met = apply(plain, [landing(type)], terrain), parked = parkedIn(met);
+    assert.equal(landingOn(met, field.id).length, 1, type);
+    assert.ok(parked.length > 0 && parked.length <= 8 && parked.length < everywhere.length, `${type}: ${parked.length} aircraft`);
+    const far = field.stands.map(toRunway).sort((a, b) => b - a)[Math.ceil(field.stands.length * 0.75)];
+    assert.ok(parked.every(({ units: [unit] }) => toRunway(unit) >= far), `${type}: beside the runway`);
+    assert.deepEqual(judgeLife({ plain: met, lived: give(met, { level: 'rich' }), terrain, asked: { level: 'rich' }, tables }), []);
+  }
+  // those of the players count as well, and nobody is halved for them
+  const small = largeBases.at(-1), home = { pos: { x: small.x, y: small.y }, type: 'land', airbaseId: small.id };
+  const back = atBase({ at: small, more: { route: [{ pos: { x: small.x + 9000, y: small.y } }, home] } });
+  assert.equal(landingOn(back, small.id).length, 1);
+  assert.deepEqual(judgeLife({ plain: back, lived: give(back, { level: 'rich' }), terrain, asked: { level: 'rich' }, tables }), []);
+});
+
+test('no aircraft in a hangar: neither on a building that the map knows, nor on a stand for planes alone where it knows none', () => {
+  const stand = (id, helicopter, sheltered = false) => ({ id, x: id * 40, y: 0, plane: true, helicopter, sheltered });
+  const stands = [stand(0, true), stand(1, false), stand(2, true, true)], idsOn = (near, some = stands) => underTheSky(
+    { buildings: { near } }, { stands: some }).map(({ id }) => id);
+  assert.deepEqual([idsOn(() => []), idsOn(() => [{}]), idsOn(() => [], [stands[1]])], [[0], [0, 1], [1]]);
+  // the airfields of this map that have a stand on a building, and what is given to them
+  const isIn = (one) => !one.sheltered && terrain.buildings.near(one, 0).length > 0;
+  const built = terrain.airfields.filter(({ stands: all }) => all.length > 20 && all.some(isIn)).slice(0, 4);
+  for (const at of built) {
+    const state = blank(), lived = give(state, { where: 'chosen', chosen: [{ airbaseId: at.id }], side: 'red', level: 'rich' });
+    assert.deepEqual(judgeLife({ plain: state, lived, terrain, asked: { level: 'rich' }, tables }), [], at.name);
+  }
 });
 
 test('an aircraft stands across the row of its stand, and the whole row the same way', () => {

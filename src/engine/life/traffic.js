@@ -4,7 +4,7 @@
  * their runway when it counts, and from all that we know of the enemy. Where there is no room for one, there is none, and it is said why.
  */
 import { distance, headingTo, offset, pathLength } from '../../core/geo.js';
-import { LANDS_IN_S, UP_IN_S } from './hours.js';
+import { hotStartMinOf } from '../../core/session.js';
 import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf, standRef } from '../../core/stands.js';
 import { endsAt, keptForLanding } from '../../core/landing-stands.js';
@@ -20,6 +20,9 @@ import { FROM_DEPARTURE_M } from './room.js';
 import { KEPT_FREE } from './stands.js';
 import { aircraftOf } from './things.js';
 
+/** From the stand to the air, the engines running; and from where a route ends to the stand, a turn to be in line with the runway included. */
+const UP_IN_S = Object.fromEntries(['plane', 'helicopter'].map((category) => [category, 60 * hotStartMinOf({ category }, 'parkingHot')]));
+const LANDS_IN_S = { plane: 180, helicopter: 90 };
 const MINUTE_S = 60, USUAL_SESSION_S = 90 * MINUTE_S;
 /** Besides the bases of the players, those that are as near serve too. */
 const NEAR_M = 60000;
@@ -74,7 +77,7 @@ export function trafficLife(asked, world, random) {
   return { ...nothing, operations, told, count: { ...nothing.count, flights: placed }, sky: skyOf(scene, plan.flights) };
 }
 
-const NO_SKY = Object.freeze({ landing: [], stands: new Map(), ways: [] });
+export const NO_SKY = Object.freeze({ landing: [], stands: new Map(), ways: [] });
 const skyOf = ({ fields }, flights) => ({
   landing: flights.filter(({ to }) => to).flatMap(({ to, type, category, count }) => Array(count).fill({ airbaseId: to.id, type, category })),
   stands: new Map(fields.map(({ id, held }) => [id, held])),
@@ -330,7 +333,6 @@ function fromTheEdge(scene, random, at, atS, say) {
     const from = placeAt(offset(at, headingDeg, metres * 0.999)), route = wayBetween(scene, crew, { from, to: at, lands: true, altM });
     const leavesS = Math.max(0, Math.round(downS - pathLength(route) * 3.6 / crew.kmh));
     // nobody sees it come out of nowhere once the game has begun
-    if (leavesS > 0 && !isClearOf(played.ways.map((way) => way.map((p) => ({ ...p, altM: 1e6 }))), [from, from], [])) continue;
     if (leavesS > 0 && played.ways.some((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]], 5000)
       .some((p) => distance(p, from) < UNSEEN_M))) { say('TRAFFIC_NO_WAY'); continue; }
     const made = checked(scene, crew, { kind: 'in', from: null, to: at, route, leavesS, atS }, say);

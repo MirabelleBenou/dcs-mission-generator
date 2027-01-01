@@ -2,6 +2,7 @@
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { get } from '../../core/lua.js';
+import { LANDS } from '../../core/route.js';
 import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf } from '../../core/stands.js';
 import { stockView } from '../../core/stocks.js';
@@ -22,6 +23,8 @@ const CLUSTER = [2, 3, 3, 4];
 const ROW_M = 90;
 /** A stand as wide as that is for the big ones. */
 const WIDE_M = 36, BIG_M = 28;
+/** An airfield with a building that close to one of its stands is one whose buildings the map knows. */
+const BUILT_M = 150;
 const SORTS = 3;
 /** The aircraft are chosen for the stands that come first: so many for each that is wanted. */
 const NEARLY = 2;
@@ -91,7 +94,7 @@ function eyeOf({ flights }) {
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
   const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
-  const free = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && room.isClear(stand, 0)
+  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && room.isClear(stand, 0)
     && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
   const params = { base: base.name };
@@ -113,10 +116,21 @@ function parkOn(asked, world, random, base, room, left) {
     params: { ...params, placed: aircraft.length, wanted } } };
 }
 
+/**
+ * The stands that no roof covers, as far as our data go. A stand for planes alone may be in a hangar: one in four is on a building in
+ * Germany and in Normandy. Where the map knows no building beside the stands, they are left alone, unless the airfield has no other.
+ */
+export function underTheSky({ buildings }, { stands }) {
+  const open = stands.filter(({ sheltered }) => !sheltered);
+  if (stands.some((stand) => buildings.near(stand, BUILT_M).length)) return open;
+  const sure = open.filter(({ helicopter }) => helicopter);
+  return sure.length ? sure : open;
+}
+
 /** Each aircraft that comes down on an airfield, its own after its flight and the others. */
 function landingOn(state, airbaseId) {
   return groups(state).filter(({ category, route }) => isAircraft(category) && route.length > 1
-    && route.slice(1).some((point) => point.type === 'landing' && point.airbaseId === airbaseId))
+    && route.slice(1).some((point) => LANDS.includes(point.type) && point.airbaseId === airbaseId))
     .flatMap((flight) => flight.units.map(({ type }) => ({ type, category: flight.category, ai: !flight.players })));
 }
 

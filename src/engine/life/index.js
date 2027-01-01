@@ -7,9 +7,11 @@ import { runOperation } from '../../core/ops/registry.js';
 import { clock } from '../../core/views.js';
 import { createRandom } from '../random.js';
 import { basesFor } from './bases.js';
+import { battlesLife } from './battles.js';
 import { decksLife } from './decks.js';
 import { padsLife } from './pads.js';
 import { standsLife } from './stands.js';
+import { NO_SKY, trafficLife } from './traffic.js';
 
 /**
  * @typedef {{ level: 'light'|'normal'|'rich', kinds: string[], where: 'players'|'side'|'chosen', chosen?: object[], side?: 'blue'|'red',
@@ -22,20 +24,28 @@ import { standsLife } from './stands.js';
  * @property {object} state the mission, without the life that goes away @property {object|null} terrain @property {object} tables
  * @property {number} year
  * @property {object} level the numbers of the level, from life.json
- * @property {{ statics: number, flights: number }} room what is left of the ceiling of the mission
+ * @property {{ statics: number }} room what is left of the ceiling of the mission
  * @property {import('./bases.js').LifeBase[]} bases those that are to be given life, in order
  * @property {(base: object, role: string, input: object) => { op: string, input: object }} put the operation that adds a static of a base:
  *   its name, its country, its notes, and that no map of the game shows it. `input`: what `add_static` takes besides
+ * @property {(base: object, role: string, notes?: object) => { name: string, meta: object }} named the name and the notes alone, of anything
+ *   else that belongs to a base
+ * @property {(place: object) => void} found a place that is no base, a fight far away, is given a code of its own, as if it were one
+ * @property {import('./traffic.js').Sky} sky the flights that are there for the eye alone: they come first, for they have the least room
  */
 
 /**
  * One function for each kind: `(asked, world, random) => Life`. In its operations, `$0` is its own first one. `count` says what it put, and
  * of `bases` and `ships` those that no other kind had given anything.
  */
-const MAKERS = { stands: standsLife, decks: decksLife, pads: padsLife };
+const MAKERS = { stands: standsLife, decks: decksLife, pads: padsLife, traffic: trafficLife, battles: battlesLife };
+/** What moves goes first: what stands on the ground then keeps off its stands. */
+const FIRST = ['traffic', 'battles'];
 
 /** The kinds that the page can offer. */
 export const KINDS_READY = LIFE_KINDS.filter((kind) => Object.hasOwn(MAKERS, kind));
+/** Those that are ticked at first: what moves and what fights is asked for. */
+export const KINDS_USUAL = KINDS_READY.filter((kind) => !FIRST.includes(kind));
 
 const NOTHING = { statics: 0, flights: 0, bases: 0, ships: 0 };
 const added = (a, b) => Object.fromEntries(Object.keys(NOTHING).map((name) => [name, a[name] + (b[name] ?? 0)]));
@@ -50,15 +60,16 @@ export function lifeFor(asked, { state, terrain, tables }) {
   const bare = runOperation({ state, terrain, tables }, 'set_life', { asked: null }).state;
   const level = tables.life.levels[asked.level], { bases, told } = basesFor(asked, { state: bare, terrain, tables, level });
   const world = { state: bare, terrain, tables, year: Number(clock(bare).date.slice(0, 4)), level, bases,
-    room: { statics: level.statics, flights: level.flights ?? 0 }, put: null };
-  const { put, sites, countOf } = putter(bare, bases);
-  world.put = put;
+    room: { statics: level.statics }, sky: NO_SKY };
+  const { sites, countOf, ...names } = putter(bare, bases);
+  Object.assign(world, names);
   let life = { operations: [], told, count: NOTHING };
-  for (const kind of LIFE_KINDS.filter((one) => asked.kinds.includes(one) && Object.hasOwn(MAKERS, one))) {
+  for (const kind of [...FIRST, ...KINDS_USUAL].filter((one) => asked.kinds.includes(one))) {
     const made = MAKERS[kind](asked, world, createRandom(asked.seed, 'life', kind));
     life = { operations: [...life.operations, ...shifted(made.operations, life.operations.length)], told: [...life.told, ...made.told],
       count: added(life.count, made.count) };
-    world.room = { statics: world.room.statics - made.count.statics, flights: world.room.flights - made.count.flights };
+    world.room = { statics: world.room.statics - made.count.statics };
+    world.sky = made.sky ?? world.sky;
   }
   const said = { asked, count: life.count, told: life.told, sites };
   return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],
@@ -78,20 +89,27 @@ function shifted(operations, by) {
 
 /**
  * Names the pieces base by base, around those that stay from before.
- * @returns {{ put: LifeWorld['put'], sites: Object<string, string>, countOf: (base: object) => number }}
+ * @returns {{ put: LifeWorld['put'], named: LifeWorld['named'], found: LifeWorld['found'], sites: Object<string, string>,
+ *   countOf: (base: object) => number }}
  */
 function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
   const old = new Set([...held, ...touched].map(siteOfLife)), sites = new Map(), last = new Map();
   for (let n = 1; sites.size < bases.length; n++) if (!old.has(lifeSite(n))) sites.set(bases[sites.size], lifeSite(n));
-  const put = (base, role, { meta, ...input }) => {
+  const named = (base, role, notes) => {
     const site = sites.get(base);
     let n = last.get(site) ?? 0, name;
     do name = lifeName(site, ++n); while (names.has(name));
     last.set(site, n);
-    return { op: 'add_static', input: { side: base.side, country: base.country, ...input, name, hidden: true,
-      meta: { source: 'life', role, site, ...meta } } };
+    return { name, meta: { source: 'life', role, site, ...notes } };
   };
-  const named = Object.fromEntries([...sites].map(([{ name }, site]) => [site, name]));
-  return { put, sites: named, countOf: (base) => last.get(sites.get(base)) ?? 0 };
+  const put = (base, role, { meta, ...input }) => ({ op: 'add_static', input: { side: base.side, country: base.country, ...input,
+    hidden: true, ...named(base, role, meta) } });
+  const found = (place) => {
+    let n = 1;
+    while (old.has(lifeSite(n)) || [...sites.values()].includes(lifeSite(n))) n++;
+    sites.set(place, lifeSite(n));
+  };
+  return { put, named, found, sites: Object.fromEntries(bases.map((base) => [sites.get(base), base.name])),
+    countOf: (base) => last.get(sites.get(base)) ?? 0 };
 }
