@@ -1,4 +1,4 @@
-/** What the generator makes of a map of islands: a strike and a site of missiles from any airfield, and no promise of what has no place there. */
+/** What the generator makes of a map of islands: a strike from any airfield, and no promise of what has no place there. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

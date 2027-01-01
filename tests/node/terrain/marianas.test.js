@@ -1,4 +1,4 @@
-/** The Marianas, today and in 1944: islands in a wide sea, a jungle whose clearings count, and a relief that is that of the real world. */
+/** The Marianas, today and in 1944: islands in a wide sea, a jungle whose clearings count, and the relief of the real world. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distance } from '../../../src/core/geo.js';
@@ -53,8 +53,8 @@ test('a map of islands says where its land is; a map that is half land does not'
 });
 
 /** Metres above the sea, as the charts of the world have them: nobody has read these in DCS. */
-const ELEVATION_M = { 'Andersen AFB': 187, 'Antonio B. Won Pat Intl': 91, 'Saipan Intl': 65, 'Tinian Intl': 83, 'Rota Intl': 185, 'Olf Orote': 27,
-  'Pagan Airstrip': 12 };
+const ELEVATION_M = { 'Andersen AFB': 187, 'Antonio B. Won Pat Intl': 91, 'Saipan Intl': 65, 'Tinian Intl': 83, 'Rota Intl': 185,
+  'Olf Orote': 27, 'Pagan Airstrip': 12 };
 
 test('the relief is that of the real world: the airfields are as high as on its charts, and their stands are level', () => {
   const off = Object.entries(ELEVATION_M).map(([name, metres]) => [name, Math.round(today.altitudeM(named(today, name)) - metres)]);

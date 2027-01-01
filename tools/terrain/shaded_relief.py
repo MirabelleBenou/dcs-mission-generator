@@ -35,8 +35,8 @@ AROUND = 8                  # pixels of sea that are kept around an island
 TURNS, ROUNDS, ENOUGH_M = 5, 120, 0.05      # times that the other direction is looked at again; steps to the solution, and the last one
 SMOOTH = 2.0                # pixels, for the other direction
 LAYER, ALTITUDE = 'courbes', 'alt'
-# the airfields that stand on a plateau above the cliffs, whose height no shade can say: x, y, metres, as the charts of today give them; that
-# of North West Field, which is closed, to some ten metres
+# the airfields that stand on a plateau above the cliffs, whose height no shade can say: x, y, metres, as the charts of today give them;
+# that of North West Field, which is closed, to some ten metres
 KNOWN = {theatre: ((-24, -78, 91), (10575, 14549, 187), (180035, 101856, 65), (166860, 89957, 83), (75885, 48590, 185),
                    (15471, 6727, 160))
          for theatre in ('MarianaIslands', 'MarianaIslandsWWII')}
