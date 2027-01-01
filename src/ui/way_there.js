@@ -1,3 +1,4 @@
+import { baseTitle } from './names.js';
 /**
  * The way to the objective, for every place of the page that says it: one way has one length, from the flight as it stands to the objective
  * as it is met.
@@ -35,7 +36,12 @@ export function wayThere(state, all, objective) {
   // one that strikes from afar: to where it fires from
   const to = there < 0 && zone < 0 ? firingPoint(state, first, objective) : Math.max(there, zone);
   return { distanceM: distance(first, objective), isZone: zone > 0, minutes: to > 0 ? timesOf(first.route.slice(0, to + 1)).flownMin : null,
-    base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
+    base: baseTitleOf(state, first.route[0]?.airbaseId) };
+}
+
+function baseTitleOf(state, id) {
+  const name = loadTables().theatres.theatres[state.theatre]?.airports[id];
+  return name && baseTitle(name);
 }
 
 /** A point of attack this close to the objective is one that fires at it. */

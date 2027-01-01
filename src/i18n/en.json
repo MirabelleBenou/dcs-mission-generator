@@ -3051,5 +3051,10 @@
   "truck.other": "This truck is not a usual one here: {why}.",
   "op.trucks": "Trucks",
   "refusal.NOT_A_PAD": "This group is not a pad for helicopters.",
-  "check.TOO_FAR.byTanker": "It goes by the tanker."
+  "check.TOO_FAR.byTanker": "It goes by the tanker.",
+  "base.name.hospital": "Hospital",
+  "base.name.heliport": "Helipad",
+  "base.name.radar": "Radar site",
+  "base.country.FRG": "FRG",
+  "base.country.GDR": "GDR"
 }

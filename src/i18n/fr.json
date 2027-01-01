@@ -3051,5 +3051,10 @@
   "truck.other": "Ce camion n’est pas d’usage ici : {why}.",
   "op.trucks": "Camions",
   "refusal.NOT_A_PAD": "Ce groupe n’est pas un plot d’hélicoptère.",
-  "check.TOO_FAR.byTanker": "Il passe au ravitailleur."
+  "check.TOO_FAR.byTanker": "Il passe au ravitailleur.",
+  "base.name.hospital": "Hôpital",
+  "base.name.heliport": "Hélistation",
+  "base.name.radar": "Site radar",
+  "base.country.FRG": "RFA",
+  "base.country.GDR": "RDA"
 }

@@ -16,7 +16,7 @@ import { deckText } from '../bases.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { note, select, tick } from '../kit.js';
-import { localName } from '../names.js';
+import { baseOption, baseTitle, localName } from '../names.js';
 import { groupTitle } from '../titles.js';
 import { distanceText } from '../units.js';
 import { anyTypeName } from '../words.js';
@@ -39,7 +39,8 @@ const padsOf = app => groupsOf(app).filter(isPad).map(group => ({ id: group.unit
 export function baseNameOf(app, { airfieldId, padId, ship }) {
   if (ship) return wishName(templateOf(loadTables(), ship.template), ship.alone || ship.template.startsWith('ship:'), null);
   if (padId) return groupTitleOf(padsOf(app).find(({ id }) => id === padId));
-  return (airfieldId < 0 ? decksIn(groupsOf(app), loadTables()) : app.terrain?.airfields ?? []).find(({ id }) => id === airfieldId)?.name;
+  const found = (airfieldId < 0 ? decksIn(groupsOf(app), loadTables()) : app.terrain?.airfields ?? []).find(({ id }) => id === airfieldId);
+  return found && baseTitle(found.name);
 }
 const groupTitleOf = pad => pad && groupTitle(pad.group);
 
@@ -68,9 +69,10 @@ const valueOf = ({ airfieldId, padId, ship }) => (ship ? [FLEET, ship.template, 
 const kindOf = value => (value.startsWith(FLEET) || Number(value) < 0 ? 'deck' : value.startsWith(PAD) ? 'pad' : 'field');
 
 /** The name of an airfield, and its runway when that is short for this type: the user may still have it. */
-function fieldLabel(airfield, type) {
+function fieldOption(airfield, type) {
   const lengthM = type && shortRunwayM(airfield, { type, category: categoryOf(type) }, loadTables());
-  return lengthM ? t('base.runway', { base: airfield.name, length: distanceText(lengthM), type: anyTypeName(type) }) : airfield.name;
+  const { label, ...rest } = baseOption(String(airfield.id), airfield.name);
+  return { ...rest, label: lengthM ? t('base.runway', { base: label, length: distanceText(lengthM), type: anyTypeName(type) }) : label };
 }
 
 /** A ship of the mission, with the places that are left: one that has too few for the flight is shown, and cannot be chosen. */
@@ -125,7 +127,7 @@ export function baseField(app, card, { index, setting, change }) {
   const { type, count, ship } = card, tables = loadTables(), isRotor = type && categoryOf(type) === 'helicopter';
   const byLabel = (a, b) => a.label.localeCompare(b.label), some = (key, options) => options.length > 0 && { group: t(key), options };
   const fields = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
-    .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) })).sort(byLabel);
+    .map(airfield => fieldOption(airfield, type)).sort(byLabel);
   const takes = deck => !type || canUse(deck, { type, category: categoryOf(type) }, tables);
   const decks = decksOf(app).filter(deck => deck.side === setting.side && takes(deck))
     .map(deck => deckOption(app, deck, type, count)).sort(byLabel);

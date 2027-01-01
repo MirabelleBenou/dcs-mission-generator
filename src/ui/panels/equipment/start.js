@@ -7,6 +7,7 @@ import { groupOfUnit, groups } from '../../../core/views.js';
 import { baseOperations, comesHome } from '../../bases.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
+import { baseOption, baseTitle } from '../../names.js';
 import { button, message, note, numberField, section, segmented, select, showField } from '../../kit.js';
 import { refusalText } from '../../refusals.js';
 import { keepOpen } from '../../rp.js';
@@ -54,7 +55,7 @@ function deckStart(type, deck) {
 function summaryOf(app, group) {
   const { store } = app, { route: [{ type, airbaseId, padUnitId, etaS }], units } = group;
   const { state } = store;
-  const way = wayOf(type), base = loadTables().theatres.theatres[state.theatre]?.airports[airbaseId];
+  const way = wayOf(type), named = loadTables().theatres.theatres[state.theatre]?.airports[airbaseId], base = named && baseTitle(named);
   const deck = deckOf(app, group);
   const where = deck ? null : padUnitId !== null ? t('flight.pad') : base;
   const stands = [...new Set(units.map(({ stand }) => stand).filter(Boolean))];
@@ -179,7 +180,7 @@ function basesFor({ store }, flight) {
   const { side, category, route: [first] } = flight;
   const { airbases } = store.run('list_airbases', { limit: 1000 }), far = place => (place.x === undefined ? 0 : distance(place, first));
   const fields = airbases.filter(base => base.side === side || base.side === 'neutrals')
-    .map(base => ({ value: `base ${base.id}`, label: base.name, side: base.side, far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
+    .map(base => ({ ...baseOption(`base ${base.id}`, base.name), side: base.side, far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
   const pads = category !== 'helicopter' ? [] : groups(store.state)
     .filter(group => group.category === 'static' && group.side === side)
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(unit =>

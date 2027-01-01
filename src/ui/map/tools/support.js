@@ -7,6 +7,7 @@ import { circuitOf, supportKind, supportTypes } from '../../../core/support.js';
 import { supportInput } from '../../../core/support-place.js';
 import { airbaseSides, groupById } from '../../../core/views.js';
 import { t } from '../../i18n.js';
+import { baseOption } from '../../names.js';
 import { button, message, segmented, select } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { sayRefusal } from '../../refusals.js';
@@ -109,7 +110,7 @@ export function takeSupport(app, kind) {
 /** In the air, or from an airfield of its side. */
 function basesOf({ store: { state } }, side) {
   const names = loadTables().theatres.theatres[state.theatre]?.airports ?? {}, sides = airbaseSides(state);
-  const own = Object.keys(names).filter(id => sides[id] === side).map(id => ({ value: id, label: names[id] }))
+  const own = Object.keys(names).filter(id => sides[id] === side).map(id => baseOption(id, names[id]))
     .sort((a, b) => a.label.localeCompare(b.label));
   return [{ value: IN_THE_AIR, label: t('tool.support.inPlace') }, ...own];
 }

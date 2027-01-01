@@ -356,7 +356,7 @@ export function moveByKey(event, buttons) {
  *   `onChange` may return the reason of a refusal: the list then goes back to its value
  */
 export function select({ label, value, options, onChange, search, name, hideLabel, categories, elsewhere }) {
-  const line = option => el('option', { value: option.value, disabled: option.disabled,
+  const line = option => el('option', { value: option.value, disabled: option.disabled, 'data-right': option.note,
     'data-category': categories && option.value !== '' ? categories.of(option.value) : null }, option.label);
   const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
     if (control.value === value) return;

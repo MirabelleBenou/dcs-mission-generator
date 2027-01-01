@@ -3,6 +3,7 @@ import { COMMANDS, JOBS } from '../../../core/jobs.js';
 import { clock, groupById, groupOfUnit } from '../../../core/views.js';
 import { loadTables } from '../../../core/tables.js';
 import { hasText, t } from '../../i18n.js';
+import { baseTitle } from '../../names.js';
 import { toMgrs } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
@@ -34,7 +35,10 @@ export function unitName(state, id) {
   return group ? t('task.unit', { type: anyTypeName(group.units[place].type), n: place + 1, group: groupTitle(group) }) : t('task.gone');
 }
 
-export const airbaseName = (state, id) => loadTables().theatres.theatres[state.theatre]?.airports[id] ?? t('task.airbase', { id });
+export const airbaseName = (state, id) => {
+  const name = loadTables().theatres.theatres[state.theatre]?.airports[id];
+  return name === undefined ? t('task.airbase', { id }) : baseTitle(name);
+};
 
 export const targetsText = kinds => kinds.map(kind => (hasText(`contact.${kind}`) ? t(`contact.${kind}`) : kind)).join(', ');
 

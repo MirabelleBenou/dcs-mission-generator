@@ -19,7 +19,7 @@ function isUnnamed(value) {
 }
 
 /** An option is found by what one reads, by the title above it, and by its type in DCS. */
-export const optionText = ({ label, group, value }) => [label, group, typeOf(value)].filter(Boolean).join(APART);
+export const optionText = ({ label, note, group, value }) => [label, note, group, typeOf(value)].filter(Boolean).join(APART);
 
 /** What a type is: « Chars », « Dépôts », « Hélicoptères ». */
 function familyOf(category, type) {

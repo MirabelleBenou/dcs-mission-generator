@@ -28,3 +28,38 @@ export function targetName({ kind, airfieldId }, { theatres }, theatre) {
 
 /** A place after « partir », in French: « d’Al Qusayr », « du Caire »; the name alone in English, whose sentence says « from ». */
 export const fromPlace = name => (language() === 'fr' ? wordsOf('fr').of(name) : name);
+
+/** The airfields that DCS names by a code: hospitals, helipads and radar sites, some with the country that holds them. */
+const CODED = [
+  [/^(?:HMed|H_med_orig_)(\d+)$/, 'hospital'],
+  [/^H(?:C|I|S|L|T|Stad)(\d+)$/, 'heliport'],
+  [/^H Med (FRG|GDR) (\d+)$/, 'hospital'],
+  [/^H Radar (FRG|GDR) (\d+)$/, 'radar'],
+  [/^H (FRG|GDR) (\d+)$/, 'heliport'],
+];
+
+/**
+ * An airfield as it is read: « Hôpital 01 » with the name of DCS beside it (`code`), or its name alone when that reads as it is.
+ * @returns {{ label: string, code?: string }}
+ */
+export function baseName(name) {
+  for (const [pattern, what] of CODED) {
+    const found = pattern.exec(name ?? '');
+    if (!found) continue;
+    const [country, number] = found.length > 2 ? [t(`base.country.${found[1]}`), found[2]] : ['', found[1]];
+    return { label: [t(`base.name.${what}`), country, number].filter(Boolean).join(' '), code: name };
+  }
+  return { label: name };
+}
+
+/** The same where one text holds it all: « Hôpital 01 (H_med_orig_01) ». */
+export function baseTitle(name) {
+  const { label, code } = baseName(name);
+  return code ? `${label} (${code})` : label;
+}
+
+/** An entry of a list of airfields: what is read, and the name of DCS in small beside it. */
+export function baseOption(value, name) {
+  const { label, code } = baseName(name);
+  return { value, label, ...(code && { note: code }) };
+}
