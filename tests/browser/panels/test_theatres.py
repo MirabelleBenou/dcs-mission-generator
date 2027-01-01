@@ -7,9 +7,10 @@ from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
 # those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
-ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'Nevada', 'TheChannel', 'MarianaIslands', 'MarianaIslandsWWII',
-       'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
-NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Nevada': 'Nevada', 'Normandy': 'Normandie',
+ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'Nevada', 'MarianaIslands', 'MarianaIslandsWWII',
+       'TheChannel', 'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'MarianaIslands': 'Mariannes', 'MarianaIslandsWWII': 'Mariannes 1944',
+         'Nevada': 'Nevada', 'Normandy': 'Normandie',
          'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
 
 
@@ -27,7 +28,7 @@ def offered(page):
 def go_to(mission, theatre):
     """As a user does, in the list of the bar."""
     mission.page.locator(LIST).click()
-    mission.page.locator('#tbm-list-theatre').get_by_role('option', name=NAMES[theatre]).click()
+    mission.page.locator('#tbm-list-theatre').get_by_role('option', name=NAMES[theatre], exact=True).click()
     mission.page.wait_for_function(f"missionGenerator.terrain?.theatre === '{theatre}'")
 
 
@@ -61,6 +62,25 @@ def test_a_relief_read_on_contour_lines_is_said_under_the_name_of_the_map_and_at
     mission.page.locator('[name=generate]:visible').click()
     mission.page.wait_for_function('missionGenerator.store')
     assert 'MAY_NOT_SEE' in mission.page.evaluate('missionGenerator.store.state.meta.generator.refused.map(one => one.code)')
+
+
+def test_a_kind_of_mission_without_a_place_on_the_map_is_not_offered_and_that_is_said(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    mission.start('generate')
+    mission.field('order.genre=support').click()
+    genres = mission.page.locator('.mg-panel [name^="order.genre="]')
+    names = lambda: genres.evaluate_all('all => all.map(one => one.name.split("=")[1])')
+    assert names() == ['strike', 'support', 'interdiction', 'airDefence']
+    for theatre, missing in (('MarianaIslands', ['support']), ('MarianaIslandsWWII', ['support', 'interdiction'])):
+        go_to(mission, theatre)
+        mission.page.wait_for_function(f'document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === {4 - len(missing)}')
+        assert not set(missing) & set(names())
+        assert mission.field('order.genre=strike').get_attribute('aria-checked') == 'true', 'what was chosen has no place there'
+        for genre in missing:
+            assert mission.page.get_by_text(mission.text(f'genre.{genre}.notHere')).count() == 1
+    go_to(mission, 'Syria')
+    mission.page.wait_for_function('document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === 4')
+    assert mission.field('order.genre=support').get_attribute('aria-checked') == 'true', 'and it comes back with the map'
 
 
 def test_a_map_without_a_sea_offers_no_ship_of_the_draw_and_a_runway_unknown_is_said(online):
