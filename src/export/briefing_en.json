@@ -190,8 +190,6 @@
     "situation.support.inRange.waits": "The fight begins as the flights arrive{where}: our troops and the enemy are already in range of each other.",
     "situation.support.shots": " The first shots come about {minutes} min after that arrival.",
     "situation.support.shots.onTime": " The first shots come about {minutes} min after that arrival, at about {time} if the flights are on time.",
-    "situation.support.shots.before": " Tanks take part in it: they fire at once, about {minutes} min before that flight is there.",
-    "situation.support.shots.before.onTime": " Tanks take part in it: they fire at once, about {minutes} min before that flight is there, at about {time} if the flights are on time.",
     "situation.support.shots.inRange.onTime": " That is at about {time} if the flights are on time.",
     "situation.column": "An enemy column is driving to the front. It passes{where} at about {time}.",
     "situation.column.stops": "An enemy column is driving to the front. It halts{where} at about {time}.",

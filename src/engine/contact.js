@@ -311,8 +311,8 @@ export function withAdvance(objective) {
 /**
  * What the briefing and the triggers need to know: who comes to whom, where our force fights, when the first shot is fired.
  * @param {number} atS its hour, in seconds from the start of the mission
- * @param {{ drivesS: number, opensS: number }} [waits] for two forces that wait for the players: how long after they are let go; `opensS`:
- *   the same for the first shot of all, since tanks open with high explosive from much further than they are counted on to hit
+ * @param {{ drivesS: number }} [waits] for two forces that wait for the players: how long after they are let go; 0 for most tanks, which
+ *   open with high explosive from where they wake
  */
 export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, waits) {
   return {

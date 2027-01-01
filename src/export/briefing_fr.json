@@ -210,8 +210,6 @@
     "situation.support.inRange.waits": "Le combat commence à l’arrivée des vols{where} : nos troupes et l’adversaire sont déjà à portée de tir.",
     "situation.support.shots": " Les premiers tirs viennent environ {minutes} min après cette arrivée.",
     "situation.support.shots.onTime": " Les premiers tirs viennent environ {minutes} min après cette arrivée, vers {time} si les vols sont à l’heure.",
-    "situation.support.shots.before": " Des chars y prennent part : ils tirent aussitôt, environ {minutes} min avant que ce vol soit sur place.",
-    "situation.support.shots.before.onTime": " Des chars y prennent part : ils tirent aussitôt, environ {minutes} min avant que ce vol soit sur place, vers {time} si les vols sont à l’heure.",
     "situation.support.shots.inRange.onTime": " Ce sera vers {time} si les vols sont à l’heure.",
     "situation.column": "Une colonne adverse roule vers le front. Elle passe{where} vers {time}.",
     "situation.column.stops": "Une colonne adverse roule vers le front. Elle s’arrête{where} vers {time}.",

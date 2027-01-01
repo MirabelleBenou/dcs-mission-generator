@@ -210,8 +210,8 @@ function whyInStory({ objective, story: { meeting, contact, end } }) {
 }
 
 /** Of a force that waits for a flight: until when, and what it does `then`, when it is the one that goes to the other. It has no hour. */
-function whyWaiting({ distanceM, opensS }, then) {
-  const minutes = minutesOf(opensS), until = minutes ? 'WAITS_FOR_PLAYERS' : 'WAITS_IN_RANGE';
+function whyWaiting({ distanceM, drivesS }, then) {
+  const minutes = minutesOf(drivesS), until = minutes ? 'WAITS_FOR_PLAYERS' : 'WAITS_IN_RANGE';
   return [because(until, { distanceM, ...(minutes && { minutes }) }), ...(then ? [because(then)] : [])];
 }
 

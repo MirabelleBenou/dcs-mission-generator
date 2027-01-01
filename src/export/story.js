@@ -122,7 +122,7 @@ function hourOfContact({ atS, waits }, { state, all, side, pair }) {
   if (!waits) return { atS: hour };
   const isOfBoth = ({ recipe, values }) => recipe === 'fightWaits' && pair.every((id) => [values?.groupId, values?.otherId].includes(id));
   const sentence = notesOf(state).find(isOfBoth);
-  if (!sentence) return { atS: Number.isFinite(waits.opensS) ? Math.max(1, waits.opensS) : null };
+  if (!sentence) return { atS: Number.isFinite(waits.drivesS) ? Math.max(1, waits.drivesS) : null };
   const { flights, distanceM } = sentence.values, isOurs = (g) => g.side === side && !g.dead && !g.lateActivation;
   const awaited = all.filter((g) => isOurs(g) && (flights ? flights.includes(g.id) : isForIt(g)));
   const hours = awaited.map((g) => g.route.find(({ name }) => name === 'OBJ')?.etaS).filter((s) => s > 0);
