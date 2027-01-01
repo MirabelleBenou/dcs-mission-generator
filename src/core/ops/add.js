@@ -329,11 +329,12 @@ export const addStatic = defineOp({
     'dead?': YES_NO,
     'hidden?': YES_NO,
     'massKg?': MASS,
+    'look?': LOOK,
     'meta?': META,
   }),
   refuses: [
     NOT_A_LOAD,
-    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
+    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`: what `UnitView` gives' },
     { code: 'NEED_ONE_TARGET', when: '`pos` and `onShip` together, or neither' },
     {
       code: 'NO_DECK_THERE',

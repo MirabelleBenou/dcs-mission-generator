@@ -10,7 +10,7 @@ import { groupById, groups } from './views.js';
 import { distance } from './geo.js';
 
 export const LIFE_LEVELS = ['light', 'normal', 'rich'];
-/** In the order in which they are put: what is left of the ceiling goes to the next. */
+/** In the order in which they are shown, and that in which they are put, but for what moves, which comes first. */
 export const LIFE_KINDS = ['stands', 'decks', 'pads', 'traffic', 'battles', 'radio'];
 /** The bases of the players, those of a side that somebody uses, or those that were shown. */
 export const LIFE_PLACES = ['players', 'side', 'chosen'];
@@ -30,6 +30,7 @@ export const LIFE_ASKED = {
     side: { enum: ['blue', 'red'] }, // of a base that is nobody's
     keepFree: { type: 'integer', minimum: 0, maximum: 99 },
     radioLang: { enum: ['en', 'fr'] },
+    foe: { type: 'string', minLength: 1 }, // the country that fights far away, where the mission has no enemy
     seed: { type: 'string' },
   },
   required: ['level', 'kinds', 'where', 'seed'],

@@ -11,7 +11,7 @@ import { battlesLife } from './battles.js';
 import { decksLife } from './decks.js';
 import { padsLife } from './pads.js';
 import { standsLife } from './stands.js';
-import { NO_SKY, trafficLife } from './traffic.js';
+import { trafficLife } from './traffic.js';
 
 /**
  * @typedef {{ level: 'light'|'normal'|'rich', kinds: string[], where: 'players'|'side'|'chosen', chosen?: object[], side?: 'blue'|'red',
@@ -21,7 +21,7 @@ import { NO_SKY, trafficLife } from './traffic.js';
  *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, with how many `pieces` each was given
  *
  * @typedef {object} LifeWorld what a kind works with
- * @property {object} state the mission, without the life that goes away @property {object|null} terrain @property {object} tables
+ * @property {object} state the mission, without the life that goes away, and with what moves of the one that comes: it is put first @property {object|null} terrain @property {object} tables
  * @property {number} year
  * @property {object} level the numbers of the level, from life.json
  * @property {{ statics: number }} room what is left of the ceiling of the mission
@@ -31,7 +31,6 @@ import { NO_SKY, trafficLife } from './traffic.js';
  * @property {(base: object, role: string, notes?: object) => { name: string, meta: object }} named the name and the notes alone, of anything
  *   else that belongs to a base
  * @property {(place: object) => void} found a place that is no base, a fight far away, is given a code of its own, as if it were one
- * @property {import('./traffic.js').Sky} sky the flights that are there for the eye alone: they come first, for they have the least room
  */
 
 /**
@@ -60,7 +59,7 @@ export function lifeFor(asked, { state, terrain, tables }) {
   const bare = runOperation({ state, terrain, tables }, 'set_life', { asked: null }).state;
   const level = tables.life.levels[asked.level], { bases, told } = basesFor(asked, { state: bare, terrain, tables, level });
   const world = { state: bare, terrain, tables, year: Number(clock(bare).date.slice(0, 4)), level, bases,
-    room: { statics: level.statics }, sky: NO_SKY };
+    room: { statics: level.statics } };
   const { sites, countOf, ...names } = putter(bare, bases);
   Object.assign(world, names);
   let life = { operations: [], told, count: NOTHING };
@@ -69,7 +68,9 @@ export function lifeFor(asked, { state, terrain, tables }) {
     life = { operations: [...life.operations, ...shifted(made.operations, life.operations.length)], told: [...life.told, ...made.told],
       count: added(life.count, made.count) };
     world.room = { statics: world.room.statics - made.count.statics };
-    world.sky = made.sky ?? world.sky;
+    if (FIRST.includes(kind) && made.operations.length) {
+      world.state = runOperation({ state: world.state, terrain, tables }, 'apply_batch', { label: kind, operations: made.operations }).state;
+    }
   }
   const said = { asked, count: life.count, told: life.told, sites };
   return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],

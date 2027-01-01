@@ -1,6 +1,7 @@
 /** The stands of an airfield: aircraft in clusters, with gaps, and what stands around them; then a camp on open ground beside. */
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
+import { keptForLanding } from '../../core/landing-stands.js';
 import { get } from '../../core/lua.js';
 import { LANDS } from '../../core/route.js';
 import { hasRunwayFor } from '../../core/runways.js';
@@ -94,7 +95,8 @@ function eyeOf({ flights }) {
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
   const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
-  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && room.isClear(stand, 0)
+  const isKept = ((kept) => ({ id }) => kept.has(String(id)))(keptForLanding(state, field.id));
+  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && !isKept(stand) && room.isClear(stand, 0)
     && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
   const params = { base: base.name };
@@ -135,7 +137,7 @@ function landingOn(state, airbaseId) {
 }
 
 /** Can somebody come there during the game? */
-const airbaseIsOpen = ({ docs }, id) => Boolean(docs.warehouses && stockView(get(docs.warehouses.root, 'airports', id))?.dynamicSpawn);
+export const airbaseIsOpen = ({ docs }, id) => Boolean(docs.warehouses && stockView(get(docs.warehouses.root, 'airports', id))?.dynamicSpawn);
 
 /**
  * Who may still take a stand: a stand for each aircraft that lands, on those that take it, so many kept free, and half of the rest at most.

@@ -6,7 +6,6 @@ import { get, list } from '../../core/lua.js';
 import { distance, lengthInCircle } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { endsAt } from '../../core/landing-stands.js';
-import { LONG_WAY_FROM_ENEMY_M } from '../../core/limits.js';
 import { hotStartMinOf, startUpMinOf, timesOf } from '../../core/session.js';
 import { leftFrom } from '../../core/starts.js';
 import { rulesOf } from '../../core/triggers/lists.js';
@@ -32,7 +31,7 @@ export const BESIDE_M = 5000, ABOVE_M = 1500;
 const REAL_RUNWAY_M = 900;
 /** From one place where somebody is to the next, when there are many of them: more would say the same. */
 const GRAIN_M = 1000;
-const ZONE_MARGIN_M = 1000;
+const ZONE_MARGIN_M = 1000, LOOK_EVERY_M = 2000;
 
 /** What the conditions that look at a whole side ask, and the kinds of units that they look at. */
 const WATCHES = { near: ['c_part_of_coalition_in_zone', 'c_all_of_coalition_out_zone'],
@@ -52,14 +51,14 @@ const LOOKS_AT = { ALL: ['plane', 'helicopter', 'vehicle', 'static'], AIRPLANE: 
  */
 
 /** @returns {Played} */
-export function playedIn({ state, terrain }, side) {
+export function playedIn({ state, terrain, tables }, side) {
   const all = groups(state), flights = all.filter(({ category }) => isAircraft(category)), ctx = { state, terrain };
   const timed = flights.map((flight) => ({ flight, ...hoursOf(ctx, flight) })), seats = timed.filter(({ flight }) => flight.players > 0);
   const { order } = state.meta.generator ?? {}, drawnS = (order?.sessionMin ?? 0) * 60;
   const backS = Math.max(0, ...seats.map(({ landsS, leavesS }) => landsS ?? leavesS));
   const endS = Math.min(LONGEST_SESSION_S, Math.max(drawnS || USUAL_SESSION_S, backS));
   return {
-    endS, ...{ isFarFromEnemy: farFrom(all, side), isWatched: watchedIn(state) },
+    endS, ...{ isFarFromEnemy: farFrom(all, side, 1000 * tables.life.fromEnemyKm), isWatched: watchedIn(state) },
     moves: timed.flatMap(({ flight, leavesS, landsS }) => movesOf(flight, { leavesS, landsS, endS })),
     ways: seats.map(({ flight }) => wayOf(terrain, flight)),
   };
@@ -89,12 +88,12 @@ const wayOf = (terrain, { route }) => route.map(({ x, y, altM, altRef }) => ({ x
   altM: altRef === 'AGL' ? altM + (terrain?.altitudeM?.({ x, y }) ?? 0) : altM }));
 
 /** Is a way further than the limit from everybody of the other side, where he stands and where he goes? */
-function farFrom(all, side) {
+function farFrom(all, side, metres) {
   const ways = all.filter((group) => group.side === OTHER_SIDE[side] && !group.dead && group.category !== 'static')
     .map(({ x, y, route }) => [{ x, y }, ...route.slice(1).map((point) => ({ x: point.x, y: point.y }))]);
   const places = new Map(), moving = ways.filter((way) => way.length > 1);
   for (const [{ x, y }] of ways) places.set(`${Math.round(x / GRAIN_M)} ${Math.round(y / GRAIN_M)}`, { x, y });
-  const standing = [...places.values()], marginM = LONG_WAY_FROM_ENEMY_M + GRAIN_M;
+  const standing = [...places.values()], marginM = metres + GRAIN_M;
   return (route) => standing.every((p) => (route.length > 1 ? distanceToPath(p, route) : distance(p, route[0])) > marginM)
     && moving.every((way) => samplesOf(route.length > 1 ? route : [route[0], route[0]], GRAIN_M * 2)
       .every((p) => distanceToPath(p, way) > marginM));
@@ -151,12 +150,12 @@ export function isQuietAt(field, moves, isOpen) {
  */
 export function isClearOf(ways, route, bases) {
   const isInTerminal = (p) => bases.some((base) => distance(p, base) < TERMINAL_M);
-  const legs = route.slice(1).map((to, i) => ({ from: route[i], to, altM: to.leastM }));
-  return legs.every(({ from, to, altM }) => ways.every((way) => {
-    const points = samplesOf([from, to], GRAIN_M).filter((p) => !isInTerminal(p));
-    const highestM = Math.max(...way.map((point) => point.altM)) + ABOVE_M;
-    return altM >= highestM || points.every((p) => (way.length > 1 ? distanceToPath(p, way) : distance(p, way[0])) > BESIDE_M);
-  }));
+  return route.slice(1).every((to, i) => {
+    const near = ways.filter((way) => to.leastM < Math.max(...way.map((point) => point.altM)) + ABOVE_M);
+    if (!near.length) return true;
+    return samplesOf([route[i], to], LOOK_EVERY_M).every((p) => isInTerminal(p)
+      || near.every((way) => (way.length > 1 ? distanceToPath(p, way) : distance(p, way[0])) > BESIDE_M + LOOK_EVERY_M / 2));
+  });
 }
 
 /** Which airfields are of a side as the mission starts: nobody changes that for the eye alone. */

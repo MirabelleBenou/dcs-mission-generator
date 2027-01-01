@@ -8,16 +8,15 @@ import { hotStartMinOf } from '../../core/session.js';
 import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf, standRef } from '../../core/stands.js';
 import { endsAt, keptForLanding } from '../../core/landing-stands.js';
-import { stockView } from '../../core/stocks.js';
-import { get } from '../../core/lua.js';
 import { typeInfo } from '../../core/tables.js';
 import { airbaseSides, groups } from '../../core/views.js';
 import { samplesOf } from '../geometry.js';
 import { between, pick } from '../random.js';
 import { quietFrequencies } from '../frequencies.js';
+import { fightersUp } from './battles.js';
 import { APART_S, fieldsOf, isClearOf, isQuietAt, playedIn } from './played.js';
 import { FROM_DEPARTURE_M } from './room.js';
-import { KEPT_FREE } from './stands.js';
+import { KEPT_FREE, airbaseIsOpen, underTheSky } from './stands.js';
 import { aircraftOf } from './things.js';
 
 /** From the stand to the air, the engines running; and from where a route ends to the stand, a turn to be in line with the runway included. */
@@ -36,37 +35,37 @@ const ROUND_M = { helicopter: [9000, 17000], plane: [38000, 62000] };
 const FINAL_M = 11000, CLIMB_M = 45000;
 const HEIGHT_M = { transport: [3000, 6000], fighter: [5000, 8000], attack: [3500, 6000], trainer: [2500, 4500], helicopter: [150, 300] };
 const FINAL_AGL_M = 600, OVER_GROUND_M = 900, HOME_STEP_M = 10000;
-/** The first two are there while the players start their engines: one comes down, and the next leaves. */
-const FIRST_S = [170, 260];
-const TRIES = { hours: 7, ways: 10 };
+/**
+ * The first two are there while the players start their engines: one is on the runway as the mission starts and leaves at once, and the next
+ * one comes down as soon as it can.
+ */
+const ON_RUNWAY_S = 60, FIRST_S = [ON_RUNWAY_S, 300], FIRST = ['base', 'in'];
+const TRIES = { hours: 6, ways: 6, places: 4 };
 const FUEL = { short: 0.5, long: 0.8 };
 /** What is drawn first is not always possible: the others then take its place. */
-const KINDS = [['base', 5], ['round', 4], ['in', 4], ['out', 2]];
+const KINDS = [['base', 5], ['round', 4], ['in', 4]], LAST_S = 35 * MINUTE_S;
+/** One that goes away is in the air for as long as one plays: late ones, or some when nothing else can be. */
+const GO_EARLY = { most: 1, mostRich: 2 };
 const FLIES_AS = { base: ['transport', 'transport', 'helicopter'], round: ['helicopter', 'helicopter', 'trainer', 'fighter'],
   in: ['transport', 'fighter', 'attack', 'trainer'], out: ['fighter', 'transport', 'attack'] };
 const IN_PAIRS = ['fighter', 'attack'];
-
-/**
- * @typedef {object} Sky what the other kinds ask of it: who comes down where, the stands that they have, and their ways
- * @property {{ airbaseId: number, type: string, category: string }[]} landing one for each aircraft
- * @property {Map<number, Set<number>>} stands by airfield, those that nobody else may have
- * @property {{ x: number, y: number }[][]} ways
- */
+/** So many types of each sort, but for those that carry: an air force flies a few. */
+const SORTS = 2;
 
 /**
  * @param {import('./index.js').Asked} asked @param {import('./index.js').LifeWorld} world @param {() => number} random
- * @returns {import('./index.js').Life & { sky: Sky }}
+ * @returns {import('./index.js').Life}
  */
 export function trafficLife(asked, world, random) {
   const side = world.bases[0]?.side, played = side && playedIn(world, side), plan = { flights: [], why: new Map() };
-  const nothing = { operations: [], told: [], count: { statics: 0, flights: 0, bases: 0, ships: 0 }, sky: NO_SKY };
+  const nothing = { operations: [], told: [], count: { statics: 0, flights: 0, bases: 0, ships: 0 } };
   if (!side) return nothing;
   const scene = sceneOf(asked, world, played, side);
   if (!scene.fields.length) return { ...nothing, told: [{ code: 'TRAFFIC_NO_BASE', params: {} }] };
   const wanted = Math.max(1, Math.round(world.level.flights * played.endS / USUAL_SESSION_S)), stepS = played.endS / wanted;
   for (let i = 0; i < wanted; i++) {
-    const aimedS = i < FIRST_S.length ? FIRST_S[i] + 60 * random() : (i + between(random, 0.1, 0.9)) * stepS;
-    const made = flightAt(scene, random, aimedS, { stepS, first: i < FIRST_S.length ? ['in', 'out'][i] : null, why: plan.why });
+    const aimedS = i < FIRST_S.length ? FIRST_S[i] + (i && 60 * random()) : (i + between(random, 0.1, 0.9)) * stepS;
+    const made = flightAt(scene, random, aimedS, { stepS, first: FIRST[i] ?? null, why: plan.why });
     if (made) plan.flights.push(made);
   }
   plan.flights.sort((a, b) => a.startS - b.startS);
@@ -74,15 +73,8 @@ export function trafficLife(asked, world, random) {
   const [reason] = [...plan.why].sort((a, b) => b[1] - a[1]).map(([code]) => code);
   const told = placed === wanted ? [] : placed ? [{ code: 'TRAFFIC_FEWER', params: { placed, wanted } }]
     : [{ code: reason ?? 'TRAFFIC_NO_WAY', params: reason === 'TRAFFIC_NO_TYPE' ? { year: world.year } : {} }];
-  return { ...nothing, operations, told, count: { ...nothing.count, flights: placed }, sky: skyOf(scene, plan.flights) };
+  return { ...nothing, operations, told, count: { ...nothing.count, flights: placed } };
 }
-
-export const NO_SKY = Object.freeze({ landing: [], stands: new Map(), ways: [] });
-const skyOf = ({ fields }, flights) => ({
-  landing: flights.filter(({ to }) => to).flatMap(({ to, type, category, count }) => Array(count).fill({ airbaseId: to.id, type, category })),
-  stands: new Map(fields.map(({ id, held }) => [id, held])),
-  ways: flights.map(({ route }) => route.map(({ x, y }) => ({ x, y }))),
-});
 
 /** The airfields that serve, those of the players first, with who uses them and when; and how many are in the air at any moment. */
 function sceneOf(asked, world, played, side) {
@@ -90,21 +82,18 @@ function sceneOf(asked, world, played, side) {
   const nearest = (field) => homes.reduce((best, base) => (distance(base, field) < distance(best, field) ? base : best));
   const keepFree = asked.keepFree ?? KEPT_FREE;
   const fields = all.map((field) => {
-    const base = nearest(field), isHome = base.kind === 'airfield' && base.id === field.id, isOpen = opens(world.state, field.id);
-    return { id: field.id, field, base, isHome, x: field.x, y: field.y, metres: distance(base, field), landings: 0, hours: [],
+    const base = nearest(field), isHome = base.kind === 'airfield' && base.id === field.id, isOpen = airbaseIsOpen(world.state, field.id);
+    return { id: field.id, field, base, isHome, x: field.x, y: field.y, metres: distance(base, field), landings: 0, hours: [], known: new Map(),
       held: new Set(), isQuiet: isQuietAt(field, played.moves, isOpen), isFar: played.isFarFromEnemy([field]), isOpen,
       kept: isHome && base.players || isOpen ? keepFree : 0 };
   });
   const sides = airbaseSides(world.state), known = (world.terrain.airfields ?? []).filter(({ id }) => ['blue', 'red'].includes(sides[id]));
-  const isHomeGround = (p) => known.reduce((best, one) => (distance(one, p) < distance(best, p) ? one : best)) && sides[known
-    .reduce((best, one) => (distance(one, p) < distance(best, p) ? one : best)).id] === side;
-  const most = world.level.flying - (asked.kinds.includes('battles') ? 2 * world.level.fight.fighters : 0);
-  return { world, played, side, isHomeGround, most, fields, up: [], casts: new Map(),
+  const [ours, theirs] = [known.filter(({ id }) => sides[id] === side), known.filter(({ id }) => sides[id] !== side)];
+  const nearestM = (some, { x, y }) => some.reduce((least, one) => Math.min(least, (one.x - x) ** 2 + (one.y - y) ** 2), Infinity);
+  const isHomeGround = (p) => !theirs.length || nearestM(ours, p) <= nearestM(theirs, p);
+  return { world, played, side, isHomeGround, most: world.level.flying, fields, goneEarly: 0, up: fightersUp(world, asked, played.endS), casts: new Map(),
     used: fields.filter(({ metres, isHome }) => isHome || metres <= NEAR_M).sort((a, b) => b.isHome - a.isHome || a.metres - b.metres) };
 }
-
-/** Can somebody come there during the game? */
-const opens = ({ docs }, id) => Boolean(docs.warehouses && stockView(get(docs.warehouses.root, 'airports', id))?.dynamicSpawn);
 
 /** One flight that is seen at about that hour, or null; what stood in the way is counted. */
 function flightAt(scene, random, aimedS, { stepS, first, why }) {
@@ -113,13 +102,18 @@ function flightAt(scene, random, aimedS, { stepS, first, why }) {
     const atS = Math.round(aimedS + (i ? between(random, -0.5, 0.5) * stepS : 0));
     // the bases of the players first: that is where somebody looks
     const places = i < 4 && homes.length ? [pick(random, homes), ...scene.used.filter((one) => !one.isHome)] : scene.used;
-    const wishes = shuffledByWeight(random, first && i < 3 ? KINDS.map(([kind, weight]) => [kind, kind === first ? 50 : weight]) : KINDS);
-    for (const at of places.slice(0, 5)) {
+    const isLate = atS > scene.played.endS - LAST_S, mayGo = scene.goneEarly < (scene.most > 4 ? GO_EARLY.mostRich : GO_EARLY.most);
+    const wishes = [...shuffledByWeight(random, [...KINDS, ...(isLate ? [['out', 5]] : [])]
+      .map(([kind, weight]) => [kind, kind === first && i < 3 ? 50 : weight])), ...(!isLate && mayGo && i > 1 ? ['out'] : [])];
+    for (const at of places.slice(0, TRIES.places)) {
       const closed = whyClosed(scene, at, atS);
       if (closed) { say(closed); continue; }
       for (const kind of wishes) {
         const made = MAKERS[kind](scene, random, at, atS, say);
-        if (made) return keep(scene, made);
+        if (made) {
+          scene.goneEarly += kind === 'out' && !isLate;
+          return keep(scene, made);
+        }
       }
     }
   }
@@ -133,21 +127,32 @@ function shuffledByWeight(random, weighted) {
 /** What makes an airfield of no use at that hour, as a code, or null. */
 function whyClosed(scene, at, atS) {
   if (!at.isFar) return 'TRAFFIC_ENEMY_NEAR';
-  if (atS < APART_S / 2 || atS > scene.played.endS || !at.isQuiet(atS)) return 'TRAFFIC_BUSY';
+  if (atS < ON_RUNWAY_S || atS > scene.played.endS || !at.isQuiet(atS)) return 'TRAFFIC_BUSY';
   return at.hours.some((other) => Math.abs(other - atS) < APART_S) ? 'TRAFFIC_BUSY' : null;
 }
 
 /** @returns {{ type: string, sort: string, category: string, count: number, sizeM: number[], kmh: number }|null} */
 function crewFor(scene, random, kind, places) {
-  const { world: { tables, year, state }, casts } = scene, [{ base }] = places, key = base.country;
-  if (!casts.has(key)) casts.set(key, aircraftOf(tables, key, year).filter(({ sort, type, category }) => sort !== 'transport'
-    || typeInfo(tables, category, type).tasks.includes('Transport')));
-  const can = casts.get(key).filter((one) => places.every(({ field }) => hasRunwayFor(field, one, tables)
-    && field.stands.some((stand) => !stand.sheltered && fits(stand, one.category, one.sizeM))));
+  const { world: { tables, year }, casts } = scene, [{ base }] = places, key = base.country;
+  if (!casts.has(key)) {
+    const flown = aircraftOf(tables, key, year).filter(({ sort, type, category }) => sort !== 'transport'
+      || typeInfo(tables, category, type).tasks.includes('Transport')); // a tanker would serve whoever calls
+    const some = [...Map.groupBy(flown, ({ sort }) => sort).values()].flatMap((all) => shuffledByWeight(random, all.map((one) => [one, 1]))
+      .filter((one, i) => i < SORTS || one.sort === 'transport'));
+    casts.set(key, some);
+  }
+  const can = casts.get(key).filter((one) => places.every((place) => takes(place, one, tables)));
   const sorts = shuffledByWeight(random, FLIES_AS[kind].map((sort) => [sort, 1])), sort = sorts.find((one) => can.some((c) => c.sort === one));
-  if (!sort || !state) return null;
+  if (!sort) return null;
   const chosen = pick(random, can.filter((one) => one.sort === sort)), { kmh } = tables.life;
   return { ...chosen, kmh: kmh.types[chosen.type] ?? kmh.sorts[sort], count: IN_PAIRS.includes(sort) && scene.most >= 4 ? 2 : 1 };
+}
+
+/** Has an airfield a runway and a stand for this type? */
+function takes({ field, known }, { type, category, sizeM }, tables) {
+  if (!known.has(type)) known.set(type, hasRunwayFor(field, { type, category }, tables) && field.stands.some((stand) => !stand.sheltered
+    && fits(stand, category, sizeM)));
+  return known.get(type);
 }
 
 const heightFor = (random, { sort }) => Math.round(between(random, ...HEIGHT_M[sort]) / 50) * 50;
@@ -199,11 +204,10 @@ function whyNot(scene, crew, route, bases) {
  * `leavesS`: when its wheels leave the ground, or when it is in the air somewhere
  */
 function checked(scene, crew, { kind, from, to, route, leavesS, atS }, say) {
-  const { played } = scene, flownS = pathLength(route) * 3.6 / crew.kmh, upS = from ? UP_IN_S[crew.category] : 0;
+  const { played } = scene, flownS = pathLength(route) * 3.6 / crew.kmh;
+  const isOnRunway = from && leavesS === ON_RUNWAY_S, upS = !from ? 0 : isOnRunway ? ON_RUNWAY_S : UP_IN_S[crew.category];
   const startS = Math.round(leavesS - upS), downS = Math.round(leavesS + flownS + LANDS_IN_S[crew.category]);
   if (startS < 0) return null;
-  const reason = whyNot(scene, crew, route, [from, to].filter(Boolean));
-  if (reason) return void say(reason);
   // whoever goes away is counted until the end: nothing says that DCS takes him away
   const goneS = to ? downS : Math.max(played.endS, leavesS + flownS);
   for (const [base, hourS] of [[from, leavesS], [to, downS]]) {
@@ -215,8 +219,11 @@ function checked(scene, crew, { kind, from, to, route, leavesS, atS }, say) {
   const count = [crew.count, 1].find((n) => mostBetween(scene, startS, goneS) + n <= scene.most);
   if (!count) return void say('TRAFFIC_ENOUGH');
   if (from && from === to && Math.abs(downS - leavesS) < 2 * APART_S) return null;
-  const stands = standsFor(scene, { ...crew, count }, from, to);
+  if (isOnRunway && !from.field.runways.length) return null;
+  const stands = standsFor(scene, { ...crew, count }, isOnRunway ? null : from, to);
   if (!stands) return void say('TRAFFIC_NO_STAND');
+  const reason = whyNot(scene, crew, route, [from, to].filter(Boolean));
+  if (reason) return void say(reason);
   return { ...crew, kind, count, from, to, route, startS, leavesS, downS: to ? downS : null, goneS, ...stands };
 }
 
@@ -254,11 +261,12 @@ function freeStands({ world }, place, { category, sizeM, count }) {
       .flatMap(({ units }) => units).filter((unit) => distance(unit, field) < 6000);
     const halfOf = ({ type }) => Math.hypot(...(tables.aircraft.types[type]?.sizeM ?? [20, 20]).slice(0, 2)) / 2;
     const isBeside = (stand) => parked.some((unit) => distance(unit, stand) < FROM_DEPARTURE_M + halfOf(unit));
-    const open = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && !kept.has(String(stand.id)));
+    const open = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && !kept.has(String(stand.id)));
     // whoever lands there without a stand of his own takes any of them
     const coming = groups(state).filter((group) => endsAt(group) === field.id && !group.units[0].landingStandId)
       .reduce((sum, { units }) => sum + units.length, 0);
-    return { open: open.filter((stand) => !isBeside(stand)), most: open.length - coming - place.kept };
+    // the parked aircraft of the players' bases have their share
+    return { open: open.filter((stand) => !isBeside(stand)), most: Math.floor((open.length - coming - place.kept) / (isHome ? 2 : 1)) };
   })();
   const { open, most } = place.free, usable = open.filter((stand) => !place.held.has(stand.id) && fits(stand, category, sizeM));
   if (place.held.size + count > most || usable.length < count) return null;
@@ -370,7 +378,8 @@ function written(world, { side }, flights, random) {
     const way = points.map(({ x, y, altM, altRef }, i) => ({ pos: { x, y }, ...(to && i === points.length - 1
       ? { type: 'land', airbaseId: to.id, speedKmh: kmh } : { altM, altRef, speedKmh: kmh }) }));
     operations.push({ op: 'add_flight', input: { side, country: base.country, type, count, player: false, peaceful: true, startS,
-      ...(from ? { start: 'parkingHot', airbaseId: from.id, stands: flight.starts.map((stand) => standRef(from.field, stand)) }
+      ...(from ? { airbaseId: from.id, ...(flight.starts
+        ? { start: 'parkingHot', stands: flight.starts.map((stand) => standRef(from.field, stand)) } : { start: 'runway' }) }
         : { start: 'air', pos: { x: start.x, y: start.y } }),
       route: way, ...world.named(base, 'traffic', { slot: kind }) } },
     { op: 'set_payload', input: { groupId, fuelShare: isLong ? FUEL.long : FUEL.short, touch: false } },
