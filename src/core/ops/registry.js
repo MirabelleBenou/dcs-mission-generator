@@ -12,10 +12,10 @@ import { keepInStep } from '../triggers/in_step.js';
 import { requireHeld } from '../locks.js';
 import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
-import { groupById } from '../views.js';
+import { airbaseSides, groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
-import { inTheWayOf } from '../life.js';
+import { inTheWayOf, strangersOfLife } from '../life.js';
 import { inTheWayAboard } from '../life-aboard.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addShips, addStatic, placeTemplate } from './add.js';
@@ -258,11 +258,15 @@ function withFollowers(ctx, op, result) {
 function withRoomMade(ctx, result) {
   const { state: now, changed } = result, isSame = now === ctx.state || !changed;
   const ashore = isSame ? [] : inTheWayOf(now, changed), aboard = isSame ? [] : inTheWayAboard(ctx.state, now, changed, ctx.tables);
-  const ids = [...new Set([...ashore, ...aboard])];
+  const isHanded = ({ kind, id }) => kind === 'airbase' && airbaseSides(now)[id] !== airbaseSides(ctx.state)[id];
+  const handed = isSame ? [] : changed.filter(isHanded);
+  const strangers = handed.flatMap(({ id }) => strangersOfLife(now, ctx.terrain, id));
+  const ids = [...new Set([...ashore, ...aboard, ...strangers])];
   if (!ids.length) return result;
   const refs = ids.map((id) => ({ kind: 'group', id })),
     { state } = deleteObjects.run({ ...ctx, state: result.state }, { refs, evenIfReferenced: true });
-  const said = [['LIFE_MADE_WAY', ids.length - aboard.length], ['LIFE_LEFT_DECK', aboard.length]].filter(([, n]) => n > 0);
+  const said = [['LIFE_MADE_WAY', ids.length - aboard.length - strangers.length], ['LIFE_LEFT_DECK', aboard.length],
+    ['LIFE_CHANGED_SIDE', strangers.length]].filter(([, n]) => n > 0);
   return { ...result, state, warnings: [...result.warnings, ...said.map(([code, n]) => ({ code, params: { n }, refs: [] }))] };
 }
 

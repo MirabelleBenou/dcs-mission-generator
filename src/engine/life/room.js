@@ -1,4 +1,5 @@
 /** Where life may stand: away from whatever leaves or passes, from what is there already, from the runways, the roads and the houses. */
+import { boxAt, discAt, gapM, lineOf } from '../../core/gaps.js';
 import { distance, offset } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
 import { isAircraft } from '../../core/kinds.js';
@@ -21,13 +22,13 @@ export const toRunwayM = ({ runways }, p) => Math.min(Infinity, ...runways.filte
   .map((runway) => distanceToPath(p, axisOf(runway))));
 /** Half of a thing whose size nobody knows. */
 const USUAL_RADIUS_M = 5;
-const AROUND_M = 3000;
+/** From the middle of an airfield: its furthest stands are 4 km from it. */
+const AROUND_M = 6000;
+/** Between what is put on a stand and what stands or passes there: a hand, half of a road. */
+const BESIDE_M = 0.3, FROM_COLUMN_M = 5;
 
-const radiusOf = (tables, category, type) => {
-  const sizeM = typeInfo(tables, category, type)?.sizeM ?? (category === 'static' ? typeInfo(tables, 'plane', type)?.sizeM
-    ?? typeInfo(tables, 'helicopter', type)?.sizeM : null);
-  return sizeM ? Math.hypot(sizeM[0], sizeM[1]) / 2 : USUAL_RADIUS_M;
-};
+const sizeOf = (tables, category, type) => typeInfo(tables, category, type)?.sizeM ?? (category === 'static'
+  ? typeInfo(tables, 'plane', type)?.sizeM ?? typeInfo(tables, 'helicopter', type)?.sizeM : undefined);
 
 /**
  * @param {{ state: object, terrain: object|null, tables: object }} world @param {{ x: number, y: number, field?: object }} base
@@ -35,8 +36,10 @@ const radiusOf = (tables, category, type) => {
 export function roomAround({ state, terrain, tables }, base) {
   const isNear = (one) => distance(one, base) < AROUND_M, all = groups(state);
   const standing = all.flatMap(({ category, route, units }) => (isAircraft(category) && route[0]?.type === 'turningPoint' ? []
-    : units.filter((unit) => isNear(unit)).map((unit) => ({ x: unit.x, y: unit.y, radiusM: radiusOf(tables, category, unit.type),
-      leaves: isAircraft(category) }))));
+    : units.filter((unit) => isNear(unit)).map(({ x, y, type, headingDeg }) => {
+      const sizeM = sizeOf(tables, category, type), radiusM = sizeM ? Math.hypot(sizeM[0], sizeM[1]) / 2 : USUAL_RADIUS_M;
+      return { x, y, radiusM, shape: sizeM ? boxAt({ x, y }, headingDeg, sizeM) : discAt({ x, y }, radiusM), leaves: isAircraft(category) };
+    })));
   // where somebody lands outside of an airfield or comes to take men, and the ways of the columns
   const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (LANDS.includes(point.type) || point.tasks > 0);
   const landings = all.filter(({ category }) => isAircraft(category))
@@ -46,11 +49,19 @@ export function roomAround({ state, terrain, tables }, base) {
   const runways = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM).map((runway) => axisOf(runway, RUNWAY_END_M));
   const taken = [], strips = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM);
   const isOffRunways = (p, radiusM) => strips.every((runway) => distanceToPath(p, axisOf(runway)) >= (runway.widthM || 0) / 2 + radiusM);
+  const beaten = [...strips.map((runway) => [axisOf(runway), (runway.widthM || 0) / 2]), ...ways.map((way) => [way, FROM_COLUMN_M])]
+    .map(([path, aside]) => [lineOf(path.map(({ x, y }) => [x, y])), aside]);
   const isClear = (p, radiusM) => standing.every((one) => distance(p, one) >= (one.leaves ? FROM_DEPARTURE_M + radiusM
     : one.radiusM + radiusM + FROM_OTHERS_M)) && taken.every((one) => distance(p, one) >= one.radiusM + radiusM + FROM_OTHERS_M);
   return {
-    /** Neither beside an aircraft that leaves, nor on a runway that runs by, nor in a building that the map knows. */
-    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM) && !terrain?.buildings.near(p, radiusM).length
+    /** Is a shape of src/core/gaps.js around that point in a building that the map knows? `reachM`: no further than that from the point */
+    isBuilt: (shape, p, reachM) => Boolean(terrain?.buildings.near(p, reachM)
+      .some((house) => gapM(shape, boxAt(house, house.headingDeg, [house.lengthM, house.widthM])) <= 0)),
+    /** Does a shape of src/core/gaps.js touch nothing of the mission, and is it beside the runways and the way of each column? */
+    isLoose: (shape) => beaten.every(([line, aside]) => gapM(shape, line) >= aside)
+      && standing.every((one) => gapM(shape, one.shape) >= BESIDE_M),
+    /** Neither beside an aircraft that leaves, nor on a runway that runs by. */
+    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM)
       && standing.every((one) => !one.leaves || distance(p, one) >= FROM_DEPARTURE_M + radiusM),
     /** Nothing leaves from near there, and nothing stands there. */
     isClear,

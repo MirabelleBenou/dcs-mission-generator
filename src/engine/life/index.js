@@ -62,7 +62,8 @@ export function lifeFor(asked, { state, terrain, tables }) {
   }
   const said = { asked, count: life.count, told: life.told, sites };
   return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],
-    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: countOf(base) })) };
+    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side,
+      players: base.players, pieces: countOf(base) })) };
 }
 
 const EARLIER = /^\$(\d+)\./;

@@ -87,7 +87,7 @@ function chosenOf({ where, chosen = [], side, kinds }, all, known, level, tables
   const [first] = ours, own = side ?? first?.side;
   const others = where === 'side' && own ? all.filter((base) => base.side === own && !base.players && base.kind !== 'ship')
     .sort((a, b) => b.flights.length - a.flights.length || (first ? distance(a, first) - distance(b, first) : a.id - b.id)) : [];
-  const ashore = [...ours, ...others].filter(({ kind }) => kind !== 'ship').slice(0, level.bases);
+  const ashore = [...new Set([...ours, ...others])].filter(({ kind }) => kind !== 'ship').slice(0, level.bases);
   if (!kinds.includes('decks')) return ashore;
   const ships = all.filter((base) => base.kind === 'ship' && (!own || base.side === own) && (base.flights.length > 0
     || lifeDeckOf(tables, base.type))).sort((a, b) => b.players - a.players || b.flights.length - a.flights.length || a.id - b.id);

@@ -29,6 +29,8 @@ function furnish({ state, tables, year }, random, { base, level, left }) {
   const ship = shipOn(state, base.id), deck = lifeDeckOf(tables, ship.type), room = deckRoom(state, ship, tables);
   const say = (code, more = {}) => ({ code, params: { ship: base.name, ...more } });
   if (!deck || !room) return { pieces: [], said: say('DECK_UNKNOWN') };
+  // nobody knows what DCS shows of things that are tied to a ship that is not there yet
+  if (base.group.lateActivation) return { pieces: [], said: say('DECK_LATE') };
   if (room.isOpen && !isDeckOpen(tables, ship.type, room.sort)) return { pieces: [], said: say('DECK_OPEN') };
   if (!isDeckOpen(tables, ship.type, room.sort)) return { pieces: [], said: say('DECK_UNSEEN') };
   const { share, gear, men } = tables.lifeDecks.levels[level], places = lifePlaces(tables, ship.type, room.sort);

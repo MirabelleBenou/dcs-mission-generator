@@ -1,4 +1,5 @@
 /** The stands of an airfield: aircraft in clusters, with gaps, and what stands around them; then a camp on open ground beside. */
+import { boxAt, discAt } from '../../core/gaps.js';
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { get } from '../../core/lua.js';
@@ -11,6 +12,7 @@ import { angleBetween, distanceToPath, roundDeg } from '../geometry.js';
 import { pick } from '../random.js';
 import { campsBeside, takesYard, yardOn } from './camps.js';
 import { axisOf, roomAround, toRunwayM } from './room.js';
+import { isUnderRoof, underTheSky } from './roofs.js';
 import { sceneAround } from './scenes.js';
 import { FIGHTS, aircraftOf, flownAs } from './things.js';
 
@@ -23,8 +25,6 @@ const CLUSTER = [2, 3, 3, 4];
 const ROW_M = 90;
 /** A stand as wide as that is for the big ones. */
 const WIDE_M = 36, BIG_M = 28;
-/** An airfield with a building that close to one of its stands is one whose buildings the map knows. */
-const BUILT_M = 150;
 const SORTS = 3;
 /** The aircraft are chosen for the stands that come first: so many for each that is wanted. */
 const NEARLY = 2;
@@ -72,7 +72,7 @@ function addScene(operations, world, base, one, room, { random, left, objects })
   objects.scenes--;
   for (const { type, pos, headingDeg: turned, radiusM } of sceneAround(world, random, { stand, headingDeg, aircraft, country: base.country,
     most })) {
-    if (!room.isOutOfTheWay(pos, radiusM)) continue;
+    if (!room.isOutOfTheWay(pos, radiusM) || !room.isLoose(discAt(pos, radiusM)) || isUnderRoof(room, stand, { ...pos, radiusM })) continue;
     objects.left--;
     operations.push(world.put(base, 'stands', { type, pos, headingDeg: turned, meta: { set: `$${main}.groupId` } }));
   }
@@ -103,28 +103,25 @@ function parkOn(asked, world, random, base, room, left) {
   const isMet = landing.some(({ ai }) => ai), wanted = isMet ? Math.ceil(level.aircraft / 2) : level.aircraft;
   const eye = eyeOf(base) ?? busiest(free), usable = inRows(isMet ? farFromRunway(field, free) : free, eye, Boolean(base.players));
   const cast = castFor(tables, base, usable.slice(0, wanted * NEARLY), year, random);
-  if (!cast.length) return { ...nobody, said: { code: 'NO_AIRCRAFT', params: { ...params, year } } };
+  if (!cast.length) {
+    const isKnown = base.flights.length > 0 || aircraftOf(tables, base.country, year).length > 0;
+    return { ...nobody, said: { code: isKnown ? 'NO_AIRCRAFT' : 'NO_AIRCRAFT_KNOWN', params: { ...params, year } } };
+  }
   const isOpen = airbaseIsOpen(state, field.id), keepFree = asked.keepFree ?? (base.players || isOpen ? KEPT_FREE : 0);
   const open = field.stands.filter((stand) => !holders.get(stand.id).length);
   const reserve = reserveOf(tables, open, landing, keepFree);
-  const chosen = clustersOn(usable, { cast, wanted: Math.min(wanted, left), reserve, random });
+  const isFor = (stand, { category, sizeM }) => {
+    if (!fits(stand, category, sizeM)) return false;
+    const shape = boxAt(stand, headingOn(field, stand), sizeM), radiusM = Math.hypot(sizeM[0], sizeM[1]) / 2;
+    return room.isLoose(shape) && !isUnderRoof(room, stand, { x: stand.x, y: stand.y, radiusM }, shape);
+  };
+  const chosen = clustersOn(usable, { cast, isFor, wanted: Math.min(wanted, left), reserve, random });
   const aircraft = chosen.map(({ stand, aircraft: type }) => ({ stand, aircraft: type, headingDeg: headingOn(field, stand) }));
   const objects = { left: Math.round(level.objects * aircraft.length / level.aircraft), scenes: aircraft.length };
   const taken = new Set(chosen.map(({ stand }) => stand)), spare = usable.filter((stand) => !taken.has(stand));
   if (aircraft.length >= wanted) return { aircraft, objects, spare, reserve };
   return { aircraft, objects, spare, reserve, said: { code: aircraft.length ? 'FEWER_AIRCRAFT' : 'BASE_FULL',
     params: { ...params, placed: aircraft.length, wanted } } };
-}
-
-/**
- * The stands that no roof covers, as far as our data go. A stand for planes alone may be in a hangar: one in four is on a building in
- * Germany and in Normandy. Where the map knows no building beside the stands, they are left alone, unless the airfield has no other.
- */
-export function underTheSky({ buildings }, { stands }) {
-  const open = stands.filter(({ sheltered }) => !sheltered);
-  if (stands.some((stand) => buildings.near(stand, BUILT_M).length)) return open;
-  const sure = open.filter(({ helicopter }) => helicopter);
-  return sure.length ? sure : open;
 }
 
 /** Each aircraft that comes down on an airfield, its own after its flight and the others. */
@@ -212,8 +209,8 @@ function inRows(stands, eye, hasPlayers) {
 }
 
 /** Two to four of a type side by side, a gap, then another type. */
-function clustersOn(stands, { cast, wanted, reserve, random }) {
-  const chosen = [], isFor = (stand, { category, sizeM }) => fits(stand, category, sizeM);
+function clustersOn(stands, { cast, isFor, wanted, reserve, random }) {
+  const chosen = [];
   // a wide stand is for the big ones, as long as there are others
   const isWasted = (stand, { sizeM }) => stand.widthM >= WIDE_M && Math.max(...sizeM.slice(0, 2)) < BIG_M;
   const many = stands.filter(({ widthM }) => widthM < WIDE_M).length > wanted;
