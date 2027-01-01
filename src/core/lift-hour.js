@@ -76,12 +76,15 @@ const limitsIn = (state, { sentences }) =>
 
 /**
  * By when the men of a drawn transport have to be on the ground, in seconds from the start: what the sentences check is what everybody is
- * told, the earliest when somebody made them differ.
+ * told, the earliest when somebody made them differ; null when somebody took it out of all of them. Without any of these sentences, it is
+ * what the draw noted.
  * @param {object} state @param {{ byS: number, sentences?: number[] }} lift  what the draw noted
+ * @returns {number | null}
  */
 export function limitOf(state, lift) {
   const limits = limitsIn(state, lift);
-  return limits.length ? Math.min(...limits) : lift.byS;
+  if (limits.length) return Math.min(...limits);
+  return notesOf(state).some(({ id }) => lift.sentences?.includes(id)) ? null : lift.byS;
 }
 
 /** The time limit that goes with H when H moves, or null: there is none, or somebody chose it in every sentence. */

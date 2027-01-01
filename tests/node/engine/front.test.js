@@ -18,6 +18,9 @@
  * The Marianas took theirs again on 1 January 2027, when DCS showed 680 km2 of land in the sea that nobody had read: a draw there picks a
  * place among those of the islands, and that list is another one. All the 36 air defences changed on both maps, 28 and 27 strikes, and 8
  * interdictions of today. The others strike something that the map has, or find no mission.
+ * The same day, all the 177 close supports of Syria, the Caucasus (33), the Persian Gulf, Nevada and Normandy took theirs again, and no
+ * other genre: the reasons and the notes say otherwise that the two forces wait. Without these, 170 are the same to the metre and to the
+ * type; the 7 others (1, 0, 2, 2 and 2) had a force that went to a place from where nobody would ever have fired.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

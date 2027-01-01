@@ -5,11 +5,14 @@
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   isUrgent: boolean, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   waits?: { afterS: number | null, overS: number | null, isInRange: boolean }, byS?: number, lateS?: number | null, stops: boolean,
+ *   waits?: { afterS: number | null, overS: number | null, isInRange: boolean, tanks: 'ours' | 'theirs' | 'both' | null,
+ *     later?: { names: string[], fromS: number, wakesS: number, isFirst: boolean } },
+ *   byS?: number | null, lateS?: number | null, stops: boolean,
  *   waves: { ids: number[], afterS: number }[],
  *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
  *   the hour of the column at that place, in seconds from the start of the mission; `waits`: the two forces wait for a flight, and `atS` is
- *   only the hour if it is on time: `afterS`, how long after it the first shots come, `overS`, its hour over the objective as it is now;
+ *   only the hour if it is on time: `afterS`, how long after it the first shots come, `overS`, its hour over the objective as it is now,
+ *   `tanks`, who has some: they fire from afar, `later`, the flights that are enough from `fromS` on, `isFirst` when they come before it;
  *   `waves`: the flights that do not go over the objective
  *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
  *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
@@ -17,6 +20,8 @@
  */
 import { distance } from '../core/geo.js';
 import { limitOf } from '../core/lift-hour.js';
+import { loadTables } from '../core/tables.js';
+import { meetsAtS } from '../core/triggers/hours.js';
 import { notesOf } from '../core/triggers/notes.js';
 
 const SAME_PLACE_M = 400;
@@ -103,7 +108,7 @@ const TOLD = {
       stance: contact.stance === 'advances' ? 'advances' : 'holds',
       isUrgent: true,
       signal: signalOf(summary),
-      ...hourOfContact(contact, { state, all, side, pair: [group.id, friends.id] }),
+      ...hourOfContact(contact, { state, all, side, ours: friends, theirs: group }),
     };
   },
   interdiction({ meeting, end, start, success }, group) {
@@ -115,11 +120,12 @@ const TOLD = {
 };
 
 /**
- * When two forces fight: at the hour of the draw; or, when they wait for a flight, so long after this one, whose hour may have changed.
- * Without the sentence that holds them, they set off as the mission starts. With another distance, nobody knows how long it takes.
+ * When two forces fight: at the hour of the draw; or, when they wait for a flight, so long after this one, whose hour may have changed, or
+ * after the others that are enough from their own hour on, when these come first. Without the sentence that holds them, they set off as the
+ * mission starts. With another distance, nobody knows how long it takes.
  */
-function hourOfContact({ atS, waits }, { state, all, side, pair }) {
-  const hour = Number.isFinite(atS) ? atS : null;
+function hourOfContact({ atS, waits }, { state, all, side, ours, theirs }) {
+  const hour = Number.isFinite(atS) ? atS : null, pair = [ours.id, theirs.id];
   if (!waits) return { atS: hour };
   const isOfBoth = ({ recipe, values }) => recipe === 'fightWaits' && pair.every((id) => [values?.groupId, values?.otherId].includes(id));
   const sentence = notesOf(state).find(isOfBoth);
@@ -129,7 +135,26 @@ function hourOfContact({ atS, waits }, { state, all, side, pair }) {
   const hours = awaited.map((g) => g.route.find(({ name }) => name === 'OBJ')?.etaS).filter((s) => s > 0);
   const overS = hours.length ? Math.min(...hours) : null;
   const afterS = Number.isFinite(waits.shotsAfterS) && distanceM === waits.distanceM ? waits.shotsAfterS : null;
-  return { atS: overS === null || afterS === null ? null : overS + afterS, waits: { afterS, overS, isInRange: Boolean(waits.isInRange) } };
+  const told = { afterS, overS, isInRange: Boolean(waits.isInRange), tanks: tanksOf(ours, theirs) };
+  const later = laterIn(sentence.values, { all, isOurs });
+  if (overS === null || afterS === null) return { atS: null, waits: { ...told, ...(later && { later: { ...later, isFirst: false } }) } };
+  const firstS = overS + afterS, othersS = later ? later.wakesS + (waits.opensS ?? 0) : Infinity, isFirst = othersS < firstS - SAME_HOUR_S;
+  return { atS: isFirst ? othersS : firstS, waits: { ...told, ...(later && { later: { ...later, isFirst } }) } };
+}
+
+/** Those who wake two forces from an hour on, that hour, and when they really do by their routes; null when nobody does. */
+function laterIn({ others, othersAfterS, othersM, groupId }, { all, isOurs }) {
+  const flights = others ? all.filter((g) => isOurs(g) && others.includes(g.id)) : [], middle = all.find(({ id }) => id === groupId);
+  if (!flights.length || !middle) return null;
+  const there = [{ x: middle.x, y: middle.y, etaS: 0 }], comesS = Math.min(...flights.map((g) => meetsAtS(g, there, othersM)));
+  return { names: flights.map(({ name }) => name), fromS: othersAfterS, wakesS: Math.max(othersAfterS, comesS) };
+}
+
+/** Which of two forces has tanks: `ours`, `theirs`, `both`, or null. */
+function tanksOf(ours, theirs) {
+  const { types } = loadTables().vehicles, isTank = ({ type }) => types[type]?.family === 'tank';
+  const [own, foe] = [ours, theirs].map(({ units }) => units.some(isTank));
+  return own && foe ? 'both' : own ? 'ours' : foe ? 'theirs' : null;
 }
 
 /** Does this one go over the objective, whoever flies it? */

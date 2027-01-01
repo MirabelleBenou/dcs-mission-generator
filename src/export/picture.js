@@ -435,7 +435,8 @@ function toldOf(context, story) {
     genre,
     stance,
     atS: atS === null || !isTold ? null : hour(atS),
-    ...(story.waits && { waits: story.waits }),
+    // without intelligence, nobody says that the enemy has tanks
+    ...(story.waits && { waits: { ...story.waits, tanks: intel === 'none' && story.waits.tanks !== 'ours' ? null : story.waits.tanks } }),
     isUrgent,
     troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,
@@ -443,7 +444,7 @@ function toldOf(context, story) {
     stops,
     waves,
     startUpMin,
-    ...(byS !== undefined && { byS: hour(byS), lateS: lateS === null || intel === 'none' ? null : hour(lateS) }),
+    ...(byS !== undefined && { byS: byS === null ? null : hour(byS), lateS: lateS === null || intel === 'none' ? null : hour(lateS) }),
     ...(story.nobody && { nobody: true }),
   };
 }

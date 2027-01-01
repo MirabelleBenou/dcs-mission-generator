@@ -304,11 +304,14 @@ function heldText(picture, words) {
 
 /** When the first shots come, of two forces that wait for a flight: after it, and at an hour only if it is on time. */
 function shotsText({ story: { atS, waits }, startS }, words) {
-  const { afterS, isInRange } = waits;
-  if (afterS === null || (isInRange && atS === null)) return '';
-  const values = { minutes: Math.max(1, Math.round(Math.abs(afterS) / 60)), time: words.time(startS + (atS ?? 0)) };
-  const when = isInRange ? '.inRange' : afterS < 0 ? '.before' : '';
-  return words.say(`situation.support.shots${when}${atS === null ? '' : '.onTime'}`, values);
+  const { afterS, isInRange, tanks, later } = waits, hour = (seconds) => words.time(startS + seconds);
+  const flights = later && words.list(later.names);
+  if (later?.isFirst) return words.say('situation.support.shots.others', { flights, time: hour(atS) });
+  const isAfter = later ? words.say('situation.support.others', { flights, time: hour(later.fromS) }) : '';
+  if (afterS === null || (isInRange && atS === null)) return isAfter;
+  const when = isInRange ? '.inRange' : afterS >= 0 ? '' : tanks ? '.before' : '.before.unsaid';
+  const values = { minutes: Math.max(1, Math.round(Math.abs(afterS) / 60)), time: hour(atS ?? 0), whose: words.text('tanks', tanks) ?? '' };
+  return words.say(`situation.support.shots${when}${atS === null ? '' : '.onTime'}`, values) + isAfter;
 }
 
 /** Those that the players help. */
@@ -461,7 +464,7 @@ function orderText({ objective, intel, story, startS, transports }, words) {
     names = namesIn(words, objective);
   if (story?.genre === 'transport' && transports.length) {
     const men = transports.reduce((sum, one) => sum + one.men, 0);
-    return words.say('objective.transport',
+    return words.say(`objective.transport${story.byS === null ? '.anytime' : ''}`,
       { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
   }
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });

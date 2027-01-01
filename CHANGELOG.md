@@ -75,7 +75,7 @@ tied to the ship: they move and turn with it. Played in DCS on eight ships: ever
   or locked keeps its men and its drop-off in the next draw.
 - The result and the briefing say who waits, where, how many, by what hour, and what may come after it. That hour is one and the same in the
   result, the briefing, the notes and the sentences of the triggers: change the hour of the mission, or the limit itself, and all of them
-  follow. A training starts at the hour that the mission has now.
+  follow; take the limit away, and none of them says an hour. A training starts at the hour that the mission has now.
 - A training, a new draw of one group,
   the notes of whoever runs the mission and the assistant know this kind of mission.
 - Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.
@@ -96,11 +96,13 @@ half after the first shot, before the pilots came.
   objective: DCS showed it, to half a minute.
 - **Tanks do not wait for that.** In DCS, T-55 and M-60 opened with high explosive a few seconds after they woke, 3.8 km apart, and three
   minutes before the planes came: these found two T-55 left out of seven, and five M-60 out of six. The page and the briefing say that the
-  fight begins at once, and how long before the flights.
+  fight begins at once, how long before the flights, and which side has tanks.
 - The hour of the first shots is only given for flights that are on time, and follows them when you change their base, their start or their
   way. Nobody knows how long ours hold, and no number of minutes is promised.
 - With helicopters and planes of players together, the fight waits for the helicopters; from the hour at which these should be there, it is
-  enough that the planes came. Helicopters that are later than that may find it over.
+  enough that the planes came, and the briefing says so. Helicopters that are later than that may find it over: when you send them later,
+  the page and the briefing give the hour at which it then begins, and a check says that it is without them, with « Set the others by » to
+  put it right.
 - A force of yours that has ours in range from where it stands, and that you make the objective, only wakes as the flights arrive.
 - How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs, nor to a place from
   where nobody would fire.

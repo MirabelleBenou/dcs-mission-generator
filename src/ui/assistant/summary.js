@@ -117,8 +117,9 @@ function lastOrder(state, terrain, airports = {}) {
 function liftSaid(state, crews) {
   const { lift } = state.meta.generator?.summary ?? {};
   if (!lift) return {};
-  const { loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name;
-  return { ...(crews && { expected_players: crews }), transport: { menDownBefore: hourOf(clock(state).startS + limitOf(state, lift)),
+  const { loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name, byS = limitOf(state, lift);
+  return { ...(crews && { expected_players: crews }), transport: {
+    ...(byS !== null && { menDownBefore: hourOf(clock(state).startS + byS) }),
     ...(team && { enoughGroupsOfAllPlayers: `${team.enough} of ${team.groups}` }),
     flights: loads.map(({ groupId, groups: count, men, trips, come, enough, isTeam }) => ({ flight: nameOf(groupId), groups: count,
       menInEach: men, aircraftWithACrew: come, trips, ...(!isTeam && { enoughGroups: enough }) })) } };

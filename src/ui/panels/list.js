@@ -23,7 +23,7 @@ import { templateTool } from '../map/tools/template.js';
 import { unitTool } from '../map/tools/unit.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
-import { anyTypeName, composition, hourText, number, spoken } from '../words.js';
+import { anyTypeName, composition, hourText, listText, number, spoken } from '../words.js';
 import { flightsThere, lastForm } from './asked.js';
 import { isPiloted, placesOf } from './cards.js';
 import { baseNameOf } from './order_base.js';
@@ -181,11 +181,14 @@ function outcome({ store: { state }, work: { intel } }, story) {
 }
 
 /** Two forces that wait for a flight: that first, then the first shots, which have an hour only as long as the flights are on time. */
-function waitingSaid({ atS, waits: { afterS, overS, isInRange } }, { hour, told }) {
-  const minutes = Math.max(1, Math.round(Math.abs(afterS) / 60));
+function waitingSaid({ atS, waits: { afterS, overS, isInRange, tanks, later } }, { hour, told }) {
+  const flights = later && listText(later.names);
+  if (later?.isFirst) return [t('hours.support.waits'), t('hours.support.others.first', { flights, hour: told(atS) })];
+  const minutes = Math.max(1, Math.round(Math.abs(afterS) / 60)), whose = tanks ? t(`hours.support.tanks.${tanks}`) : '';
   const shots = afterS === null ? '' : isInRange ? '.inRange' : afterS < 0 ? '.before' : '.shots';
-  return [t(`hours.support.waits${shots}`, { minutes }),
-    atS !== null && t(`hours.support.onTime${isInRange ? '.inRange' : ''}`, { hour: told(atS), over: hour(overS) })].filter(Boolean);
+  return [t(`hours.support.waits${shots}`, { minutes, whose }),
+    atS !== null && t(`hours.support.onTime${isInRange ? '.inRange' : ''}`, { hour: told(atS), over: hour(overS) }),
+    later && t('hours.support.others', { flights, hour: told(later.fromS) })].filter(Boolean);
 }
 
 /** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
@@ -194,7 +197,8 @@ function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
   const { team } = lift ?? {}, alone = loads.filter(load => !load.isTeam).reduce((total, load) => total + load.enough, 0);
   const enough = alone + (team?.enough ?? 0), trips = Math.max(1, ...loads.map(load => load.trips));
   const key = all === 1 ? '.single' : enough === all ? '.all' : '';
-  const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
+  const won = t(`success.transport${key}${byS === null ? '.anytime' : ''}`, { enough, all, hour: hour(byS) });
+  const said = [won, over && t('hours.transport', { over }),
     trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];
   return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
 }

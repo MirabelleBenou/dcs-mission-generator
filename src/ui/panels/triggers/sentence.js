@@ -1,6 +1,7 @@
 /** A sentence of ours in the list: it reads as a sentence, and each of its underlined words opens its choice just below. */
 import { loadTables } from '../../../core/tables.js';
-import { groupOfUnit, zones } from '../../../core/views.js';
+import { teamOf } from '../../../core/team.js';
+import { groupOfUnit, groups, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
@@ -116,6 +117,12 @@ const REPAIRS = {
   },
   THERE_AT_ONCE: (app, sentence) => [t('triggers.fix.wait'), () => holdAgain(app, sentence)],
   FLIGHT_OF_OTHER_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
+  /** The hour of the team goes with the flight that is late, and that of the others in the sentence with it. */
+  WAKES_WITHOUT(app, sentence, { params: { flight: name, flightId: id } }) {
+    const { state } = app.store, late = teamOf(state, groups(state))?.members.find(({ group, isOld }) => group.id === id && !isOld);
+    return late && Math.abs(late.gapS) >= 60
+      ? [t('check.LATE_FOR_TEAM.fix', { name }), () => act(app, 'set_team_hour', { groupId: id }, 'op.teamHour')] : null;
+  },
   OWN_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
   NAME_TOLD(app, sentence, { params: { field } }) {
     const text = recipeOf(sentence.recipe).fields[field].start[language()];
