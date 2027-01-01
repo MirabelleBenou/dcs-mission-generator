@@ -5,6 +5,7 @@ import { button, message, note, segmented, select, tick } from '../kit.js';
 import { spoken } from '../words.js';
 import { LIMITS, MOST_TOKENS, WAYS } from './choices.js';
 import { KEY_PAGE, MODELS, modelOf } from './claude.js';
+import { leastLimit, turnsWithin } from './purse.js';
 import { MOST_TURNS } from './talk.js';
 import { dollarsText } from './thread.js';
 
@@ -12,7 +13,7 @@ import { dollarsText } from './thread.js';
  * @param {{ keyring: ReturnType<typeof import('./key.js').createKeyring>, choices: Object, spentInAll: { dollars: number, tokens: number },
  *   onChange: () => void, onWay: () => void }} desk  `onWay`: another way was chosen
  */
-export function setupSection({ keyring, choices, spentInAll, onChange, onWay }) {
+export function setupSection({ keyring, choices, spentInAll, letters, onChange, onWay }) {
   const now = choices.get(), set = (changes) => {
     choices.set(changes);
     onChange();
@@ -30,7 +31,7 @@ export function setupSection({ keyring, choices, spentInAll, onChange, onWay }) 
     ...(isKey ? [
       select({ label: t('assistant.model'), name: 'assistant.model', value: now.model, onChange: (model) => set({ model }),
         options: MODELS.map(({ id, name }) => ({ value: id, label: name })) }), note(priceText(modelOf(now.model))),
-      ...limitOf(now, set),
+      ...limitOf(now, set, letters),
       spentInAll.dollars > 0 && note(t('assistant.spent.all', { dollars: dollarsText(spentInAll.dollars) })),
       spentInAll.tokens > 0 && note(t('assistant.spent.unpriced', { tokens: spentInAll.tokens }))] : []));
 }
@@ -40,10 +41,20 @@ const pricesText = (key, { input, output, tokens }) => t(key, { input: amount(in
 const priceText = ({ price }) => (price ? [pricesText('assistant.model.price', price),
   price.beyond && pricesText('assistant.model.beyond', price.beyond)].filter(Boolean).join(' ') : t('assistant.model.noPrice'));
 
-const limitOf = ({ model, limit }, set) => (modelOf(model).price ? [
+/** What so many turns are enough for, from the fewest. */
+const ENOUGH = [[1, 'none'], [4, 'touch'], [8, 'simple'], [12, 'whole'], [Infinity, 'long']];
+/** « 0,10 $ : une petite retouche ». */
+function limitText(model, dollars, letters) {
+  const turns = turnsWithin(model, dollars, letters), [, name] = ENOUGH.find(([below]) => turns < below);
+  return t('assistant.limit.for', { dollars: amount(dollars), what: t(`assistant.limit.for.${name}`) });
+}
+
+const limitOf = ({ model, limit }, set, letters) => (modelOf(model).price ? [
   select({ label: t('assistant.limit'), name: 'assistant.limit', value: String(limit), onChange: (value) => set({ limit: Number(value) }),
-    options: LIMITS.map((dollars) => ({ value: String(dollars), label: t('assistant.limit.dollars', { dollars: amount(dollars) }) })) }),
-  note(t('assistant.limit.text', { turns: MOST_TURNS }))]
+    options: LIMITS.map((dollars) => ({ value: String(dollars), label: limitText(model, dollars, letters) })) }),
+  note(t('assistant.limit.text', { turns: MOST_TURNS })),
+  limit < leastLimit(model, letters) && el('p', { class: 'mg-a-short' },
+    t('assistant.limit.low', { dollars: amount(leastLimit(model, letters)) }))]
   : [note(t('assistant.limit.tokens', { n: MOST_TOKENS, turns: MOST_TURNS }))]);
 
 const keyInPlace = (keyring, onChange) => el('div', { class: 'mg-a-key' },
@@ -75,5 +86,6 @@ function keyField(keyring, onChange) {
   return el('div', { class: 'mg-a-key' },
     el('div', { class: 'mg-field' }, el('span', { class: 'mg-label' }, t('assistant.key')), typed, refusal), keep,
     el('div', { class: 'mg-row' }, button({ label: t('assistant.key.use'), name: 'assistant.key.use', onClick: take }),
-      el('a', { href: KEY_PAGE, target: '_blank', rel: 'noopener noreferrer' }, t('assistant.key.get'))), note(t('assistant.key.where')));
+      el('a', { href: KEY_PAGE, target: '_blank', rel: 'noopener noreferrer' }, t('assistant.key.get'))),
+    note(t('assistant.key.paid')), note(t('assistant.key.where')));
 }

@@ -71,7 +71,8 @@ function mission(kind, recipe, more = []) {
 
 test('the sentences of this test are those of the table', () => {
   const ours = Object.keys(tables.triggerRecipes.recipes).filter((recipe) => recipe !== 'loadScripts');
-  assert.deepEqual([...Object.keys(SAID), ...Object.keys(FROM_THE_MAP)].toSorted(), ours.toSorted());
+  // those of the men have theirs below
+  assert.deepEqual([...Object.keys(SAID), ...Object.keys(FROM_THE_MAP), 'troopsArrived'].toSorted(), ours.toSorted());
 });
 
 test('the men that the enemy carries, where they will get off and what hangs under its helicopters are told to nobody', () => {
@@ -93,6 +94,7 @@ test('the men that the enemy carries, where they will get off and what hangs und
   does('add_trigger', { recipe: 'loadDelivered', values: { loadId, to, text: 'x' } });
   const values = { troops: [idOf(store.state, 'Zorro')], flightId: idOf(store.state, 'Bernardo'), to };
   does('add_trigger', { recipe: 'troopsCarried', values });
+  does('add_trigger', { recipe: 'troopsArrived', values: { troops: values.troops, to, side: 'red', beforeS: 3000 } });
   ['known', 'none'].forEach((intel, i) => assert.deepEqual(write(intel), before[i], intel));
 });
 

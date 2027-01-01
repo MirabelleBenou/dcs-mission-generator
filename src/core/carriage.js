@@ -3,9 +3,12 @@
  * what the mission says is read, whoever wrote it.
  *
  * @typedef {{ how: 'ai' | 'sentence', flightId: number, troops: number[], from: { x: number, y: number } | null,
- *   to: { x: number, y: number } | null, sentenceId?: number }} Carriage  `troops`: the groups that it takes, this one among them
+ *   to: { x: number, y: number } | null, sentenceId?: number, hours?: { fromS: number | null, toS: number | null } }} Carriage  `troops`:
+ *   the groups that it takes, this one among them; `hours`: when a flight of the AI has its wheels on the ground at each place
  */
+import { distance } from './geo.js';
 import { groupById, groups, tasksAt } from './views.js';
+import { stopOfAi } from './transport.js';
 import { memo } from './walk.js';
 import { sentencesOf } from './triggers/ours.js';
 import { fromZoneOfValues } from './triggers/recipes.js';
@@ -21,16 +24,45 @@ const bySentence = (state, tables) =>
       return { how: 'sentence', sentenceId: id, flightId: values.flightId, troops: values.troops, from: { x, y }, to: values.to };
     });
 
+/** A point of a route that is this close to a place is there for it. */
+export const AT_STOP_M = 1000;
+
+/**
+ * The stops of a flight of the AI for the men that it takes, each with the hour at which its wheels touch the ground. The hours of its
+ * route count neither its approach nor its time on the ground: every stop makes the next ones later by so much, up to a point whose hour is
+ * fixed, which is the one that the flight keeps. No hour where it starts, nor for a place that is far from the point: nobody knows how long
+ * it takes from there.
+ */
+function stopsOf(state, { id, route }) {
+  let lateS = 0;
+  return route.flatMap((point, index) => {
+    if (point.timeLocked) lateS = 0;
+    return tasksAt(state, id, index)
+      .filter(({ task }) => task === 'pickUp' || task === 'dropOff')
+      .map(({ task, params }) => {
+        const men = params.groupIds.flatMap((group) => groupById(state, group)?.units ?? []).length,
+          { approachS, groundS } = stopOfAi(task, men),
+          isKnown = point.etaS > 0 && distance(point, params.pos) < AT_STOP_M,
+          atS = isKnown ? point.etaS + lateS + approachS : null;
+        lateS += approachS + groundS;
+        return { task, params, atS };
+      });
+  });
+}
+
 /** What the flights of the AI are told. */
 const told = memo((state) =>
   groups(state)
     .filter(({ category }) => category === 'helicopter')
-    .flatMap(({ id, route }) => {
-      const all = route.flatMap((_, index) => tasksAt(state, id, index)),
+    .flatMap((flight) => {
+      const all = stopsOf(state, flight),
         find = (job) => all.filter(({ task }) => task === job);
-      return find('pickUp').map(({ params }) => {
+      return find('pickUp').map(({ params, atS }) => {
         const drop = find('dropOff').find(({ params: { groupIds } }) => groupIds.some((group) => params.groupIds.includes(group)));
-        return { how: 'ai', flightId: id, troops: params.groupIds.filter(isThere(state)), from: params.pos, to: drop?.params.pos ?? null };
+        return {
+          ...{ how: 'ai', flightId: flight.id, troops: params.groupIds.filter(isThere(state)) },
+          ...{ from: params.pos, to: drop?.params.pos ?? null, hours: { fromS: atS, toS: drop?.atS ?? null } },
+        };
       });
     }),
 );

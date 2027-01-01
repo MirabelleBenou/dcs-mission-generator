@@ -18,7 +18,7 @@ import { batchOf } from './batch.js';
 import { watchDraw } from './drawn.js';
 import { freshMission } from './fresh.js';
 import { orderForm } from './order_form.js';
-import { giveTraining } from '../training.js';
+import { giveTraining, sayBroken } from '../training.js';
 import { noteTypes, noteUsual, withUsual } from './usual.js';
 
 const BUTTON = 'generate';
@@ -54,16 +54,16 @@ export function createGenerator(app, terrain) {
     noteUsual(before, { ...before, ...changes });
     refresh();
   };
-  const open = () => {
+  const open = () => attempt(() => {
     [isOpen, training] = [true, null];
     if (app.store) order = orderFor(app.store.state, order);
     app.session?.selection.set(null);
     refresh();
-  };
-  const ask = changes => {
+  });
+  const ask = changes => attempt(() => {
     training = changes && { around: 'twin', easier: false, ...training, made: undefined, ...changes };
     refresh();
-  };
+  });
   const train = async () => {
     const made = await giveTraining(app, training);
     if (made && training) ask({ made });
@@ -103,9 +103,9 @@ export function createGenerator(app, terrain) {
     return phase === 'reading' ? t('order.reading') : t('order.waiting', { percent: total ? Math.floor(received / total * 100) : 0 });
   };
   function whenReady(run) {
-    if (hasGround(app.terrain)) return run();
+    if (hasGround(app.terrain)) return attempt(run);
     if (whyNot()) return message(whyNot(), { kind: 'error' });
-    wish = run;
+    wish = () => attempt(run);
     refresh();
   }
   terrain.onStatus(({ phase, theatre: its }) => {
@@ -119,8 +119,27 @@ export function createGenerator(app, terrain) {
 
   // ---- drawing
 
+  /**
+   * Whole, or not at all. What breaks on the way, be it once the mission was drawn, is said in a sentence, and the mission and the form are
+   * as they were.
+   */
+  function attempt(run) {
+    const { store } = app, before = store?.state, form = { order, isOpen, training, draws };
+    try {
+      run();
+    } catch (error) {
+      try {
+        putBack(app, store, before);
+        ({ order, isOpen, training, draws } = form);
+        refresh();
+      } finally {
+        sayBroken(error);
+      }
+    }
+  }
+
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), say = watchDraw(app), why = placed(app, asked, tries);
+    const chooseAgain = keepChosen(app), say = watchDraw(app), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
     say({ isBrief: Boolean(tries) });
@@ -209,14 +228,10 @@ function keepChosen({ store, session }) {
 
 // ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
 
-/** What breaks on the way is said too: a button that does nothing, without a word, helps nobody. */
-function placed(...asked) {
-  try {
-    return place(...asked);
-  } catch (error) {
-    console.error(error);
-    return t('order.broke');
-  }
+/** The mission that was open before a draw broke, as it was; none, when the draw was to make the first one. */
+function putBack(app, store, before) {
+  if (app.store !== store) app.closeMission();
+  else while (store?.canUndo && store.state !== before) store.undo();
 }
 
 /** @returns {string} why nothing was placed, or '' */

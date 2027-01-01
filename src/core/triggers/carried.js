@@ -59,8 +59,8 @@ function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneI
     full = fullOf(unit),
     boards = [...landedIn(unit, fromZoneId), isDown(full), under(flags.taken, troops.length)],
     leaves = [isUp(aboard), ...landedIn(unit, zoneId)];
-  // a flag that is up already may keep the hour at which it went up: it goes down first. « Each time » waits for what was false to become
-  // true: for an aircraft that is parked there from the start, the first second makes it false
+  // a flag goes down before it goes up again: its hour then starts again for sure. « Each time » waits for what was false to become true:
+  // for an aircraft that is parked there from the start, the first second makes it false
   return [
     eachTime([after(1), ...boards], [lower(landed), raise(landed), ...toCrew(unit, keys.boarding)]),
     eachTime(

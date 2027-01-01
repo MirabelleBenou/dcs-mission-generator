@@ -152,3 +152,9 @@ function bestRole({ genre }, { category }, { taken, can }) {
 
 /** The points of the ground are for those who strike it: a flight that keeps the sky meets fighters. */
 export const strikesGround = ({ part }) => !isCover(part);
+
+/** The name of the flight that each support is there for. */
+export function servedIn({ package: team }) {
+  const names = new Map((team?.flights ?? []).map(({ groupId, name }) => [groupId, name]));
+  return new Map((team?.flights ?? []).filter(({ forId }) => names.has(forId)).map(({ name, forId }) => [name, names.get(forId)]));
+}

@@ -442,6 +442,7 @@ function toldOf(context, story) {
     waves,
     startUpMin,
     ...(byS !== undefined && { byS: hour(byS), lateS: lateS === null || intel === 'none' ? null : hour(lateS) }),
+    ...(story.nobody && { nobody: true }),
   };
 }
 

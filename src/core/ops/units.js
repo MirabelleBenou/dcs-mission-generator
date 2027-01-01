@@ -16,6 +16,7 @@ import { followed } from '../radios.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
 import { defaultLivery, liveryWarnings } from '../liveries.js';
+import { withoutRoom } from '../jobs.js';
 import { Refusal } from '../refusal.js';
 import { hasDeck, hullOf, requireApart, requireShip } from '../hulls.js';
 import { requireAboard, requireDecks } from '../decks.js';
@@ -213,6 +214,7 @@ export const setFlightType = defineOp({
     REFUSALS.notFlyable,
     REFUSALS.wrongStand,
     WRONG_DECK,
+    { code: 'NO_CABIN', when: 'the flight takes men aboard, and DCS lets nobody climb aboard this type' },
   ],
   returns: { group: 'the flight now, as in `groups(state)`' },
   run(ctx, { groupId, type }) {
@@ -223,6 +225,8 @@ export const setFlightType = defineOp({
       from = typesOf(table).find((one) => one !== type),
       places = units.map((_, i) => ['units', i + 1]);
     if (!from) return { state: ctx.state, changed: [], warnings: [], group: groupById(ctx.state, groupId) };
+    const [cramped] = withoutRoom(ctx.tables, placement, [type]);
+    if (cramped) throw new Refusal('NO_CABIN', { type, task: cramped.task });
     requireDecks(ctx, placement, type);
     const given = (unit) => ({ type, skill: get(unit, 'skill'), isWhole: true });
     const next = mapUnits(table, (unit) => ({

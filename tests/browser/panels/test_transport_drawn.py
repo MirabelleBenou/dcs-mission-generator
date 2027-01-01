@@ -78,7 +78,7 @@ def test_without_a_cabin_the_order_says_it_and_adds_who_has_one(online):
     mission.button('order.generate').click()
     mission.page.wait_for_function('missionGenerator.store')
     loads = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.lift')
-    assert len(loads['loads']) == 1 and loads['sentences'] == [], 'the flight of the AI takes them, by its orders'
+    assert len(loads['loads']) == 1 and len(loads['sentences']) == 1, 'the flight of the AI takes them, and a sentence counts them'
 
 
 def test_the_time_limit_of_a_sentence_may_be_left_out(online):

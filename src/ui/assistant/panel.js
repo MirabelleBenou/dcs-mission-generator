@@ -13,7 +13,7 @@ import { createChoices } from './choices.js';
 import { createDesk } from './desk.js';
 import { createKeyring } from './key.js';
 import { setupSection } from './setup.js';
-import { entryView, workingView } from './thread.js';
+import { entryView, stayOpen, workingView } from './thread.js';
 
 const EXAMPLES = ['strike', 'convoy', 'short'], ON_A_MISSION = ['change', 'strike', 'convoy'];
 const BARE = ['bareFlights', 'bareSky', 'bareShip'];
@@ -52,6 +52,7 @@ export function buildAssistant(app, terrain) {
 
   const opener = el('button', { type: 'button', class: 'mg-assistant-open', name: 'assistant', 'aria-expanded': 'false',
     onclick: () => (isOpen ? close() : open()) });
+  nameOnPress(opener, () => t('assistant.title'));
   const thread = el('div', { class: 'mg-a-thread', role: 'log', 'aria-live': 'polite' });
   const typed = el('textarea', { rows: 2, name: 'assistant.ask', onkeydown: sendByKey, oninput: grow });
   // the field stays where it is, with what is being typed in it, whatever is drawn again around it
@@ -73,6 +74,8 @@ export function buildAssistant(app, terrain) {
   function open() {
     [isOpen, isSetup] = [true, false];
     render();
+    // the sheet covers the bottom of the map: what is proposed goes to what is left of it
+    if (narrow.matches) desk.showAgain();
     if (isReady() && !touch.matches) typed.focus({ preventScroll: true });
     else sheet.querySelector('h2').focus({ preventScroll: true });
   }
@@ -128,12 +131,13 @@ export function buildAssistant(app, terrain) {
       } })));
   }
 
-  const actions = { get isHeld() { return Boolean(desk.working); }, apply: desk.apply, drop: desk.drop, retry: desk.retry,
-    again: desk.again, paste: desk.paste, setup() {
-    isSetup = true;
-    render();
-    thread.scrollIntoView({ block: 'start' });
-  } };
+  const { apply, drop, retry, again, takeAgain, canTake, paste } = desk;
+  const actions = { get isHeld() { return Boolean(desk.working); }, get isWaiting() { return desk.isWaiting; }, apply, drop, retry, again,
+    takeAgain, canTake, paste, setup() {
+      isSetup = true;
+      render();
+      thread.scrollIntoView({ block: 'start' });
+    } };
   /** A text that is being pasted stays as it is, whatever is written around it. */
   const pastes = new WeakMap();
   function viewOf(entry) {
@@ -144,7 +148,7 @@ export function buildAssistant(app, terrain) {
 
   function drawThread() {
     const wasAtEnd = thread.childElementCount, setup = (isSetup || !isReady())
-      && setupSection({ keyring, choices, spentInAll: desk.spentInAll, onChange: render, onWay() {
+      && setupSection({ keyring, choices, spentInAll: desk.spentInAll, letters: desk.letters, onChange: render, onWay() {
         // what was just chosen is explained there: it stays open
         isSetup = true;
         render();
@@ -163,8 +167,9 @@ export function buildAssistant(app, terrain) {
     Object.assign(typed, { placeholder: label, disabled: !isReady() });
     typed.setAttribute('aria-label', t('assistant.ask'));
     // said where one sends, until the first request
-    sends.hidden = isPaste || !isReady() || desk.thread.length > 0;
-    sends.textContent = t('assistant.sends.short');
+    sends.hidden = isReady() && (isPaste || desk.thread.length > 0);
+    // without a key nothing can be sent: it says what to do instead
+    sends.textContent = t(isReady() ? 'assistant.sends.short' : 'assistant.send.why');
     rewrite(deed, [desk.working
       ? button({ label: t('assistant.stop'), icon: 'close', name: 'assistant.stop', onClick: desk.stop })
       : button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
@@ -200,7 +205,13 @@ export function buildAssistant(app, terrain) {
     message(t('assistant.held'), { kind: 'error' });
   });
 
+  let written = language();
   function render() {
+    if (written !== language()) {
+      written = language();
+      // the cards come back in the language of the page, and that draws all of this again
+      return desk.rewrite(stayOpen);
+    }
     sheet.hidden = !isOpen;
     sheet.setAttribute('aria-label', t('assistant.title'));
     opener.setAttribute('aria-expanded', String(isOpen));
@@ -216,9 +227,32 @@ export function buildAssistant(app, terrain) {
   }
 
   desk.onChange(render);
-  app.onChange((what) => what === 'mission' && render());
+  app.onChange((what) => ['mission', 'terrain'].includes(what) && render());
   render();
   return { render };
+}
+
+const PRESS_MS = 500;
+
+/** A finger has no hover: a button without a word says its name when it is held, and does nothing else then. */
+function nameOnPress(button, name) {
+  let timer = 0, isHeld = false;
+  const stop = () => clearTimeout(timer);
+  button.addEventListener('pointerdown', ({ pointerType }) => {
+    isHeld = false;
+    if (pointerType === 'mouse') return;
+    timer = setTimeout(() => {
+      isHeld = true;
+      message(name());
+    }, PRESS_MS);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => button.addEventListener(type, stop));
+  button.addEventListener('contextmenu', (event) => event.preventDefault());
+  button.addEventListener('click', (event) => {
+    if (!isHeld) return;
+    isHeld = false;
+    event.stopImmediatePropagation();
+  }, true);
 }
 
 /** The page is drawn, then the work goes on: a draw holds it for a moment. */

@@ -30,6 +30,11 @@ export const trainingOutput = {
 };
 
 function openTraining(app) {
+  try {
+    keepsOf(app);
+  } catch (error) {
+    return sayBroken(error);
+  }
   const wanted = { around: 'twin', easier: false };
   const body = el('div', { class: 'mg-finish' }), said = el('div', { role: 'status' });
   const change = changes => {
@@ -47,6 +52,12 @@ function openTraining(app) {
   render();
   const { close } = openWindow({ title: t('training.title'), body: [body],
     actions: [button({ label: t('kit.close'), onClick: () => close() }), give] });
+}
+
+/** An error of the page, and not of who asked: a button that does nothing, without a word, helps nobody. */
+export function sayBroken(error) {
+  console.error(error);
+  message(t('order.broke'), { kind: 'error' });
 }
 
 /** What the trainings of a mission keep and leave, worked out once for each state of it. */
@@ -112,10 +123,8 @@ export async function giveTraining(app, wanted) {
     const metres = distance(state.meta.generator.summary.objective, app.store.state.meta.generator.summary.objective);
     return { told: t('training.given', { name, distance: distanceText(metres) }), refused };
   } catch (error) {
-    if (typeof error.code !== 'string') {
-      console.error(error);
-      message(t('order.broke'), { kind: 'error' });
-    } else if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
+    if (typeof error.code !== 'string') sayBroken(error);
+    else if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
     else sayRefusal(error);
     return null;
   }

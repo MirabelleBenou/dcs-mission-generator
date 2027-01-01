@@ -7,6 +7,7 @@ import { whyNotLooked, wrongText } from '../panels/checks.js';
 import { refusalText, warningText, written } from '../refusals.js';
 import { whyText } from '../why.js';
 import { firstText } from '../words.js';
+import { isKnownTask, isLua } from './scripts.js';
 
 /** Runs something whose texts are for the model. @template T @param {{ english: object }} env @param {() => T} run @returns {T} */
 export const inEnglish = ({ english }, run) => inLanguage('en', english, run);
@@ -36,9 +37,22 @@ const LISTS = { findings: checkSaid, notLooked: notLookedSaid, warnings: warning
   why: whyText };
 const isCoded = (item) => typeof item === 'object' && item !== null && typeof item.code === 'string';
 
-/** The text of a script goes nowhere: that there is one is all there is to know. */
-const SCRIPT_KEYS = ['lua', 'script', 'command'];
+/** The text of a script goes nowhere: that there is one is all there is to know. These are the names that our operations give to one. */
+const SCRIPT_KEYS = ['lua', 'script'];
 const notShown = (text) => `a script of ${text.length} characters, that is not shown`;
+
+/**
+ * The same value without any text of these scripts, whatever it is under or inside of: the names above may miss one, and a file may have
+ * its briefing read the text of a script. To call on all that goes out.
+ * @param {*} value @param {string[]} scripts  as `scriptsIn` gives them
+ */
+export function withoutScripts(value, scripts) {
+  if (typeof value === 'string') return scripts.reduce((text, script) => (text.includes(script) ? text.replaceAll(script, notShown(script))
+    : text), value);
+  if (Array.isArray(value)) return value.map((item) => withoutScripts(item, scripts));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, withoutScripts(item, scripts)]));
+}
 
 /** The same value with a sentence wherever there was a code. @param {*} value @param {object} tables */
 export function withSentences(value, tables) {
@@ -46,7 +60,11 @@ export function withSentences(value, tables) {
   if (typeof value !== 'object' || value === null) return value;
   // that of a trigger of the file is the value of a blank
   if (value.type === 'script' && typeof value.start === 'string') return { ...value, start: notShown(value.start) };
-  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, listSaid(name, item, tables)]));
+  // a task of DCS as the file has it: nobody knows what one that is not on our lists does with what it is given
+  if (typeof value.id === 'string' && typeof value.params === 'object' && !isKnownTask(value.id))
+    return { ...value, params: 'this page does not know this task: what it is given is not shown' };
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name,
+    typeof item === 'string' && isLua(name, value) ? notShown(item) : listSaid(name, item, tables)]));
 }
 
 function listSaid(name, item, tables) {

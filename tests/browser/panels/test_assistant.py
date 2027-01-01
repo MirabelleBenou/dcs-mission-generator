@@ -1,5 +1,6 @@
 """The assistant, with a service that plays its part: what is proposed shows and touches nothing, and the key goes to one address."""
 import json
+import re
 
 import pytest
 
@@ -27,11 +28,19 @@ RAIN, OVERCAST = [calls(('change_mission', {'operations': [{'op': 'set_weather',
                   for sky in ('rain', 'overcast')]
 
 
+def thoughts(turn):
+    """What the model thinks before it speaks: one block, none, two; signed, and often empty."""
+    signed = [{'type': 'thinking', 'thinking': text, 'signature': f'EqQB+/={turn}{i}'} for i, text in enumerate(('', 'Regardons.'))]
+    return (signed[:1], [], signed)[turn % 3]
+
+
 class Service:
-    """Answers what it is told to, in turn, and keeps what it was asked. A status in the place of an answer is an error of the service."""
+    """Answers what it is told to, in turn, and keeps what it was asked. A status in the place of an answer is an error of the service. As
+    the real one, it thinks first, and refuses what does not give its thoughts back as they came, with the same tools."""
 
     def __init__(self, context):
-        self.answers, self.asked = [], []
+        self.answers, self.asked, self.last = [], [], None
+        self.error = 'what is wrong with'
         context.route(SERVICE, self.answer)
 
     def answer(self, route):
@@ -39,11 +48,22 @@ class Service:
         if request.method == 'OPTIONS':
             return route.fulfill(status=204, headers={**ANY_ORIGIN, 'Access-Control-Allow-Headers': '*'})
         self.asked.append({'headers': request.all_headers(), 'body': request.post_data})
-        answer = self.answers.pop(0)
+        now = json.loads(request.post_data)
+        answer = self.answers.pop(0) if self.takes(now) else 400
         if isinstance(answer, int):
-            body = {'error': {'type': 'error', 'message': f'what is wrong with {KEY}'}}
+            body = {'error': {'type': 'error', 'message': f'{self.error} {KEY}'}}
             return route.fulfill(status=answer, headers=ANY_ORIGIN, json=body)
+        answer = {**answer, 'content': thoughts(len(self.asked)) + answer['content']}
+        self.last = now, answer['content']
         return route.fulfill(headers=ANY_ORIGIN, json={**answer, 'usage': {'input_tokens': 9000, 'output_tokens': 300}})
+
+    def takes(self, now):
+        messages = now['messages']
+        if messages[-1]['content'][0]['type'] != 'tool_result':
+            return not any('thinking' in block['type'] for message in messages for block in message['content'])
+        before, content = self.last
+        return [now[key] for key in ('model', 'system', 'tools')] == [before[key] for key in ('model', 'system', 'tools')] \
+            and messages[-2]['content'] == content
 
 
 @pytest.fixture
@@ -97,7 +117,14 @@ def test_what_is_proposed_shows_on_the_map_and_changes_nothing_until_it_is_appli
     said = card.locator('.mg-a-say')
     assert said.inner_text() == HOSTILE and said.locator('*').count() == 0, 'what the model says is text'
     changes = card.locator('[data-part=changes] li').all_inner_texts()
-    assert any(line.startswith('Générer') for line in changes) and any(line.startswith('Posé') for line in changes), changes
+    assert any(line.startswith('Générer') for line in changes) and len(changes) <= 5, changes
+    assert any('4 × ' in line and 'attaque, d' in line for line in changes), 'who flies, and from where'
+    assert any(line.startswith('Adversaire facile') for line in changes), changes
+    details = card.locator('[data-part=details]')
+    assert not details.locator('li').first.is_visible()
+    details.locator('summary').click()
+    assert any(line.startswith('Posé') for line in details.locator('li').all_inner_texts())
+    look('the details')
     page.click('[name="assistant.close"]')
     look('the band alone')
     page.click('[name="draft.apply"]')
@@ -109,6 +136,73 @@ def test_what_is_proposed_shows_on_the_map_and_changes_nothing_until_it_is_appli
     assert page.evaluate('[missionGenerator.store.canUndo, missionGenerator.store.state.meta.generator]') == [False, None]
     assert page.title() != 'broken'
     assert wrong == {}
+
+
+@pytest.mark.parametrize('size', ['tablet', 'phone'])
+def test_a_touch_on_the_proposal_says_what_a_thing_is_and_changes_nothing(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    assert 'outils' in page.locator('.mg-draft-band p').inner_text(), 'why the tools are not there'
+    state = page.evaluate_handle('missionGenerator.draft.store.state')
+    card, flight, sheet = [page.locator(one) for one in ('.mg-card-map', '.mg-mark.mg-proposed[title^="FLT-01"]', '.mg-assistant')]
+    flight.tap()
+    card.wait_for()
+    box = card.bounding_box()
+    assert box['y'] + box['height'] <= sheet.bounding_box()['y'], 'above the sheet, and not under it'
+    card.locator('button').tap()
+    page.click('[name="assistant.close"]')
+    page.locator('.mg-draft-band [name="draft.open"]').wait_for()
+    flight.tap()
+    card.wait_for()
+    said = card.inner_text()
+    assert 'FLT-01' in said and 'Bleu, 4 × ' in said and 'Nouveau, posé par le tirage.' in said, said
+    assert card.locator('button').count() == 1, 'to close it: there is nothing to change here'
+    found = [page.evaluate(check) for check in (OVERFLOW, CONTRAST, EDGES, SMALL_TARGETS)]
+    assert not any(found), found
+    card.locator('button').tap()
+    assert not card.is_visible()
+    page.keyboard.press('Delete')
+    assert page.evaluate('missionGenerator.store') is None and page.evaluate('state => missionGenerator.draft.store.state === state', state)
+    page.click('[name="draft.apply"]')
+    page.wait_for_function('missionGenerator.store')
+    assert not card.is_visible(), 'what was chosen in the proposal is not chosen in the mission'
+
+
+def test_a_proposal_that_is_undone_says_so_and_can_be_taken_again(assisted):
+    mission = assisted(STRIKE, words('Voilà.'))
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.click('[name="assistant.apply"]')
+    card = page.locator('.mg-a-card')
+    assert card.get_attribute('data-status') == 'applied'
+    page.click('.mg-commands [name=undo]')
+    assert card.get_attribute('data-status') == 'undone' and 'Annulée' in card.locator('header').inner_text()
+    page.click('.mg-commands [name=redo]')
+    assert card.get_attribute('data-status') == 'applied' and page.locator('[name="assistant.takeAgain"]').count() == 0
+    page.click('.mg-commands [name=undo]')
+    page.click('[name="assistant.takeAgain"]')
+    proposed(mission)
+    assert page.evaluate('missionGenerator.store.state.meta.generator') is None
+    page.click('[name="assistant.apply"]')
+    assert page.evaluate('!!missionGenerator.store.state.meta.generator')
+
+
+def test_an_answer_without_a_word_and_a_key_without_a_workspace_say_what_to_do(assisted):
+    mission = assisted({'content': [], 'stop_reason': 'end_turn'}, words('Me voici.'), 400, allow='status of 400')
+    page = mission.page
+    ask(mission)
+    page.locator('.mg-a-answer').get_by_text('Il n’a rien répondu').wait_for()
+    page.click('[name="assistant.again"]')
+    page.get_by_text('Me voici.').wait_for()
+    mission.service.error = 'This request must include the anthropic-workspace-id header'
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    assert 'espace de travail' in error.inner_text() and 'crédit' not in error.inner_text()
+    assert error.locator('[name="assistant.setup"]').is_visible()
 
 
 def test_a_proposal_on_a_mission_is_answered_dropped_and_followed(assisted):
@@ -235,6 +329,20 @@ def test_the_key_stays_on_the_device_when_it_is_asked_and_goes_at_a_touch(assist
     assert KEY not in page.evaluate(kept) and other.page.locator('[name="assistant.key"]').is_visible()
 
 
+def test_a_limit_that_is_too_low_is_said_before_anything_goes_out(assisted):
+    mission = assisted()
+    page = mission.page
+    page.click('[name="assistant.settings"]')
+    page.locator('[name="assistant.limit"]').evaluate(
+        "(field) => { field.value = '0.1'; field.dispatchEvent(new Event('change', { bubbles: true })); }")
+    assert '0,25' in page.locator('.mg-a-setup .mg-a-short').inner_text()
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    error.wait_for()
+    assert 'rien n’est parti' in error.inner_text() and '0,25' in error.inner_text()
+    assert mission.service.asked == [] and page.locator('[name="assistant.setup"]').is_visible()
+
+
 def test_the_key_does_not_follow_a_service_that_sends_elsewhere(assisted):
     mission = assisted(allow='ERR_FAILED')
     page, elsewhere = mission.page, []
@@ -344,3 +452,82 @@ def test_the_panel_speaks_both_languages_and_holds_in_every_theme(assisted):
     page.locator('#btn-lang').click()
     assert page.locator('.mg-a-card h3').inner_text().upper() == 'PROPOSAL'
     assert page.locator('.mg-draft-band b').inner_text() == 'Proposal of the assistant.'
+
+
+def removal(mission):
+    """A strike that is applied, then a proposal that takes all of one enemy group away."""
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.click('[name="assistant.apply"]')
+    foe = page.evaluate("""() => missionGenerator.store.run('list_objects', { kind: 'group', limit: 200 }).items
+        .find(({ id }) => missionGenerator.store.run('get_object', { ref: { kind: 'group', id } }).object.side === 'red').id""")
+    mission.service.answers += [calls(('change_mission', {'operations': [
+        {'op': 'delete_objects', 'input': {'refs': [{'kind': 'group', 'id': foe}], 'evenIfReferenced': True}}]})), words('Parti.')]
+    ask(mission, 'Moins')
+    proposed(mission)
+
+
+@pytest.mark.parametrize('size', SIZES)
+def test_the_cross_of_what_is_taken_away_says_what_goes(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    removal(mission)
+    page.click('[name="assistant.close"]')
+    cross = page.locator('.mg-mark.mg-gone').first
+    assert cross.get_attribute('title').endswith(', retiré')
+    cross.tap() if touch else cross.click()
+    rows = page.locator('.mg-folded-list button.mg-item')
+    if rows.count():
+        rows.first.click()
+    said = page.locator('.mg-card-map').inner_text()
+    assert 'Rouge, ' in said and 'Supprimer' in said, said
+
+
+def test_a_change_of_language_writes_the_whole_card_again(assisted):
+    mission = assisted(STRIKE, words('Voilà.'))
+    page = mission.page
+    ask(mission)
+    card = proposed(mission)
+    assert any(line.startswith('Générer') for line in card.locator('[data-part=changes] li').all_inner_texts())
+    page.evaluate("document.getElementById('btn-lang').click()")
+    lines = card.locator('[data-part=changes] li').all_inner_texts()
+    assert any(line.startswith('Generate') for line in lines) and not any('Générer' in line for line in lines), lines
+
+
+@pytest.mark.parametrize('size', ['tablet', 'phone'])
+def test_the_open_sheet_leaves_what_is_proposed_in_sight(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.wait_for_timeout(400)
+    objective = page.locator('.mg-mark.mg-proposed[title*="dump"], .mg-mark.mg-proposed[title*="Dépôt"]').first.bounding_box()
+    band, sheet = [page.locator(one).bounding_box() for one in ('.mg-draft-band', '.mg-assistant')]
+    middle = objective['y'] + objective['height'] / 2
+    assert band['y'] + band['height'] < middle < sheet['y'], (band, objective, sheet)
+
+
+def test_what_cannot_be_done_yet_says_why(assisted):
+    mission = assisted(key=None, width=800, height=1090, touch=True)
+    page = mission.page
+    assert 'il faut une clé' in page.locator('.mg-a-sends').inner_text()
+    assert page.locator('[name="assistant.send"]').is_disabled()
+    assert 'pas l’abonnement Claude' in page.locator('.mg-a-setup').inner_text()
+
+
+def test_the_settings_and_the_refusal_say_the_same_lowest_limit(assisted):
+    mission = assisted()
+    page = mission.page
+    page.click('[name="assistant.settings"]')
+    for name, value in (('model', 'claude-opus-5-6'), ('limit', '0.1')):
+        page.locator(f'[name="assistant.{name}"]').evaluate(
+            "(field, value) => { field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); }", value)
+    short = page.locator('.mg-a-setup .mg-a-short').inner_text()
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    error.wait_for()
+    amount = re.search(r'au moins (\S+)\s\$', short).group(1)
+    assert re.search(rf'au moins {amount}\s\$', error.inner_text()), (short, error.inner_text())

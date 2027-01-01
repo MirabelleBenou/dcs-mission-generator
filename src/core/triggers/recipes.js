@@ -112,11 +112,11 @@ function requireLoad(state, id) {
 }
 
 /**
- * Whose sentence it is: that of the flight it watches or of the load, else that of the only side with players, else the one that faces what
- * it names.
+ * Whose sentence it is: that of the flight it watches, of the load or of the men, else that of the only side with players, else the one
+ * that faces what it names.
  */
-function sideOf(state, { flightId, loadId, groupId, target, around, at, spawnId }) {
-  const own = flightId ?? loadId;
+function sideOf(state, { flightId, loadId, troops, groupId, target, around, at, spawnId }) {
+  const own = flightId ?? loadId ?? troops?.[0];
   const facing = (id) => ({ blue: 'red', red: 'blue' })[groupById(state, id)?.side];
   const withPlayers = SIDES.filter((side) => groups(state).some((group) => group.side === side && group.players));
   const named = [groupId, ...[target, around, at].map((ref) => (ref?.kind === 'group' ? ref.id : undefined)), spawnId].find(Boolean);
@@ -197,8 +197,8 @@ export const menOfValues = (state, { troops }) => troops.flatMap((id) => groupBy
  * middle is where the crews have a mark on their map: nobody is to land on the men.
  */
 export function fromZoneOfValues(state, values, { beside } = {}) {
-  const { from, troops, radiusM } = values;
-  if (!troops) return null;
+  const { from, troops, flightId, radiusM } = values;
+  if (!troops || !flightId) return null; // whom the AI takes, it finds by itself
   const { x, y } = from ?? centre(menOfValues(state, values)),
     step = from ? undefined : beside;
   return { x: x + (step?.x ?? 0), y: y + (step?.y ?? 0), radiusM, carrier: null };
@@ -217,7 +217,7 @@ export function namedBy(state, { target, flightId, loadId, troops }, recipe) {
   const units = (id) => ({ unitIds: groupById(state, id).units.map((unit) => unit.id) });
   if (target) return groupById(state, target.id).category === 'static' ? units(target.id) : {}; // DCS names a static by its unit
   if (loadId) return units(loadId);
-  if (troops) return { ...units(flightId), men: Math.max(...troops.map((id) => groupById(state, id).units.length)) };
+  if (troops && flightId) return { ...units(flightId), men: Math.max(...troops.map((id) => groupById(state, id).units.length)) };
   return recipe === 'flightLanded' ? units(flightId) : {};
 }
 

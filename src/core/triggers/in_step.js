@@ -13,11 +13,13 @@ import { sentencesOf, writeSentence } from './ours.js';
 import { fromZoneOfValues, namedBy, recipeOf, zoneOfValues } from './recipes.js';
 
 const SAME_PLACE_M = 1;
-const CARRIES = ['troopsCarried', 'loadDelivered'];
+const CARRIES = ['troopsCarried', 'loadDelivered', 'troopsArrived'];
 
 const zoneById = (state, id) => zones(state).find((zone) => zone.id === id);
 const isThere = (zone, wanted) => distance(zone, wanted) <= SAME_PLACE_M && Math.abs(zone.radiusM - wanted.radiusM) <= SAME_PLACE_M;
 const placeOf = ({ x, y }) => ({ x, y });
+/** The group without which there is nothing left to follow: who carries, what is carried, or the first of those who arrive. */
+const subjectOf = ({ flightId, loadId, troops }) => flightId ?? loadId ?? troops[0];
 
 /** The radius that somebody gave a zone, as the sentence can take it. */
 function radiusIn(tables, { recipe }, zone) {
@@ -50,7 +52,7 @@ function isInStep(state, { recipe, values, made }, next) {
   const { unitIds, men } = namedBy(state, values, recipe),
     from = made.fromZoneId && zoneById(state, made.fromZoneId);
   if (String(unitIds) !== String(made.unitIds) || men !== made.men) return false;
-  return !values.troops || ((!from || isThere(from, fromZoneOfValues(state, values, made))) && arrivalsInStep(state, { values, made }));
+  return !made.groupIds || ((!from || isThere(from, fromZoneOfValues(state, values, made))) && arrivalsInStep(state, { values, made }));
 }
 
 /** Those of its groups that the operation moved by itself: they do not go twice as far. */
@@ -75,7 +77,7 @@ export function keepInStep(ctx, before, after) {
   for (const { id } of sentencesOf(after, tables).filter(({ recipe }) => CARRIES.includes(recipe))) {
     const sentence = sentencesOf(state, tables).find((one) => one.id === id),
       { values, made } = sentence;
-    if (!groupById(state, values.flightId ?? values.loadId) || made.groupIds?.some((group) => held.has(group))) continue;
+    if (!groupById(state, subjectOf(values)) || made.groupIds?.some((group) => held.has(group))) continue;
     const next = valuesNow(tables, before, state, sentence);
     if (!next || isInStep(state, sentence, next)) continue;
     try {

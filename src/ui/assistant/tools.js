@@ -25,7 +25,8 @@ import { ORDER_HELP, drawOn, orderSchema } from './order.js';
 import { PLACE_HELP, SAID_PLACE, findPlaces, pointOf, spotReport, told, wayReport, whereabouts, withPoints } from './places.js';
 import { changeDraft, hisOperations, moreOf, operationNamed } from './put.js';
 import { changeReport, drawReport } from './report.js';
-import { inEnglish, warningSaid, withSentences } from './said.js';
+import { inEnglish, warningSaid, withSentences, withoutScripts } from './said.js';
+import { scriptsIn } from './scripts.js';
 import { signature } from './signature.js';
 import { missionSummary } from './summary.js';
 
@@ -205,6 +206,9 @@ export const toolList = (env) => Object.entries(TOOLS).map(([name, { description
 
 export const isTool = (name) => Object.hasOwn(TOOLS, name);
 
+/** An answer goes out without a text of any script, be it of the mission before or after. */
+const clean = (answer, ...drafts) => withoutScripts(answer, [...new Set(drafts.flatMap(({ state }) => scriptsIn(state)))]);
+
 /**
  * Runs one call on a draft. What is refused is an answer too, and leaves the draft as it was.
  * @param {import('./draft.js').Draft} draft @param {{ name: string, input: object }} call @param {import('./order.js').Env} env
@@ -212,12 +216,13 @@ export const isTool = (name) => Object.hasOwn(TOOLS, name);
  */
 export function runTool(draft, { name, input }, env) {
   const tool = isTool(name) ? TOOLS[name] : null, asked = input ?? {};
-  const no = (error, doing) => ({ draft, answer: inEnglish(env, () => refusedAnswer(error)), isError: true, doing,
+  const no = (error, doing) => ({ draft, answer: clean(inEnglish(env, () => refusedAnswer(error)), draft), isError: true, doing,
     refused: CHANGES.includes(name) ? { op: error.params?.op ?? name, error } : null });
   if (!tool) return no({ code: 'UNKNOWN_TOOL', params: { tool: String(name), allowed: Object.keys(TOOLS) } },
     { key: 'assistant.does.unknown', params: {} });
   const problem = problemWith(tool.input(env), asked);
   if (problem) return no(problem, { key: 'assistant.does.wrong', params: {} });
   const aims = [], done = attempt(() => tool.run(draft, asked, { ...env, aims })), doing = tool.doing(asked);
-  return done.error ? no(done.error, doing) : { ...done, draft: aimedAt(done.draft, draft, aims), isError: false, doing, refused: null };
+  return done.error ? no(done.error, doing) : { ...done, answer: clean(done.answer, draft, done.draft),
+    draft: aimedAt(done.draft, draft, aims), isError: false, doing, refused: null };
 }

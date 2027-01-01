@@ -155,10 +155,10 @@ function line(app, member, { scale: { at }, hour }) {
     placed('mg-there', at(onStationS), at(untilS))));
 }
 
-/** When a flight that carries men takes them, and puts them down, by the points of its route. */
+/** When a flight that carries men takes them, and puts them down: by the points of its route, or as the AI does it. */
 const stopsOf = (state, group) => carriedBy(state, loadTables(), group.id)
-  .flatMap(({ from, to }) => [['timeline.pickUp', from], ['timeline.dropOff', to]])
-  .map(([key, place]) => [key, place && hourAt(group.route, place)]).filter(([, seconds]) => seconds);
+  .flatMap(({ from, to, hours }) => [['timeline.pickUp', hours ? hours.fromS : from && hourAt(group.route, from)],
+    ['timeline.dropOff', hours ? hours.toS : to && hourAt(group.route, to)]]).filter(([, seconds]) => seconds);
 
 /** What each part of a bar is, by its drawing. */
 const legend = () => el('p', { class: 'mg-time-legend', 'aria-hidden': 'true' }, ...['engines', 'way', 'there'].map(part =>

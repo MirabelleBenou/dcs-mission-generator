@@ -10,6 +10,17 @@ import { get, list } from '../../../src/core/lua.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { carriages } from '../../../src/core/carriage.js';
 
+/** What counts those whom the AI puts down: one sentence for all of them, around where they get off, for the same hour. */
+function judgeArrival({ flight, troops, to, byS, sentences }, say) {
+  const found = sentences.filter(({ recipe, values }) => recipe === 'troopsArrived' && values.troops.some((id) => troops.includes(id)));
+  if (found.length !== 1) return say('T4 nobody counts those of the AI, or twice', flight.name, found.length);
+  const [{ values }] = found, enough = troops.length < 3 ? troops.length : Math.ceil(troops.length * 0.75);
+  if (String(values.troops) !== String(troops)) say('T4 the AI takes others than those who are counted', flight.name, values.troops);
+  if ((values.enough ?? troops.length) !== enough) say('T4 not the share that it should be', flight.name, values.enough);
+  if (values.beforeS !== byS || !values.late || !values.toMark) say('T4 another hour, or something unsaid', flight.name, values.beforeS);
+  if (distance(values.to, to) > 1 || values.distanceM < 120) say('T4 they get off elsewhere', flight.name, distance(values.to, to));
+}
+
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** From a point to the closest railway. */
 const railM = ({ railways = [] }, p) => railways.flatMap((track) => track.slice(1).map((b, i) => {
@@ -59,13 +70,13 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
   const marks = mine.flatMap(({ flightId, from, to }) => [{ at: from, flightId, isPickup: true }, { at: to, flightId }]);
   mine.forEach(({ flightId, troops, from, to, sentenceId, how }) => {
     const flight = byId(flightId), men = Math.max(...troops.map((id) => byId(id).units.length));
-    const seats = tables.transports.aircraft[flight.units[0].type]?.seats;
-    if (!(seats >= men)) say('T3 no room for them', flight.name, `${men} in ${seats}`);
+    const { cabin, roomKg } = tables.transports.aircraft[flight.units[0].type] ?? {};
+    if (!cabin || !(roomKg >= men * MAN_KG)) say('T3 no room for them', flight.name, `${men} in ${roomKg} kg`);
     const units = list(get(indexOf(after.docs.mission.root).groups.get(flightId).table, 'units'));
     const left = Math.min(...units.map((unit) => massLeft(tables, unit)?.leftKg ?? Infinity));
     if (left < men * MAN_KG) say('T3 too heavy with them', flight.name, `${Math.round(left)} for ${men * MAN_KG}`);
     if ((how === 'ai') !== !flight.players) say('T3 not in the way of who flies', flight.name, how);
-    if (how === 'ai') return;
+    if (how === 'ai') return judgeArrival({ flight, troops, to, byS, sentences }, say);
     const sentence = sentences.find(({ id }) => id === sentenceId), { values, made } = sentence,
       problems = problemsOf(after, sentence, null, tables);
     const enough = troops.length < THREE ? troops.length : Math.ceil(troops.length * (THREE / IN_FOUR));

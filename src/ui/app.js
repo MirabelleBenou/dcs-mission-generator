@@ -12,8 +12,9 @@
  * @property {{ facts: HTMLElement, fromUnit: HTMLElement } | null} in3d  what the view in 3D lends as long as it is open, and keeps up to
  *   date: a line about what is chosen, for its panel, and the button that looks from there, for the bar
  * @property {(lent: Object|null) => void} setView3d  null: it is closed
- * @property {{ base: Object, store: Object, session: import('./session.js').Session } | null} draft  what the assistant proposes, while it
- *   waits: the map shows it in the place of the mission, which has not changed; `base` is the state that it starts from
+ * @property {{ base: Object, store: Object, session: import('./session.js').Session, becomes: (key: string) => string[] } | null} draft
+ *   what the assistant proposes, while it waits: the map shows it in the place of the mission, which has not changed; `base` is the state
+ *   that it starts from, `becomes` says what it does to one thing, `group 12`
  * @property {(draft: App['draft']) => void} setDraft
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork

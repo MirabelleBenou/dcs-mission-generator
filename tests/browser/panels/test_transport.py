@@ -33,7 +33,12 @@ def open_panel(mission):
     mission.unfold()
 
 
-def touch(mission, place):
+def touch_near(mission, place):
+    """Touches a place that is refused: the map goes on waiting."""
+    touch(mission, place, taken=False)
+
+
+def touch(mission, place, taken=True):
     """Touches a place of the map, once it is in sight."""
     page = mission.page
     page.locator('.mg-pick').wait_for()
@@ -44,7 +49,8 @@ def touch(mission, place):
       return [box.x + at.x, box.y + at.y];
     }""", place)
     page.touchscreen.tap(x, y)
-    page.locator('.mg-pick').wait_for(state='detached')
+    if taken:
+        page.locator('.mg-pick').wait_for(state='detached')
 
 
 def plain(mission, key):
@@ -143,9 +149,9 @@ def test_too_many_men_are_split_and_what_must_come_off_is_one_touch_away(men):
     assert 'TOO_HEAVY_WITH_MEN' not in problems(mission)
 
 
-def test_a_flight_of_the_ai_gets_its_orders_and_says_what_nobody_knows(men):
+def test_a_flight_of_the_ai_gets_its_orders_and_says_what_its_cabin_takes(men):
     mission = men(flight={'player': False, 'type': 'Mi-8MT', 'count': 1})
-    assert plain(mission, 'task.cabin.unknown') in text(mission, 'group.carry')
+    assert 'DCS y fait monter 24 hommes au plus.' in text(mission, 'group.carry')
     mission.field('carry.pick').click()
     touch(mission, DROP)
     assert mission.ask('list_triggers')['sentences'] == []
@@ -153,8 +159,33 @@ def test_a_flight_of_the_ai_gets_its_orders_and_says_what_nobody_knows(men):
     assert names[-2:] == ['PRISE', 'DÉPOSE']
     mission.unfold()
     assert 'LIFT emmène HOM-1 à 12 km.' in text(mission, 'group.carry')
+    assert plain(mission, 'carry.byAi') in text(mission, 'group.carry')
     mission.step_in('mission', lambda: mission.field('carry.leave').click(), 'op.leave')
     assert len(mission.group(mission.flight)['route']) == len(names) - 2
+
+
+@pytest.mark.parametrize('size', SIZES)
+def test_a_helicopter_without_a_cabin_is_greyed_and_says_why(men, size):
+    mission = men(*size, flight={'player': False, 'type': 'Ka-50', 'count': 1})
+    who = mission.field('carry.who')
+    shut = who.locator('option', has_text='LIFT')
+    assert shut.is_disabled() and 'pas de soute pour des hommes' in shut.text_content().translate(SPACE)
+    assert who.input_value() == 'new players'
+    mission.choose('carry.who', 'new ai')
+    types = mission.field('carry.type')
+    assert types.locator('option[value="Ka-50"]').is_disabled() and types.locator('option[value="Mi-8MT"]').is_enabled()
+    assert mission.text('carry.type.noCabin') in mission.options('carry.type')
+    mission.choose('carry.type', 'SH-60B')
+    assert mission.field('carry.menEach').input_value() == '4'
+    assert '8 hommes : le groupe sera partagé en 2, 400 kg par appareil.' in text(mission, 'group.carry')
+    assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
+
+    mission.select('group', mission.flight)
+    open_panel(mission)
+    offered = [value for group in mission.options('tasks.add').values() for value in group.values()]
+    assert offered and not any('pickUp' in value or 'dropOff' in value for value in offered)
+    assert 'Ni « Embarquer », ni « Débarquer »' in text(mission, 'group.tasks')
+    assert mission.page.evaluate(OVERFLOW) == []
 
 
 def test_a_new_flight_of_players_waits_beside_the_men(men):
@@ -209,7 +240,8 @@ def test_the_sentence_reads_and_changes_in_its_tab(men, size):
 def test_a_crate_has_a_mass_a_place_and_helicopters_that_can_lift_it_or_not(online, size):
     mission = online(*size, touch=True).with_terrain()
     mission.start('blank')
-    flights = [('FORT', 'Mi-8MT', 'CJTF Blue'), ('LEGER', 'SA342L', 'CJTF Blue'), ('MYSTERE', 'CH-53E', 'CJTF Blue')]
+    flights = [('FORT', 'Mi-8MT', 'CJTF Blue'), ('LEGER', 'SA342L', 'CJTF Blue'), ('MYSTERE', 'CH-53E', 'CJTF Blue'),
+               ('SANS', 'Mi-24V', 'CJTF Blue')]
     for i, (name, type, country) in enumerate(flights):
         mission.ask('add_flight', side='blue', country=country, name=name, type=type, count=1, player=False, start='air',
                     pos={'x': 46000, 'y': 3000 + 500 * i}, route=[{'pos': {'x': 60400, 'y': 17600}}])
@@ -218,11 +250,20 @@ def test_a_crate_has_a_mass_a_place_and_helicopters_that_can_lift_it_or_not(onli
     open_panel(mission)
     said = text(mission, 'group.crate')
     assert mission.field('crate.mass').input_value() == '1500'
-    assert 'De 100 à 10 000 kg : c’est notre choix.' in said
+    assert 'c’est notre choix' not in said
     assert 'FORT (Mi-8MTV2) : oui' in said and 'LEGER (SA342L) : trop lourde, il ne peut plus prendre que ' in said
-    assert 'nous ne connaissons pas ses masses. Nous ne savons pas s’il a un crochet.' in said
-    mission.step_in('mission', lambda: mission.fill('crate.mass', 12000) or mission.fill('crate.mass', 900), 'op.mass')
-    assert mission.group(crate)['units'][0]['look']['mass'] == 900
+    assert 'nous ne connaissons pas ses masses.' in said and 'Nous ne savons pas s’il a un crochet' not in said
+    assert 'SANS (Mi-24V) : non, DCS ne lui donne pas de crochet.' in said
+    # the DCS editor has this one between 1,000 and 2,000 kg
+    mission.step_in('mission', lambda: mission.fill('crate.mass', 2100) or mission.fill('crate.mass', 1200), 'op.mass')
+    assert mission.group(crate)['units'][0]['look']['mass'] == 1200
+
+    mission.field('crate.deliver').click()
+    touch_near(mission, MEN)
+    assert 'DCS la compterait pour livrée dès le départ' in mission.page.locator('.mg-pick').inner_text().translate(SPACE)
+    assert mission.ask('list_triggers')['sentences'] == []
+    mission.page.keyboard.press('Escape')
+    mission.page.locator('.mg-pick').wait_for(state='detached')
 
     def deliver():
         mission.field('crate.deliver').click()

@@ -30,6 +30,7 @@ import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
+import { ofItsYear, whyNoObjective } from './nothing.js';
 import { noteDraw, writeOperations } from './operations.js';
 import { placePosts } from './posts.js';
 import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
@@ -38,7 +39,7 @@ import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, meetSooner, settleStory, timeFlights, waitForFlights } from './story.js';
 import { filledAtM } from '../core/refuel-point.js';
-import { strikesGround, withSomebodyToLead } from './team.js';
+import { servedIn, strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
@@ -84,6 +85,8 @@ function compose(order, context, isAdvising) {
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
   // the world without the last draw, with the ship that the flights are to leave from, if they are to leave from one
   const { bare, empty, chosen, begun } = firstThatHolds(read.order, { state, terrain, tables, random });
+  const ofTheYear = whyNoObjective(chosen.code, bare);
+  if (ofTheYear) return nothing('order', ofTheYear, [...begun.refused, ...bare.players.refused]);
   if (chosen.code) return nothing('objective', chosen, [...begun.refused, ...bare.players.refused]);
   const settled = settleFlights(empty, chosen);
   // those who take men go as many times as the places that were found leave them
@@ -165,11 +168,16 @@ function compose(order, context, isAdvising) {
   const isThere = ({ groupId }) => groupId !== undefined;
   const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter(isThere),
     tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
-  const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
+  const { refused: said, unspent } = ofItsYear(refused, summary.unspent, bare);
+  summary.unspent = unspent;
+  // of a runway with nothing beside it, there is nothing for DCS to count
+  if (forces.airfield && !forces.airfield.units.length)
+    summary.objective = { ...summary.objective, why: summary.objective.why.filter(({ code }) => code !== 'RUNWAY_NOT_COUNTED') };
+  const batch = [...kept.operations, noteDraw({ order, tries, refused: said, summary }, { operations: kept.operations, slots })];
   return {
     operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,
     name: missionName(random('name'), read.order.startS),
-    refused,
+    refused: said,
     summary: { ...summary, slots },
   };
 }
@@ -202,12 +210,6 @@ function firstThatHolds(order, { state, terrain, tables, random }) {
   const again = sceneOf(empty, random('objective'));
   // how far the ship stands is told from the objective that is kept
   return again.code ? tried : { bare, empty, begun: { ...nearer, refused: nearer.toldFrom(again.objective) }, chosen: again };
-}
-
-/** The name of the flight that each support is there for. */
-function servedIn({ package: team }) {
-  const names = new Map((team?.flights ?? []).map(({ groupId, name }) => [groupId, name]));
-  return new Map((team?.flights ?? []).filter(({ forId }) => names.has(forId)).map(({ name, forId }) => [name, names.get(forId)]));
 }
 
 /** The operation that places each slot, called as any value that it would return. */
@@ -573,9 +575,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
 const leastStartUp = (flights) => Math.min(...flights.map(startUpMinOf));
 
 function summarize(world, scene, forces, flights) {
-  const { objective, base, kind, story } = scene;
-  const { airfield } = base;
-  const { meeting, contact, end, start } = story;
+  const { objective, base, kind, story } = scene, { airfield } = base, { meeting, contact, end, start } = story;
   return {
     genre: world.order.genre,
     kind,

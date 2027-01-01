@@ -8,6 +8,7 @@ import { distance } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
 import { heldGroups } from '../../core/locks.js';
 import { runOperation } from '../../core/ops/registry.js';
+import { roleOf } from '../../core/tasks.js';
 import { briefing, clock, groupOfUnit, groups, weather } from '../../core/views.js';
 import { lastForm } from '../panels/asked.js';
 import { driveOf } from '../../engine/drive.js';
@@ -16,7 +17,8 @@ import { objectiveOf } from '../titles.js';
 import { hourOf, sunOf } from './hours.js';
 import { sortOf } from './order.js';
 import { landmarkOf, whereabouts } from './places.js';
-import { checkSaid, inEnglish, keptSaid, warningSaid } from './said.js';
+import { checkSaid, inEnglish, keptSaid, warningSaid, withoutScripts } from './said.js';
+import { scriptsIn } from './scripts.js';
 
 const MOST_GROUPS = 60;
 const MOST_CHECKS = 12;
@@ -77,6 +79,24 @@ export function baseNameOf(state, { theatres: { theatres } }, { route }) {
   return pad ? pad.name : theatres[state.theatre]?.airports?.[start.airbaseId];
 }
 
+/** What a flight is asked to do, by what its task in DCS is for: the AI goes for a group and for a place with two tasks, and one role. */
+const ASKED_AS = { cas: ['support', 'strike'], strike: ['strike', 'support'], sead: ['sead'], cap: ['cap'], intercept: ['cap'],
+  escort: ['escort'] };
+/** What the draw notes goes further: an aircraft that DCS gives no hunt of radars hunts them with a task of attack. */
+const NOTED_AS = { ...ASKED_AS, cas: ['support', 'strike', 'sead'], strike: ['strike', 'support', 'sead'], cap: ['cap', 'escort'],
+  escort: ['escort', 'cap'] };
+
+/**
+ * What a flight of the draw does: what the draw noted of it, when several work together; else what it was asked, if that is what its task
+ * in DCS is for; else what that task is for. Somebody may have given it another task since. Undefined for a task that is no role of ours.
+ * @param {object} state @param {object} group @param {string | null} [asked]
+ */
+export function roleInDraw(state, { meta: { slot }, task }, asked = null) {
+  const noted = state.meta.generator?.summary?.package?.flights.find((one) => one.slot === slot)?.role, sort = roleOf(task);
+  const isOf = (roles, role) => Boolean(roles[sort]?.includes(role));
+  return isOf(NOTED_AS, noted) ? noted : isOf(ASKED_AS, asked) ? asked : ASKED_AS[sort]?.[0];
+}
+
 /** What the last draw was asked, in the words of `draw_mission`. */
 function lastOrder(state, terrain, airports = {}) {
   const form = lastForm(state);
@@ -101,7 +121,7 @@ export function dayOf(state) {
  * The mission in some forty lines. Groups are listed while there are few of them; the rest is for `list_objects` to give.
  * @param {{ state: object, terrain: object | null, tables: object, english: object }} where @param {{ isFresh?: boolean }} [known]
  */
-export const missionSummary = (where, known) => inEnglish(where, () => summed(where, known));
+export const missionSummary = (where, known) => withoutScripts(inEnglish(where, () => summed(where, known)), scriptsIn(where.state));
 
 function summed({ state, terrain, tables }, { isFresh = false } = {}) {
   const { mission, kept, warnings } = runOperation({ state, terrain, tables }, 'describe_mission', {});

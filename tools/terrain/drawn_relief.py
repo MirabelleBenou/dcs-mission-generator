@@ -6,7 +6,7 @@ from the colour of the ground where the map has it change with the altitude (ext
 both best, worked out by squares that overlap.
 
     python3 drawn_relief.py --theatre Nevada --contours contours.npz --cover cover.npz --basemap <fond.pmtiles> \\
-        [--sea sea.npz] --out elevation.npy --steepness steepness.npy
+        [--sea sea.npz] [--airfields airfields.json] --out elevation.npy --steepness steepness.npy
 
 The result is that of elevation.py. --steepness keeps what the number of lines alone says, in degrees: with slope.py --at-least, the ground
 is never said flatter than that.
@@ -14,6 +14,7 @@ is never said flatter than that.
 Against the relief of the game, on the Persian Gulf: 17 m off in the middle, 83 m for one place in ten.
 """
 import argparse
+import json
 
 import cv2
 import numpy as np
@@ -29,6 +30,7 @@ BETWEEN_M = 25              # from a contour line to the next
 SIDE, MARGIN = 2000, 250    # cells of a square, and of what it shares with the next
 SCALES = (1.0, 2.0, 4.0, 8.0)   # cells: how far around the lines are counted, as far as it takes to have ENOUGH of them
 ENOUGH = 2
+STAND_M = 150               # around a stand: the cells of which the middle is so near are level
 SEEN_M, LEAST_M = 400, 60   # metres of pixel rows in a cell, out of some 1,300: with fewer, the cell says nothing; the least that is
                             # counted around it, so that a line seen between two houses makes no mountain
 REAL, OPEN_SEA, COLOUR, MOST = 1.5, 50, 2, 0.05     # what is worth a line of the real world, the sea, a change of colour; its most
@@ -114,6 +116,20 @@ def relief(read, real, is_real, sea, lake):
     return np.maximum(out, 0), steep
 
 
+def stand_cells(path, grid):
+    """The cells around the stands of the airfields. What is drawn there has the colour of a line and is none: the numbers of the stands,
+    the edges of the taxiways, the pads beside them."""
+    with open(path, encoding='utf-8') as f:
+        stands = [(s['x'], s['z']) for a in json.load(f)['airdromes'] for s in a['stands']]
+    out, reach = np.zeros((grid.rows, grid.columns), bool), int(np.ceil(STAND_M / CELL_M)) + 1
+    for x, y in stands:
+        row, column = (grid.north - x) / CELL_M - 0.5, (y - grid.west) / CELL_M - 0.5
+        rows, columns = np.ogrid[max(0, int(row) - reach):int(row) + reach + 2, max(0, int(column) - reach):int(column) + reach + 2]
+        rows, columns = rows[rows[:, 0] < grid.rows], columns[:, columns[0] < grid.columns]
+        out[rows, columns] |= np.hypot(rows - row, columns - column) * CELL_M <= STAND_M
+    return out
+
+
 def real_lines(path, theatre):
     """The contour lines of a basemap on the cells of a theatre: the altitude, and where there is one."""
     grid, basemap = GRIDS[theatre], Basemap(path)
@@ -161,6 +177,7 @@ def main():
     p.add_argument('--cover', required=True, help='what was read on the same tiles, from extract_cover.py')
     p.add_argument('--basemap', required=True, help='a basemap with the contour lines of the real world')
     p.add_argument('--sea', help='the cover of zoom 11, whole: where it says all water the altitude is 0')
+    p.add_argument('--airfields', help='the airfields, from extract_runways.py: their stands are on level ground')
     p.add_argument('--out', required=True)
     p.add_argument('--steepness', required=True)
     a = p.parse_args()
@@ -169,6 +186,10 @@ def main():
     with np.load(a.contours) as f:
         read = {name: f[name] for name in f.files}
     lake, unknown = sea_cells(read_cover(a.cover)[0], grid), unseen(a.cover, grid) & (blur(read['metres'], AWAY) < 1)
+    if a.airfields:
+        level = stand_cells(a.airfields, grid)
+        lake |= level
+        read['east'][level] = read['south'][level] = 0
     metres, steep = whole(a.theatre, read, *real_lines(a.basemap, a.theatre), sea, lake, unknown)
     np.save(a.out, metres)
     np.save(a.steepness, steep)

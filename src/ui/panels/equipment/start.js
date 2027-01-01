@@ -13,7 +13,8 @@ import { refusalText } from '../../refusals.js';
 import { keepOpen } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { standsOfFlight } from '../../stand_plan/model.js';
-import { hasDeckPlan, planName } from '../../stand_plan/places.js';
+import { deckNotes, expectedOf } from '../../stand_plan/deck.js';
+import { deckCautions, hasDeckPlan, planName } from '../../stand_plan/places.js';
 import { openStandPlan } from '../../stand_plan/window.js';
 import { sideName } from '../../words.js';
 import { act, tryTo } from '../run.js';
@@ -152,7 +153,8 @@ function startBody(app, group) {
     !now && button({ label: t('start.place'), icon: 'map', name: 'start.place', onClick: () => pickOnMap(app, {
       text: t(category === 'helicopter' && way === 'ground' ? 'pick.start.ground' : 'pick.start'),
       onTouch: ({ point }) => set({ start: way === 'air' ? 'air' : first.type, pos: { x: point.x, y: point.y } }) }) }),
-    note(t(deck && way === 'runway' ? `start.text.${runwayOf(app, first)}` : `start.text.${way}`)),
+    note(t(deck && way === 'runway' ? `start.text.${runwayOf(app, first)}` : deck && way === 'parking' ? 'start.text.onDeck'
+      : `start.text.${way}`)),
     ...hourFields(app, group, set),
   ];
 }
@@ -222,11 +224,14 @@ const openPlan = (app, group, i, name) => openStandPlan(app, group.id, i,
 const planButton = (app, group, base) => el('div', { class: 'mg-standopen' }, button({ label: planName(base), icon: 'map',
   name: 'start.plan', onClick: () => openPlan(app, group, 0, 'start.plan') }));
 
-/** The place of each aircraft on its deck, and the plan where they are chosen. */
+/** Where each aircraft is expected on its deck, and the plan that shows it. */
 function deckFields(app, group) {
-  const { units, route: [{ padUnitId }] } = group, ship = groupOfUnit(app.store.state, padUnitId).units.find(({ id }) => id === padUnitId);
-  const said = units.map(({ stand }, i) => t(stand === null ? 'start.deck.next' : 'start.deck.place', { n: i + 1, stand })).join(' · ');
-  return el('div', {}, note(said), planButton(app, group, ship.name));
+  const { route: [{ padUnitId }] } = group, ship = groupOfUnit(app.store.state, padUnitId).units.find(({ id }) => id === padUnitId);
+  const ctx = { state: app.store.state, tables: loadTables() };
+  const said = expectedOf(ctx, group)
+    .map(({ place, isUnverified }, i) => t(place ? 'start.deck.place' : isUnverified ? 'start.deck.unverified' : 'start.deck.none',
+      { n: i + 1, stand: place?.spot })).join(' · ');
+  return el('div', {}, note(said), ...deckCautions(deckNotes(ctx, group)).map(text => note(text)), planButton(app, group, ship.name));
 }
 
 /** Where a base of the list stands: the lists are the bases of the side, the neutral ones, the pads and the decks, in this order. */

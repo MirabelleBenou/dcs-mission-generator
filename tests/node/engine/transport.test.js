@@ -32,6 +32,21 @@ test('one group for each aircraft, one sentence for the flight, and its marks ar
   });
 });
 
+test('the cabin of DCS has the last word: four men in a Seahawk, three in a Ka-27, a squad in all that has more room', () => {
+  const cabins = [['SH-60B', 'blue', 4], ['Ka-27', 'red', 3], ['UH-60A', 'blue', 8], ['CH-47Fbl1', 'blue', 8], ['Mi-26', 'red', 8]];
+  for (const [type, side, men] of cabins) {
+    // the draw only brings in what somebody can fly: the others are flights that are there already
+    const flight = { side, country: side === 'red' ? 'CJTF Red' : 'CJTF Blue', type, count: 2, player: false, start: 'parkingCold' };
+    const before = apply(blank(), [{ op: 'add_flight', input: { ...flight, airbaseId: flatland.airfields[0].id } }], flatland);
+    const flights = [{ groupId: groups(before)[0].id, role: 'transport', crew: 'ai' }, { type: 'Ka-50', count: 2 }];
+    const { operations } = draw(liftOf(flights, { side, sessionMin: 120 }), { terrain: flatland, state: before, tables });
+    const after = apply(before, operations, flatland);
+    assert.deepEqual(inSlot(after, 'pickup').map(({ units }) => units.length), [men, men], type);
+  }
+  const { refused } = draw(liftOf([{ type: 'Ka-50', count: 2 }]), { terrain: flatland, state: blank(), tables });
+  assert.equal(refused[0].code, 'NOBODY_CARRIES', 'no cabin at all');
+});
+
 test('the men never weigh more than the aircraft takes: a Hind leaves some of its fuel, a lone aircraft goes twice', () => {
   const { after } = play(liftOf([{ type: 'Mi-24P', count: 2 }], { side: 'red' }), flatland);
   assert.deepEqual(inSlot(after, 'pickup').map(({ units }) => units.length), [8, 8]);

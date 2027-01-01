@@ -8,7 +8,8 @@ from user import open_miz
 
 SIZES = [(390, 844), (1024, 768), (1440, 900)]
 RECIPES = ['ambush', 'playerNear', 'reinforceAtTime', 'reinforceMaybe', 'convoyLeaves', 'reactToLosses', 'groupDestroyed',
-           'threatSwitchedOff', 'troopsCarried', 'loadDelivered', 'messageAtStart', 'radioCommand', 'flightLanded', 'endMission']
+           'threatSwitchedOff', 'troopsCarried', 'loadDelivered', 'troopsArrived', 'messageAtStart', 'radioCommand', 'flightLanded',
+           'endMission']
 
 
 @pytest.fixture

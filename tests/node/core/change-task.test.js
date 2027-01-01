@@ -127,7 +127,7 @@ const CHANGES = {
   follow: [13, 'CAS', { targetId: 11 }, { targetId: 12, offsetM: [-9, 1, 5], untilIndex: 1 }],
   land: [14, 'CAS', { pos: at(1, 2) }, { pos: at(3, 4), durationS: 60 }],
   refuel: [13, 'CAS', {}, {}],
-  pickUp: [14, 'Transport', { groupIds: [5] }, { groupIds: [5, 3], pos: at(3, 4), durationS: 60 }],
+  pickUp: [14, 'Transport', { groupIds: [5] }, { groupIds: [5, 3], pos: at(3, 4) }],
   dropOff: [14, 'Transport', { groupIds: [5] }, { groupIds: [5, 3], pos: at(3, 4) }],
   waitForTransport: [5, null, {}, { pos: at(3, 4), radiusM: 300, carrier: 'Mi-8MT' }],
   fireAtPoint: [4, null, { pos: at(1, 2) }, { pos: at(3, 4), radiusM: 50, rounds: 12 }],

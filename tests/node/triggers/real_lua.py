@@ -107,6 +107,12 @@ local known = {
     if not tracks then return has(inside, 'group ' .. g) end
     return anyNear(z, function(track) return track.group == g end)
   end,
+  c_all_of_group_in_zone = function(g, z)
+    if not tracks then return has(inside, 'all ' .. g) end
+    if gone[g] or not groups[g] then return false end
+    for id, owner in pairs(owners) do if owner.track.group == g and not near(id, z) then return false end end
+    return true
+  end,
   c_unit_in_zone = function(u, z)
     if seats then return isIn(seat(u).zone, z) end
     if tracks then return near(u, z) end

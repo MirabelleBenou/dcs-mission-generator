@@ -5,6 +5,7 @@
 import { JOBS, mayDo } from './jobs.js';
 import { typeInfo } from './tables.js';
 import { speaksAsNato, sparesGround } from './tasks.js';
+import { hasCabin } from './transport.js';
 import { groupById, groupOfUnit, tasksAt } from './views.js';
 
 /**
@@ -48,7 +49,7 @@ const leavesGround = (state, { id, route }) =>
 
 /**
  * The task of DCS in which a flight can be told this: null for the one that it has, as long as it lets it be done; undefined when none of
- * its type would do, or when what it needs is not there: a beacon, or a country that has forward controllers.
+ * its type would do, or when what it needs is not there: a beacon, a cabin, or a country that has forward controllers.
  * @param {{ category: string, type: string, country: string, task: string, sparesGround?: boolean }} flight  `sparesGround`: it is told to
  *   leave the ground alone; when it is not said, as DCS does for its task
  * @param {string} job  one of `JOBS`
@@ -58,6 +59,7 @@ export function taskServing(tables, { category, type, country, task, ...told }, 
   const info = typeInfo(tables, category, type),
     { tasks } = JOBS[job];
   if (!JOBS[job].for.includes(category)) return undefined;
+  if (JOBS[job].cabin && hasCabin(tables, type) === false) return undefined;
   if (job === 'tacan' && category === 'plane' && !(info?.beacon && info.callsigns === 'tanker')) return undefined;
   if (['fac', 'designate'].includes(job) && !speaksAsNato(tables, country)) return undefined;
   const isAttack = ATTACKS.includes(job),

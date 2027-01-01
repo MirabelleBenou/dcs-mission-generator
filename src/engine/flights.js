@@ -11,7 +11,7 @@ import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
 import { elsewhere, isKept, withOwnWay } from './kept.js';
-import { STOP_S } from './lift.js';
+import { stopsOf } from './lift.js';
 import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
 import { planRoute, safetyOf } from './route.js';
@@ -117,8 +117,12 @@ export function isRouteOurs({ route, meta }, written) {
 const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
   : Math.abs(startsS - written.start.startS) <= SAME.seconds);
 
-/** On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. */
+/**
+ * On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. A flight that no draw placed stands where
+ * its author put it, be it in a file of his or by hand here.
+ */
 export const isStartOurs = ({ route: [start], meta }, written) => {
+  if (meta?.source !== 'generated') return false;
   if (!meta.touched) return true;
   const { airbaseId, padId } = written?.start ?? {};
   if (padId !== undefined) return start.padUnitId === padId;
@@ -277,7 +281,7 @@ function byTheMen(route, flight, objective, circles) {
   const { base, kmh, lift: { trips }, slot } = flight, { x, y } = base.airfield || base;
   const [pickup, drop] = [objective.pickup.zones, objective.marks].map((marks) => marks.find((mark) => mark.slot === slot));
   const moreM = againM(flight, objective), secondsFor = (metres) => metres / 1000 / kmh * 3600;
-  const waits = { PICK: STOP_S, OBJ: STOP_S + (trips - 1) * 2 * STOP_S + secondsFor(moreM) };
+  const stops = stopsOf(flight), waits = { ...stops, OBJ: stops.OBJ + (trips - 1) * (stops.PICK + stops.OBJ) + secondsFor(moreM) };
   const place = ({ name, ...p }) => ({ PICK: pickup, OBJ: drop })[name] ?? p;
   const points = [{ name: 'BASE', x, y }, { ...route.points[0], name: 'PICK' }, ...route.points.slice(1)].map((p, i) => {
     const at = place(p), name = /^WP/.test(p.name) ? `WP${i}` : p.name;

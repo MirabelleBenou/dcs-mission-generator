@@ -9,7 +9,7 @@ import { LANDS, pointsOf } from '../route.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { roleFor } from '../job-roles.js';
-import { isInfantry, squadSizes } from '../transport.js';
+import { isInfantry, menFor, squadSizes, withoutCabin } from '../transport.js';
 import { groupById, tasksAt } from '../views.js';
 import { sentencesOf } from '../triggers/ours.js';
 import { fromZoneOfValues, recipeOf, startValues, thereValues } from '../triggers/recipes.js';
@@ -25,6 +25,9 @@ import { ID, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js
 export const SQUAD = 8;
 /** The sentence that takes men somewhere. */
 export const RECIPE = 'troopsCarried';
+/** The one that counts those whom a flight of the AI has put down. */
+export const ARRIVED = 'troopsArrived';
+const MARKED = [RECIPE, ARRIVED];
 /** How close to the men a flight of the AI may land. */
 const CLEAR_M = 30;
 /** From how far the men come to a flight of the AI. */
@@ -113,8 +116,11 @@ const lastInTheAir = ({ route }) =>
 function byAi(ctx, state, { flightId, squads, to, words, at }) {
   const { tables } = ctx,
     flight = groupById(state, flightId),
+    type = withoutCabin(tables, flight.units.map((unit) => unit.type)),
     task = roleFor(tables, state, flight, 'pickUp');
-  if (task === undefined) throw new Refusal('TASK_NOT_FOR_ROLE', { task: 'pickUp', has: flight.task, tasks: [] });
+  if (type !== undefined) throw new Refusal('NO_CABIN', { type });
+  // whatever has a cabin may be a transport: only a type that is not in our tables may have no task that serves
+  if (task === undefined) throw new Refusal('UNKNOWN_TYPE', { category: flight.category, type: flight.units[0].type });
   const men = squads.flatMap((id) => groupById(state, id).units),
     pick = landingNear(ctx, men, to);
   requireGround(ctx.terrain, 'static', to, { aircraft: true }, { field: 'to' });
@@ -201,7 +207,7 @@ const LANGUAGES = ['fr', 'en'];
 export const marksIn = ({ tables, state }) =>
   new Set(
     sentencesOf(state, tables)
-      .filter(({ recipe }) => recipe === RECIPE)
+      .filter(({ recipe }) => MARKED.includes(recipe))
       .flatMap(({ values }) => [values.fromMark, values.toMark]),
   );
 
@@ -259,6 +265,14 @@ function bySentence(ctx, state, { flightId, squads, to, manKg, language }) {
   return { ...written, state: now, changed: [...written.changed, ...its.map(({ id }) => ({ kind: 'sentence', id }))] };
 }
 
+/** How many men go in one aircraft: no more than its cabin takes, unless somebody says so for players, whom the triggers serve. */
+function mostEach({ state, tables }, { known, wanted, menEach }) {
+  const flight = wanted ?? groupById(state, findGroup(state, known).id),
+    type = wanted ? wanted.type : flight.units[0].type,
+    isAi = wanted ? !wanted.player : !flight.players;
+  return menEach !== undefined && !isAi ? menEach : menFor(tables, type, menEach ?? SQUAD);
+}
+
 const NEW_FLIGHT = fields({ type: NAME, count: { type: 'integer', minimum: 1, maximum: 4 }, player: YES_NO, 'country?': NAME });
 const IDS = { type: 'array', minItems: 1, items: ID };
 
@@ -286,7 +300,8 @@ export const carryTroops = defineOp({
     { code: 'WRONG_TARGET', when: 'the men and the flight are not of one side' },
     { code: 'NOT_FOR_CATEGORY', when: 'the flight is no helicopter' },
     { code: 'MISSING_FIELD', when: 'neither `flightId` nor `flight`, or both; no `to` for a flight that takes nobody anywhere yet' },
-    { code: 'TASK_NOT_FOR_ROLE', when: 'DCS lets no flight of this type take troops' },
+    { code: 'NO_CABIN', when: 'DCS lets nobody climb aboard the aircraft of this flight of the AI' },
+    { code: 'CARRIED_COUNTS_AS_DEAD', when: 'a sentence waits for the end of one of them: DCS would count it as destroyed once aboard' },
     { code: 'NEVER_REACHED', when: 'the flight, or the men, do something that never ends before that' },
     REFUSALS.unknownType,
     REFUSALS.notInCountry,
@@ -295,19 +310,22 @@ export const carryTroops = defineOp({
   returns: {
     flightId: 'the flight that takes them',
     how: '`ai` or `sentence`',
-    squads: 'the groups that it takes: one that has more than `menEach` men, eight if it is not said, is made into several',
+    squads:
+      'the groups that it takes: one that has more than `menEach` men is made into several. Eight if it is not said, or what the cabin ' +
+      'takes when that is less; the AI never takes more than that, whatever is said',
     sentenceId: 'the sentence, or null',
   },
-  run(ctx, { groupIds, flightId: known, flight: wanted, to: given, menEach = SQUAD, manKg, language = 'en' }) {
+  run(ctx, { groupIds, flightId: known, flight: wanted, to: given, menEach, manKg, language = 'en' }) {
     if ((known === undefined) === (wanted === undefined)) throw new Refusal('MISSING_FIELD', { field: 'flightId' });
     const ids = [...new Set(groupIds)],
       to = given ?? (known && carriedBy(ctx.state, ctx.tables, known).find((one) => one.to)?.to);
     if (!to) throw new Refusal('MISSING_FIELD', { field: 'to' });
     requireMen(ctx, ids);
     let { state, flights } = unasked(ctx, ctx.state, ids);
-    const squads = [];
+    const squads = [],
+      most = mostEach(ctx, { known, wanted, menEach });
     for (const id of ids) {
-      const made = inSquads(ctx, state, id, menEach);
+      const made = inSquads(ctx, state, id, most);
       ({ state } = made);
       squads.push(...made.ids);
     }

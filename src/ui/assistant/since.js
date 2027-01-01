@@ -6,10 +6,12 @@ import { distance } from '../../core/geo.js';
 import { groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { isDrawn } from '../panels/asked.js';
+import { baseTitle } from '../names.js';
 import { groupTitle, objectiveOf } from '../titles.js';
 import { distanceText } from '../units.js';
-import { composition, listText, spoken } from '../words.js';
+import { composition, listText } from '../words.js';
 import { baseNameOf } from './summary.js';
+import { fromBase } from './wording.js';
 
 const MOVED_M = 1000;
 
@@ -49,7 +51,8 @@ function flightChanged(was, { made, base }) {
   if (!was) return [t('assistant.since.newFlight', { flight: made })];
   const isOther = was.base !== base && was.base && base;
   return [was.made !== made && t('assistant.since.aircraft', { was: was.made, now: made }),
-    isOther && t('assistant.since.base', { flight: made, from: spoken().from(base), was: spoken().from(was.base) })].filter(Boolean);
+    isOther && t('assistant.since.base', { flight: made, from: fromBase(baseTitle(base)), was: fromBase(baseTitle(was.base)) })]
+    .filter(Boolean);
 }
 
 /** By what they are: a site that is there again counts as the same one, wherever the draw puts it. */

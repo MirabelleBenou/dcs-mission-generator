@@ -69,7 +69,8 @@ function unsureOf(app, sentences) {
   const wrong = checksOf(app).filter(({ state: result }) => result === 'toSee');
   const ours = all.filter(({ meta }) => meta?.source || meta?.touched);
   return [
-    ...sentences.filter(({ recipe }) => recipeOf(recipe).unseen).map(({ recipe }) => t('sheet.unseen', { title: titleOfRecipe(recipe) })),
+    ...sentences.filter(({ recipe }) => recipeOf(recipe).unseen).map(({ recipe }) =>
+      t(recipeOf(recipe).unseen === 'players' ? 'sheet.unseen.players' : 'sheet.unseen', { title: titleOfRecipe(recipe) })),
     ...sentences.flatMap(({ recipe, traps: known }) => known.map(trap =>
       t('sheet.check', { title: titleOfRecipe(recipe), text: traps[trap][language()] }))),
     ...ours.flatMap(group => unseenTasks(state, group)),

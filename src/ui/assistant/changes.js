@@ -4,25 +4,25 @@
  * else may have written, what was not done, what was refused, the checks that it gives rise to. No DOM.
  *
  * @typedef {Object} Proposal
- * @property {string[]} changes @property {string[]} fromFile @property {string[]} notDone @property {string[]} refused
- * @property {string[]} checks
+ * @property {string[]} changes @property {string[]} details  what a draw puts, piece by piece: folded, for whoever wants to read it all
+ * @property {string[]} fromFile @property {string[]} notDone @property {string[]} refused @property {string[]} checks
  */
 import { distance } from '../../core/geo.js';
 import { clock, groupById, groups } from '../../core/views.js';
-import { isDrawn, lastForm, redrawnIn } from '../panels/asked.js';
+import { isDrawn, lastForm } from '../panels/asked.js';
 import { wrongText } from '../panels/checks.js';
-import { countText } from '../panels/counted.js';
 import { refusalText, warningText } from '../refusals.js';
-import { objectiveOf } from '../titles.js';
+import { groupTitle, objectiveOf } from '../titles.js';
 import { hasText, t } from '../i18n.js';
 import { distanceText } from '../units.js';
 import { hourText, listText, spoken } from '../words.js';
 import { drawnText, whyText } from '../why.js';
 import { differences } from './differences.js';
+import { drawnWords } from './drawn_words.js';
 import { notPlaced, notPlacedText } from './flights.js';
 import { landmarkOf } from './places.js';
 import { sinceLast } from './since.js';
-import { baseNameOf, newFindings, wayOf } from './summary.js';
+import { newFindings, wayOf } from './summary.js';
 import { nameOfThing, wordsOf } from './wording.js';
 
 /** Closer than that, it is where it was asked. */
@@ -72,24 +72,64 @@ export function labelOf(op, input = {}) {
  */
 export function proposalOf(draft, env, refused = [], seen = draft) {
   const { steps, base, state } = draft, last = steps.findLastIndex((step) => step.draw), { draw } = steps[last] ?? {};
-  const { lines, gone } = linesOf(draft, env, last), aside = steps.flatMap((step) => step.aside ?? []);
+  const { lines, long, gone } = linesOf(draft, env, last), aside = steps.flatMap((step) => step.aside ?? []);
   const isNewDraw = draw && !seen.steps.includes(steps[last]);
   return {
     changes: together(lines),
+    details: together(long),
     fromFile: gone,
     notDone: [...(draw ? drawNotes(steps[last], state) : []), ...(isNewDraw ? sinceLast(seen.state, state, env) : []),
       ...new Set(steps.filter((step) => !step.draw && !step.isAim).flatMap((step) => step.warnings).map((one) => warningText(one))),
       ...aside.filter(({ metres }) => metres >= ASIDE_FROM_M)
         .map(({ metres }) => t('assistant.aside', { distance: distanceText(metres) }))],
-    refused: [...new Set(refused.map(({ op, error }) => `${labelOf(op)}${colon()}${refusalText(error)}`))],
+    refused: [...new Set(refused.map(({ op, error }) => `${labelOf(op)}${colon()}${refusedText(error, env)}`))],
     checks: newFindings({ state: base, ...env }, { state, ...env })
-      .map(({ code, params }) => `${t(`check.${code}`)}${colon()}${wrongText({ code, params })}`),
+      .map(({ code, params }) => `${t(`check.${code}`)}${colon()}${wrongText({ code, params: inWords(params, state) })}`),
   };
 }
 
 /** The same in one list, for who reads it in lines. */
 export const changesOf = (draft, env, refused, seen) => Object.entries(proposalOf(draft, env, refused, seen))
   .flatMap(([part, lines]) => lines.map((text) => ({ part, text })));
+
+/** What he got wrong in writing what he wanted: the name of a field, or of a tool, says nothing to who reads the card. */
+const MISWRITTEN = ['MISSING_FIELD', 'UNKNOWN_FIELD', 'BAD_VALUE', 'UNKNOWN_OPERATION', 'UNKNOWN_TOOL'];
+
+/** Under a title that says « Refused » already. */
+function refusedText({ code, params = {} }, { terrain }) {
+  if (code === 'OPERATION_FAILED') return refusedText(params, { terrain });
+  const why = params.why === 'land' && terrain?.isLandlocked ? 'noSea' : params.why;
+  if (code === 'BAD_GROUND' && hasText(`assistant.ground.${why}`)) return t(`assistant.ground.${why}`);
+  const isSaid = hasText(`refusal.${code}.${params.field}`)
+    || (!MISWRITTEN.includes(code) && [`refusal.${code}`, `refusal.${code}.${params.why}`].some(hasText));
+  return isSaid ? refusalText({ code, params }) : t('assistant.miswritten');
+}
+
+/** What a check says, with what a group is in the place of the code that the draw gave it: « AD-02 » is a name for the game. */
+function inWords(params, state) {
+  const titles = new Map(groups(state).filter((group) => isDrawn(group) && group.meta.role !== 'flight')
+    .map((group) => [group.name, groupTitle(group)]));
+  const word = (text) => titles.get(text) ?? text;
+  const said = (value) => (Array.isArray(value) ? [...new Set(value.map(said))]
+    : typeof value === 'string' ? [...new Set(value.split(', ').map(word))].join(', ') : value);
+  const NAMES = ['name', 'names', 'by'];
+  const inside = (one) => Object.fromEntries(Object.entries(one).map(([key, value]) => [key, NAMES.includes(key) ? said(value) : value]));
+  return { ...inside(params), ...(params.found && { found: params.found.map(inside) }) };
+}
+
+/**
+ * What becomes of one thing of the map, in lines. @param {import('./draft.js').Draft} draft
+ * @param {string} key  `group 12`, as `differences.js` calls it
+ */
+export function becomes({ base, state }, key) {
+  const things = differences(base, state).filter((one) => one.key === key), [one] = things;
+  if (!one) return [t('assistant.becomes.same')];
+  if (one.was === undefined) {
+    const isOfDraw = key.startsWith('group ') && isDrawn(groupById(state, one.id));
+    return [t(`assistant.becomes.${isOfDraw ? 'drawn' : 'new'}`)];
+  }
+  return together(wordsOf(things, base, state).lines);
+}
 
 /** Why a proposal no longer holds: what moved under it, by name, or what an operation refuses now. */
 export function lostText(draft, state, { error, theirs = [] }) {
@@ -104,20 +144,32 @@ const sign = (mark) => `${spoken().lang === 'fr' ? '\u202f' : ''}${mark} `;
 const colon = () => sign(':');
 const said = (label, detail) => ({ label, detail });
 
+/** What a draw gives the mission with the rest, and that nobody has to read to decide: its name, and who holds each airfield. */
+const OF_THE_DRAW = ['briefing', 'airbase', 'countries'];
+
 /**
- * All that differs between the mission and the draft. What a draw puts is counted in one line; what was done to it afterwards is said by
- * name, as what was there before.
+ * All that differs between the mission and the draft. What a draw puts is said site by site; what was done to it afterwards is said by
+ * name, as what was there before. `long` holds what is folded.
  */
 function linesOf(draft, env, last) {
   const { steps, base, state, isFresh } = draft, hasDraw = last >= 0, column = lastForm(state)?.column?.groupId;
   const isCounted = (group) => hasDraw && (isDrawn(group) || group.meta?.source === 'generated' || group.id === column);
   const things = differences(base, state), { lines, gone } = wordsOf(things, base, state, { isCounted, hasDraw });
-  const isOfDate = ({ kind }) => kind === 'date', { date, startS } = clock(state);
-  // a mission that begins has a day and an hour that nobody may have asked for
-  const day = isFresh && !things.some(isOfDate) ? [said(t('op.date'), `${spoken().date(date)}, ${hourText(startS)}`)] : [];
-  const isDay = ({ label }) => label === t('op.date');
-  return { gone, lines: [...day, ...lines.filter(isDay), ...(hasDraw ? drawLines(draft, env) : []), ...lines.filter((one) => !isDay(one)),
-    ...(hasDraw ? sinceTheDraw(steps[last + 1]?.before ?? state, state, isCounted) : [])] };
+  const isOf = (...kinds) => ({ of }) => kinds.includes(of), dated = lines.filter(isOf('date'));
+  const rest = lines.filter((line) => !dated.includes(line)), day = dayLines(state, isFresh, dated);
+  if (!hasDraw) return { gone, lines: [...day, ...rest], long: [] };
+  const drawn = steps[last + 1]?.before ?? state, later = new Set(differences(drawn, state).map(({ kind }) => kind));
+  const quiet = rest.filter(isOf(...OF_THE_DRAW.filter((kind) => !later.has(kind)))), { short, long } = drawnWords(draft, env);
+  return { gone, lines: [...day, ...aboutLines(state, env), ...short, ...rest.filter((line) => !quiet.includes(line)),
+    ...sinceTheDraw(drawn, state, isCounted)], long: [...long, ...quiet] };
+}
+
+/** A mission that begins has a day that nobody may have asked for: it is said with the hour. */
+function dayLines(state, isFresh, dated) {
+  const { date, startS } = clock(state), day = spoken().date(date), hour = hourText(startS);
+  if (!isFresh) return dated;
+  const isHour = dated.length && dated[0].label !== t('op.date');
+  return [isHour ? said(dated[0].label, t('assistant.says.onDay', { hour, day })) : said(t('op.date'), `${day}, ${hour}`)];
 }
 
 /** What was changed or taken away of what the draw had just put: nobody saw it as it was. */
@@ -135,25 +187,15 @@ function drawNotes({ draw: { refused, told } }, state) {
     ...refused.filter(({ code }) => !(hasMoved && code === 'FAR_FROM_ASKED')).map((one) => drawnText(one))];
 }
 
-/** A draw: what it is about and where, where the players leave from, and how much it puts. */
-function drawLines({ base, state }, env) {
-  const objective = objectiveOf(state), near = objective && landmarkOf(env.terrain, objective);
-  const column = lastForm(state)?.column?.groupId, isNew = (group) => groupById(base, group.id)?.units !== group.units;
-  const fresh = groups(state).filter((group) => (group.id === column || (isDrawn(group) && redrawnIn(state)(group))) && isNew(group));
-  const former = groups(base).filter((group) => isDrawn(group) && !groupById(state, group.id));
-  const bases = [...new Set(fresh.filter(({ players }) => players).map((group) => baseNameOf(state, env.tables, group))
-    .filter(Boolean))];
-  const count = countText(fresh), { name: place, ...way } = near ?? {}, moving = objective?.ref.kind === 'group' && wayOf({ state,
-    terrain: env.terrain }, groupById(state, objective.ref.id));
+/** What a draw is about, where that is, and where it goes. */
+function aboutLines(state, env) {
+  const objective = objectiveOf(state), near = objective && landmarkOf(env.terrain, objective), { name: place, ...way } = near ?? {};
+  const moving = objective?.ref.kind === 'group' && wayOf({ state, terrain: env.terrain }, groupById(state, objective.ref.id));
   return [
     objective && said(t('op.generate'), [t(`genre.${state.meta.generator.summary.genre}`), objective.title,
       near && (near.distanceM >= NEXT_TO_M ? lowered(whyText({ code: 'NEAR_PLACE', params: { place, ...way } })) : spoken().at(place))]
       .filter(Boolean).join(', ')),
-    moving?.goesTo && { label: null, detail: goesText(moving) },
-    bases.length && { label: null, detail: t('assistant.base', { base: bases.join(', ') }) },
-    count && { label: null, detail: t('order.placed', { count }) },
-    former.length && { label: null,
-      detail: t('assistant.says.redrawn', { count: countText(former) || t('count.groups', { n: former.length }) }) },
+    moving?.goesTo && said(null, goesText(moving)),
   ].filter(Boolean);
 }
 /** Where a column goes: that is what it does, whatever was asked. */

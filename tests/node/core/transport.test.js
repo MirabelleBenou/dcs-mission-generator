@@ -2,15 +2,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blankMission } from '../../../src/core/blank.js';
-import { get, list } from '../../../src/core/lua.js';
+import { check } from '../../../src/core/checks.js';
+import { entriesOf } from '../../../src/core/entries.js';
+import { roleFor } from '../../../src/core/job-roles.js';
+import { get, list, setIn } from '../../../src/core/lua.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { taskParams } from '../../../src/core/ops/jobs.js';
+import { pointsOf } from '../../../src/core/route.js';
+import { withRoot } from '../../../src/core/state.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { carriageOf } from '../../../src/core/carriage.js';
 import { distance } from '../../../src/core/geo.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { climbsAboard, crateRange, hasCabin, hasHook, isInfantry, liftersOf } from '../../../src/core/transport.js';
-import { massLeft, menRoom, sharedOut, squadSizes, toShed } from '../../../src/core/transport.js';
+import { massLeft, menFor, menRoom, sharedOut, squadSizes, toShed } from '../../../src/core/transport.js';
 import { groupById, groups, tasksAt } from '../../../src/core/views.js';
-import { withTroops } from '../triggers/helpers.js';
+import { withAircraft, withTroops } from '../triggers/helpers.js';
 import { ON_FOOT, handMadeTerrain, smallStore, tables } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
@@ -18,14 +25,15 @@ const RED = { side: 'red', country: 'USSR' },
   BLUE = { side: 'blue', country: 'CJTF Blue' };
 const tableOf = (state, id) => indexOf(state.docs.mission.root).groups.get(id).table;
 
-test('infantry waits for a helicopter, a tank does not, and what nobody knows is left to its author', async () => {
-  const types = ['Soldier M4', 'T-55', 'Soldier stinger', 'Mod soldier'];
-  assert.deepEqual(types.map((type) => climbsAboard(tables, type)), [true, false, null, null]);
+test('infantry and the shooters of portable missiles wait for a helicopter, a tank and a missile post do not', async () => {
+  const types = ['Soldier M4', 'T-55', 'Soldier stinger', 'SA-18 Igla manpad', 'Stinger comm', 'SA-18 Igla-S comm', 'Mod soldier'];
+  assert.deepEqual(types.map((type) => climbsAboard(tables, type)), [true, false, true, true, false, false, null]);
   const { does, refuses, store } = await smallStore();
   const wait = { index: 0, task: 'waitForTransport' };
   assert.equal(refuses('add_task', { groupId: 5, ...wait }, 'NOT_ON_FOOT').type, 'T-55');
   const put = (type) => does('add_group', { side: 'red', country: 'CJTF Red', pos: at(-22000, 80000), units: [{ type }] }).groupId;
   for (const type of ['Soldier AK', 'Soldier stinger']) does('add_task', { groupId: put(type), ...wait });
+  assert.equal(refuses('add_task', { groupId: put('Stinger comm'), ...wait }, 'NOT_ON_FOOT').type, 'Stinger comm');
   assert.equal(isInfantry(tables, groupById(store.state, 5)), false);
 });
 
@@ -39,12 +47,123 @@ test('a tank that waits for a helicopter already keeps what the file says, and i
   assert.equal(tasksAt(store.state, 5, 0)[taskIndex].params.radiusM, 300);
 });
 
-test('what nobody knows is null, never no', () => {
-  assert.deepEqual([hasCabin(tables, 'UH-1H'), hasCabin(tables, 'Ka-50')], [true, null]);
-  assert.deepEqual([hasHook(tables, 'Mi-8MT'), hasHook(tables, 'SA342L')], [true, null]);
-  assert.equal(menRoom(tables, 'UH-1H'), null);
+test('what nobody knows is null, never no, and DCS says it of every helicopter of our tables', () => {
+  const [known, lacking, unknown] = ['UH-1H', 'Ka-50', 'Mod helicopter'];
+  assert.deepEqual([known, lacking, unknown].map((type) => hasCabin(tables, type)), [true, false, null]);
+  assert.deepEqual(['SA342L', 'Mi-24V', unknown].map((type) => hasHook(tables, type)), [true, false, null]);
+  assert.deepEqual([known, lacking, unknown].map((type) => menRoom(tables, type)), [14, 0, null]);
   const read = { ...tables, transports: { ...tables.transports, aircraft: { 'Mi-8MT': { roomKg: 2450 } } } };
   assert.equal(menRoom(read, 'Mi-8MT'), 24);
+  const helicopters = Object.keys(tables.aircraft.types).filter((type) => tables.aircraft.types[type].helicopter);
+  for (const type of helicopters) {
+    const { cabin, hook, roomKg } = tables.transports.aircraft[type];
+    assert.ok(typeof hook === 'boolean' && typeof cabin === 'boolean' && cabin === roomKg > 0, type);
+  }
+  // what DCS answered in flight for those that were tried
+  assert.deepEqual(['UH-1H', 'Mi-8MT', 'Mi-24P', 'CH-47Fbl1'].map((type) => menRoom(tables, type)), [14, 24, 8, 44]);
+});
+
+test('no more men go in an aircraft than its cabin takes, whatever is asked; without a known cabin, as many as are asked', () => {
+  const asked = (type, men) => menFor(tables, type, men);
+  assert.deepEqual(['SH-60B', 'Ka-27', 'Mi-24P', 'UH-1H', 'Ka-50', 'Mod helicopter'].map((type) => asked(type, 8)), [4, 3, 8, 8, 8, 8]);
+  assert.deepEqual([asked('CH-53E', 37), asked('UH-1H', 99)], [35, 14]);
+});
+
+test('a helicopter without a cabin takes nobody: no task for it, no transport, and nothing that tells it in another way', async () => {
+  const { does, refuses, store } = await placed();
+  const put = (type) => does('add_flight', { ...BLUE, type, count: 1, player: false, start: 'groundCold', pos: at(21500, 10000) }).groupId;
+  does('carry_troops', { groupIds: [FIRST], flightId: LIFT, to: DROP });
+  for (const type of ['Ka-50', 'AH-64D', 'SA342L', 'OH58D']) {
+    const groupId = put(type),
+      flight = groupById(store.state, groupId);
+    for (const task of ['pickUp', 'dropOff']) {
+      assert.equal(refuses('add_task', { groupId, index: 0, task, params: { groupIds: [FIRST] } }, 'NO_CABIN').type, type);
+      assert.equal(roleFor(tables, store.state, flight, task), undefined);
+    }
+    refuses('carry_troops', { groupIds: [SECOND], flightId: groupId, to: DROP }, 'NO_CABIN');
+  }
+  // the triggers need no cabin: a flight of players takes them all the same
+  const pilots = does('add_flight', { ...BLUE, type: 'SA342L', count: 1, player: true, start: 'groundCold', pos: at(21500, 10300) });
+  assert.equal(does('carry_troops', { groupIds: [SECOND], flightId: pilots.groupId, to: DROP }).how, 'sentence');
+});
+
+test('a file that tells it to a helicopter without a cabin keeps it, a check says it and takes it away in one step', async () => {
+  const { does, store } = await placed();
+  does('carry_troops', { groupIds: [FIRST, SECOND], flightId: LIFT, to: DROP });
+  const opened = await openMiz(await saveMiz(withAircraft(store.state, LIFT, 'Ka-50')));
+  store.replace(opened, 'opened');
+  const noCabin = () => check(store.state, { terrain: null, tables }).find(({ code }) => code === 'NO_CABIN');
+  const { state, params: { found: [{ type, fix }, ...others] }, refs } = noCabin();
+  assert.deepEqual([state, type, others, refs], ['toSee', 'Ka-50', [], [{ kind: 'group', id: LIFT }]]);
+  assert.deepEqual(jobs(store.state, LIFT).slice(-2), [['pickUp'], ['dropOff']]);
+  does('move_objects', { refs: [{ kind: 'group', id: LIFT }], byBearingDeg: 90, byDistanceM: 100 });
+  assert.deepEqual(jobs(store.state, LIFT).slice(-2), [['pickUp'], ['dropOff']]);
+  does(fix.op, fix.input);
+  assert.deepEqual([noCabin().state, jobs(store.state, LIFT).flat()], ['good', []]);
+});
+
+test('the AI gets no more men than its cabin takes, before anything is shared out; players get what somebody says', async () => {
+  const { does, store } = await placed();
+  const sizes = (squads) => squads.map((id) => groupById(store.state, id).units.length);
+  const byAi = does('carry_troops', { groupIds: [FIRST], flight: { type: 'SH-60B', count: 2, player: false }, to: DROP, menEach: 99 });
+  assert.deepEqual(sizes(byAi.squads), [4, 4]);
+  const few = does('carry_troops', { groupIds: [SECOND], flight: { type: 'SH-60B', count: 2, player: false }, to: DROP });
+  assert.deepEqual(sizes(few.squads), [4, 4]);
+  store.undo();
+  const said = does('carry_troops', { groupIds: [SECOND], flight: { type: 'UH-1H', count: 1, player: true }, to: DROP, menEach: 5 });
+  assert.deepEqual(sizes(said.squads), [4, 4]);
+  // each aircraft has the squads that go in it
+  const { route } = groupById(store.state, byAi.flightId),
+    [{ params }] = tasksAt(store.state, byAi.flightId, 1).filter(({ task }) => task === 'pickUp');
+  assert.deepEqual([route.length, params.groupIds], [4, byAi.squads]);
+});
+
+test('how long a flight is to wait for the men is no setting: DCS does not heed it, and what a file says stays', async () => {
+  const { does, refuses, store } = await placed();
+  does('carry_troops', { groupIds: [FIRST], flightId: LIFT, to: DROP });
+  const index = jobs(store.state, LIFT).findIndex((all) => all.includes('pickUp')),
+    taskIndex = tasksAt(store.state, LIFT, index).findIndex(({ task }) => task === 'pickUp'),
+    point = { groupId: LIFT, index, taskIndex };
+  assert.ok(!('durationS' in taskParams().pickUp.properties) && 'durationS' in taskParams().land.properties);
+  refuses('change_task', { ...point, params: { durationS: 180 } }, 'UNKNOWN_FIELD');
+  const entry = () => entriesOf(pointsOf(tableOf(store.state, LIFT))[index])[taskIndex],
+    { path } = indexOf(store.state.docs.mission.root).groups.get(LIFT),
+    way = [...path, 'route', 'points', index + 1, 'task', 'params', 'tasks', taskIndex + 1, 'params'];
+  const root = setIn(setIn(store.state.docs.mission.root, [...way, 'durationFlag'], true), [...way, 'duration'], 180);
+  store.replace(withRoot(store.state, 'mission', root), 'opened');
+  does('change_task', { ...point, params: { pos: at(25000, 12000) } });
+  assert.deepEqual(['durationFlag', 'duration', 'x'].map((name) => get(entry(), 'params', name)), [true, 180, 25000]);
+});
+
+test('an hour that somebody fixed after a stop is the one that the flight keeps: what it waited before is in it', async () => {
+  const { does, store } = await placed();
+  does('carry_troops', { groupIds: [FIRST], flight: { type: 'UH-1H', count: 1, player: false }, to: DROP });
+  const { flightId, hours } = carriageOf(store.state, tables, FIRST),
+    drop = () => groupById(store.state, flightId).route[2];
+  assert.equal(Math.round(hours.toS - drop().etaS), 60 + 56 + 60);
+  does('set_waypoint', { groupId: flightId, index: 2, etaS: Math.round(drop().etaS) + 180 });
+  const now = carriageOf(store.state, tables, FIRST).hours;
+  assert.ok(drop().timeLocked);
+  assert.deepEqual([now.fromS, Math.round(now.toS - drop().etaS)], [hours.fromS, 60]);
+});
+
+test('the hours of a flight of the AI count its approach and its time on the ground, near those that were measured in DCS', async () => {
+  // men, aircraft; then, in seconds after the hour of the point: the wheels down for them, and the wheels down to put them off
+  const MEASURED = [['UH-1H', 1, 6, 65, 165], ['UH-1H', 1, 11, 65, 177], ['UH-1H', 1, 14, 65, 226], ['Mi-24P', 1, 8, 58, 157],
+    ['Mi-8MT', 1, 24, 65, 256], ['CH-47Fbl1', 1, 30, 65, 396], ['UH-1H', 2, 16, 58, 228]];
+  for (const [type, count, men, downS, offS] of MEASURED) {
+    const { does, store } = await placed();
+    const add = { ...BLUE, name: 'MEN', pos: at(25000, 10000), units: [{ type: 'Soldier M4', count: men }], spacingM: 8 },
+      { groupId } = does('add_group', add),
+      flight = { type, count, player: false };
+    const { flightId } = does('carry_troops', { groupIds: [groupId], flight, to: DROP, menEach: men / count });
+    const { hours } = carriageOf(store.state, tables, groupId),
+      [, pick, drop] = groupById(store.state, flightId).route;
+    assert.ok(Math.abs(hours.fromS - pick.etaS - downS) < 10, `${type}, ${men}: ${hours.fromS - pick.etaS} s`);
+    // the hours of the route alone were wrong by 160 to 400 s
+    const gapS = hours.toS - drop.etaS - offS;
+    assert.ok(Math.abs(gapS) < 70 && Math.abs(gapS) < offS / 4, `${type}, ${men}: ${gapS} s`);
+  }
 });
 
 test('men make as few squads as can be, and as even', () => {
@@ -121,8 +240,9 @@ test('a flight of the AI gets two points and its orders, the men wait where it l
   const [{ params }] = tasksAt(store.state, LIFT, route.length - 2).filter(({ task }) => task === 'pickUp'),
     men = [FIRST, SECOND].flatMap((id) => groupById(store.state, id).units);
   assert.ok(men.every((man) => distance(man, params.pos) > 30 && distance(man, params.pos) < 300));
-  const { from, to, ...carriage } = carriageOf(store.state, tables, SECOND);
+  const { from, to, hours, ...carriage } = carriageOf(store.state, tables, SECOND);
   assert.deepEqual([carriage, from, to], [{ how: 'ai', flightId: LIFT, troops: [FIRST, SECOND] }, params.pos, DROP]);
+  assert.ok(hours.fromS > route.at(-2).etaS && hours.toS > route.at(-1).etaS + hours.fromS - route.at(-2).etaS);
   // one of them stays: the other is still taken
   does('leave_troops', { groupIds: [FIRST] });
   assert.deepEqual(carriageOf(store.state, tables, SECOND).troops, [SECOND]);
@@ -191,8 +311,11 @@ test('a crate has the mass of its type, or the one that it is given, and keeps i
   does('set_unit', { unitId: groupById(store.state, groupId).units[0].id, type: 'FARP Tent' });
   assert.deepEqual([lookNow().mass, lookNow().canCargo], [undefined, undefined]);
   assert.deepEqual(refuses('set_load', { groupId: heavy.groupId, massKg: 20000 }, 'BAD_VALUE').maximum, 10000);
-  const read = { ...tables, statics: { types: { ...tables.statics.types, barrels_cargo: { rangeKg: [100, 480] } } } };
-  assert.deepEqual(crateRange(read, 'barrels_cargo'), { minKg: 100, maxKg: 480, known: true });
+  assert.deepEqual(crateRange(tables, 'barrels_cargo'), { minKg: 100, maxKg: 480, known: true });
+  assert.deepEqual(crateRange(tables, 'Mod crate'), { minKg: 100, maxKg: 10000, known: false });
+  const crates = Object.entries(tables.statics.types).filter(([, { category }]) => category === 'Cargos');
+  assert.equal(crates.length, 24);
+  for (const [type, { massKg, rangeKg: [least, most] }] of crates) assert.ok(massKg >= least && massKg <= most, type);
 });
 
 test('who can lift a load is told by what each can still take, and what nobody knows is said', async () => {
@@ -206,9 +329,15 @@ test('who can lift a load is told by what each can still take, and what nobody k
     all.map(({ type, hook, lifts }) => [type, hook, lifts]),
     [
       ['Mi-8MT', true, true],
-      ['SA342L', null, false],
-      ['CH-53E', null, null],
+      ['SA342L', true, false],
+      ['CH-53E', true, null],
     ],
   );
   assert.equal(all[0].leftKg, 2205);
+  // without a hook nobody lifts anything, and DCS gives some hooks a limit
+  for (const type of ['Mi-24V', 'CH-47Fbl1']) does('set_payload', { groupId: put(type), fuelShare: 0.3, pylons: {} });
+  const two = groups(store.state).filter(({ side }) => side === 'blue').slice(-2),
+    lifts = (massKg) => liftersOf(tables, two, (id) => tableOf(store.state, id), massKg).map((one) => [one.hook, one.hookKg, one.lifts]);
+  assert.deepEqual(lifts(500), [[false, null, false], [true, 5000, true]]);
+  assert.deepEqual(lifts(5500), [[false, null, false], [true, 5000, false]]);
 });

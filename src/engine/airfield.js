@@ -6,6 +6,8 @@ import { standsFor } from '../core/stands.js';
 import { roundDeg, roundM, travel } from './geometry.js';
 import { rangeOf, threatPoints } from '../core/budget.js';
 import { LEVELS, typeInYear } from './templates.js';
+import { hasNothing } from './nothing.js';
+import { FIRST_YEAR } from './order.js';
 
 const SEARCH_STEP_M = 22;
 const SEARCH_MAX_M = 420;
@@ -23,12 +25,16 @@ function frameOf(airfield, runway) {
   return { x: runway.x, y: runway.y, headingDeg: runway.headingDeg, halfM: runway.lengthM / 2, standSide: right >= 0 ? 1 : -1 };
 }
 
+/** Before the first year of the generator, nothing stands there that was born later: not a building of it before the side has anything. */
+const isOfItsTime = (type, { year, tables }) => year >= FIRST_YEAR || (tables.serviceYears.vehicles[type]?.[0] ?? year) <= year;
+
 /** The pieces of a level, with the types in service that year. */
 function piecesOf(level, means) {
+  if (hasNothing(means.family, means)) return [];
   return means.tables.templates.airfield[means.family].pieces
     .filter((p) => p.level <= LEVELS.indexOf(level))
     .map((p) => ({ ...p, type: p.part === 'static' ? p.type : typeInYear(p.type, means.year, [], means.tables) }))
-    .filter((p) => p.type !== null);
+    .filter((p) => p.type !== null && isOfItsTime(p.type, means));
 }
 
 export const airfieldDefencePoints = (level, means) => threatPoints(piecesOf(level, means), level, means.tables);
@@ -86,7 +92,9 @@ function parkedAircraft(airfield, frame, level, means, world) {
   const { airfield: table } = means.tables.templates;
   const { types } = table[means.family].parked.find((p) => p.to === null || means.year <= p.to);
   const landing = types.filter((type) => hasRunwayFor(airfield, { type, category: 'plane' }, means.tables));
-  const type = landing.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year) || landing[0];
+  // without one of the year, a later one stands in: never before the first year of the generator
+  const type = landing.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year)
+    || (means.year >= FIRST_YEAR ? landing[0] : undefined);
   if (!type) return [];
   const nose = roundDeg(frame.headingDeg + 90 * frame.standSide);
   return standsFor(world, airfield.id, 'plane', type).filter((s) => !s.sheltered && s.takenBy === null)

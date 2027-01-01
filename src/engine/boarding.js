@@ -1,8 +1,9 @@
 /** What is written for men who are taken somewhere: the squads that wait, and who takes each of them, by the sentence or by the AI. */
 
 import { distance, headingTo, offset } from '../core/geo.js';
-import { LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } from '../core/ops/transport.js';
-import { recipeOf, thereValues } from '../core/triggers/recipes.js';
+import { carriedBy } from '../core/carriage.js';
+import { ARRIVED, LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } from '../core/ops/transport.js';
+import { recipeOf, startValues, thereValues } from '../core/triggers/recipes.js';
 import { roundM } from './geometry.js';
 import { MARK_RADIUS_M } from './landing.js';
 import { enoughOf } from './lift.js';
@@ -65,6 +66,23 @@ function bySentence({ world: { tables, order: { lang, side } }, scene, push }, {
   return `$${push('add_trigger', { recipe: RECIPE, name: recipe.title[lang], values })}.sentenceId`;
 }
 
+/**
+ * The sentence that counts those whom the AI puts down, and that puts the same mark on the map. `carriers`: how many flights take men; with
+ * several, its message says which drop-off it is about.
+ */
+function byArrival({ world: { tables, order: { lang, side } }, scene, push }, { troops, words: { toMark }, drop }, carriers) {
+  const enough = enoughOf(troops.length), there = carriers > 1 ? thereValues(tables, ARRIVED, lang, toMark) : {};
+  const values = { ...startValues(tables, ARRIVED, lang), ...there, toMark, troops, to: placeOf(drop), distanceM: MARK_RADIUS_M, side,
+    beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
+  return `$${push('add_trigger', { recipe: ARRIVED, name: recipeOf(tables, ARRIVED).title[lang], values })}.sentenceId`;
+}
+
+/** What a flight that keeps its own route takes and where, by the orders that its author gave it: that is what can be counted. */
+function asOrdered({ world: { state, tables } }, { id }) {
+  const own = carriedBy(state, tables, id).find(({ how, to, troops }) => how === 'ai' && to && troops.length);
+  return own && { troops: own.troops, drop: own.to };
+}
+
 /** The orders of a flight of the AI, and those of the men who wait for it. */
 function byOrders({ push }, { groupId, troops, route, pickup, drop }) {
   const stopAt = (name) => route.points.findIndex((p) => p.name === name);
@@ -82,15 +100,16 @@ function byOrders({ push }, { groupId, troops, route, pickup, drop }) {
 export function writeCarriages(context, flights, { written, men, words }) {
   const { scene, forFlight } = context, { objective, story } = scene;
   const at = (marks, slot) => marks.find((mark) => mark.slot === slot);
-  const sentences = [], loads = [];
-  flights.filter(isCarrying).forEach((flight) => forFlight(flight, () => {
+  const sentences = [], loads = [], carriers = flights.filter(isCarrying);
+  carriers.forEach((flight) => forFlight(flight, () => {
     const { slot, crew, group, lift, route } = flight, groupId = written[slot].ref ?? group.id, troops = men.get(slot);
     const marks = { pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
     const all = { groupId, troops, route, words: words.get(slot), ...marks };
-    const isAi = crew === 'ai';
-    if (!isAi) sentences.push(bySentence(context, all));
     // the route of somebody else is his: he gives the orders on it
-    else if (written[slot].ref !== undefined) byOrders(context, all);
+    const isOurRoute = written[slot].ref !== undefined, told = crew !== 'ai' || isOurRoute ? {} : asOrdered(context, group);
+    if (crew !== 'ai') sentences.push(bySentence(context, all));
+    else if (isOurRoute) byOrders(context, all);
+    if (crew === 'ai' && told) sentences.push(byArrival(context, { ...all, ...told }, carriers.length));
     loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length) });
   }));
   const { x, y } = objective.pickup, late = context.late?.comesS;

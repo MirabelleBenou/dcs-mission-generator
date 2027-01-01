@@ -6,17 +6,20 @@ import { get, list } from './lua.js';
 import { takeOffMass, weaponInfo } from './loadouts.js';
 import { typeInfo } from './tables.js';
 
-/** Does DCS let this type climb aboard? True for the infantry, false for what is surely not, null when nobody knows. */
+/** Does DCS let this type climb aboard? True for the infantry and for a few others on foot, false for the rest, null when nobody knows. */
 export function climbsAboard(tables, type) {
   const family = tables.vehicles.types[type]?.family;
-  if (family === undefined || tables.transports.onFoot.includes(type)) return null;
-  return family === 'infantry';
+  if (family === undefined) return null;
+  return family === 'infantry' || tables.transports.onFoot.includes(type);
 }
 
 /** The first type of a list that surely never climbs aboard, or undefined. */
 export const neverAboard = (tables, types) => types.find((type) => climbsAboard(tables, type) === false);
 
-/** Are they all infantry, by our tables? Those are the men that a sentence carries. @param {{ category: string, units: object[] }} group */
+/**
+ * Do they all climb aboard, by our tables? Those are the men whom a sentence carries.
+ * @param {{ category: string, units: object[] }} group
+ */
 export const isInfantry = (tables, { category, units }) =>
   category === 'vehicle' && units.every(({ type }) => climbsAboard(tables, type) === true);
 
@@ -28,16 +31,38 @@ export const hasCabin = (tables, type) => known(tables, type).cabin ?? null;
 /** Can this type sling a load? True, false, or null when nobody knows. */
 export const hasHook = (tables, type) => known(tables, type).hook ?? null;
 
-/** The men with their arms that the real aircraft takes; 0 when a squad has no room in it, null when nobody said. */
-export const seatsOf = (tables, type) => known(tables, type).seats ?? null;
+/** Was the AI seen to take men aboard this type, and to put them down? */
+export const wasSeenToCarry = (tables, type) => known(tables, type).seen === true;
 
-/** Is it one that takes a squad somewhere? What the generator offers « Transport » to. */
-export const takesSquad = (tables, type) => hasCabin(tables, type) === true || seatsOf(tables, type) > 0;
+/** The first type of a list that has no cabin for men, or undefined; one that nobody knows is not among them. */
+export const withoutCabin = (tables, types) => types.find((type) => hasCabin(tables, type) === false);
 
-/** How many men of this mass the cabin of a type takes, or null when nobody knows. */
+/** How many men of this mass the cabin of a type takes: none without a cabin, null when nobody knows. */
 export function menRoom(tables, type, manKg = tables.transports.manKg) {
   const { roomKg } = known(tables, type);
+  if (hasCabin(tables, type) === false) return 0;
   return roomKg === undefined ? null : Math.floor(roomKg / manKg);
+}
+
+/** As many men as are asked, but no more than the cabin of a type takes; all of them where it has none, or where nobody knows its room. */
+export const menFor = (tables, type, men) => Math.min(men, menRoom(tables, type) || men);
+
+/** Three men are a squad: the smallest cabin of DCS has room for them. */
+export const LEAST_SQUAD = 3;
+/** Is it one that takes a squad somewhere? What the generator offers « Transport » to. */
+export const takesSquad = (tables, type) => hasCabin(tables, type) === true && menFor(tables, type, LEAST_SQUAD) >= LEAST_SQUAD;
+
+// ---------------------------------------------------------------- the time that the AI takes
+
+/** From the point where it comes for them to its wheels on the ground. */
+const APPROACH_S = 60;
+/** How long it stays on the ground: so much for each man, and never less than that. */
+const ON_THE_GROUND = { pickUp: { eachS: 7, leastS: 40 }, dropOff: { eachS: 3, leastS: 30 } };
+
+/** What a stop costs a flight of the AI, as it was seen in DCS. @param {'pickUp' | 'dropOff'} job @param {number} men  of all the flight */
+export function stopOfAi(job, men) {
+  const { eachS, leastS } = ON_THE_GROUND[job];
+  return { approachS: APPROACH_S, groundS: Math.max(leastS, eachS * men) };
 }
 
 /** The squads that some men make, no more than `most` in each: as few as can be, and as even. @returns {number[]} */
@@ -73,7 +98,7 @@ export function sharedOut(carriers, groups) {
 export const isLoad = ({ look }) => look?.canCargo === true;
 
 /**
- * The least and the most that a crate of this type weighs; `known`: as DCS has them, and not as we chose.
+ * The least and the most that a crate of this type weighs; `known`: as the DCS editor proposes them, and not as we chose.
  * @returns {{ minKg: number, maxKg: number, known: boolean }}
  */
 export function crateRange(tables, type) {
@@ -83,11 +108,12 @@ export function crateRange(tables, type) {
 }
 
 /**
- * The helicopters that could lift a load, each with what it can still take as it is loaded.
+ * The helicopters that could lift a load, each with what it can still take as it is loaded, and the most that DCS lets its hook take.
  * @param {{ id: number, category: string, units: object[] }[]} flights
  * @param {(id: number) => object} tableOf  the table of a group
- * @returns {{ id: number, type: string, hook: boolean | null, leftKg: number | null, lifts: boolean | null }[]}  `lifts`: null when our
- *   tables have no mass for it
+ * @returns {{ id: number, type: string, hook: boolean | null, hookKg: number | null, leftKg: number | null, lifts: boolean | null }[]}
+ *   `hookKg`: null when DCS gives its hook no limit; `lifts`: false without a hook or over its limit, null when our tables have no mass
+ *   for it
  */
 export function liftersOf(tables, flights, tableOf, massKg) {
   return flights
@@ -95,8 +121,10 @@ export function liftersOf(tables, flights, tableOf, massKg) {
     .map(({ id, units: [{ type }] }) => {
       const left = list(get(tableOf(id), 'units')).map((unit) => massLeft(tables, unit)?.leftKg ?? null),
         leftKg = left.includes(null) ? null : Math.floor(Math.min(...left)),
-        { hookKg = Infinity } = known(tables, type);
-      return { id, type, hook: hasHook(tables, type), leftKg, lifts: leftKg === null ? null : Math.min(leftKg, hookKg) >= massKg };
+        { hookKg = null } = known(tables, type),
+        hook = hasHook(tables, type);
+      const cannot = hook === false || (hookKg !== null && hookKg < massKg);
+      return { id, type, hook, hookKg, leftKg, lifts: cannot ? false : leftKg === null ? null : leftKg >= massKg };
     });
 }
 

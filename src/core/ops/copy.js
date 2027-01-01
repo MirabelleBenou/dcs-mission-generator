@@ -18,6 +18,7 @@ import { chooseStands, onStand } from '../stands.js';
 import { withGroupMeta, withRoot } from '../state.js';
 import { isAircraft, placeOf } from '../kinds.js';
 import { waitsForSentence } from '../triggers/ours.js';
+import { withoutRoom } from '../jobs.js';
 import { Refusal } from '../refusal.js';
 import { METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { ALL_OR_NOTHING, ROOM, anchorOf, eachOf, requireStands, withRoom } from './place.js';
@@ -62,6 +63,8 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
     view = groupById(state, id);
   if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
     throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
+  const [cramped] = withoutRoom(ctx.tables, placement);
+  if (cramped) throw new Refusal('NO_CABIN', { type: cramped.type, task: cramped.task });
   const parked = isParked(placement.table),
     next = nextIds(state, view.units.length),
     used = usedNames(state),
@@ -238,6 +241,7 @@ export const duplicateObjects = defineOp({
     { code: 'NO_STAND', when: 'no other stand is free for a flight that is on its own' },
     { code: 'NO_FREE_STAND', when: 'a flight on a pad or on a ship, or an airfield that we do not know' },
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
+    { code: 'NO_CABIN', when: 'the file tells a flight to take men aboard, and DCS lets nobody climb aboard its aircraft' },
   ],
   returns: { created: 'the refs of the copies, in the order they were asked for', ...ROOM },
   run(ctx, { refs: wanted, to, count = 1, offsetM = USUAL_GAP_M, nearbyM = 0, allOrNothing }) {

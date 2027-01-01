@@ -165,12 +165,13 @@ test('every operation that he may ask for has its name in the list of « Undo »
 });
 
 test('a proposal is said in the words of the page, and a thing done several times in one line', () => {
-  const { draft } = run(blankDraft(), 'draw_mission', STRIKE), { changes } = proposalOf(draft, env);
-  assert.match(changes.join('\n'), /Changer la date\s: 22:00\nGénérer\s: Frappe, .+\nDépart\s: .+\nPosé\s: \d+ unités au sol, 1 vol/);
+  const { draft } = run(blankDraft(), 'draw_mission', STRIKE), { changes, details } = proposalOf(draft, env);
+  assert.match(changes.join('\n'), /^Changer l’heure\s: 22:00, le .+ \d{4}\nGénérer\s: Frappe, .+\nVols\s: .+\nAdversaire \S+\s: .+$/);
+  assert.match(details.join('\n'), /Posé\s: \d+ unités au sol, 1 vol/);
   const some = change(blankDraft(), tanks(COUNTRYSIDE)).draft, units = groups(some.state)[0].units;
   const typed = change(draftOn(some.state), ...units.map(({ id }) => ['set_unit', { unitId: id, type: 'T-72B' }]));
   assert.deepEqual(proposalOf(typed.draft, env).changes.length, 1);
-  assert.match(proposalOf(typed.draft, env).changes[0], /^Changer un type\u202f: .+ \(× 4\)$/);
+  assert.match(proposalOf(typed.draft, env).changes[0], /^Changer un type\u202f: T-55 → T-72B \(× 4\)$/);
 });
 
 test('what is no operation has no name of code on the card, and a size that no map could draw is refused', () => {

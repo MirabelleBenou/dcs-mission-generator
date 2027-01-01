@@ -33,14 +33,14 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
 - **Keep a whole base and place it again**: what stands in a circle of the map, with its zones, its drawings and its routes, shows before it is placed elsewhere, turned as you like. Twelve are ready: helicopter bases, fire bases, depots, headquarters, checkpoints, camps.
 - **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
-- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. None of what players do has been seen in DCS yet.
+- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. Seen in DCS with the AI, not with a player yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
 - **Generate** a strike, close support, an interdiction, an air defence hunt or a transport of troops, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, on the place chosen on the plan of its deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
@@ -58,7 +58,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 **The relief of Nevada and of Normandy** is read on the F10 map of DCS, whose contour lines often give it to twenty metres, sometimes to sixty and more: a slope or a line of sight may be wrong there. The altitude of an airfield was found 110 m out at worst on Nevada, 70 m on Normandy. The close support is offered all the same, and the page says that the two forces may not see each other at the start: look at their places in DCS.
 
-**Normandy is a map of 1944, and the generator starts in 1961**: it has no unit that is older, and fields those of the Cold War. Eight airfields came to this map after the tiles that were read (Guernsey, Jersey, Alderney, Headcorn, Saint-Pol-Bryas, Northolt, Holmsley South, Bembridge): the generator sends nobody from there, and you place there by hand as anywhere.
+**Normandy is a map of 1944, and the generator is made for 1961 and later**: before that, the enemy is scarce or from another time, for it fields the units of the Cold War. Eight airfields came to this map after the tiles that were read (Guernsey, Jersey, Alderney, Headcorn, Saint-Pol-Bryas, Northolt, Holmsley South, Bembridge): the generator sends nobody from there, and you place there by hand as anywhere.
 
 **Not yet**: Syria, Cold War Germany, the Caucasus, the Persian Gulf, Nevada and Normandy are the only maps with their ground: slopes, woods, villages, buildings and roads. Eight others, listed as "Without the ground" (The Channel, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.
 

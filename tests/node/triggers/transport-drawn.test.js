@@ -2,11 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
+import { carriages } from '../../../src/core/carriage.js';
+import { stopOfAi } from '../../../src/core/transport.js';
 import { groupById } from '../../../src/core/views.js';
 import { flatland } from '../engine/flatland.js';
 import { orderWith, play } from '../engine/mission_kit.js';
 import { tables } from '../core/helpers.js';
-import { away, noLua, onGround, playTold } from './carried-play.js';
+import { away, noLua, onGround, playTold, told } from './carried-play.js';
+import { inRealLua, playing } from './helpers.js';
 
 const STOP_S = 180;
 const skip = noLua;
@@ -78,4 +81,57 @@ test('when the hour passes before the men are there, it is told once, and nothin
   const late = saidAt(log, one.textOf('late'));
   assert.ok(late.length === 1 && Math.abs(late[0] - one.byS) < 5, `${late} for ${one.byS}`);
   assert.deepEqual(saidAt(log, one.textOf('text')), []);
+});
+
+// ---- what the AI takes: its men are the same when they get off, and a sentence counts them
+
+/** A mission where the AI takes the men, and how it goes: `arrive`, how many of its groups are put down, at the hour that the AI takes. */
+function liftedByAi(flight, more = {}) {
+  const order = orderWith({ genre: 'transport', seed: 'byAi', side: 'red', difficulty: 'normal', sessionMin: 120, ...more,
+    players: { flights: [{ type: 'Ka-50', count: 2 }, { ...flight, role: 'transport', crew: 'ai' }] } });
+  const { after, result } = play(order, flatland), { lift } = result.summary;
+  const one = carriages(after, tables).find(({ how }) => how === 'ai');
+  const sentence = sentencesOf(after, tables).find(({ id }) => id === after.meta.generator.summary.lift.sentences[0]);
+  const men = one.troops.reduce((sum, id) => sum + groupById(after, id).units.length, 0);
+  const fly = (arrive) => {
+    const [takenS, downS] = [one.hours.fromS, one.hours.toS + stopOfAi('dropOff', men).groundS].map(Math.round);
+    const tracks = one.troops.map((id, i) => {
+      const { x, y, units, side } = groupById(after, id), away = { x: x + 9000, y };
+      const points = [{ t: 0, x, y }, { t: takenS, x, y }, { t: takenS + 1, ...away }, { t: downS, ...away },
+        ...(i < arrive ? [{ t: downS + 1, x: one.to.x + 40, y: one.to.y }] : [])];
+      return { group: id, side, kind: 'GROUND', units: units.map((unit, n) => ({ id: unit.id, dx: n, dy: 0 })), points };
+    });
+    return told(inRealLua([playing(after, { until: lift.byS + 120, tracks })])[0]);
+  };
+  return { after, one, men, lift, sentence, fly, textOf: (name) => sentence.values[name] };
+}
+
+test('the squads that the AI puts down are counted at its own hours, and told once, before the hour', { skip }, () => {
+  for (const count of [1, 2, 4]) {
+    const one = liftedByAi({ type: 'Mi-8MT', count }), log = one.fly(count);
+    const done = saidAt(log, one.textOf('text'));
+    assert.ok(done.length === 1 && done[0] < one.lift.byS, `${count}: ${done} for ${one.lift.byS}`);
+    assert.deepEqual(saidAt(log, one.textOf('late')), []);
+  }
+});
+
+test('of four squads of the AI, three are enough; with two, it is told at the hour that they are not there', { skip }, () => {
+  const one = liftedByAi({ type: 'Mi-8MT', count: 4 });
+  assert.equal(saidAt(one.fly(3), one.textOf('text')).length, 1);
+  const log = one.fly(2), late = saidAt(log, one.textOf('late'));
+  assert.deepEqual(saidAt(log, one.textOf('text')), []);
+  assert.ok(late.length === 1 && Math.abs(late[0] - one.lift.byS) < 5, `${late} for ${one.lift.byS}`);
+});
+
+test('the route of the AI leaves it the time that DCS was seen to take, man by man', () => {
+  for (const count of [1, 2, 4]) {
+    const { after, one, men } = liftedByAi({ type: 'Mi-8MT', count }), { route } = groupById(after, one.flightId);
+    const drop = route.findIndex(({ name }) => name.startsWith('DÉPOSE'));
+    for (const [i, job, place] of [[1, 'pickUp', one.from], [drop, 'dropOff', one.to]]) {
+      // its point is a little short of the place, from which it leaves
+      const [at, next] = [route[i], route[i + 1]], fliesS = Math.hypot(place.x - next.x, place.y - next.y) / 1000 / next.speedKmh * 3600;
+      const { approachS, groundS } = stopOfAi(job, men), leftS = next.etaS - at.etaS - fliesS;
+      assert.ok(Math.abs(leftS - approachS - groundS) < 20, `${count} ${job}: ${Math.round(leftS)} s for ${approachS + groundS}`);
+    }
+  }
 });
