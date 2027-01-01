@@ -123,8 +123,9 @@ half after the first shot, before the pilots came.
   is taken, and that is said. Another draw, a training and the assistant keep your choice.
 - **When it begins**: as the flights arrive, as before; before the flights arrive, with one to ten minutes, tanks and lighter vehicles alike;
   or from the start, without waiting, and the page says by how long the flights are then late. Two forces do not wake when a flight is more
-  than 60 km away, nor close to its base: when that leaves fewer minutes than you asked, the page says how many. The result, the briefing
-  and the organiser's sheet say what you chose, and a link of the result goes to what starts the fight. DCS has not played these two yet.
+  than 60 km away, nor close to its base: when that leaves fewer minutes than you asked, the page says how many. The result and the
+  briefing say what you chose, and a link of the result goes to what starts the fight; what the draw had said of it then goes, or follows.
+  The organiser's sheet says when the fight waits for nobody, and not the minutes that you asked for. DCS has not played these two yet.
 - **A close support says first what it is**, before and after the draw: our troops are fighting the enemy, the flights come to destroy it, and
   this enemy is the objective.
 

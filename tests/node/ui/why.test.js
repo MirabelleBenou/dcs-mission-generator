@@ -7,13 +7,14 @@ import { loadTables } from '../../../src/core/tables.js';
 import { timesOf } from '../../../src/core/session.js';
 import { groups } from '../../../src/core/views.js';
 import { distance } from '../../../src/core/geo.js';
+import { draw } from '../../../src/engine/draw.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { checksSummary, whyNotLooked } from '../../../src/ui/panels/checks.js';
 import { written } from '../../../src/ui/refusals.js';
 import { targetName } from '../../../src/ui/names.js';
 import { objectiveOf } from '../../../src/ui/titles.js';
-import { isPast, reasonsNow, whyText } from '../../../src/ui/why.js';
+import { asItStands, isPast, reasonsNow, whyText } from '../../../src/ui/why.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 
 const tables = loadTables(), texts = JSON.parse(fs.readFileSync('src/i18n/fr.json', 'utf8'));
@@ -182,5 +183,49 @@ test('how strong two forces were dates from the draw once somebody gave vehicles
   const { friendsId } = after.meta.generator.summary.success;
   assert.ok(store.run('add_unit', { groupId: friendsId }).ok);
   assert.deepEqual([says(ofDraw(store), 'STRONGER').old, isPast(store.state, crushed)], [true, true]);
-  assert.equal(isPast(store.state, { code: 'FRIENDS_GONE' }), false);
+  assert.equal(isPast(store.state, { code: 'MAY_NOT_SEE' }), false);
+});
+
+/** A close support over Syria: its store, and what the draw said of the hour of the fight, as it stands now. */
+function fightOf(fight, flights) {
+  const order = orderWith({ genre: 'support', seed: 'A', fight, players: { flights } });
+  const { operations, summary, refused } = draw(order, { terrain, state: blank(), tables });
+  const store = createStore(blank(), { terrain, tables });
+  assert.ok(store.run('apply_batch', { label: 'test', operations }).ok);
+  const run = (op, input) => assert.ok(store.run(op, input).ok, op);
+  const sentence = () => store.run('list_triggers', {}).sentences.find(({ recipe }) => recipe === 'fightWaits');
+  return { store, run, sentence, success: store.state.meta.generator.summary.success, summary,
+    now: code => asItStands(store.state, refused.find(one => one.code === code)), drawn: code => refused.find(one => one.code === code),
+    old: code => [...ofDraw(store), ...groups(store.state).filter(({ meta }) => meta.slot === 'friends')
+      .flatMap(group => ofGroup(store, group))].filter(one => one.code.startsWith(code)).map(one => one.old) };
+}
+
+test('the minutes that the flights have, and how near they wake the two forces, are past once the sentence says another distance', () => {
+  const PLANES = [{ type: 'F-4E-45MC', count: 2 }], ask = () => fightOf({ starts: 'before', minutes: 10 }, PLANES);
+  const { run, sentence, now, drawn: said, old } = ask();
+  assert.equal(now('FIGHT_NOT_SO_SOON'), said('FIGHT_NOT_SO_SOON'));
+  assert.deepEqual(new Set(old('WAITS_')), new Set([false]));
+  const { id, values } = sentence();
+  run('set_trigger', { sentenceId: id, values: { ...values, distanceM: values.distanceM - 20000 } });
+  assert.equal(now('FIGHT_NOT_SO_SOON'), null);
+  assert.deepEqual(new Set(old('WAITS_')), new Set([true]));
+  const other = ask();
+  other.run('delete_trigger', { sentenceId: other.sentence().id });
+  assert.deepEqual([other.now('FIGHT_NOT_SO_SOON'), new Set(other.old('WAITS_'))], [null, new Set([true])]);
+});
+
+test('how late the flights come after a fight that waits for nobody follows their hour, and goes when somebody makes it wait', () => {
+  const HINDS = { type: 'Mi-24P', count: 2 }, GONE = 'FRIENDS_GONE';
+  const parties = [[HINDS], [HINDS, { type: 'F-4E-45MC', count: 2 }], [HINDS, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' }]];
+  for (const flights of parties) {
+    const { store, run, now, drawn: said, success, old } = fightOf({ starts: 'atOnce' }, flights);
+    assert.equal(now(GONE), said(GONE), 'nobody has touched anything');
+    const inFlight = groups(store.state).filter(({ meta }) => meta.role === 'flight');
+    for (const { id } of inFlight) run('set_start', { groupId: id, start: 'parkingCold', startS: 5400 });
+    assert.ok(now(GONE).params.minutes > said(GONE).params.minutes + 45, `${now(GONE).params.minutes} ${said(GONE).params.minutes}`);
+    run('add_trigger', { recipe: 'fightWaits', values: { groupId: success.groupId, otherId: success.friendsId, distanceM: 8000,
+      side: 'blue' } });
+    assert.equal(now(GONE), null);
+    assert.ok(old('COMES_TO_').every(Boolean));
+  }
 });

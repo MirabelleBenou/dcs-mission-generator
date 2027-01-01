@@ -1723,7 +1723,7 @@
  "order.fightStart.before.short": "{minutes} min before the flights",
  "order.fightStart.atOnce.short": "from the start",
  "order.fightStart.onArrival.text": "The fight waits for the flights. Tanks fire as they arrive, lighter vehicles about two minutes later.",
- "order.fightStart.before.text": "The first shots come about that long before the flights that are waited for are there.",
+ "order.fightStart.before.text": "The first shots come about {minutes} min before the flights that are waited for arrive.",
  "order.fightStart.atOnce.text": "Both forces fight from the start of the mission: the flights may come too late.",
  "order.fightMinutes": "First shots before the flights",
  "order.fightMinutes.value": "{minutes} min",

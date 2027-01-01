@@ -33,7 +33,7 @@ import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp, fuelTold } from './fuel.js';
-import { areForcesTouched, drawnText, isPast, reasonsNow, whyList } from '../why.js';
+import { areForcesTouched, asItStands, drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
@@ -225,8 +225,9 @@ const NOTED = ['NOBODY_REFUELS'];
 
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
 function drawSection(app, { story, way, far }, generator) {
-  const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
-  const [refused, noted] = [false, true].map(isNote => all.filter(item => item !== far && !isPad(item) && !isPast(state, item)
+  const { store, store: { state } } = app, { order, refused: said = [], summary } = state.meta.generator;
+  const all = said.flatMap(item => asItStands(state, item) ?? []);
+  const [refused, noted] = [false, true].map(isNote => all.filter(item => item !== far && !isPad(item)
     && NOTED.includes(item.code) === isNote));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,

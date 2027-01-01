@@ -6,6 +6,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { limitOf } from '../core/lift-hour.js';
 import { timesOf, wayLengthM } from '../core/session.js';
 import { teamOf } from '../core/team.js';
+import { notesOf } from '../core/triggers/notes.js';
 import { clock, groupById, groups } from '../core/views.js';
 import { angleBetween } from '../engine/geometry.js';
 import { nearestPlace } from '../engine/place.js';
@@ -171,18 +172,20 @@ export function reasonsNow({ state, terrain }, group, all) {
   const { summary } = state.meta.generator ?? {}, goal = goalOf(state, summary), here = group ?? goal;
   const hasMoved = (group && (group.meta.touched || !isOfLastDraw(state, group))) || !goal || !summary?.objective
     || distance(summary.objective, goal) > MOVED_M;
+  const isPastReason = one => (one.code === 'STRONGER' && areForcesTouched(state)) || isOfAnotherStart(state, one);
   if (!hasMoved) {
     return reasons.flatMap(({ code, params = {} }) => {
       const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg)
         : code === 'ROUTE' && group?.route.length > 1 ? { ...asFlown(group.route), ...(isCarrying && { isCarrying }) } : params;
-      return said ? [{ code, params: said, old: code === 'STRONGER' && areForcesTouched(state) }] : [];
+      return said ? [{ code, params: said, old: isPastReason({ code, params }) }] : [];
     });
   }
   const now = { here, goal, base: summary?.base, terrain, rangeM: reasons.find(({ code }) => code === 'WEAPON_RANGE')?.params.rangeM };
   return reasons.flatMap(({ code, params = {} }) => {
     const measured = here && MEASURED[code]?.(now, params);
     if (measured === null && here) return [];
-    return [{ code, params: measured || params, old: !measured && (code in MEASURED || OF_THE_DRAW.includes(code)) }];
+    const isOld = code in MEASURED || OF_THE_DRAW.includes(code) || isPastReason({ code, params });
+    return [{ code, params: measured || params, old: !measured && isOld }];
   });
 }
 
@@ -192,8 +195,43 @@ export function areForcesTouched(state) {
   return friendsId !== undefined && [groupId, friendsId].map(id => groupById(state, id)).some(group => !group || group.meta?.touched);
 }
 
-/** What the draw said of two forces, and that is past since somebody touched them. @param {{ code: string }} refused */
-export const isPast = (state, { code }) => code.startsWith('FORCE_') && areForcesTouched(state);
+/** The sentence that makes the two forces of a close support wait, as it is now; undefined when nothing does. */
+function waitOf(state) {
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  return friendsId === undefined ? undefined : notesOf(state).find(({ recipe, values }) => recipe === 'fightWaits'
+    && [groupId, friendsId].every(id => [values?.groupId, values?.otherId].includes(id)));
+}
+
+/** What a force waits for, or the hour of its way, as the draw gave them: somebody may have set the start of the fight again since. */
+const isOfAnotherStart = (state, { code, params = {} }) => (code.startsWith('WAITS_')
+  ? waitOf(state)?.values.distanceM !== params.distanceM : ['COMES_TO_OURS', 'COMES_TO_THEM'].includes(code) && Boolean(waitOf(state)));
+
+/** The hours of two that the draw gave, and that the mission rounds its own way. */
+const SAME_MINUTES = 1;
+/** So many minutes after the first shots, the draw says it: see `warnings.js`. */
+const LATE_MIN = 2;
+
+/** How long after the first shots the flights come: what the draw said, until somebody sends them at another hour; null when none does. */
+function lateNow(state, minutes) {
+  const { order: { side }, summary } = state.meta.generator, isOurs = group => group.side === side && !group.dead && !group.lateActivation;
+  const hours = groups(state).filter(isOurs).map(({ route }) => route.find(({ name }) => name === 'OBJ')?.etaS).filter(s => s > 0);
+  const now = Math.round((Math.min(...hours) - summary.contact?.atS) / 60);
+  return !hours.length ? null : Math.abs(now - minutes) <= SAME_MINUTES ? minutes : now;
+}
+
+/**
+ * What the draw said of the two forces of a close support, as it stands now: the same, with the minutes of today, or null when it is past.
+ * @param {{ code: string, params?: Object }} refused
+ */
+export function asItStands(state, refused) {
+  const { code, params = {} } = refused;
+  if (code.startsWith('FORCE_')) return areForcesTouched(state) ? null : refused;
+  if (code === 'FIGHT_NOT_SO_SOON') return waitOf(state)?.values.distanceM === params.rangeM ? refused : null;
+  if (code !== 'FRIENDS_GONE') return refused;
+  const minutes = waitOf(state) ? null : lateNow(state, params.minutes);
+  return minutes === params.minutes ? refused : minutes >= LATE_MIN ? { ...refused, params: { ...params, minutes } } : null;
+}
+export const isPast = (state, refused) => asItStands(state, refused) === null;
 
 /** A draw takes away what nobody touched or locked: what is held may be older than the last one, unless its site has a place in it. */
 function isOfLastDraw(state, group) {
