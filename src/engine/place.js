@@ -82,12 +82,19 @@ export function findSite(random, world, resolved, area, rules) {
 export const viewScore = (terrain, point, towards) => heightAbove(terrain, point) - 100 * maskTowards(terrain, point, towards);
 
 const isOpen = (terrain, point, radiusM) => terrain.freeShare(point, OPEN_WITHIN_M) >= OPEN_SHARE
-  && !terrain.roads.nearest(point, radiusM / 2);
+  && !terrain.roads.passesBy(point, radiusM / 2);
+
+/** The towns of a map that are towns, by its list: every reason of a draw asks for them. */
+const townsOf = new WeakMap();
+function realTowns(towns) {
+  if (!townsOf.has(towns)) townsOf.set(towns, towns.filter(isTown));
+  return townsOf.get(towns);
+}
 
 /** What a pilot can find on his map, for the reader of the reasons: the nearest town or airfield. The map also names barracks and dams. */
 export function nearestPlace({ towns, airfields }, point) {
   let best = null;
-  [...towns.filter(isTown), ...airfields].forEach(({ name, x, y }) => {
+  [...realTowns(towns), ...airfields].forEach(({ name, x, y }) => {
     const distanceM = distance({ x, y }, point);
     if (!best || distanceM < best.distanceM) best = { name, distanceM, headingDeg: headingTo({ x, y }, point) };
   });

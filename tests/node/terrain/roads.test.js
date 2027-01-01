@@ -23,6 +23,22 @@ test('the nearest road is the nearest of all', () => {
   }
 });
 
+test('whether a road passes by is what the nearest one says, near it, far from it and off the map', () => {
+  const random = randomFrom(5), { minX, maxX, minY, maxY } = terrain.bounds, said = { true: 0, false: 0 };
+  const middleY = (minY + maxY) / 2;
+  const places = [{ x: minX, y: minY }, { x: maxX, y: maxY }, { x: minX - 40, y: middleY }, { x: maxX + 40, y: middleY }];
+  for (let i = 0; i < 400; i++) places.push(drawPoint(terrain, random));
+  for (const point of places) {
+    const nearest = roads.nearest(point, 4000), awayM = nearest?.distanceM ?? 4000;
+    for (const withinM of [12, 60, 500, 1500, awayM, awayM * 0.999, awayM * 1.001]) {
+      const passes = roads.passesBy(point, withinM);
+      assert.equal(passes, roads.nearest(point, withinM) !== null, `${withinM} m from ${JSON.stringify(point)}`);
+      said[passes]++;
+    }
+  }
+  assert.ok(said.true > 100 && said.false > 100, JSON.stringify(said));
+});
+
 test('the roads near a point are all there, whole, and no other', () => {
   const random = randomFrom(9);
   const { network } = roads;

@@ -355,6 +355,7 @@ terrain.freeShare({ x, y }, radiusM)            // 0..1
 terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones; 'none': bare ground, no road known
 terrain.roads.nearest(point, maxM = 4000, { tracks = true })
                                                 // { x, y, distanceM, headingDeg (0..180), main, track? } | null; tracks: false, never a track
+terrain.roads.passesBy(point, withinM)          // is there one so near? Much cheaper than nearest for a short distance
 terrain.roads.near(point, radiusM)              // [{ main, track?, points: [{ x, y }, …] }]: each road whole, from one junction to the next
 terrain.roads.path(a, b, { maxOffRoadM = 4000, longestM })
   // { points, lengthM, trackM, offRoadM: [atA, atB] } | null; points, lengthM and trackM: on the road only; trackM: how much of it is on

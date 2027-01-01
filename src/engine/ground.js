@@ -43,7 +43,7 @@ export function createGround(terrain, { airfields, helicopterBases, standing, ke
 
   return {
     /** May these units stand here: this ground, these neighbours, no railway, no road? The roads come last: they take longer. */
-    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
+    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.passesBy(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
     isClear: (point, gapM) => !points.anyWithin(point, gapM),
@@ -90,17 +90,19 @@ export function placeUnits(units, origin, headingDeg) {
 function createPointIndex(cellM = CELL_M) {
   const cells = new Map();
   const key = (i, j) => i * 100003 + j;
+  let mostExtraM = 0;
   return {
     add(p, extraM, tag) {
       const k = key(Math.floor(p.x / cellM), Math.floor(p.y / cellM));
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push({ x: p.x, y: p.y, extraM, tag });
+      mostExtraM = Math.max(mostExtraM, extraM);
     },
     anyWithin(p, radiusM, wanted = () => true) {
-      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / cellM);
-      const [ci, cj] = [Math.floor(p.x / cellM), Math.floor(p.y / cellM)];
-      for (let i = ci - reach; i <= ci + reach; i++) {
-        for (let j = cj - reach; j <= cj + reach; j++) {
+      // only the squares that the circle touches: for a short distance, one or two instead of nine
+      const reachM = radiusM + mostExtraM, at = (metres) => Math.floor(metres / cellM);
+      for (let i = at(p.x - reachM); i <= at(p.x + reachM); i++) {
+        for (let j = at(p.y - reachM); j <= at(p.y + reachM); j++) {
           const cell = cells.get(key(i, j));
           if (cell && cell.some((q) => distance(p, q) < radiusM + q.extraM && wanted(q.tag))) return true;
         }

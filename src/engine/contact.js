@@ -55,9 +55,17 @@ const GUNS_BEHIND_M = 1500;
 export function meetFriends(world, random, base) {
   const { terrain } = world;
   const isHolding = random() < HOLDING_SHARE;
+  // the force that answers a template is the same at every site where that one is tried
+  const answers = new Map();
+  const answerTo = (template) => {
+    if (!answers.has(template)) {
+      const friends = friendsAgainst(world, template.units, template.level);
+      answers.set(template, { friends, strength: friends && compared(world, friends.units, template.units, template.level) });
+    }
+    return answers.get(template);
+  };
   return (site, template) => {
-    const friends = friendsAgainst(world, template.units, template.level);
-    const strength = friends && compared(world, friends.units, template.units, template.level);
+    const { friends, strength } = answerTo(template);
     if (!friends || !standsAgainst(strength.own, strength.foe)) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
@@ -203,7 +211,7 @@ function metresToFight(units, to, foes, rangeM) {
 export function lineBetween(terrain, a, b) {
   const between = samplesOf([a, b], LANE.everyM).slice(3, -3);
   if (between.some((p) => terrain.ground(p) === 'water')) return 'water';
-  return between.some((p) => terrain.roads.nearest(p, LINE_ROAD_M)) ? 'road' : null;
+  return between.some((p) => terrain.roads.passesBy(p, LINE_ROAD_M)) ? 'road' : null;
 }
 
 /**
@@ -218,7 +226,7 @@ function keepsApart({ terrain, means: { tables } }, { x, y, units, friends, adva
   return [middles, places].some((ends) => {
     const isWet = samplesOf(ends, WATER.everyM).map((p) => terrain.ground(p) === 'water');
     return isWet.some((_, i) => isWet.slice(i, i + WATER.inARow).filter(Boolean).length === WATER.inARow)
-      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.nearest(p, 2 * LINE_ROAD_M));
+      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.passesBy(p, 2 * LINE_ROAD_M));
   });
 }
 
@@ -262,9 +270,10 @@ function startOf(world, random, roll, place, foe, side, base) {
     if (distance(from, base) < FOREIGN_AIRFIELD_M || others.some((g) => distance(g, from) < FARTHEST_M)) continue;
     if (!isHome(from) || !isOpenLane(world, from, place, roll.radiusM + LANE.clearM)) continue;
     const start = siteAt(world, roll, from, { side, face: place });
-    if (!start || !fits(terrain, start.units, place, foe.units)) continue;
+    // whether they see each other from there is asked last: it costs the most
+    if (!start || apartM(start.units, foe.units) < outOfRangeM) continue;
     const fightM = metresToFight(start.units, place, foe.units, rangeM);
-    if (apartM(start.units, foe.units) < outOfRangeM || fightM < ADVANCE.leastM) continue;
+    if (fightM < ADVANCE.leastM || !fits(terrain, start.units, place, foe.units)) continue;
     const [slowest, fastest] = ADVANCE.kmh, heldKmh = fightM / (ADVANCE.minutes * 60) * 3.6;
     const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / held)) * 10) / 10;
     return { from: { x: from.x, y: from.y }, to: { x: place.x, y: place.y }, units: start.units, radiusM: roll.radiusM, speedKmh };
