@@ -34328,6 +34328,49 @@ function closestLanding(ctx, state, to, isGood) {
 return { placesBeside, fitsAt, onTheGround, stepBeside, closestLanding };
 })();
 
+/* src/core/rails.js */
+const $src_core_rails = (() => {
+/** The railways of a map: the trains of DCS run on them, and drive through whoever stands there. */
+
+const CELL_M = 1000;
+/** So far from the middle of a track, a vehicle leaves room for a train, and for what our railways are off by. */
+const RAIL_CLEARANCE_M = 15;
+/** Nobody asks for more than this. */
+const MOST_M = 100;
+
+const known = new WeakMap();
+const cellOf = (value) => Math.floor(value / CELL_M);
+const keyOf = (i, j) => i * 100003 + j;
+
+/** Is there a railway this near? The tracks are sorted by square kilometre once for each map. */
+function isNearRail(terrain, point, metres = RAIL_CLEARANCE_M) {
+  if (!known.has(terrain)) known.set(terrain, cellsOf(terrain.railways ?? []));
+  const legs = known.get(terrain).get(keyOf(cellOf(point.x), cellOf(point.y)));
+  return Boolean(legs) && legs.some(([a, b]) => metresTo(point, a, b) < metres);
+}
+
+function cellsOf(railways) {
+  const cells = new Map();
+  const span = (one, other) => [cellOf(Math.min(one, other) - MOST_M), cellOf(Math.max(one, other) + MOST_M)];
+  railways.forEach((line) => line.slice(1).forEach((b, k) => {
+    const a = line[k], [fromI, toI] = span(a.x, b.x), [fromJ, toJ] = span(a.y, b.y);
+    for (let i = fromI; i <= toI; i++) for (let j = fromJ; j <= toJ; j++) {
+      const key = keyOf(i, j);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push([a, b]);
+    }
+  }));
+  return cells;
+}
+
+function metresTo(p, a, b) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y], squared = dx * dx + dy * dy;
+  const along = squared ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / squared)) : 0;
+  return Math.hypot(p.x - a.x - along * dx, p.y - a.y - along * dy);
+}
+return { RAIL_CLEARANCE_M, isNearRail };
+})();
+
 /* src/core/triggers/arrivals.js */
 const $src_core_triggers_arrivals = (() => {
 const { assign, fromJS, get, list, relist, setIn } = $src_core_lua;
@@ -34337,12 +34380,14 @@ const { distance, headingTo, offset } = $src_core_geo;
 const { groundProblem, requireGround } = $src_core_ground;
 const { onTheGround } = $src_core_landing;
 const { placeOf } = $src_core_kinds;
+const { isNearRail } = $src_core_rails;
 const { pointsOf, putRoute } = $src_core_route;
 const { groupById } = $src_core_views;
 /**
  * The men who get off: DCS cannot put down the men that it took away, so each group that is carried has another one, the same, that waits
  * and appears at the drop-off. They belong to the sentence: they come and go with it, and have the men of the group that they stand for.
  */
+
 
 
 
@@ -34384,7 +34429,9 @@ const rowsFrom = (first, headingDeg, count) =>
  */
 function roomFor({ terrain }, to, { headingDeg, count }, taken) {
   const turns = Array.from({ length: 360 / STEP_DEG }, (_, i) => Math.ceil(i / 2) * STEP_DEG * (i % 2 ? 1 : -1));
-  const isFree = (place) => !groundProblem(terrain, 'vehicle', place) && taken.every((other) => distance(other, place) >= APART_M);
+  const isOnRails = (place) => Boolean(terrain) && isNearRail(terrain, place);
+  const isFree = (place) =>
+    !groundProblem(terrain, 'vehicle', place) && !isOnRails(place) && taken.every((other) => distance(other, place) >= APART_M);
   for (const further of FURTHER_M)
     for (const turned of turns) {
       const heading = headingDeg + turned,
@@ -35572,6 +35619,10 @@ function carryingRules(values, made, { id, own, points: pointsFlag }) {
   const flags = { own, taken: `${own}_TAKEN`, delivered: `${own}_DELIVERED`, lost: `${own}_LOST` };
   const isLast = (j) => j === troops.length - 1,
     wins = [...toSide(side, keys.text), ...(points > 0 ? [count(pointsFlag, points)] : [])];
+  // one end is told: it is won in time, or no longer possible, or too late
+  const mostLost = troops.length - enough,
+    before = beforeS ? [inTime(beforeS)] : [],
+    isOpen = [under(flags.delivered, enough), ...(keys.failed ? [under(flags.lost, mostLost + 1)] : [])];
   return [
     ...marking(id, side, [
       [fromZoneId, keys.fromMark],
@@ -35583,9 +35634,9 @@ function carryingRules(values, made, { id, own, points: pointsFlag }) {
       once([over(flags.taken, j)], [{ predicate: 'a_deactivate_group', group }, ...(isLast(j) ? toSide(side, keys.nobodyLeft) : [])]),
     ),
     ...groupIds.map((group, j) => once([over(flags.delivered, j)], [{ predicate: 'a_activate_group', group }])),
-    ...(wins.length ? [once([over(flags.delivered, enough - 1), ...(beforeS ? [inTime(beforeS)] : [])], wins)] : []),
-    ...(beforeS && keys.late ? [once([after(beforeS), under(flags.delivered, enough)], toSide(side, keys.late))] : []),
-    ...(keys.failed ? [once([over(flags.lost, troops.length - enough)], toSide(side, keys.failed))] : []),
+    ...(wins.length ? [once([over(flags.delivered, enough - 1), ...before], wins)] : []),
+    ...(beforeS && keys.late ? [once([after(beforeS), ...isOpen], toSide(side, keys.late))] : []),
+    ...(keys.failed ? [once([over(flags.lost, mostLost), ...before], toSide(side, keys.failed))] : []),
   ];
 }
 return { landedIn, fullOf, marking, carryingRules };
@@ -49185,10 +49236,12 @@ const { groupById } = $src_core_views;
  *
  * @typedef {import('./picture.js').Place} Place
  * @typedef {{ key: string, flightId: number, flight: string, byPlayers: boolean, men: number, groups: number, each: number,
- *   aircraft: number, crews: number, trips: number, byS?: number | null, from: Place | null, to: Place | null, atS: number | null, kg: number | null, enough: number | null,
- *   marks: { from?: string, to?: string }, waitS: { from: number, to: number } | null }} Transport  `each`: how many an aircraft takes at
- *   most, and `kg` what they weigh; `crews`: how many of its aircraft go; `byS`: the hour by which the men have to be on the ground; `enough`: how many groups make a success, null for all of them; `atS`: when the AI comes for them;
- *   what only a sentence of the triggers says is null for a flight of the AI
+ *   aircraft: number, crews: number, trips: number, byS?: number | null, from: Place | null, to: Place | null, atS: number | null,
+ *   kg: number | null, enough: number | null, marks: { from?: string, to?: string },
+ *   waitS: { from: number, to: number } | null }} Transport  `each`: how many an aircraft takes at most, and `kg` what they weigh;
+ *   `crews`: how many of its aircraft go; `byS`: the hour by which the men have to be on the ground; `enough`: how many groups make a
+ *   success, null for all of them; `atS`: when the AI comes for them; what only a sentence of the triggers says is null for a flight of
+ *   the AI
  * @typedef {{ key: string, name: { fr: string, en: string }, massKg: number, from: Place, to: Place, radiusM: number,
  *   mark: string | null }} Load
  */
@@ -49207,7 +49260,7 @@ function hourAt(route, place) {
   return near.toSorted((a, b) => distance(a, place) - distance(b, place))[0]?.etaS || null;
 }
 
-/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, as long as it still takes as many groups. */
+/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, while it still takes as many groups. */
 function crewsOf({ meta }, { id, units }, groups) {
   const load = [meta.generator?.summary?.lift?.loads ?? []].flat().find((one) => one?.groupId === id && one.groups === groups);
   return Number.isInteger(load?.come) && load.come > 0 ? Math.min(load.come, units.length) : units.length;
@@ -49224,7 +49277,8 @@ function transportsOf({ state, tables }, side, placeOf) {
       each = Math.max(...sizes),
       crews = crewsOf(state, flight, sizes.length);
     const told = values && {
-      ...{ kg: made.men * values.manKg, enough: values.enough ?? null, waitS: { from: values.boardS, to: values.leaveS }, byS: values.beforeS ?? null },
+      ...{ kg: made.men * values.manKg, enough: values.enough ?? null, waitS: { from: values.boardS, to: values.leaveS } },
+      byS: values.beforeS ?? null,
       marks: { from: values.fromMark, to: values.toMark },
     };
     return [
@@ -50074,7 +50128,8 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS, stops = []) {
   const { attack, target, end } = legs,
     hours = [];
   const isStop = ({ etaS }) => stops.some((stop) => stop.etaS === etaS), say = ({ etaS }, text) => hours.push({ etaS, text });
-  if (attack?.from.etaS && !isStop(attack.from)) say(attack.from, words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
+  if (attack?.from.etaS && !isStop(attack.from))
+    say(attack.from, words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
   if (target?.etaS && !isStop(target)) say(target, words.say('timings.target', { time: time(target) }));
   if (end.etaS && end !== target && !isStop(end)) {
     const at = { point: end.name, time: time(end) };
@@ -50695,11 +50750,12 @@ const { distance } = $src_core_geo;
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the
- *   objective, when it is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the
- *   mission; `waves`: the flights that do not go over the objective together, the first ones first; `stops`: the column has reached the end
- *   of its way, at that hour, before the players can stop it: it is to be destroyed there, and nobody is told that it must not reach it;
- *   of a transport, `place` is where the men get off, `byS` the hour by which they have to, `lateS` that of the patrol that comes after it
+ *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[],
+ *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
+ *   the hour of the column at that place, in seconds from the start of the mission; `waves`: the flights that do not go over the objective
+ *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
+ *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
+ *   hour by which they have to, `lateS` that of the patrol that comes after it
  */
 
 
@@ -52081,7 +52137,8 @@ function orderText({ objective, intel, story, startS, transports }, words) {
     names = namesIn(words, objective);
   if (story?.genre === 'transport' && transports.length) {
     const men = transports.reduce((sum, one) => sum + one.men, 0);
-    return words.say('objective.transport', { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
+    return words.say('objective.transport',
+      { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
   }
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
   const own = { support: 'objective.support', interdiction: story?.stops ? 'objective.destroy' : 'objective.stop' }[story?.genre];
@@ -53694,6 +53751,7 @@ function readLine(front, red, terrain) {
  */
 function depthsLike(genre, depthM) {
   if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return { behindM: CONTACT_M, sameSideM: [CONTACT_M[0], DEPTHS_M[0]] };
+  if (genre === 'transport' && depthM >= 0 && depthM <= JUST_AHEAD_M) return { behindM: [0, JUST_AHEAD_M], sameSideM: [0, JUST_AHEAD_M] };
   const i = DEPTHS_M.findIndex((most) => Math.abs(depthM) <= most), least = DEPTHS_M[i - 1] ?? 0;
   return depthM < 0 ? { behindM: [-DEPTHS_M[i], -least], sameSideM: [-Infinity, 0] }
     : { behindM: [Math.max(BEYOND_M.least, least), DEPTHS_M[i]], sameSideM: [BEYOND_M.least, Infinity] };
@@ -53938,55 +53996,12 @@ function createNamer(taken, from = 1) {
 return { missionName, kindOfSlot, createNamer };
 })();
 
-/* src/engine/rails.js */
-const $src_engine_rails = (() => {
-/** The railways of a map: the trains of DCS run on them, and drive through whoever stands there. */
-
-const CELL_M = 1000;
-/** So far from the middle of a track, a vehicle leaves room for a train, and for what our railways are off by. */
-const RAIL_CLEARANCE_M = 15;
-/** Nobody asks for more than this. */
-const MOST_M = 100;
-
-const known = new WeakMap();
-const cellOf = (value) => Math.floor(value / CELL_M);
-const keyOf = (i, j) => i * 100003 + j;
-
-/** Is there a railway this near? The tracks are sorted by square kilometre once for each map. */
-function isNearRail(terrain, point, metres = RAIL_CLEARANCE_M) {
-  if (!known.has(terrain)) known.set(terrain, cellsOf(terrain.railways ?? []));
-  const legs = known.get(terrain).get(keyOf(cellOf(point.x), cellOf(point.y)));
-  return Boolean(legs) && legs.some(([a, b]) => metresTo(point, a, b) < metres);
-}
-
-function cellsOf(railways) {
-  const cells = new Map();
-  const span = (one, other) => [cellOf(Math.min(one, other) - MOST_M), cellOf(Math.max(one, other) + MOST_M)];
-  railways.forEach((line) => line.slice(1).forEach((b, k) => {
-    const a = line[k], [fromI, toI] = span(a.x, b.x), [fromJ, toJ] = span(a.y, b.y);
-    for (let i = fromI; i <= toI; i++) for (let j = fromJ; j <= toJ; j++) {
-      const key = keyOf(i, j);
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push([a, b]);
-    }
-  }));
-  return cells;
-}
-
-function metresTo(p, a, b) {
-  const [dx, dy] = [b.x - a.x, b.y - a.y], squared = dx * dx + dy * dy;
-  const along = squared ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / squared)) : 0;
-  return Math.hypot(p.x - a.x - along * dx, p.y - a.y - along * dy);
-}
-return { RAIL_CLEARANCE_M, isNearRail };
-})();
-
 /* src/engine/ground.js */
 const $src_engine_ground = (() => {
 const { distance, offset } = $src_core_geo;
 const { roundDeg, roundM, samplesOf } = $src_engine_geometry;
 const { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } = $src_core_limits;
-const { RAIL_CLEARANCE_M, isNearRail } = $src_engine_rails;
+const { RAIL_CLEARANCE_M, isNearRail } = $src_core_rails;
 /** Where a unit may stand: the terrain, what is already there, and the airfields and helicopter bases to keep away from. */
 
 
@@ -54389,7 +54404,7 @@ const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sess
 /** The soonest that a team can be over its objective, from the start of the mission. */
 const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
 
-/** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with; and what it waits there. */
+/** Seconds from one place of a route to another, at the pace of the flight or of those that it goes with; and what it waits there. */
 const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + (points[from + i].waitS ?? 0) + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = (flight) => (
@@ -54751,7 +54766,8 @@ const HOME_OF_MEN_M = 20000;
  */
 function basesForMen(world, random, place) {
   const { mission, order, players: { flights } } = world;
-  const near = flights.some((f) => f.base || f.pad) ? [] : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
+  const near = flights.some((f) => f.base || f.pad) ? []
+    : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
     .filter((a) => (a.side === order.side || a.side === null) && distance(a, place) <= HOME_OF_MEN_M && isSafe(world, a));
   const isLast = ({ id }) => id !== undefined && id === mission.last.baseId;
   const bases = near.toSorted((a, b) => isLast(b) - isLast(a) || distance(a, place) - distance(b, place))
@@ -55136,7 +55152,8 @@ function planRoute(random, need) {
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, home, isFromShip, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
+function drawLine(random, asked, { isUsual, isOverWater }) {
+  const { base, objective, home, isFromShip, terrain, category, arrivalDeg, longestM, closeTo } = asked;
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -55405,8 +55422,7 @@ const LEAST_MEN = 4;
 const SPARE = { ways: 1.4, least: 1 / 3 };
 /** One aircraft alone goes twice when the session has the time for it: one squad is no mission. */
 const ALONE = 2;
-const MOST_TRIPS = 3;
-/** What a stop takes, from the last metres of the way in to the first ones of the way out: a choice of ours, the AI of DCS made it in 30 s. */
+/** What a stop takes, from the last metres of the way in to the first ones out: a choice of ours, the AI of DCS made it in 30 s. */
 const STOP_S = 3 * 60;
 /** Of the groups that one sentence takes, the share that makes a success; below three groups, all of them. */
 const SHARE = { enough: 0.75, from: 3 };
@@ -55482,7 +55498,7 @@ const inTrips = ({ lift, ...flight }, most) => (!lift || lift.trips <= most ? { 
 
 /** How many groups have to be on the ground in time: three in four, and all of them when they are only one or two. */
 const enoughOf = (groups) => (groups < SHARE.from ? groups : Math.ceil(groups * SHARE.enough));
-return { MOST_TRIPS, STOP_S, squadOf, withLift, inTrips, enoughOf };
+return { STOP_S, squadOf, withLift, inTrips, enoughOf };
 })();
 
 /* src/engine/flights.js */
@@ -55759,7 +55775,8 @@ const needOf = (world, objective, circles, flight) => {
   const { base, category, kmh, longestM, lift } = flight, { x, y } = base.airfield || base;
   // who carries goes by where the men wait: his way to the place begins there
   const from = lift && objective.pickup, home = isBackToShip(flight) ? shipAt(flight, objective) : from ? { x, y } : null;
-  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: from ? keptOff(circles) : circles, category, kmh, terrain: world.terrain,
+  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: from ? keptOff(circles) : circles, category, kmh,
+    terrain: world.terrain,
     longestM: from ? longestM - distance(base, from) - againM(flight, objective) : longestM,
     ...(home && { home }), ...(isBackToShip(flight) && { isFromShip: true }),
     dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
@@ -55789,7 +55806,8 @@ function byTheMen(route, flight, objective, circles) {
     return { name, x: at.x, y: at.y, ...(waits[name] && { waitS: Math.round(waits[name]) }) };
   });
   const key = points.findIndex((p) => p.name === 'OBJ'), lengthM = pathLength(points);
-  return { ...route, points, ...safetyOf({ points, key }, circles), lengthM, againM: moreM, minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
+  return { ...route, points, ...safetyOf({ points, key }, circles), lengthM, againM: moreM,
+    minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
     minutesToObjective: (secondsFor(pathLength(points.slice(0, key + 1))) + waits.PICK) / 60 };
 }
 
@@ -56349,7 +56367,7 @@ const supportsFor = (card, setting, tables) => (HELPS[roleFor(card, setting, tab
   .filter(role => role !== 'escort' || !isRotor(card.type, tables));
 
 /**
- * Is nobody there to attack, once somebody flies, or to take the men in a mission of transport? Who hunts radars for another one does not go
+ * Is nobody there to attack, once somebody flies, or to take the men of a transport? Who hunts radars for another one does not go
  * for the objective.
  */
 const lacksAttack = (flights, setting, tables) => flights.length > 0 && !flights.some(card => !isSupport(card)
@@ -60303,7 +60321,8 @@ const VARIANTS = {
   ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
   TRIPS: ({ trips, groups }) => (groups === 1 ? '.single' : trips > 1 ? '.again' : ''),
   MEN_GET_OFF: ({ groups }) => (groups === 1 ? '.single' : ''),
-  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
+  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground'
+    : airMin ? '.air' : ''),
 };
 
 /** @param {{ code: string, params?: Object }} reason */
@@ -63282,7 +63301,8 @@ function flightFields(app, card, { index, setting, change }) {
   const model = type && tooRecent(type, year, tables);
   // the AI flies what can do the thing that it is asked; players fly what they want
   const types = aircraftChoices(setting, { role: card.role, isAi });
-  const early = type && !isAi && roleOptionsIn(setting.genre, type, year, tables).find(one => one.role === card.role && one.why?.code === 'NOT_YET');
+  const isEarly = one => one.role === card.role && one.why?.code === 'NOT_YET';
+  const early = type && !isAi && roleOptionsIn(setting.genre, type, year, tables).find(isEarly);
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: (!(isAi && cast) && type) || '',
       categories: aircraftCategories(),
@@ -63363,7 +63383,8 @@ const roleChoice = (role, why) => ({ value: role, disabled: isShut(why),
 const rolesOfType = (type, { genre, year }) => roleOptionsIn(genre, type, year, loadTables()).map(({ role, why }) => roleChoice(role, why));
 
 /** What a side has an aircraft for, that year: the draw is to find one. */
-const rolesOfSide = setting => (setting.genre === 'transport' ? [CARRIES, ...FLIGHT_ROLES] : FLIGHT_ROLES).filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));
+const rolesOfSide = setting => (setting.genre === 'transport' ? [CARRIES, ...FLIGHT_ROLES] : FLIGHT_ROLES)
+  .filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));
 return { flightTitle, pilotedText, aiText, flightFields, typeChoices };
 })();
 
@@ -72107,7 +72128,7 @@ const { distance } = $src_core_geo;
 const { groundProblem } = $src_core_ground;
 const { alongPath, legsM, roundM, travel } = $src_engine_geometry;
 const { between } = $src_engine_random;
-const { isNearRail } = $src_engine_rails;
+const { isNearRail } = $src_core_rails;
 /** What a patrol, a convoy and a march have in common: vehicles one behind the other on a road. */
 
 
@@ -72305,7 +72326,8 @@ function placeAside(random, world, scene, group) {
   const isOff = (p, reachM) => !isMoved || ways.every((way) => distanceToPath(p, way) > reachM + OFF_THE_WAY_M);
   const way = ways[0], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
   const leastM = LEAST_M[group.slot] ?? LEAST_M.usual;
-  const looks = [...(isMoved ? [] : FURTHER_M.map((furtherM) => [true, furtherM])), ...[...FURTHER_M, FURTHEST_M].map((metres) => [false, metres])];
+  const looks = [...(isMoved ? [] : FURTHER_M.map((furtherM) => [true, furtherM])),
+    ...[...FURTHER_M, FURTHEST_M].map((metres) => [false, metres])];
   for (const [isOnTheWay, furtherM] of looks) for (const layout of layouts) {
     const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
     if (template.moving || (isOnTheWay && !template.rangeM)) continue;
@@ -72314,7 +72336,8 @@ function placeAside(random, world, scene, group) {
       && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES) && isOff(p, reachM);
     const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);
     const area = { centre: objective, minM, maxM: minM + furtherM, headingDeg: objective.outDeg, spreadDeg: SPREAD_DEG };
-    const rules = { side: world.enemy, face: approach.ip, roadWithinM: furtherM === FURTHEST_M ? undefined : ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
+    const rules = { side: world.enemy, face: approach.ip, roadWithinM: furtherM === FURTHEST_M ? undefined : ROAD_WITHIN_M,
+      wantsView: group.slot === 'earlyWarning', accept };
     const site = findSite(random, world, template, area, rules);
     if (site) return { ...site, template };
   }
@@ -72381,7 +72404,32 @@ function lateGroup({ means }, budget) {
   const points = templateId && means.resolve(templateId, 'easy', 'B').threatPoints;
   return templateId && points <= budget ? { slot: 'late', templateId, level: 'easy', points } : null;
 }
-return { OUT_OF_RANGE_M, placeAside, FIRES_WITHIN_M, placeLate, lateGroup };
+
+/** The men are on the ground by then, or it is too late: so much after the last of them gets off, when everybody does as was reckoned. */
+const SPARE_S = 10 * 60;
+/** An hour is given to the five minutes of the clock. */
+const ROUND_S = 5 * 60;
+
+/**
+ * The hour by which the men have to be on the ground, once the ways are known, and in a hard mission the patrol that is there after it.
+ * Nothing of it changes what stands there already.
+ * @returns {object} the scene, with `byS` in its story
+ */
+function withHour(world, random, scene, forces, flights) {
+  const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
+  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
+  const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
+  const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS;
+  const told = { ...scene, story: { ...scene.story, byS } };
+  if (!group) return told;
+  const plan = placeLate(random, world, { ...scene, placed: forces.groups.flatMap(({ units }) => units) }, group, byS);
+  if (plan) {
+    forces.groups.push(plan);
+    forces.points += plan.points;
+  } else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
+  return told;
+}
+return { OUT_OF_RANGE_M, placeAside, FIRES_WITHIN_M, lateGroup, withHour };
 })();
 
 /* src/engine/fighters.js */
@@ -73324,6 +73372,7 @@ return { typesForSquad };
 const $src_engine_landing = (() => {
 const { centre, distance, headingTo, offset } = $src_core_geo;
 const { FAR_FROM_ASKED_M } = $src_core_limits;
+const { isNearRail } = $src_core_rails;
 const { circleOf, covers } = $src_core_threats;
 const { roundDeg, roundM, travel } = $src_engine_geometry;
 const { DEFENCES, FAMILY_OF } = $src_engine_kinds;
@@ -73349,9 +73398,10 @@ const { findTemplate, inUse, resolverFor } = $src_engine_templates;
 
 
 
+
 /** Each aircraft has so much open ground around it, and stands so far from the next one; the ground is nearly flat. */
 const OPEN_GROUND_M = 60;
-const ROOM = { clearM: OPEN_GROUND_M, apartM: 60, slopeDeg: 7, roadM: 25 };
+const ROOM = { clearM: OPEN_GROUND_M, apartM: 60, slopeDeg: 7 };
 const LOOK = { ringsM: [30, 60], deg: Array.from({ length: 8 }, (_, i) => i * 45) };
 /** Two flights do not land on the same mark: the circles around them do not touch. */
 const MARKS_APART_M = 330;
@@ -73397,12 +73447,13 @@ const SAME_PLACE_M = 1500;
 const marksOf = ({ count }, spot, axisDeg) => Array.from({ length: count }, (_, i) => (
   offset(spot, axisDeg, 0, (i - (count - 1) / 2) * ROOM.apartM)));
 
-/** Can a helicopter come down here: open and nearly flat, no road, no house, no wood and nobody around? */
+/** Can a helicopter come down here: open and nearly flat, no road, no railway, no house, no wood and nobody around? */
 function isOpenAround({ terrain, ground }, place) {
   const isFree = (p) => terrain.ground(p) === 'free';
   return isFree(place) && terrain.slopeDeg(place) <= ROOM.slopeDeg
     && LOOK.ringsM.every((metres) => LOOK.deg.every((deg) => isFree(travel(place, deg, metres))))
-    && ground.isClear(place, ROOM.clearM) && !terrain.roads.nearest(place, ROOM.roadM);
+    && ground.isClear(place, ROOM.clearM) && !isNearRail(terrain, place, ROOM.clearM)
+    && !terrain.roads.nearest(place, ROOM.clearM);
 }
 
 /** Do all the aircraft of a flight have their place side by side around a mark? */
@@ -73416,7 +73467,8 @@ const hasRoomFor = (world, flight, spot, axisDeg) => world.terrain.slopeDeg(spot
 function marksAround(world, flights, middle, axisDeg, isGood = () => true) {
   const taken = [];
   for (const flight of flights) {
-    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle)).map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
+    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle))
+      .map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
     const spot = wanted.find((p) => taken.every((other) => distance(other, p) >= MARKS_APART_M) && isGood(p)
       && hasRoomFor(world, flight, p, axisDeg));
     if (!spot) return null;
@@ -73500,7 +73552,8 @@ function keptPickup(world, drop) {
   if (!marks) return null;
   const left = [...keptMen];
   const zones = marks.map((mark, i) => ({ ...mark,
-    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups).map(({ id, units }) => ({ groupId: id, units })) }));
+    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups)
+      .map(({ id, units }) => ({ groupId: id, units })) }));
   return { ...middle, isKept: true, zones, trips: Infinity };
 }
 
@@ -73520,9 +73573,12 @@ function searchPickup(world, base, drop) {
     const nearOwn = range === PICKUP_M.beside;
     for (let i = 0; i < TRIES.pickups; i++) {
       const spread = nearOwn ? 180 : PICKUP_SPREAD_DEG[i < TRIES.pickups / 2 ? 0 : 1];
-      const p = travel(base, axis + between(random, -spread, spread), between(random, range[0], Math.min(range[1], Math.max(range[0], straight * 0.6))));
+      const headingDeg = axis + between(random, -spread, spread), furthest = Math.min(range[1], Math.max(range[0], straight * 0.6));
+      const p = travel(base, headingDeg, between(random, range[0], furthest));
       if (terrain.ground(p) !== 'free' || distance(p, drop) < Math.max(ONWARD.leastM, ONWARD.share * straight)) continue;
-      if (line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side)) : distance(p, base) > distance(p, drop)) continue;
+      const isInFront = line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side))
+        : distance(p, base) > distance(p, drop);
+      if (isInFront) continue;
       const trips = tripsIn(world, base, p, drop);
       if (!trips || !isQuiet(world, p) || isBesideAnother(world, p, nearOwn ? base.airfield : null)) continue;
       const axisDeg = headingTo(p, drop), marks = marksAround(world, flights, p, axisDeg, (q) => ground.apart(q, MARK_RADIUS_M));
@@ -73544,7 +73600,8 @@ function searchHolder(random, world, drop, marks, outDeg) {
   const owner = { year: means.year, side: order.side, country: world.mission.countryOf(order.side) };
   const template = resolverFor(owner, tables)(id, 'easy');
   // at home, unless the men themselves are taken just in front
-  const leastM = line ? Math.min(AT_HOME_M, line.depthM(drop, order.side)) : 0, isHome = (p) => !line || line.depthM(p, order.side) >= leastM;
+  const leastM = line ? Math.min(AT_HOME_M, line.depthM(drop, order.side)) : 0;
+  const isHome = (p) => !line || line.depthM(p, order.side) >= leastM;
   const accept = (p) => isHome(p) && marks.every((mark) => distance(p, mark) >= template.radiusM + HOLDS.offMarksM) && isQuiet(world, p);
   const area = { centre: drop, minM: HOLDS.minM, maxM: HOLDS.maxM, headingDeg: outDeg, spreadDeg: HOLDS.spreadDeg };
   const site = findSite(random, world, template, area, { side: order.side, face: travel(drop, outDeg, 5000), nearOwn: true, accept });
@@ -73596,7 +73653,8 @@ function searchLanding(world, random, kind, base) {
 function landingBeside(world, random, objective, base) {
   const { group, given } = objective, { last } = world.mission, { isKept } = world.order.objective;
   const before = isKept && last.drop && distance(last.drop, group) < SAME_PLACE_M ? [last.drop] : [];
-  const around = [300, 500, 800, 1200, BESIDE_THEM_M].flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
+  const around = [300, 500, 800, 1200, BESIDE_THEM_M]
+    .flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
   const isOff = (p) => group.units.every((u) => distance(u, p) >= HOLDS.offMarksM);
   for (const p of [...before, ...around]) {
     if (!isOff(p) || !marksAround(world, world.players.flights, p, headingTo(base, p), isOff)) continue;
@@ -74832,7 +74890,7 @@ return { REASONS, REFUSALS, UNSPENT, because, whyObjective, whyMen, whyLate, why
 const $src_engine_boarding = (() => {
 const { distance, headingTo, offset } = $src_core_geo;
 const { LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } = $src_core_ops_transport;
-const { recipeOf } = $src_core_triggers_recipes;
+const { recipeOf, thereValues } = $src_core_triggers_recipes;
 const { roundM } = $src_engine_geometry;
 const { MARK_RADIUS_M } = $src_engine_landing;
 const { enoughOf } = $src_engine_lift;
@@ -74854,21 +74912,22 @@ const isCarrying = (flight) => Boolean(flight.lift);
 
 /**
  * What the crews of each flight read on their map: one mark where their men wait, one where these get off, with a number from the second
- * flight on. The same words as those of « Carry troops » placed by hand.
+ * flight on. The same words as those of « Carry troops » placed by hand. With several flights, each message says which drop-off it is
+ * about: the men of one are not the whole mission.
  * @returns {Map<string, object>} the words of the sentence, by the slot of the flight
  */
 function wordsFor({ state, tables, order: { lang } }, flights) {
-  const marks = marksIn({ tables, state });
-  return new Map(flights.filter(isCarrying).map(({ slot }) => {
+  const marks = marksIn({ tables, state }), carriers = flights.filter(isCarrying);
+  return new Map(carriers.map(({ slot }) => {
     const words = wordsOf(tables, marks, lang);
     [words.fromMark, words.toMark].forEach((mark) => marks.add(mark));
-    return [slot, words];
+    return [slot, carriers.length > 1 ? { ...words, ...thereValues(tables, RECIPE, lang, words.toMark) } : words];
   }));
 }
 
 /** What a point of the route of a carrier is called: the names of the two marks, and nothing that an attack would be read in. */
-const nameOfStop = (words, { name }, i) => ({ PICK: words.fromMark.toUpperCase(), OBJ: words.toMark.toUpperCase(), IP: `WP${i}` })[name]
-  ?? name;
+const nameOfStop = ({ fromMark, toMark }, { name }, i) =>
+  ({ PICK: fromMark.toUpperCase(), OBJ: toMark.toUpperCase(), IP: `WP${i}` })[name] ?? name;
 
 /** A flight of the AI comes low to where it lands, its point short of the place: as in the mission where DCS was seen to do it. */
 const shortOf = (place, from) => ({ altM: LOW.altM, altRef: LOW.altRef,
@@ -74923,7 +74982,8 @@ function writeCarriages(context, flights, { written, men, words }) {
   const sentences = [], loads = [];
   flights.filter(isCarrying).forEach((flight) => forFlight(flight, () => {
     const { slot, crew, group, lift, route } = flight, groupId = written[slot].ref ?? group.id, troops = men.get(slot);
-    const all = { groupId, troops, route, words: words.get(slot), pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
+    const marks = { pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
+    const all = { groupId, troops, route, words: words.get(slot), ...marks };
     const isAi = crew === 'ai';
     if (!isAi) sentences.push(bySentence(context, all));
     // the route of somebody else is his: he gives the orders on it
@@ -74931,7 +74991,8 @@ function writeCarriages(context, flights, { written, men, words }) {
     loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length) });
   }));
   const { x, y } = objective.pickup, late = context.late?.comesS;
-  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads, ...(late !== undefined && { lateS: late }) };
+  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads,
+    ...(late !== undefined && { lateS: late }) };
 }
 return { wordsFor, nameOfStop, shortOf, writeMen, writeCarriages };
 })();
@@ -75113,7 +75174,7 @@ function roleOfAi(tables, { type, category, part, role, target }) {
 const NONE = { job: null };
 const isAttack = ({ part }) => part === 'main' || part === 'attack';
 
-/** The jobs that would do, the best first, each with what its target is. Who carries men is told where he takes them, and nothing of a target. */
+/** The jobs that would do, the best first, each with what its target is. Who carries men is told where he takes them, and of no target. */
 function wantedOf(tables, { part, category, target, lift }) {
   if (lift) return [{ job: 'pickUp' }];
   const isGuided = target?.units?.some((u) => hasRadar(tables, u.type));
@@ -76007,7 +76068,8 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   return {
     objective: place, radars,
     opening: drawn.filter(({ slot }) => OPENS_THE_WAY.has(slot) && !hunted.includes(slot))
-      .filter((plan) => distance(plan, objective) < (objective.pickup ? ON_THE_WAY_M : NEAR_OBJECTIVE_M)).sort((a, b) => fromAxis(a) - fromAxis(b))
+      .filter((plan) => distance(plan, objective) < (objective.pickup ? ON_THE_WAY_M : NEAR_OBJECTIVE_M))
+      .sort((a, b) => fromAxis(a) - fromAxis(b))
       .map(({ x, y, slot, units }) => ({ x, y, slot, units, isObjective: false })),
   };
 }
@@ -76073,7 +76135,8 @@ const { whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, why
 
 
 /** The role that a sort of group plays; every other one is air defence. */
-const ROLE_OF = { close: 'close', patrol: 'patrol', late: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly', second: 'objective' };
+const ROLE_OF = { close: 'close', patrol: 'patrol', late: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly',
+  second: 'objective' };
 /** What a group that comes with an objective is, in the name of its site. */
 const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD' };
 /** Helicopters find their ship again at a point of their own, once it has gone so far. */
@@ -76267,7 +76330,8 @@ function writeObjective(context, airfield) {
 /** The troops who hold the place where men get off: they are what the mission is about. */
 function writeHolder(context) {
   const { world, scene, nameFor } = context, notes = { role: 'friendly', slot: 'objective', why: whyObjective(world, scene) };
-  return { groupId: `$${writeTemplate(context, { ...scene.objective.holder, name: nameFor('friendly') }, notes, world.order.side)}.groupIds.0` };
+  const at = writeTemplate(context, { ...scene.objective.holder, name: nameFor('friendly') }, notes, world.order.side);
+  return { groupId: `$${at}.groupIds.0` };
 }
 
 /** The force to help, a site of its own: whoever takes ours in hand does not take the enemy's with it. */
@@ -76456,7 +76520,8 @@ function pointsOf(world, flight, padId, words) {
     return {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: words ? nameOfStop(words, p, i + 1) : p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
-      ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }),
+      ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };
@@ -76926,7 +76991,8 @@ function placeColumn(random, world, scene, group) {
     const path = roadPath(terrain, from, to, Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR));
     if (path && i < tries / 2 && !isByRoad(path)) continue;
     const way = path && (sort === 'convoy' ? cutNearest(path, objective) : path);
-    if (!way || way.milestones.some((p) => isTheirs(p) || isNearMen(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    const isBad = (p) => isTheirs(p) || isNearMen(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M });
+    if (!way || way.milestones.some(isBad)) continue;
     const drivenM = way.lengthM - columnM;
     const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < tries / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;
@@ -77472,7 +77538,7 @@ const { placeDefence, placeSecond } = $src_engine_defence;
 const { clearLastDraw } = $src_engine_clean;
 const { withClimb } = $src_engine_climb;
 const { furnishAirfield } = $src_engine_airfield;
-const { lateGroup, placeAside, placeLate } = $src_engine_aside;
+const { lateGroup, placeAside, withHour } = $src_engine_aside;
 const { forwardPad } = $src_engine_farp;
 const { placeFighters } = $src_engine_fighters;
 const { beginnings } = $src_engine_fleet;
@@ -77730,15 +77796,12 @@ const nothing = (role, { code, params }, more = []) => ({
 });
 
 /** Every range that a way should keep out of, once the enemy is placed. */
-const everyCircle = (world, goal, forces) => {
-  const isAll = Boolean(goal.objective.pickup);
-  return [...knownCircles(world.mission, goal.objective, isAll), ...circlesOf(sitesOf(goal, forces), isAll)];
-};
+const everyCircle = (world, goal, forces, isAll = Boolean(goal.objective.pickup)) =>
+  [...knownCircles(world.mission, goal.objective, isAll), ...circlesOf(sitesOf(goal, forces), isAll)];
 
 /** The flights over the objective first; the others of a team go around them. In the order of the order. */
 function routeAll(random, world, goal, forces) {
-  const circles = everyCircle(world, goal, forces);
-  const all = [...goal.flights, ...goal.others];
+  const circles = everyCircle(world, goal, forces), all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
   if (!world.players.isTeam) return { flights: main.map(withClimb), refused: [] };
   const ways = main.map((f) => (isKept(f) ? withOwnWay(world, f, goal.objective, circles) : f));
@@ -77783,30 +77846,6 @@ function clearAtTheirHour(world, goal, { flights }, routeTo) {
   if (!known.size || !hasRotors || !timed.some((f) => f.part === 'attack' && !f.fixed)) return null;
   const at = (list) => list.map((f) => ({ ...f, ...known.get(f.slot) }));
   return routeTo({ ...goal, flights: at(goal.flights), others: at(goal.others) });
-}
-
-/** The men are on the ground by then, or it is too late: so much after the last of them gets off, when everybody does as was reckoned. */
-const SPARE_S = 10 * 60;
-/** An hour is given to the five minutes of the clock. */
-const ROUND_S = 5 * 60;
-
-/**
- * The hour by which the men have to be on the ground, once the ways are known, and in a hard mission the patrol that is there after it.
- * Nothing of it changes what stands there already.
- * @returns {object} the scene, with `byS` in its story
- */
-function withHour(world, random, scene, forces, flights) {
-  const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
-  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
-  const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
-  const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS, told = { ...scene, story: { ...scene.story, byS } };
-  if (!group) return told;
-  const plan = placeLate(random, world, { ...scene, placed: forces.groups.flatMap(({ units }) => units) }, group, byS);
-  if (plan) {
-    forces.groups.push(plan);
-    forces.points += plan.points;
-  } else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
-  return told;
 }
 
 /** The fighters that come for a team: around H, and nobody waits for them all the mission long. Without any flight, there is no H. */
@@ -78131,7 +78170,8 @@ function summarize(world, scene, forces, flights) {
       slot, lengthM: Math.round(route.lengthM), minutes: Math.round(route.minutes), underFireM: Math.round(route.underFireM),
       ...(overS !== undefined && { overS }),
     })),
-    ...(story.byS && { byS: story.byS }), ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }), ...(start && { start }),
+    ...(story.byS && { byS: story.byS }), ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }),
+    ...(start && { start }),
     ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
   };
 }
@@ -94061,6 +94101,7 @@ const { referencesTo } = $src_core_references;
 const { textOfScript } = $src_core_scripts;
 const { isShip } = $src_core_starts;
 const { withMeta, withRoot } = $src_core_state;
+const { standsFor } = $src_core_triggers_arrivals;
 const { putRules, rulesOf } = $src_core_triggers_lists;
 const { NOTES_FILE, notesOf, withNotes } = $src_core_triggers_notes;
 const { sentencesOf } = $src_core_triggers_ours;
@@ -94077,6 +94118,7 @@ const { partIn, quietRadio, tuningIn, usualMhz, usualRadios } = $src_engine_tuni
  * What goes from a mission into its training. It is taken one thing at a time into a new mission: whatever is not named here stays behind,
  * and what nobody thought of too.
  */
+
 
 
 
@@ -94193,7 +94235,8 @@ function carried(state, { terrain, tables, around }) {
       files: made.files.filter(({ name }) => name.startsWith(RESOURCE_FOLDER) && !/\.lua$/i.test(name) && !DOCUMENTS.test(name)).length,
     },
     left: {
-      sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
+      sentences: sentencesOf(state, tables).filter((one) => isOurs(one) && !summary?.lift?.sentences.includes(one.id)).length
+        - (summary?.signals?.length ?? 0),
       aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned && !f.isChosen).length,
       triggers: triggersGone, scripts: told,
       goals: list(get(state.docs.mission.root, 'goals')).length,
@@ -94282,7 +94325,7 @@ function withoutDraw(state, { drawn, targets, told, gone, summary, terrain, tabl
   const quiet = sentences.reduce((from, { id }) => run(from, 'delete_trigger', { sentenceId: id }), state);
   const unscripted = told.reduce((from, name) => run(from, 'remove_file', { name }), quiet);
   const refs = [...drawn.map(({ id }) => ({ kind: 'group', id })), ...targets.map(({ id }) => ({ kind: 'target', id })),
-    ...leftBehind(state, unscripted).map((id) => ({ kind: 'zone', id }))];
+    ...leftBehind(state, unscripted)];
   const circles = targets.filter(({ zoneId }) => zoneId).map(({ zoneId: id }) => ({ kind: 'zone', id }));
   const { state: silent, count: triggersGone } = withoutTold(unscripted, { names: gone, refs: [...refs, ...circles], tables });
   // a group that stays, and that went for one of the draw, still shows the way
@@ -94294,10 +94337,20 @@ function withoutDraw(state, { drawn, targets, told, gone, summary, terrain, tabl
   return { triggersGone, aiming, state: given };
 }
 
-/** The zones of the sentences whose triggers somebody changed or took away in the editor of DCS: they still stand around the enemy. */
+/**
+ * What is left of the sentences whose triggers somebody changed or took away in the editor of DCS: their zones still stand around the
+ * enemy, and the men who were to get off still wait where they would have.
+ * @returns {{ kind: 'zone'|'group', id: number }[]}
+ */
 function leftBehind(state, quiet) {
-  const named = notesOf(state).filter(({ made }) => made?.zoneId).map(({ made, name }) => [made.zoneId, name]);
-  return zones(quiet).filter(({ id, name }) => named.some(([zoneId, said]) => zoneId === id && name.startsWith(said))).map(({ id }) => id);
+  const notes = notesOf(state), named = notes.flatMap(({ made, name }) => [made?.zoneId, made?.fromZoneId].filter(Boolean)
+    .map((zoneId) => [zoneId, name]));
+  const men = new Set(notes.flatMap(({ made }) => made?.groupIds ?? []));
+  return [
+    ...zones(quiet).filter(({ id, name }) => named.some(([zoneId, said]) => zoneId === id && name.startsWith(said)))
+      .map(({ id }) => ({ kind: 'zone', id })),
+    ...groups(quiet).filter((group) => men.has(group.id) && standsFor(group)).map(({ id }) => ({ kind: 'group', id })),
+  ];
 }
 
 /** Every text that a table leads to: its own, those of its keys, and those of the scripts that it loads. */
@@ -94944,7 +94997,8 @@ const { canTrain, trainingParts } = $src_ui_panels_order_training;
 
 
 
-const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', transport: 'lift', training: 'training' };
+const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', transport: 'lift',
+  training: 'training' };
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -96583,9 +96637,15 @@ const inFlights = group => isFlight(group) && (group.players > 0 || isAiOfDraw(g
 const isAiOfDraw = group => isFlight(group) && !group.players && group.meta?.role === 'flight';
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
-/** The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship. */
-const listedWith = (state, group) => (group.meta?.rescueOf && group.meta.touched === false
-  ? groups(state).find(({ units }) => units.some(({ id }) => id === group.meta.rescueOf)) ?? group : group);
+/**
+ * The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship, and men who get off with
+ * those who climbed aboard.
+ */
+function listedWith(state, group) {
+  const { rescueOf, touched } = group.meta ?? {}, source = standsFor(group);
+  if (source) return groups(state).find(({ name }) => name === source) ?? group;
+  return (rescueOf && touched === false && groups(state).find(({ units }) => units.some(({ id }) => id === rescueOf))) || group;
+}
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */

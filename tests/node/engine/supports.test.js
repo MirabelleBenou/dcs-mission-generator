@@ -43,9 +43,11 @@ test('one to four flights of players, each with up to three supports: everyone i
   for (let i = 0; i < ORDERS; i++) {
     const random = createRandom('support', i), genre = pick(random, Object.keys(GENRES)), side = pick(random, ['blue', 'red']);
     const period = pick(random, ['coldWar', 'modern']), setting = settingOf(blank(), { genre, side, period, seed: `P${i}` });
-    const wanted = Array.from({ length: 1 + Math.floor(random() * 4) }, () => {
-      const flight = card(pick(random, types), { count: 1 + Math.floor(random() * 4) });
-      const role = random() < 0.3 ? pick(random, ['strike', 'cap', 'sead']) : undefined;
+    const wanted = Array.from({ length: 1 + Math.floor(random() * 4) }, (_, nth) => {
+      // in a mission of transport, somebody has room for the men
+      const isCarrier = genre === 'transport' && nth === 0;
+      const flight = card(pick(random, isCarrier ? [null, 'Mi-24P', 'UH-1H'] : types), { count: 1 + Math.floor(random() * 4) });
+      const role = !isCarrier && random() < 0.3 ? pick(random, ['strike', 'cap', 'sead']) : undefined;
       const one = role && roleFor({ ...flight, role }, setting, tables) === role ? { ...flight, role } : flight;
       const offered = supportsFor(one, setting, tables).filter((what) => castFor(what, setting, tables).length);
       return [one, ...offered.filter(() => random() < 0.5)];

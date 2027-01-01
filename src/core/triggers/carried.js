@@ -105,6 +105,10 @@ export function carryingRules(values, made, { id, own, points: pointsFlag }) {
   const flags = { own, taken: `${own}_TAKEN`, delivered: `${own}_DELIVERED`, lost: `${own}_LOST` };
   const isLast = (j) => j === troops.length - 1,
     wins = [...toSide(side, keys.text), ...(points > 0 ? [count(pointsFlag, points)] : [])];
+  // one end is told: it is won in time, or no longer possible, or too late
+  const mostLost = troops.length - enough,
+    before = beforeS ? [inTime(beforeS)] : [],
+    isOpen = [under(flags.delivered, enough), ...(keys.failed ? [under(flags.lost, mostLost + 1)] : [])];
   return [
     ...marking(id, side, [
       [fromZoneId, keys.fromMark],
@@ -116,8 +120,8 @@ export function carryingRules(values, made, { id, own, points: pointsFlag }) {
       once([over(flags.taken, j)], [{ predicate: 'a_deactivate_group', group }, ...(isLast(j) ? toSide(side, keys.nobodyLeft) : [])]),
     ),
     ...groupIds.map((group, j) => once([over(flags.delivered, j)], [{ predicate: 'a_activate_group', group }])),
-    ...(wins.length ? [once([over(flags.delivered, enough - 1), ...(beforeS ? [inTime(beforeS)] : [])], wins)] : []),
-    ...(beforeS && keys.late ? [once([after(beforeS), under(flags.delivered, enough)], toSide(side, keys.late))] : []),
-    ...(keys.failed ? [once([over(flags.lost, troops.length - enough)], toSide(side, keys.failed))] : []),
+    ...(wins.length ? [once([over(flags.delivered, enough - 1), ...before], wins)] : []),
+    ...(beforeS && keys.late ? [once([after(beforeS), ...isOpen], toSide(side, keys.late))] : []),
+    ...(keys.failed ? [once([over(flags.lost, mostLost), ...before], toSide(side, keys.failed))] : []),
   ];
 }

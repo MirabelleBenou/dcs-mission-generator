@@ -180,7 +180,7 @@ function asItFlies(flight, { world, scene, circles, targets, done, main }) {
   const own = withOwnWay(world, flight, scene.objective, circles);
   const target = flight.part === 'attack' ? ownTarget(world, own, targets.objective)
     : flight.part === 'sead' ? ownPrey(world, own, targets) : null;
-  return { flight: { ...own, target, ...(flight.part === 'escort' && { leads: ledBy(flight, { done, main }).slot }) } };
+  return { flight: { ...own, target, ...(flight.part === 'escort' && { leads: ledBy(flight, { done, main })?.slot }) } };
 }
 
 /** What a hunter that nobody moves goes for, with its reach when that counts for this draw; null when it is gone. */
@@ -190,7 +190,7 @@ function ownPrey(world, { group }, { radars }) {
   return radars.find(({ groupId }) => groupId === prey.id) ?? { groupId: prey.id, slot: prey.meta?.slot, x: prey.x, y: prey.y };
 }
 
-/** Whom an escort goes with, the attack first: `readTeam` leaves no escort without somebody of its pace. */
+/** Whom an escort goes with, the attack first. `readTeam` leaves no escort without somebody of its pace, but that one may strike nothing. */
 function ledBy(flight, { done, main }) {
   const led = [...done.filter((f) => f.part === 'attack'), ...main].filter((f) => canFollow(flight, f));
   return led.find((f) => f.slot === flight.serves) ?? led[flight.rank % led.length];
@@ -301,6 +301,8 @@ const ROUTES = {
 
   escort(random, flight, context) {
     const one = ledBy(flight, context);
+    // in a mission of transport, those whom it was to go with may have nothing to strike: it keeps the sky, as they do
+    if (!one) return ROUTES.cap(random, asCover(flight, context.done.filter((f) => f.part === 'cap').length), context);
     // those who go over the objective together share a way: their escorts share its sides
     const known = [...context.main, ...context.done];
     const before = context.done.filter((f) => f.leads && isSameWay(known.find(({ slot }) => slot === f.leads), one)).length;

@@ -88,6 +88,7 @@ local function tell(g, what, value) if groups[g] then groups[g][what] = value en
 
 local known = {
   c_time_after = function(s) return now > s end,
+  c_time_before = function(s) return now < s end,
   c_time_since_flag = function(f, s) return flag(f) ~= 0 and now >= raised[f] + s end,
   c_flag_equals = function(f, v) return flag(f) == v end,
   c_flag_less = function(f, v) return flag(f) < v end,
