@@ -6,6 +6,8 @@ import { isPad } from '../pads.js';
 
 /** This close to a pad, a flight that starts on the grass is of that base. */
 const BESIDE_PAD_M = 1000;
+/** Pads that are closer than that to one another are one base. */
+const SAME_BASE_M = 600;
 
 /**
  * @typedef {object} LifeBase
@@ -16,6 +18,7 @@ const BESIDE_PAD_M = 1000;
  * @property {object[]} flights views of the flights of its side that start there
  * @property {number} players how many seats are taken there
  * @property {object} [field] the airfield of the terrain @property {object} [group] the pad or the ship, as a view
+ * @property {object[]} [pads] the units of all the pads of that base
  */
 
 const isFlight = ({ category }) => category === 'plane' || category === 'helicopter';
@@ -36,10 +39,13 @@ export function basesFor(asked, { state, terrain, tables, level }) {
   for (const group of all.filter((one) => isPad(one) || one.category === 'ship')) {
     const kind = group.category === 'ship' ? 'ship' : 'pad';
     for (const unit of group.units.filter(({ kind: of }) => kind === 'ship' || of === 'Heliports')) {
-      add(kind, unit.id, { name: kind === 'ship' ? unit.name : group.name, x: unit.x, y: unit.y, side: group.side, group });
+      const same = kind === 'pad' && [...known.values()].find((one) => one.pads && one.side === group.side && distance(one, unit) < SAME_BASE_M);
+      if (same) known.set(keyOf(kind, unit.id), same).get(keyOf(kind, unit.id)).pads.push(unit);
+      else add(kind, unit.id, { name: kind === 'ship' ? unit.name : group.name, x: unit.x, y: unit.y, side: group.side, group,
+        ...(kind === 'pad' && { pads: [unit] }) });
     }
   }
-  const pads = [...known.values()].filter(({ kind }) => kind === 'pad');
+  const pads = [...new Set(known.values())].filter(({ kind }) => kind === 'pad');
   const baseOf = (group) => {
     const [start] = group.route;
     if (start?.airbaseId) return known.get(keyOf('airfield', start.airbaseId));
@@ -55,7 +61,7 @@ export function basesFor(asked, { state, terrain, tables, level }) {
     base.players += group.players;
     base.side ??= group.side;
   }
-  const taken = chosenOf(asked, [...known.values()], known, level), context = { members, tables, theatre: state.theatre, year };
+  const taken = chosenOf(asked, [...new Set(known.values())], known, level), context = { members, tables, theatre: state.theatre, year };
   const bases = taken.map((base) => ({ ...base, side: base.side ?? asked.side ?? null }))
     .filter(({ side }) => side === 'blue' || side === 'red').map((base) => ({ ...base, country: countryOf(base, context) }));
   if (bases.length) return { bases, told: [] };

@@ -35,6 +35,7 @@ import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
+import { withLife } from './life/after_draw.js';
 import { expectedS, firstOver, meetFurther, meetSooner, settleStory, timeFlights, waitForFlights } from './story.js';
 import { filledAtM } from '../core/refuel-point.js';
 import { strikesGround, withSomebodyToLead } from './team.js';
@@ -72,7 +73,7 @@ const ATTACK_HELICOPTER = 2;
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
-export const draw = (order, context) => compose(order, context, true);
+export const draw = (order, context) => withLife(compose(order, context, true), order, context);
 
 /** @param {boolean} isAdvising is the session that it takes looked for, when this one is too short? */
 function compose(order, context, isAdvising) {

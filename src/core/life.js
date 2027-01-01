@@ -33,6 +33,10 @@ export const LIFE_ASKED = {
   required: ['level', 'kinds', 'where', 'seed'],
   additionalProperties: false,
 };
+/** The same in an order of the generator: what is not said is as usual, and the seed is that of the order. */
+export const LIFE_ORDER = { ...LIFE_ASKED, required: [] };
+/** What is asked when nobody says more. The kinds are those that the page has. */
+export const usualLife = (kinds) => ({ level: 'normal', kinds, where: 'players' });
 const HOW_MANY = { type: 'integer', minimum: 0 };
 export const LIFE_COUNT = {
   type: 'object',

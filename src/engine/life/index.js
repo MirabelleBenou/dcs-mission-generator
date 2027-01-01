@@ -7,6 +7,8 @@ import { runOperation } from '../../core/ops/registry.js';
 import { clock } from '../../core/views.js';
 import { createRandom } from '../random.js';
 import { basesFor } from './bases.js';
+import { padsLife } from './pads.js';
+import { standsLife } from './stands.js';
 
 /**
  * @typedef {{ level: 'light'|'normal'|'rich', kinds: string[], where: 'players'|'side'|'chosen', chosen?: object[], side?: 'blue'|'red',
@@ -29,7 +31,7 @@ import { basesFor } from './bases.js';
  * One function for each kind: `(asked, world, random) => Life`. In its operations, `$0` is its own first one. `count` says what it put, and
  * of `bases` and `ships` those that no other kind had given anything.
  */
-const MAKERS = {};
+const MAKERS = { stands: standsLife, pads: padsLife };
 
 /** The kinds that the page can offer. */
 export const KINDS_READY = LIFE_KINDS.filter((kind) => Object.hasOwn(MAKERS, kind));
