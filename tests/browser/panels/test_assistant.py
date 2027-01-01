@@ -257,7 +257,8 @@ def test_a_limit_that_is_too_low_is_said_before_anything_goes_out(assisted):
     mission = assisted()
     page = mission.page
     page.click('[name="assistant.settings"]')
-    mission.choose('assistant.limit', '0.1')
+    page.locator('[name="assistant.limit"]').evaluate(
+        "(field) => { field.value = '0.1'; field.dispatchEvent(new Event('change', { bubbles: true })); }")
     assert '0,25' in page.locator('.mg-a-setup .mg-a-short').inner_text()
     ask(mission)
     error = page.locator('.mg-a-error')
