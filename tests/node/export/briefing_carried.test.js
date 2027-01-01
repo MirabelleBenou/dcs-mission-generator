@@ -32,11 +32,12 @@ test('the players read who waits, where, what to do, how long to wait, and when 
   assert.ok(![...situation, ...objective].some((line) => /aucun objectif/i.test(line)));
   has(objective, 'PILOTS : emmener 16 fantassins, en 2 groupes, jusqu’à la dépose');
   has(objective, 'à la marque « Prise » de la carte F10 et attendez 20 s');
-  has(objective, '8 fantassins au plus et 800 kg par appareil', 'à la marque « Dépose » de la carte F10 et attendez 15 s', '2 voyages');
+  has(objective, 'Chaque appareil embarque 8 fantassins au plus (800 kg)',
+    'à la marque « Dépose » de la carte F10 et attendez 15 s', '2 voyages');
   has(objective, 'une fois les 2 groupes à terre');
   has(execution, 'PILOTS : départ du sol, cap', 'vers la prise, à 3', 'vers la dépose, à 1');
   for (const intel of LEVELS) has(linesOf({ intel }).objective, 'emmener 16 fantassins');
-  has(linesOf({ lang: 'en' }).objective, 'Land at the mark “Prise” of the F10 map and wait for 20 s');
+  has(linesOf({ lang: 'en' }).objective, 'Land at the “Prise” mark on the F10 map and wait for 20 s');
 });
 
 test('the settings of the sentence are those of the briefing: the wait, the marks, how many groups make a success', async () => {
