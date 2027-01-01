@@ -16,7 +16,8 @@ const WRONG = '#b3261e';
 
 /** @param {import('../app.js').App} app */
 export function ghostLayer(app) {
-  const lib = leaflet(), layer = overlay('ghost', 640), { pane } = layer.options, marks = markLayer('ghost-marks', 655, 'mg-mark mg-handle');
+  const lib = leaflet(), layer = overlay('ghost', 640), { pane } = layer.options;
+  const marks = markLayer('ghost-marks', 655, 'mg-mark mg-handle');
   layer.getPane().style.pointerEvents = 'none';
   const renderer = lib.svg({ pane, padding: 0.3 }), still = { pane, renderer, interactive: false };
   let drawn = null, zoom = null;
@@ -25,7 +26,8 @@ export function ghostLayer(app) {
     const spots = laid.units.map(unit => map().latLngToContainerPoint(toLatLng(unit)));
     const shape = spots.length ? around(spots).map(({ x, y }) => map().containerPointToLatLng([x, y])) : [];
     if (shape.length) {
-      LINE.forEach(line => lib.polygon(shape, { ...still, ...line, fill: line.color === INK, fillColor: PAPER, fillOpacity: .25 }).addTo(layer));
+      const filled = line => ({ ...still, ...line, fill: line.color === INK, fillColor: PAPER, fillOpacity: .25 });
+      LINE.forEach(line => lib.polygon(shape, filled(line)).addTo(layer));
       const hand = lib.polygon(shape, { ...still, weight: HAND_PX, opacity: 0, fill: false, className: 'mg-contour-hand' }).addTo(layer);
       hand.getElement().dataset.grip = 'ghost';
     }
@@ -35,12 +37,14 @@ export function ghostLayer(app) {
       lib.polygon(spotsOf.map(toLatLng), thin).addTo(layer);
     }
     for (const { route, units: [first] } of laid.input.groups) {
-      if (route) lib.polyline([first.pos, ...route.map(({ pos }) => pos)].map(toLatLng), { ...thin, color: SIDE_COLOURS[side] }).addTo(layer);
+      const way = route && [first.pos, ...route.map(({ pos }) => pos)];
+      if (way) lib.polyline(way.map(toLatLng), { ...thin, color: SIDE_COLOURS[side] }).addTo(layer);
     }
     outlinesOf(app.store.state.theatre, laid.input.drawings ?? []).forEach(line => lib.polyline(line.map(toLatLng), thin).addTo(layer));
     for (const unit of laid.units) {
-      const colour = SIDE_COLOURS[unit.side], look = unit.why ? { radius: 6, color: WRONG, fillColor: PAPER, weight: 2.5 }
-        : unit.fromM ? { radius: 5, color: colour, fillColor: PAPER, weight: 2.5 } : { radius: 4.5, color: PAPER, fillColor: colour, weight: 1 };
+      const colour = SIDE_COLOURS[unit.side], hollow = { radius: 5, color: colour, fillColor: PAPER, weight: 2.5 };
+      const look = unit.why ? { ...hollow, radius: 6, color: WRONG } : unit.fromM ? hollow
+        : { radius: 4.5, color: PAPER, fillColor: colour, weight: 1 };
       lib.circleMarker(toLatLng(unit), { ...still, fillOpacity: 1, ...look }).addTo(layer);
     }
   };
@@ -53,7 +57,8 @@ export function ghostLayer(app) {
       return (at.x - x) * right + (at.y - y) * down;
     }));
     const far = Math.round(Math.min(Math.max(HEADING_PX, edge + BEYOND_PX), FARTHEST_PX));
-    const line = `<i class="mg-stem mg-ink" style="height:${far}px"></i>`, wrong = laid.units.filter(({ why }) => why).slice(0, MOST_CROSSES);
+    const line = `<i class="mg-stem mg-ink" style="height:${far}px"></i>`;
+    const wrong = laid.units.filter(({ why }) => why).slice(0, MOST_CROSSES);
     return [
       ...wrong.map((unit, i) => [`wrong ${i}`, { at: toLatLng(unit), html: '<span class="mg-offer-no">×</span>', size: 24 }]),
       ['ghost', { at: toLatLng(spot), html: '<span class="mg-puck mg-puck-hollow">+</span>', size: 48, grip: 'ghost', focusable: true,

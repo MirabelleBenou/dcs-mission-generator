@@ -12,8 +12,8 @@ export const PERIODS = ['year', 'coldWar', 'modern'];
 
 /** All that a template can be found by: its name, what it is for, the vehicles in it. */
 function wordsIn(template, tables) {
-  return [nameOf(template), roleOf(template), ...typesIn(template, tables).flatMap(([type, category]) => [type, typeName(tables, category, type)])]
-    .filter(Boolean).join(' ; ');
+  const types = typesIn(template, tables).flatMap(([type, category]) => [type, typeName(tables, category, type)]);
+  return [nameOf(template), roleOf(template), ...types].filter(Boolean).join(' ; ');
 }
 
 const nameOf = ({ name }) => localName(name);

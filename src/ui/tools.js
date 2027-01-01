@@ -15,8 +15,8 @@ import { isOpen, keepOpen, mode, onMode, onTap } from './rp.js';
  * @property {(app: import('./app.js').App) => void} [take]  when the tool is picked in the bar
  * @property {boolean} [in3d]  the view in 3D has it too
  * @property {string} [under]  the tool of the bar that leads to it: it has no button of its own, and that one is marked while it is in hand
- * @property {(options: Object, app: import('./app.js').App) => *} [wording]  what changes these words among its own options: the fields show their value by themselves,
- *   and are not written again while the user goes through them
+ * @property {(options: Object, app: import('./app.js').App) => *} [wording]  what changes these words among its own options: the fields
+ *   show their value by themselves, and are not written again while the user goes through them
  */
 
 const FOLD = 'tools';

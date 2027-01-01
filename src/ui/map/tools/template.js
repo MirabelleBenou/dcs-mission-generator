@@ -1,4 +1,4 @@
-/** The tool that puts a ready-made group: a missile site, a column, a depot; and an ensemble, which shows before it is put (ensemble.js). */
+/** The tool that puts a ready-made group: a missile site, a column, a depot; or an ensemble, which shows first (ensemble.js). */
 import { normalDeg } from '../../../core/geo.js';
 import { freeName, usedNames } from '../../../core/edit.js';
 import { loadTables } from '../../../core/tables.js';

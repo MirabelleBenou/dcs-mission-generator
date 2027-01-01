@@ -8,7 +8,7 @@ import { el, rewrite } from '../dom.js';
 import { heldBy, heldName, stepBack, touched } from '../held.js';
 import { t } from '../i18n.js';
 import { mode } from '../rp.js';
-import { SIDE_COLOURS } from '../map/look.js';
+import { INK, SIDE_COLOURS } from '../map/look.js';
 import { threatRange } from '../map/things.js';
 import { setOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
@@ -34,7 +34,7 @@ const LOW_PX = 420;                            // a phone on its side
 const NEAR_M = 6000;                           // the ground of another place comes under the same eye
 const EDGE_M = 100;                            // nearer to the edge, what is chosen is as good as off the table
 const CROWN_M = 20;                            // a unit so close to a piece may stand under one of its trees
-const SIDES = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour]) => [side, numbersOf(colour)]));
+const SIDES = Object.fromEntries(Object.entries({ ...SIDE_COLOURS, wrong: INK }).map(([side, colour]) => [side, numbersOf(colour)]));
 
 export class View {
   /**
@@ -89,7 +89,7 @@ export class View {
       watch(() => this.writeCard(), this.facts),                                            // the panel shows it, or no longer does
       store.subscribe(() => this.followState()), session.selection.subscribe(() => this.followChoice()),
       session.onShow(() => this.goToChosen()), session.offer.subscribe(offer => this.camera && this.editing.showOffer(offer)),
-      session.tool.subscribe(() => this.redraw())];
+      session.tool.subscribe(() => this.editing.followTool())];
     return this.load(centre);
   }
 
@@ -190,8 +190,8 @@ export class View {
     this.wasHeld = gesturing;
     const now = unitsOnTable(state, loadTables(), place.centre, place.ground, this.known);
     const same = now.length === units.length && now.every((one, i) => one === units[i]);
-    const isFirst = this.shownOn !== place;
-    if (!same || isFirst) this.renderer.setUnits(now, side => SIDES[side]);
+    const isFirst = this.shownOn !== place, ghost = this.editing.ghostUnits();
+    if (!same || isFirst || ghost !== this.ghost) this.renderer.setUnits([...now, ...(this.ghost = ghost)], side => SIDES[side]);
     if (isFirst || (!gesturing && (!same || this.treesLate))) this.clear(now);
     this.treesLate = gesturing && (!same || this.treesLate);
     this.commands.writeSteps();

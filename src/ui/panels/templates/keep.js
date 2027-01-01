@@ -52,7 +52,7 @@ export function openKeep(app, onPlace) {
       wanted[what] = on;
       draw();
     } })));
-  const window = openWindow({ title: t('ensemble.keep'), actions: [keep], body: [
+  const window = openWindow({ title: t('ensemble.keep.title'), actions: [keep], body: [
     textField({ label: t('templates.name'), value: wanted.name, name: 'ensemble.name',
       check: name => (name.trim() ? '' : t('ensemble.name.empty')), onChange: name => { wanted.name = name; } }),
     summary, picture, ...also,

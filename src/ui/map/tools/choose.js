@@ -62,16 +62,21 @@ const circleButton = session => {
 };
 
 /** « Garder en ensemble… » */
-export const keepButton = (app, name) => button({ label: t('ensemble.keep'), icon: 'template', name, onClick: () => openKeep(app,
-  ({ id, side }) => app.session.tool.set('template', { template: id, side: side === 'red' ? 'red' : 'blue', spot: null, isTurned: false })) });
+export function keepButton(app, name) {
+  const takeIt = ({ id, side }) => {
+    chooseSeveral(app.session, false);
+    app.session.tool.set('template', { template: id, side: side === 'red' ? 'red' : 'blue', spot: null, isTurned: false });
+  };
+  return button({ label: t('ensemble.keep'), icon: 'template', name, onClick: () => openKeep(app, takeIt) });
+}
 
 function circleOptions(app, circle) {
   const { session } = app;
   return [
     el('b', { class: 'mg-tool-name', role: 'status' }, inHandText(session)),
     severalButton(session), circleButton(session),
-    numberField({ label: t('ensemble.radius'), name: 'ensemble.radius', value: circle.radiusM, min: LEAST_RADIUS_M, max: MOST_RADIUS_M, step: 50,
-      unit: 'm', onChange: radiusM => setCircle(session, { ...circle, radiusM }) }),
+    numberField({ label: t('ensemble.radius'), name: 'ensemble.radius', value: circle.radiusM, min: LEAST_RADIUS_M, max: MOST_RADIUS_M,
+      step: 50, unit: 'm', onChange: radiusM => setCircle(session, { ...circle, radiusM }) }),
     tapText(t('ensemble.circle.text')), details(app), keepButton(app, 'choose-keep'),
   ];
 }

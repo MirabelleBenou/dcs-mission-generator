@@ -66,7 +66,7 @@ function groupsSeen() {
 
 /** A few units around our templates, in the form of a template, so that the year and the country change them in the same way. */
 function asTemplate({ id }, { name, units, why }, site) {
-  return { id: `${id} ${site}`, name, role: 'ensemble', eras: [], levels: ON_ALERT, why, layouts: [{ id: 'A', moving: false, units }] };
+  return { id: `${id} ${site}`, name, eras: [], levels: ON_ALERT, why, layouts: [{ id: 'A', moving: false, units }] };
 }
 
 /** What `place_template` would be given, as groups of an ensemble: a static is a group of its own. */
@@ -104,9 +104,9 @@ const APART_M = 3, LEAST_APART_M = 8, VEHICLE_M = 5;
 
 /** Half the length and half the width of what a unit covers, from corner to corner. */
 function reachOf(tables, category, { type }) {
-  const box = tables.unitSizes.boxesM[type], info = typeInfo(tables, category, type);
+  const box = tables.unitSizes.boxesM[type], kinds = category === 'static' ? ['static', 'helicopter', 'plane'] : [category];
   if (box && category !== 'ship') return Math.hypot(Math.max(box[0], box[1]), Math.max(box[2], box[3]));
-  const sizeM = info?.sizeM ?? (category === 'static' ? typeInfo(tables, 'helicopter', type) ?? typeInfo(tables, 'plane', type) : null)?.sizeM;
+  const sizeM = kinds.map((kind) => typeInfo(tables, kind, type)?.sizeM).find(Boolean);
   return sizeM ? Math.hypot(sizeM[0], sizeM[1]) / 2 : VEHICLE_M;
 }
 
@@ -137,7 +137,8 @@ function standingAround(state, tables, at, radiusM) {
 }
 
 const shifted = (place, by) => ({ ...place, x: Math.round((place.x + by.x) * 100) / 100, y: Math.round((place.y + by.y) * 100) / 100 });
-const touches = (unit, others) => others.some((other) => distance(unit, other) < Math.max(LEAST_APART_M, unit.reachM + other.reachM + APART_M));
+const touches = (unit, others) => others.some((other) => (
+  distance(unit, other) < Math.max(LEAST_APART_M, unit.reachM + other.reachM + APART_M)));
 
 /**
  * Where all of an ensemble goes: each thing at its place beside the others. What the ground does not take, or what would stand on something
@@ -193,7 +194,8 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
   const elsewhere = new Map(), aside = [];
   let halted = 0, isOff = [...bad.keys()].includes('outside');
   const groups = laid.map((group, i) => {
-    const { by = { x: 0, y: 0 }, farM = 0 } = moved.get(group.site) ?? {}, { category, name, site, of, orders, late, hidden, radio } = group;
+    const { by = { x: 0, y: 0 }, farM = 0 } = moved.get(group.site) ?? {};
+    const { category, name, site, of, orders, late, hidden, radio } = group;
     if (farM) aside.push(i);
     const route = group.route && routeAt(ctx.terrain, group, at, by), own = sideFor(of, side);
     if (group.route && !route) halted += 1;
@@ -245,7 +247,8 @@ function routeAt(terrain, { category, units, route }, at, by) {
     return road ? { ...point, pos: { x: road.x, y: road.y } } : { ...point, pos, formation: 'Off Road' };
   });
   if (!terrain) return points;
-  const ways = [{ pos: shifted(units[0], by), formation: points[0].formation }, ...points], barred = category === 'ship' ? landOnLeg : waterOnLeg;
+  const ways = [{ pos: shifted(units[0], by), formation: points[0].formation }, ...points];
+  const barred = category === 'ship' ? landOnLeg : waterOnLeg;
   const isOpen = ways.slice(1).every(({ pos, formation }, i) => {
     const before = ways[i], isRoad = formation === ON_ROAD;
     if (terrain.ground(pos) === 'outside' || (!isRoad && groundProblem(terrain, category, pos))) return false;

@@ -1,3 +1,4 @@
+import { everyEnsemble } from '../../../src/engine/ensembles.js';
 import { everyTemplate } from '../../../src/engine/templates.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -48,7 +49,7 @@ function listsIn(language) {
 const lists = { fr: listsIn('fr'), en: listsIn('en') };
 const keysOf = (query, list, language) => found(query, lists[language][list], ({ text }) => text, language).map(({ key }) => key);
 const vehicle = (...families) => key => families.includes(vehicles.types[key].family);
-const template = (...roles) => id => roles.includes(everyTemplate(tables).find(one => one.id === id).role);
+const template = (...roles) => id => roles.includes([...everyTemplate(tables), ...everyEnsemble(tables)].find(one => one.id === id).role);
 const like = pattern => key => pattern.test(key);
 
 // ---- each family of words finds all that it should; what comes with it that should not is counted
@@ -136,7 +137,7 @@ const FAMILY_CASES = [
   ['fr', 'Strasbourg', 'germany', like(/[Ss]trasbourg/), 0],
   ['en', 'Hanover', 'germany', like(/^Hannover/), 0],
   // accents, hyphens, plurals, and a wrong letter
-  ['fr', 'depot', 'templates', template('depot'), 0],
+  ['fr', 'depot', 'templates', id => template('depot')(id) || /base-supply$/.test(id), 0],
   ['fr', 'mi24', 'aircraft', like(/^Mi-24/), 0],
   ['fr', 'sa 8', 'templates', like(/sa8/), 0],
   ['fr', 'F18', 'aircraft', like(/A-18/), 0],

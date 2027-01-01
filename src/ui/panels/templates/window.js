@@ -177,7 +177,9 @@ class Templates {
   }
 
   /** The roles, as buttons: each says how many templates of the period it has. */
-  roleBar(roles) {
+  roleBar(found) {
+    // the ensembles are a sort of their own: they come first, where they are seen
+    const roles = found.toSorted((a, b) => (b === 'ensemble') - (a === 'ensemble'));
     const inPeriod = filtered(this.templates(), { ...this.wanted, role: '', text: '' }, this.tables);
     const categories = roles.map(id => ({ id, label: t(`role.${id}`), count: inPeriod.filter(({ role }) => role === id).length }));
     this.wanted.role = firstCategory('templates', categories, this.wanted.role);

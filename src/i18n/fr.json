@@ -3018,7 +3018,8 @@
  "ensemble.left.unknown": "ce que la page ne connaît pas ({types})",
  "ensemble.left.tasks.one": "les consignes de route de {n} groupe (sa route y entre)",
  "ensemble.left.tasks.other": "les consignes de route de {n} groupes (leurs routes y entrent)",
- "ensemble.left.triggers": "les déclencheurs et leurs zones",
+ "ensemble.left.triggers": "les déclencheurs, avec leurs zones",
+ "ensemble.keep.title": "Garder un ensemble",
  "ensemble.ours": "Écarts supposés : aucune source ne donne le plan d’une base entière.",
  "ensemble.above": "Vu de dessus, le nord de sa carte d’origine en haut.",
  "ensemble.change": "Pour le modifier : posez-le, changez-le sur la carte, puis gardez-le de nouveau.",
@@ -3032,7 +3033,7 @@
  "ensemble.placeAsIs": "Poser tel quel",
  "ensemble.elsewhere.do": "Ailleurs",
  "ensemble.elsewhere.shown": "La place la plus proche où tout tient : {way}.",
- "ensemble.noRoom": "Aucune place où tout tienne à moins de 3 km. Tournez-le, touchez un autre endroit, ou posez-le tel quel.",
+ "ensemble.noRoom": "Aucune place à moins de 3 km ne prend le tout. Tournez-le, touchez un autre endroit, ou posez-le tel quel.",
  "ensemble.cancel": "Ne pas le poser ici",
  "ensemble.move": "Déplacer l’ensemble",
  "ensemble.turn": "Tourner l’ensemble : {n}°",
@@ -3054,5 +3055,5 @@
  "ensemble.elsewhere.one": "{n} groupe au pays {other} : {country} n’a pas son matériel.",
  "ensemble.elsewhere.other": "{n} groupes au pays {other} : {country} n’a pas leur matériel.",
  "ensemble.noGround": "Sol non vérifié.",
- "ensemble.placed": "{name} : posé. Tous ses groupes sont en main."
+ "ensemble.placed": "Ensemble posé : {name}. Tous ses groupes sont en main."
 }

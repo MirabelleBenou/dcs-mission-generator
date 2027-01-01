@@ -55,6 +55,32 @@ const site = {
 const withPiece = (piece) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE, ...piece }] }] });
 const onRoute = (point) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE }], route: [point] }] });
 const waypoint = { pos: at(-10000, 65000) };
+const guards = { category: 'vehicle', side: 'red', country: 'USSR', name: 'Guards', units: [{ type: 'T-55', pos: FREE }] };
+const withGroup = (given) => ({ groups: [{ ...guards, ...given }] });
+/** An ensemble with something of each kind: a pad and its truck, a column, a building, a ship, two zones and a layer. */
+const camp = {
+  groups: [
+    { ...guards, name: 'Camp', category: 'static', site: 0, units: [{ type: 'FARP', pos: FREE }], radio: { callsignId: 3, mhz: 131.5 } },
+    { ...guards, name: 'Camp', site: 0, units: [{ type: 'ATZ-10', pos: at(1000, 2080), headingDeg: 270, skill: 'High' }], hidden: true },
+    {
+      ...guards,
+      site: 1,
+      units: [{ type: 'T-55', pos: at(2000, 2000), livery: 'winter' }, { type: 'T-55', pos: at(1960, 2000) }],
+      route: [{ pos: at(5000, 2000), formation: 'Vee' }],
+      orders: { alarm: 2 },
+      lateActivation: true,
+      template: { id: 'east-tanks', level: 'normal', points: 4 },
+    },
+    { ...guards, name: 'Stores', category: 'static', country: 'Syria', units: [{ type: 'Warehouse', pos: at(1300, 2300), dead: true }] },
+    { ...guards, name: 'In the lake', units: [{ type: 'T-55', pos: LAKE }], evenIfBadGround: true },
+    { ...guards, name: 'Patrol', category: 'ship', side: 'blue', country: 'USA', units: [{ type: 'PERRY', pos: SEA }], speedKmh: 20 },
+  ],
+  zones: [
+    { name: 'Camp', pos: FREE, radiusM: 300, color: '#ff000040', properties: { what: 'camp' } },
+    { name: 'Gate', corners: [at(0, 0), at(100, 0), at(100, 100), at(0, 100)], hidden: true },
+  ],
+  drawings: [{ id: 'Camp', name: 'Camp', to: 'red', items: [{ type: 'point', name: 'Well', lat: 35, lon: 37 }] }],
+};
 const MK_82 = '{BCE4E030-38E9-423E-98ED-24BE3DA87C32}',
   S_8 = '{6A4B9E69-64FE-439a-9163-3A87FB6A4D81}';
 const bridge = { kind: 'bridge', pos: at(500, 500), headingDeg: 30, lengthM: 90, widthM: 10 };
@@ -78,6 +104,7 @@ export const WORKS = {
   },
   add_static: { ...depot, headingDeg: 45, name: 'Depot 2', dead: true },
   place_template: site,
+  place_ensemble: camp,
   add_ships: { ...fleet, route: [{ pos: at(-340000, 60000) }], speedKmh: 45, name: 'Fleet', layout: 'wedge', spacingM: 2000 },
   duplicate_objects: { refs: [group(13), group(4), zone(2), group(6)], to: at(50000, 1000), count: 2 },
   move_objects: { refs: [group(3), unit(42), zone(1), group(6)], byBearingDeg: 90, byDistanceM: 250 },
@@ -244,6 +271,23 @@ export const REFUSED = [
   ['place_template', 'NOT_FOR_CATEGORY', withPiece({ look: { category: 'Fortifications' } })],
   ['place_template', 'UNKNOWN_SHAPE', { ...site, groups: [{ category: 'static', units: [{ type: 'T-55', pos: FREE }] }] }],
   ['place_template', 'GROUP_FULL', { ...site, groups: [{ category: 'vehicle', units: Array(100).fill({ type: 'T-55', pos: FREE }) }] }],
+
+  ['place_ensemble', 'UNKNOWN_TYPE', withGroup({ units: [{ type: 'T-1000', pos: FREE }] })],
+  ['place_ensemble', 'UNKNOWN_COUNTRY', withGroup({ country: 'Atlantis' })],
+  ['place_ensemble', 'TYPE_NOT_IN_COUNTRY', withGroup({ units: [{ type: 'Hawk ln', pos: FREE }] })],
+  ['place_ensemble', 'COUNTRY_ON_OTHER_SIDE', withGroup({ side: 'blue' })],
+  ['place_ensemble', 'BAD_GROUND', withGroup({ units: [{ type: 'T-55', pos: WOOD }] })],
+  ['place_ensemble', 'BAD_GROUND', withGroup({ units: [{ type: 'FARP Tent', pos: LAKE }], category: 'static' })],
+  ['place_ensemble', 'OUTSIDE_THEATRE', withGroup({ units: [{ type: 'T-55', pos: NOWHERE }], evenIfBadGround: true })],
+  ['place_ensemble', 'OUTSIDE_THEATRE', { groups: [], zones: [{ name: 'Far', pos: NOWHERE, radiusM: 10 }] }],
+  ['place_ensemble', 'HEADING_FROM_ROUTE', withGroup({ units: [{ type: 'T-55', pos: FREE, headingDeg: 5 }], route: [waypoint] })],
+  ['place_ensemble', 'NOT_FOR_CATEGORY', withGroup({ units: [{ type: 'FARP Tent', pos: FREE }], category: 'static', orders: { roe: 2 } })],
+  ['place_ensemble', 'NOT_FOR_CATEGORY', withGroup({ units: [{ type: 'T-55', pos: FREE, look: { category: 'Fortifications' } }] })],
+  ['place_ensemble', 'UNKNOWN_SHAPE', withGroup({ units: [{ type: 'Eiffel tower', pos: FREE }], category: 'static' })],
+  ['place_ensemble', 'GROUP_FULL', withGroup({ units: Array(100).fill({ type: 'T-55', pos: FREE }) })],
+  ['place_ensemble', 'TOO_TIGHT', withGroup({ units: Array(2).fill({ type: 'REZKY', pos: SEA }), category: 'ship' })],
+  ['place_ensemble', 'NEED_POSITION', { groups: [], zones: [{ name: 'Nowhere', radiusM: 10 }] }],
+  ['place_ensemble', 'NOT_FOUR_CORNERS', { groups: [], zones: [{ name: 'Three', corners: [FREE, FREE, FREE] }] }],
 
   ['duplicate_objects', 'NOT_FOUND', { refs: [group(999)], to: FREE }],
   ['duplicate_objects', 'BAD_GROUND', { refs: [group(4)], to: LAKE }],

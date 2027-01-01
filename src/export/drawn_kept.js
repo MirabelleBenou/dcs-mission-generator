@@ -1,6 +1,6 @@
 /**
  * What is drawn on the map of the page, kept with an ensemble (src/core/ensembles.js) and drawn again elsewhere, on any map of DCS. A
- * drawing knows degrees on the globe; an ensemble knows metres from its middle. What is turned is turned on the plane of DCS, as its groups.
+ * drawing knows degrees on the globe, an ensemble metres from its middle. It is turned on the plane of DCS, as the groups are.
  *
  * @typedef {{ x: number, y: number, headingDeg: number }} At
  */

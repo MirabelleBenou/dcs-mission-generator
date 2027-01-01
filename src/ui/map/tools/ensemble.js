@@ -7,12 +7,13 @@ import { clock } from '../../../core/views.js';
 import { closestRoom, onRoad } from '../../../engine/ensembles.js';
 import { loadTables } from '../../../core/tables.js';
 import { countriesFor, ensembleFrom, givenFor, isEnsembleTemplate, laidAt, laidTexts } from '../../ensembles.js';
+import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, message, numberField, select } from '../../kit.js';
 import { localName } from '../../names.js';
 import { refusalText } from '../../refusals.js';
 import { templateById } from '../../panels/templates/shelf.js';
-import { isInSight, language, showOnMap } from '../../rp.js';
+import { isInSight, language, map, showOnMap } from '../../rp.js';
 import { wayText } from '../../units.js';
 import { facing, inARowButton, setOption, sideField, tapText } from '../place.js';
 
@@ -61,12 +62,17 @@ export function laidInHand(app) {
 const showAt = (app, spot) => setOption(app, 'spot', spot && Object.freeze({ x: Math.round(spot.x), y: Math.round(spot.y),
   headingDeg: normalDeg(Math.round(spot.headingDeg)) }));
 
-/** Shows it there. What is already turned by hand stays so; else ours look at the enemy, or along the road, and those of the user as they were. */
+/** Shows it there. One that was turned by hand stays so; else ours look at the enemy, or along the road, and the others as they were. */
 export function showEnsemble(app, pos) {
   const { spot, side, isTurned } = optionsOf(app), { state, terrain } = app.store, { template } = made;
   const ahead = template.ensemble ? 0 : facing(state, side, pos);
   const road = template.faces === 'road' && onRoad(terrain, pos, spot?.headingDeg ?? ahead, ROAD_WITHIN_M);
   showAt(app, road || { ...pos, headingDeg: spot && isTurned ? spot.headingDeg : ahead });
+  // the bar has grown: what it hides is brought back in sight
+  requestAnimationFrame(() => {
+    const units = laidInHand(app)?.laid.units;
+    if (units?.length && !app.view3d && !isInSight(units)) showOnMap(units, map().getZoom());
+  });
 }
 
 const turnTo = (app, headingDeg) => {
@@ -109,22 +115,21 @@ export function ensembleOptions(app, chooseAnother) {
   const names = countriesFor(state, side);
   const first = [
     sideField(app, side),
-    names.length > 1 && select({ label: t('group.country'), value: countryNow(state, optionsOf(app)), name: 'ensemble.country', search: true,
-      options: names.map(name => ({ value: name, label: name })), onChange: country => setOption(app, 'country', country) }),
+    names.length > 1 && select({ label: t('group.country'), value: countryNow(state, optionsOf(app)), name: 'ensemble.country',
+      search: true, options: names.map(name => ({ value: name, label: name })), onChange: country => setOption(app, 'country', country) }),
     button({ label: t('tool.template.change', { name: localName(ensemble.name) }), name: 'tool-template', onClick: chooseAnother }),
   ];
   if (!shown) return [...first, inARowButton(app), tapText(t(ensemble.groups.every(({ category }) => category === 'ship')
     ? 'ensemble.tapTheSea' : 'ensemble.tap'))];
-  const { laid, spot, texts } = shown, isWrong = laid.bad.size > 0, units = laid.units.length;
-  const said = tapText([...texts, !texts.length && t('ensemble.fits', { n: units })].filter(Boolean).join(' '));
-  said.classList.add('mg-ensemble-said');
-  said.classList.toggle('mg-wrong', isWrong || laid.isOff);
-  said.setAttribute('role', 'status');
+  const { laid, spot, texts } = shown, isWrong = laid.bad.size > 0, isGood = !isWrong && !laid.isOff;
+  const said = el('span', { class: isGood ? 'mg-ensemble-said' : 'mg-ensemble-said mg-wrong', role: 'status' },
+    texts.join(' ') || t('ensemble.fits', { n: laid.units.length }));
   const put = button({ label: t(isWrong ? 'ensemble.placeAsIs' : 'ensemble.place'), primary: !isWrong, name: 'ensemble.place',
     disabled: laid.isOff, onClick: () => placeIt(app) });
-  return [...first,
-    numberField({ label: t('ensemble.heading'), name: 'ensemble.heading', value: spot.headingDeg, min: 0, max: 359, step: STEP_DEG, unit: '°',
-      onChange: deg => turnTo(app, deg) }),
+  put.classList.add('mg-stays');
+  return [...first.slice(0, 2),
+    numberField({ label: t('ensemble.heading'), name: 'ensemble.heading', value: spot.headingDeg, min: 0, max: 359, step: STEP_DEG,
+      unit: '°', onChange: deg => turnTo(app, deg) }),
     said,
     (isWrong || laid.isOff) && button({ label: t('ensemble.elsewhere.do'), primary: true, name: 'ensemble.elsewhere',
       onClick: () => goElsewhere(app) }),

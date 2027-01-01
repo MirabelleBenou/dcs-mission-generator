@@ -1,6 +1,6 @@
 /**
  * The options of a tool on one line, from 1024 px on. What has no room gives way: the sentence first, which the tooltip of the name then
- * says, and the buttons after it, the last first, under « … ». When even that is not enough, the line wraps as on a phone.
+ * says, and the buttons after it, the last first, under « … », but for the main one and those that say that they stay. When even that is not enough, the line wraps as on a phone.
  */
 import { el } from './dom.js';
 import { t } from './i18n.js';
@@ -36,7 +36,8 @@ export function fitOnOneLine(line) {
   const [name, text] = ['.mg-tool-name', '.mg-tool-text'].map(one => line.querySelector(`:scope > ${one}`));
   if (name && text) name.title = text.textContent;
   if (!isTooLong()) return;
-  const last = [...line.children].filter(child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true], .mg-primary)')), menu = menuOf();
+  const isLast = child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true], .mg-primary, .mg-stays)');
+  const last = [...line.children].filter(isLast), menu = menuOf();
   line.append(menu.element);
   while (isTooLong() && last.length) menu.list.prepend(last.pop());
   if (!isTooLong() && menu.list.children.length) return;

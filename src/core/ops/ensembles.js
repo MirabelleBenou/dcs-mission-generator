@@ -101,7 +101,7 @@ function withLayers(state, layers) {
 export const placeEnsemble = defineOp({
   name: 'place_ensemble',
   summary:
-    'Puts an ensemble on the map, all or none: groups, pads, zones and drawings. It is already worked out: each thing says where it stands. ' +
+    'Puts an ensemble on the map, all or none: groups, pads, zones and drawings. It is already worked out: each says where it stands. ' +
     'A name that is taken gets a number. The groups of one `site` stay one site. A group with `evenIfBadGround` goes where it is told, ' +
     'whatever the ground, but for what is off the map: whoever asks it has told the user.',
   input: fields({
@@ -121,6 +121,7 @@ export const placeEnsemble = defineOp({
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`' },
     { code: 'GROUP_FULL', when: 'more than 99 units in a group' },
     { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },
+    { code: 'NEED_POSITION', when: 'a zone without its middle and without its corners' },
     { code: 'NOT_FOUR_CORNERS', when: 'DCS draws zones of four corners, no more and no less' },
   ],
   returns: { groupIds: 'ids of the groups, in their order', unitIds: 'ids of all the units', zoneIds: 'ids of the zones' },

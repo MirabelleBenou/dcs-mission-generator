@@ -3018,7 +3018,8 @@
  "ensemble.left.unknown": "what the page does not know ({types})",
  "ensemble.left.tasks.one": "the tasks on the route of {n} group (its route is kept)",
  "ensemble.left.tasks.other": "the tasks on the routes of {n} groups (their routes are kept)",
- "ensemble.left.triggers": "triggers and their zones",
+ "ensemble.left.triggers": "triggers, with their zones",
+ "ensemble.keep.title": "Keep a set",
  "ensemble.ours": "Assumed distances: no source gives the plan of a whole base.",
  "ensemble.above": "Seen from above, the north of the map it comes from at the top.",
  "ensemble.change": "To change it: place it, change it on the map, then keep it again.",
@@ -3054,5 +3055,5 @@
  "ensemble.elsewhere.one": "{n} group under {other}: {country} does not have its equipment.",
  "ensemble.elsewhere.other": "{n} groups under {other}: {country} does not have their equipment.",
  "ensemble.noGround": "Ground not checked.",
- "ensemble.placed": "{name}: placed. All of its groups are in hand."
+ "ensemble.placed": "Set placed: {name}. All of its groups are in hand."
 }

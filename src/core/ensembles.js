@@ -49,8 +49,8 @@ const METRES = { type: 'number', minimum: -FURTHEST_M, maximum: FURTHEST_M };
 const FAR = { type: 'number', minimum: -FURTHEST_POINT_M, maximum: FURTHEST_POINT_M };
 const WORD = { ...TITLE, minLength: 1 }, YES = { type: 'boolean' };
 const SPOT = { ahead: METRES, right: METRES };
-const UNIT = shape(['type', 'ahead', 'right', 'headingDeg'], { ...SPOT, type: WORD, headingDeg: { type: 'number' }, skill: { enum: AI_SKILLS },
-  livery: WORD, dead: YES, look: LOOK });
+const UNIT = shape(['type', 'ahead', 'right', 'headingDeg'], { ...SPOT, type: WORD, headingDeg: { type: 'number' },
+  skill: { enum: AI_SKILLS }, livery: WORD, dead: YES, look: LOOK });
 const POINT = shape(['ahead', 'right', 'speedKmh'], { ahead: FAR, right: FAR, name: TITLE, speedKmh: { type: 'number', minimum: 1 },
   formation: { enum: MARCH_FORMATIONS } });
 const GROUP = shape(['category', 'name', 'site', 'of', 'units'], { category: { enum: KEPT }, name: WORD, site: { type: 'integer' },

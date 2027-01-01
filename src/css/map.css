@@ -287,8 +287,19 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 
 /* ---------- an ensemble: the circle that gathers it, and where it would stand before it is put ---------- */
-.mg-puck-hollow { background: var(--mg-paper); color: var(--mg-ink); border-color: var(--mg-ink); outline-color: var(--mg-paper); font-size: 24px; }
+.mg-puck-hollow {
+  border-color: var(--mg-ink); outline-color: var(--mg-paper); background: var(--mg-paper); color: var(--mg-ink); font-size: 24px;
+}
 .mg-puck-edge { height: 32px; font-size: 13px; white-space: nowrap; cursor: ew-resize; }
 [data-grip="ghost"], [data-grip="circle"] { cursor: move; }
+.mg-ensemble-said { flex: 1 1 220px; min-width: 0; color: var(--mg-text-2); }
 .mg-ensemble-said.mg-wrong { color: var(--mg-text); font-weight: 500; }
+@container (max-width: 640px) { .mg-ensemble-said { flex: 1 1 150px; font-size: 13px; } }
+.mg-tool-options.mg-one-line > .mg-ensemble-said { min-width: 220px; }
+.mg-tool-options .mg-field:has([name="ensemble.radius"]) .mg-stepper { width: 184px; }
+.mg-tool-options .mg-field:has([name="ensemble.heading"]) .mg-stepper { width: 164px; }
+/* what is in hand is there already: on a phone the circle is for when nothing is */
+@container (max-width: 560px) {
+  .mg-tool-options:has(> [name="choose-keep"]) > [name="choose-circle"]:not([aria-pressed="true"]) { display: none; }
+}
 .mg-ensemble-said.mg-wrong::before { content: '⚠ '; }

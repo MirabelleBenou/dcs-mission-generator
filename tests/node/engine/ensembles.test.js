@@ -51,7 +51,8 @@ test('ours have fewer than 60 units, all of known types that are in service, and
     for (const { type, category } of unitsOf(levels[2])) {
       assert.ok(typeInfo(tables, category, type) ?? typeInfo(tables, 'helicopter', type), `${one.id}: ${type}`);
       // the trucks of a pad are those of add_farp, which takes one whose first year nobody has read
-      if (category === 'vehicle' && !isServiceTruck(type)) assert.ok(tables.serviceYears.vehicles[type][0] <= year, `${one.id}: ${type} in ${year}`);
+      const isOurChoice = category === 'vehicle' && !isServiceTruck(type);
+      if (isOurChoice) assert.ok(tables.serviceYears.vehicles[type][0] <= year, `${one.id}: ${type} in ${year}`);
     }
   }
 });
@@ -59,7 +60,8 @@ test('ours have fewer than 60 units, all of known types that are in service, and
 /** The corners of what a unit covers, by the box that DCS gives it. */
 function cornersOf({ type, category, ahead, right, headingDeg }) {
   const [length, width] = typeInfo(tables, category, type)?.sizeM ?? [6, 3];
-  const [front, back, r, l] = tables.unitSizes.boxesM[type] ?? [length / 2, length / 2, width / 2, width / 2], a = headingDeg * Math.PI / 180;
+  const a = headingDeg * Math.PI / 180, usual = [length / 2, length / 2, width / 2, width / 2];
+  const [front, back, r, l] = tables.unitSizes.boxesM[type] ?? usual;
   return [[front, r], [front, -l], [-back, -l], [-back, r]]
     .map(([x, y]) => [ahead + x * Math.cos(a) - y * Math.sin(a), right + x * Math.sin(a) + y * Math.cos(a)]);
 }
@@ -83,8 +85,8 @@ test('in ours nothing stands in another, but for what is on its pad', () => {
 });
 
 test('the year and the country change ours by the tables of the templates', () => {
-  const typesOf = (id, options) => new Set(unitsOf(makeEnsemble(findEnsemble(id, tables), { side: 'red', level: 'hard', ...options }, tables))
-    .map(({ type }) => type));
+  const made = (id, options) => makeEnsemble(findEnsemble(id, tables), { side: 'red', level: 'hard', ...options }, tables);
+  const typesOf = (id, options) => new Set(unitsOf(made(id, options)).map(({ type }) => type));
   assert.ok(typesOf('east-base-camp', { year: 1970, country: 'USSR' }).has('BTR-70') === false);
   assert.ok(typesOf('east-base-camp', { year: 1991, country: 'USSR' }).has('BTR-80'));
   assert.ok(typesOf('nato-base-camp', { year: 1965, side: 'blue', country: 'USA' }).has('bofors40'));
@@ -165,12 +167,14 @@ test(`on ${THEATRE}: put, turned, written and read again, each thing is where it
   assert.equal(quad.corners.length, 4);
   const pad = groups(again).find(({ name }) => name === 'Nid');
   assert.ok(pad && again.docs.warehouses, 'the pad is there');
-  for (const { code, ok } of check(done.state, { terrain, tables })) assert.ok(ok || !['BAD_GROUND', 'WATER_ON_ROUTE'].includes(code), code);
+  const ofTheGround = check(done.state, { terrain, tables }).filter(({ code }) => ['BAD_GROUND', 'WATER_ON_ROUTE'].includes(code));
+  for (const { code, ok } of ofTheGround) assert.ok(ok, code);
 });
 
 test('once more in the same mission: the names are others, and everything goes in one step', () => {
   const store = createStore(base, { terrain, tables }), before = groups(store.state).length;
-  const at = { x: clear.x + 9000, y: clear.y + 6000, headingDeg: 10 }, laid = layOut(kept, at, given, { state: store.state, terrain, tables });
+  const at = { x: clear.x + 9000, y: clear.y + 6000, headingDeg: 10 };
+  const laid = layOut(kept, at, given, { state: store.state, terrain, tables });
   const result = store.run('place_ensemble', laid.input, 'op');
   assert.ok(result.ok, JSON.stringify(result.error));
   const all = groups(store.state), names = [all.map(({ name }) => name), all.flatMap(({ units }) => units.map(({ name }) => name)),
@@ -190,11 +194,13 @@ test('put where it came from, nothing is put on top of what is there: it goes as
 });
 
 test('the other side stays the other side, and a road is found with its way', () => {
-  const laid = layOut(kept, { ...clear, headingDeg: 0 }, { ...given, side: 'blue', country: 'USA' }, { state: blank(), terrain: null, tables });
+  const toBlue = { ...given, side: 'blue', country: 'USA' }, ctx = { state: blank(), terrain: null, tables };
+  const laid = layOut(kept, { ...clear, headingDeg: 0 }, toBlue, ctx);
   const sideOf = (name) => laid.input.groups.find((group) => group.name === name).side;
   assert.deepEqual([sideOf('Nid'), sideOf('En face')], ['blue', 'red']);
   const [town] = terrain.towns, road = onRoad(terrain, town, 90, 3000), { headingDeg } = terrain.roads.nearest(road, 5);
-  assert.ok(Math.abs(headingDeg - road.headingDeg) % 180 < 1 && Math.abs(road.headingDeg - 90) <= 90.5, 'on the road, the way that was asked');
+  const isAlong = Math.abs(headingDeg - road.headingDeg) % 180 < 1, isAsked = Math.abs(road.headingDeg - 90) <= 90.5;
+  assert.ok(isAlong && isAsked, 'on the road, the way that was asked');
 });
 
 // ---- at random
@@ -217,7 +223,8 @@ test(`200 places at random on ${THEATRE}: nothing stands in the water or in a bu
   while (seen.poses < 200) {
     // around the towns: there are the houses, the woods and the rivers
     const town = towns[Math.floor(roll() * towns.length)], spread = 8000 * roll(), way = 2 * Math.PI * roll();
-    const at = { x: Math.round(town.x + spread * Math.cos(way)), y: Math.round(town.y + spread * Math.sin(way)), headingDeg: Math.floor(360 * roll()) };
+    const at = { x: Math.round(town.x + spread * Math.cos(way)), y: Math.round(town.y + spread * Math.sin(way)),
+      headingDeg: Math.floor(360 * roll()) };
     const laid = layOut(made[seen.poses % made.length], at, given, ctx);
     seen.poses += 1;
     if (laid.isOff) continue;

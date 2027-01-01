@@ -1,4 +1,4 @@
-/** The drawings of an ensemble: each kind is kept in metres, and drawn again on another map, turned, at the same places beside the others. */
+/** The drawings of an ensemble: each kind is kept in metres, and drawn again on another map, turned, where it was beside the others. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { placeAt } from '../../../src/core/ensembles.js';
@@ -56,7 +56,8 @@ for (const theatre of ['Syria', 'Caucasus', 'GermanyCW', 'PersianGulf', 'Nevada'
 
 test('what comes damaged from a file is left out', () => {
   const [kept] = fromMiddle('Syria', middle, [layer]);
-  const bad = [{ type: 'circle', at: { ahead: 'x', right: 0 }, radiusNm: 1 }, { type: 'zone', spots: [{ ahead: 1 }] }, { type: 'script' }, {}];
+  const bad = [{ type: 'circle', at: { ahead: 'x', right: 0 }, radiusNm: 1 }, { type: 'zone', spots: [{ ahead: 1 }] },
+    { type: 'script' }, {}];
   const [again] = layersAt('Syria', newId)([{ ...kept, items: [...bad, kept.items[0]] }], { ...middle, headingDeg: 0 });
   assert.equal(again.items.length, 1);
   assert.deepEqual(layersAt('Syria', newId)([{ ...kept, items: bad }], { ...middle, headingDeg: 0 }), []);

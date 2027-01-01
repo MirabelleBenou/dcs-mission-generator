@@ -14,8 +14,8 @@ const DAY_START = { start_time: 0, tasks: {}, hidden: false };
 
 /** A unit of a ground group. */
 export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average', livery }) {
-  const painted = livery && { livery_id: livery };
-  return { unitId: id, name, type, skill, x, y, ...headingFields('vehicle', headingDeg), ...painted, playerCanDrive: false, coldAtStart: false };
+  const look = { ...headingFields('vehicle', headingDeg), ...(livery && { livery_id: livery }) };
+  return { unitId: id, name, type, skill, x, y, ...look, playerCanDrive: false, coldAtStart: false };
 }
 
 /** A ground group that stands at its first unit. */

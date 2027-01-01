@@ -188,7 +188,7 @@ export const problemOf = template => (isEnsemble(template) ? problemOfEnsemble(t
 export const templatesFile = list => `${JSON.stringify({ format: FORMATS[list.some(isEnsemble) ? 1 : 0], templates: list }, null, 1)}\n`;
 
 /**
- * The templates and the ensembles of a file, of the two formats. One that cannot be placed is left out, and does not take the others with it.
+ * The templates and the ensembles of a file, in either format. One that cannot be placed is left out, and does not take the others with it.
  * @param {string} text
  * @returns {{ templates: OwnTemplate[], broken: { name: string, reason: Refusal }[] }}  `broken`: those that are left out; one without a
  *   name has its place in the file. Refused: NOT_TEMPLATES

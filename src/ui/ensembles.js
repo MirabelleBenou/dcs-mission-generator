@@ -16,7 +16,7 @@ import { newId } from './app.js';
 import { countryFor } from './countries.js';
 import { t } from './i18n.js';
 import { localName } from './names.js';
-import { isInSight, map, showOnMap, toDcs } from './rp.js';
+import { coveredPx, isInSight, map, showOnMap, toDcs } from './rp.js';
 import { chooseSeveral, withSites } from './several.js';
 import { heightText } from './units.js';
 import { listText } from './words.js';
@@ -49,12 +49,14 @@ const edgesOf = ({ x, y, radiusM }) => [0, 90, 180, 270].map(deg => offset({ x, 
 
 /** A circle in the middle of what is in sight: to be moved and widened. */
 export function startCircle(session) {
-  const size = map().getSize(), middle = size.divideBy(2), { x, y } = toDcs(map().containerPointToLatLng(middle));
-  const edge = toDcs(map().containerPointToLatLng(middle.add([Math.min(size.x, size.y) * SHARE, 0])));
-  const radiusM = clampRadius(distance({ x, y }, edge)), circle = { x: Math.round(x), y: Math.round(y), radiusM };
+  const { x: width, y } = map().getSize(), height = y - coveredPx(), placeOf = spot => toDcs(map().containerPointToLatLng(spot));
+  const middle = placeOf([width / 2, height / 2]), edge = placeOf([width / 2 + Math.min(width, height) * SHARE, height / 2]);
+  const radiusM = clampRadius(distance(middle, edge)), circle = { x: Math.round(middle.x), y: Math.round(middle.y), radiusM };
   chooseSeveral(session, true);
   setCircle(session, circle);
-  if (radiusM === MOST_RADIUS_M || !isInSight(edgesOf(circle))) showOnMap(edgesOf(circle));
+  // a map seen from afar comes closer to a circle as wide as can be; else the bar may have grown over it
+  if (radiusM === MOST_RADIUS_M) showOnMap(edgesOf(circle));
+  else if (!isInSight(edgesOf(circle))) showOnMap(edgesOf(circle), map().getZoom());
 }
 
 /** To the next 50 m. */
@@ -110,7 +112,8 @@ export const isEnsembleTemplate = template => Boolean(template?.ensemble) || isO
 
 /** The countries that a side has in this mission, the one that has the most there first. */
 export function countriesFor(state, side) {
-  const tables = loadTables(), ids = new Set(countriesOfSides(state)[side]), first = countryFor(state, tables, { side, category: 'vehicle', types: [] });
+  const tables = loadTables(), ids = new Set(countriesOfSides(state)[side]);
+  const first = countryFor(state, tables, { side, category: 'vehicle', types: [] });
   const names = Object.keys(tables.countries.countries).filter(name => ids.has(tables.countries.countries[name].id));
   return first ? [first, ...names.filter(name => name !== first)] : names;
 }
