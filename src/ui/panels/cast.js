@@ -120,6 +120,18 @@ function drawnFor(card, isEscorted, setting, tables) {
   return pick(random, pick(random, kinds));
 }
 
+/**
+ * An aircraft of a sort, when somebody says « helicopters » and no model: one that the side flew that year. Null when it had none.
+ * @param {'helicopter' | 'plane'} sort @param {string | undefined} role @param {Setting} setting
+ */
+export function castOfSort(sort, role, setting, tables) {
+  const { side, year, seed } = setting, wanted = role ?? roleOfGenre(setting, tables);
+  const able = one => (sort === 'helicopter' ? ableIn(FLOWN[side].helicopter, one, year, tables) : castFor(one, setting, tables));
+  // no helicopter hunts radars: it goes for what is on the ground
+  const list = [wanted, 'strike'].map(able).find(some => some.length);
+  return list ? pick(createRandom(seed, 'cast', side, sort), list) : null;
+}
+
 const isEscortedIn = flights => (_, i) => supportOf(flights, i, 'escort') >= 0;
 
 /** The cards once the draw has chosen what was left to it: the same order and the same number give the same aircraft. */

@@ -10,7 +10,8 @@ import { numberField, select } from '../../kit.js';
 import { SHIP_ORDER, unitCategories } from '../../sorts.js';
 import { optionText } from '../../lists.js';
 import { USUAL_SHIP_SPACING_M } from '../../../core/ships.js';
-import { countryOf, facing, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
+import { facing } from '../facing.js';
+import { countryOf, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
 import { anyTypeName } from '../../words.js';
 
 const START = { side: 'red', type: 'T-72B' };

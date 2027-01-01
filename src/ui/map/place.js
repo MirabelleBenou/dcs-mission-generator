@@ -1,7 +1,5 @@
 /** What the tools that put something on the map share. */
-import { headingTo } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
-import { groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
@@ -10,18 +8,7 @@ import { warningText } from '../refusals.js';
 import { readName } from '../names.js';
 import { refuseAndOffer } from './offer.js';
 
-const OTHER = { blue: 'red', red: 'blue' };
 const GROUND = ['BAD_GROUND'];
-
-/**
- * Where a new group looks: to the objective when it is of the other side, or to the first flight of players of the other side; north when
- * there is neither.
- */
-export function facing(state, side, point) {
-  const { objective } = state.meta, aim = objective?.group && groupById(state, objective.group);
-  const foe = aim?.side === OTHER[side] ? aim : groups(state).find(group => group.side === OTHER[side] && group.players);
-  return foe ? Math.round(headingTo(point, foe)) : 0;
-}
 
 /**
  * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. When
