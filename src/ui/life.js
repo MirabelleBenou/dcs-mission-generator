@@ -44,7 +44,10 @@ export const lifeTold = state => toldTexts(lifeOf(state)?.told ?? []);
 export const basesText = bases => listText(bases.map(({ name }) => baseTitle(name)));
 
 const KEY = 'life_hidden_v1';
+const heard = [];
 let hidden = null;
+/** The map hears of it. @param {() => void} fn */
+export const onLifeShown = fn => heard.push(fn);
 /** Does the map show it? Kept on the device; for as long as the page is open when it keeps nothing. */
 export function isLifeShown() {
   if (hidden === null) {
@@ -63,4 +66,5 @@ export function showLife(isShown) {
   } catch {
     // the page remembers it
   }
+  heard.forEach(fn => fn());
 }

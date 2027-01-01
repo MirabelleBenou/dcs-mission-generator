@@ -29,6 +29,7 @@ import { listenToHands } from './hands.js';
 import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { lettersIn } from '../letters.js';
+import { onLifeShown } from '../life.js';
 import { labelLayer } from './labels.js';
 import { isLifeGrip, lifeLayer, openLifeSign } from './life.js';
 import { liftAboveBar } from './lift.js';
@@ -104,7 +105,7 @@ export function drawMission(app, tapGround) {
     if (what === 'draft') app.draft?.session.selection.subscribe(redraw);
     if (what !== 'view') redraw();
   });
-  for (const listen of [onMode, onDisplay, onLanguage, onUnits]) listen(redraw);
+  for (const listen of [onMode, onDisplay, onLanguage, onUnits, onLifeShown]) listen(redraw);
   touch.addEventListener('change', redraw);
   map().on('moveend resize', redraw);
   map().on('click', () => mode() === 'read' && shownIn(app).session?.selection.set(null));

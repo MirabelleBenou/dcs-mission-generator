@@ -9,6 +9,7 @@ import { isLife, lifeOf } from '../../../src/core/life.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
+import { pictureOf } from '../../../src/export/picture.js';
 import { draw } from '../../../src/engine/draw.js';
 import { KINDS_READY, lifeFor } from '../../../src/engine/life/index.js';
 import { headingOn, reserveOf } from '../../../src/engine/life/stands.js';
@@ -55,6 +56,8 @@ test(`${MANY} missions of ${THEATRE} are given life, and nothing of it is where 
     const plain = apply(blank(), drawn.operations, terrain), lived = apply(blank(), lively.operations, terrain);
     const asked = lifeOf(lived).asked, pieces = lifeOfMission(lived);
     assert.deepEqual(judgeLife({ plain, lived, terrain, asked, tables }), [], said);
+    const told = (state) => ['known', 'exact', 'none'].map((intel) => pictureOf(state, { terrain, intel }).picture);
+    assert.deepEqual(told(lived), told(plain), `${said}: the briefing speaks of it`);
     assert.deepEqual(tooRecent(lived, Number(order.date.slice(0, 4)), tables), [], said);
     assert.deepEqual(codesOf(lived), codesOf(plain), `${said}: the checks say something else`);
     assert.equal(pieces.length, lifeOf(lived).count.statics, said);

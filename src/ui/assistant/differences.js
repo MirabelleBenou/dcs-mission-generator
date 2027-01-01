@@ -34,7 +34,8 @@ export function differences(before, after) {
   if (before === after) return [];
   const texts = textsOf(before, after), leaves = (a, b, path = []) => leavesOf(a, b, path, texts, []);
   const roots = [before, after].map((state) => state.docs.mission.root);
-  return [...withoutLife(before, after, groupsBetween(before, after, leaves)), ...zonesBetween(roots, leaves), ...sentencesBetween(before, after, leaves, texts),
+  return [...withoutLife(before, after, groupsBetween(before, after, leaves)), ...zonesBetween(roots, leaves),
+    ...sentencesBetween(before, after, leaves, texts),
     ...rootBetween(roots, leaves), ...warehousesBetween(before, after, leaves), ...otherDocs(before, after, leaves, texts),
     ...metaBetween(before, after), ...filesBetween(before, after)];
 }

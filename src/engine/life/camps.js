@@ -7,7 +7,7 @@ import { toRunwayM } from './room.js';
 import { gearOf } from './things.js';
 
 /** How far from those who see it a camp of an airfield goes, the nearest first. */
-const AWAY_M = [150, 190, 230, 280, 330, 390, 450, 520, 600];
+const AWAY_M = [240, 280, 330, 390, 450, 520, 600, 700];
 const AROUND = 16;
 
 /**
@@ -54,12 +54,12 @@ export function operationsOf(world, base, role, laid, from) {
 }
 
 /**
- * Nothing in our maps says where a wide apron stops: a camp wants open ground all around, no stand close by, and to be behind the stands,
- * not between them and the runway, where everybody rolls.
+ * Our maps say neither where a wide apron stops nor where the hangars behind it are: a camp wants open ground all around, far from any
+ * stand and from any road, and to be behind the stands, not between them and the runway, where everybody rolls.
  */
-const OPEN_WITHIN_M = 120, OPEN_SHARES = [0.8, 0.5], FROM_STAND_M = 140, BEHIND_M = 40;
-function isOffApron({ terrain }, { field }, p, share) {
-  if (!hasGround(terrain) || terrain.freeShare(p, OPEN_WITHIN_M) < share) return false;
+const OPEN_WITHIN_M = 200, OPEN_SHARE = 0.9, FROM_STAND_M = 230, FROM_ROAD_M = 50, BEHIND_M = 40;
+function isOffApron({ terrain }, { field }, p) {
+  if (!hasGround(terrain) || terrain.freeShare(p, OPEN_WITHIN_M) < OPEN_SHARE || terrain.roads.nearest(p, FROM_ROAD_M)) return false;
   const nearest = (field?.stands ?? []).reduce((best, stand) => (!best || distance(stand, p) < distance(best, p) ? stand : best), null);
   if (!nearest) return true;
   return distance(nearest, p) >= FROM_STAND_M && toRunwayM(field, p) >= toRunwayM(field, nearest) + BEHIND_M;
@@ -74,14 +74,27 @@ export function campsBeside(world, random, { base, room, eye, count, left, kind,
     layouts.splice(layouts.indexOf(layout), 1);
     const pieces = piecesOf(world, random, layout, base.country);
     if (pieces.length > left - operations.length) continue;
-    const how = { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye) };
-    const laid = OPEN_SHARES.reduce((found, share) => found ?? layAround(random, room, eye, pieces,
-      { ...how, isHere: (p) => isOffApron(world, base, p, share) }), null);
+    const laid = layAround(random, room, eye, pieces, { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye),
+      isHere: (p) => isOffApron(world, base, p) });
     if (!laid) break;
     laid.forEach((one) => room.take(one, one.radiusM));
     operations.push(...operationsOf(world, base, kind, laid, from + operations.length));
   }
   return operations;
+}
+
+/** What a stand must measure for a yard: trucks, boxes and men, all of it in the box of the stand. */
+const YARD_M = [20, 14];
+export const takesYard = ({ lengthM, widthM }) => lengthM >= YARD_M[0] && widthM >= YARD_M[1];
+
+/** A yard on a stand: there, and only there, we know that nothing stands and that nobody rolls. */
+export function yardOn(world, random, { base, room, stand, headingDeg, left, from, used }) {
+  const layouts = world.tables.life.yards.filter((one) => !used.has(one));
+  const layout = pick(random, layouts.length ? layouts : world.tables.life.yards), pieces = piecesOf(world, random, layout, base.country);
+  used.add(layout);
+  const laid = placeUnits(pieces, stand, headingDeg);
+  if (!pieces.length || pieces.length > left || !laid.every((one) => room.isOutOfTheWay(one, one.radiusM))) return [];
+  return operationsOf(world, base, 'stands', laid, from);
 }
 
 /** Is anybody of the mission's author there already: a camp of his own, or one of the page? */

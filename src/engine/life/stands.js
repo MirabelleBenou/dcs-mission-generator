@@ -8,7 +8,7 @@ import { stockView } from '../../core/stocks.js';
 import { airbaseSides, groups } from '../../core/views.js';
 import { angleBetween, distanceToPath, roundDeg } from '../geometry.js';
 import { pick } from '../random.js';
-import { campsBeside } from './camps.js';
+import { campsBeside, takesYard, yardOn } from './camps.js';
 import { axisOf, roomAround, toRunwayM } from './room.js';
 import { sceneAround } from './scenes.js';
 import { FIGHTS, aircraftOf, flownAs } from './things.js';
@@ -38,11 +38,21 @@ export function standsLife(asked, world, random) {
     const parked = parkOn(asked, world, random, base, room, left());
     for (const one of parked.aircraft) addScene(operations, world, base, one, room, { random, left, objects: parked.objects });
     if (parked.said) told.push(parked.said);
-    const { level: { camps } } = world;
-    const eye = eyeOf(base) ?? parked.aircraft[0]?.stand ?? base;
-    const made = campsBeside(world, random, { base, room, eye, count: camps, left: left(), kind: 'stands', from: operations.length });
-    operations.push(...made);
-    if (camps && !made.length && left() > 0) told.push({ code: 'NO_ROOM_FOR_CAMP', params: { base: base.name } });
+    const { level: { camps } } = world, eye = eyeOf(base) ?? parked.aircraft[0]?.stand ?? base, used = new Set();
+    let yards = 0;
+    for (const stand of parked.spare) {
+      if (yards >= Math.ceil(camps / 2)) break;
+      if (!takesYard(stand) || !parked.reserve.canTake(stand) || !room.isClear(stand, 0)) continue;
+      const made = yardOn(world, random, { base, room, stand, headingDeg: headingOn(base.field, stand), left: left(),
+        from: operations.length, used });
+      if (!made.length) continue;
+      yards++;
+      parked.reserve.take(stand);
+      room.take(stand, stand.widthM / 2);
+      operations.push(...made);
+    }
+    operations.push(...campsBeside(world, random, { base, room, eye, count: camps - yards, left: left(), kind: 'stands',
+      from: operations.length }));
     if (operations.length > before) count.bases++;
   }
   return { operations, told, count: { ...count, statics: operations.length } };
@@ -75,11 +85,12 @@ function eyeOf({ flights }) {
 /**
  * Which aircraft goes on which stand.
  * @returns {{ aircraft: { stand: object, headingDeg: number, aircraft: object }[], objects: { left: number, scenes: number },
- *   said?: { code: string, params: object } }}
+ *   spare: object[], reserve?: ReturnType<typeof reserveOf>, said?: { code: string, params: object } }}  `spare`: the stands that nobody
+ *   has, the nearest to the players first
  */
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
-  const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 } };
+  const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
   const free = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && room.isClear(stand, 0)
     && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
@@ -96,8 +107,9 @@ function parkOn(asked, world, random, base, room, left) {
   const chosen = clustersOn(usable, { cast, wanted: Math.min(wanted, left), reserve, random });
   const aircraft = chosen.map(({ stand, aircraft: type }) => ({ stand, aircraft: type, headingDeg: headingOn(field, stand) }));
   const objects = { left: Math.round(level.objects * aircraft.length / level.aircraft), scenes: aircraft.length };
-  if (aircraft.length >= wanted) return { aircraft, objects };
-  return { aircraft, objects, said: { code: aircraft.length ? 'FEWER_AIRCRAFT' : 'BASE_FULL',
+  const taken = new Set(chosen.map(({ stand }) => stand)), spare = usable.filter((stand) => !taken.has(stand));
+  if (aircraft.length >= wanted) return { aircraft, objects, spare, reserve };
+  return { aircraft, objects, spare, reserve, said: { code: aircraft.length ? 'FEWER_AIRCRAFT' : 'BASE_FULL',
     params: { ...params, placed: aircraft.length, wanted } } };
 }
 

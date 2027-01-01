@@ -21,6 +21,9 @@ const onRunway = ({ x, y, headingDeg, lengthM, widthM }, p) => {
   return Math.abs(ahead) < lengthM / 2 && Math.abs(right) < widthM / 2;
 };
 
+/** In the box of a stand, whichever way it is turned. */
+const isInBox = ({ lengthM, widthM, ...stand }, p) => distance(stand, p) <= Math.hypot(lengthM, widthM) / 2;
+
 /**
  * @param {{ plain: object, lived: object, terrain: object, asked: { level: string, keepFree?: number }, tables: object }} what  `plain`:
  *   the same mission without it
@@ -49,7 +52,12 @@ export function judgeLife({ plain, lived, terrain, asked, tables }) {
     } else if (stand) {
       const { ahead, right } = seenFrom({ ...stand, headingDeg: normalDeg(main.units[0].headingDeg) }, unit);
       if (Math.abs(ahead) > stand.lengthM / 2 + SLACK_M || Math.abs(right) > stand.widthM / 2 + SLACK_M) say(piece, 'is out of its stand');
-    } else if (terrain.ground(unit) !== 'free') say(piece, `stands on ${terrain.ground(unit)}`);
+    } else {
+      const yard = fields.flatMap(({ stands }) => stands).find((one) => !one.sheltered && isInBox(one, unit));
+      if (yard) taken.set(yard.id + yard.name + yard.x, fields.find(({ stands }) => stands.includes(yard)).id);
+      else if (terrain.ground(unit) !== 'free') say(piece, `stands on ${terrain.ground(unit)}`);
+      else if (fields.some(({ stands }) => stands.some((one) => distance(one, unit) < 150))) say(piece, 'is beside a stand, not on it');
+    }
   }
   for (const id of new Set(taken.values())) wrong.push(...wrongReserve(id));
   return wrong;

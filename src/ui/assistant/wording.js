@@ -414,6 +414,7 @@ function lifeWords({ was, is }, { after }) {
     .map((detail) => ({ label: null, detail }))];
 }
 
-const WORDS = { group: groupWords, life: lifeWords, zone: zoneWords, target: targetWords, objective: objectiveWords, sentence: sentenceWords,
+const WORDS = { group: groupWords, life: lifeWords, zone: zoneWords, target: targetWords, objective: objectiveWords,
+  sentence: sentenceWords,
   rule: ruleWords, airbase: airbaseWords, stock: stockWords, countries: countryWords, date: dateWords, weather: weatherWords,
   briefing: briefingWords, line: lineWords, draw: drawWords, file: fileWords, mission: other };

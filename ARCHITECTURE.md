@@ -111,7 +111,7 @@ A new mission takes the place of the one on the screen through `store.replace(st
 meta = {
   format: 'dcs-mission-generator-v1',
   groups: { [groupId]: {
-    source: 'generated' | 'placed',      // no entry: the group comes from the file and was not touched
+    source: 'generated' | 'placed' | 'life',   // no entry: the group comes from the file and was not touched; `life`: section 8 bis
     touched, locked,
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
@@ -129,6 +129,7 @@ meta = {
   drawings: [layer],                     // what is drawn by hand on the map of the page, as the layers of Mission Plan, each with
                                          // `to`: 'blue' | 'red' | 'all' | 'nobody', or null until the user says it
   f10: [form],                           // what `write_drawings` put on the F10 map the last time, to find it again by its value
+  life: { asked, count, told, sites } | null,  // what gives life to the bases: what was asked, what came of it, the name of each base; read by `lifeOf`
   event: { event_id, occ_date, titre, debut } | null   // the event of a Ready Room that the mission is prepared for; read by `eventOf`,
                                          // which gives none for a value that does not hold. Never the list of those signed up
 }
@@ -162,7 +163,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_event`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_life`, `set_event`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
@@ -540,6 +541,26 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 **The two boxes of the air support** follow the same rule (`typesNearest` of `src/core/support.js`): when the year has no radar aircraft or no tanker, the usual one of the nearest year comes, and it is said (`OF_OTHER_YEARS`). `typesInService` still says what the year has.
 
 **The flotillas** are in `data/tables/flotillas.json`, kept by hand, in the form of `templates.json` with the part `ship`: `everyTemplate(tables)` gives both lists, `isFlotilla(template)` tells one. `speedKmh` is its speed, `rescue` that its first ship may have a helicopter. A ship that is not in service yet gives way to an older one (`replaceBefore`), or to nothing. The generator only uses those that have a deck, when the order asks for one.
+
+## 8 bis · The life of the bases — `src/engine/life/`
+
+What is there for the eye alone, and changes nothing of the mission: statics, of `source: 'life'`. `isLife(group)` of `src/core/life.js` knows a piece by its notes, or by its name, `AMB-01-07`, once the DCS editor has thrown them away; `AMB-01` is the code of its base (`site`), and `set` the aircraft that it stands around: both move, stay and go together (a scene), not the whole base.
+
+```js
+lifeFor(asked, { state, terrain, tables })  // { operations: [one `set_life`], told: [{ code, params }], count: { statics, flights, bases, ships }, bases }
+asked = { level: 'light' | 'normal' | 'rich', kinds: ['stands', 'decks', 'pads', 'traffic', 'battles', 'radio'],
+          where: 'players' | 'side' | 'chosen', chosen: [{ airbaseId } | { padId } | { shipId }], side, keepFree, radioLang, seed }
+set_life({ asked, operations, count, told, sites, evenIfTouched })   // asked: null takes it away
+```
+
+- It is pure: it changes nothing, and the same thing asked of the same mission gives the same operation. `set_life` takes the former life away, puts the pieces and notes what was asked, in one step. In its `operations`, `$0` is the first of them, whatever the batch around.
+- **A kind** is a file, `<kind>.js`, whose `<kind>Life(asked, world, random)` gives `{ operations, told, count }`; a line of `MAKERS` in `index.js` makes the page offer it. `world.put(base, kind, input)` names a piece, gives it its country and its notes and hides it from the maps of the game; `world.room` says what is left of the ceiling of the mission; `world.bases` are those of `bases.js`. A text `life.told.<CODE>` for each code.
+- **The numbers** of each level, the aircraft of each country by year, the equipment, the camps are in `data/tables/life.json`, and nowhere else. They wait for a measure in DCS.
+- **Where** (`stands.js`, `room.js`): a stand that is free, open, and that takes the type; `reserveOf` keeps a stand for each aircraft that lands, four more where players come, and half of the rest. Where the AI lands, half as many, far from the runway. What stands around an aircraft is in the box of its stand (`scenes.js`). A yard takes a whole stand; a camp wants ground that is open 200 m around, 230 m from any stand: our maps say neither where an apron stops nor where the hangars are.
+- **The heading of a stand** is in no data of DCS: `headingOn` puts an aircraft across the row of its stand, the whole row the same way.
+- **A draw** never sees it: `clearLastDraw` takes it away first, and `withLife` (`after_draw.js`) puts it again once the mission is drawn. `order.life`: `{ level, … }`, `null` for none, nothing to keep what the mission had.
+- **It makes way**: `parkedBut` of `stands.js` counts a stand that only holds life as free, and `runOperation` takes the scene away when a flight starts there (LIFE_MADE_WAY). What a padlock holds, or something else names, stays.
+- The checks say nothing of a ladder that leans on its aircraft, nor of its year; the briefing and the exports leave it out (`picture.js`).
 
 ## 9 · Checks — `src/core/checks.js`
 

@@ -75,7 +75,10 @@ function shifted(operations, by) {
   return by ? operations.map(({ op, input }) => ({ op, input: moved(input) })) : operations;
 }
 
-/** Names the pieces base by base, around those that stay from before. @returns {{ put: LifeWorld['put'], sites: Object<string, string> }} */
+/**
+ * Names the pieces base by base, around those that stay from before.
+ * @returns {{ put: LifeWorld['put'], sites: Object<string, string> }}
+ */
 function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
   const old = new Set([...held, ...touched].map(siteOfLife)), sites = new Map(), last = new Map();

@@ -127,7 +127,8 @@ export const missionSummary = (where, known) => withoutScripts(inEnglish(where, 
 
 function summed({ state, terrain, tables }, { isFresh = false } = {}) {
   const { mission, kept, warnings } = runOperation({ state, terrain, tables }, 'describe_mission', {});
-  const all = groups(state).filter((group) => !isLife(group)), life = lifeSaid({ state, terrain }), held = heldGroups(state), objective = objectiveOf(state), { title, situation } = briefing(state);
+  const all = groups(state).filter((group) => !isLife(group)), life = lifeSaid({ state, terrain });
+  const held = heldGroups(state), objective = objectiveOf(state), { title, situation } = briefing(state);
   const checks = findings({ state, terrain, tables }), { airports } = tables.theatres.theatres[state.theatre] ?? {};
   return {
     map: state.theatre, ground: terrain ? (terrain.isBare ? 'only the airfields of this map are known' : 'known') : 'not loaded',

@@ -18,8 +18,8 @@ export const SET_LIFE = {
   summary: 'Makes the bases look lived in, for the eye alone: parked aircraft, tents, trucks, men. It takes the place of the one before; '
     + 'level "none" takes it away. Nothing goes on the stands of the flights.',
   input: fields({ level: LEVEL, 'kinds?': { type: 'array', items: { enum: KINDS } }, 'where?': { enum: LIFE_PLACES },
-    'bases?': { type: 'array', items: fields({ 'airbaseId?': ID, 'padId?': ID }) }, 'keepFree?': { type: 'integer', minimum: 0, maximum: 99 },
-    'side?': { enum: ['blue', 'red'] } }),
+    'bases?': { type: 'array', items: fields({ 'airbaseId?': ID, 'padId?': ID }) },
+    'keepFree?': { type: 'integer', minimum: 0, maximum: 99 }, 'side?': { enum: ['blue', 'red'] } }),
   refuses: [{ code: 'NOTHING_TO_FILL', when: 'no base to fill, or no room there: `why` says what; give `bases`, with `side` when a base is '
     + 'nobody\'s' }],
   returns: { put: 'how many objects', bases: 'where', missing: 'what there was no room for' },

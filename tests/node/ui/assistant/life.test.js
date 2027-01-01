@@ -8,7 +8,8 @@ import { missionSummary } from '../../../../src/ui/assistant/summary.js';
 import { blankDraft, change, env, run, syria } from './kit.js';
 
 const incirlik = syria.airfields.find(({ name }) => name === 'Incirlik').id;
-const FLIGHT = ['add_flight', { side: 'blue', country: 'USA', type: 'F-16', count: 4, player: true, start: 'parkingCold', airbaseId: incirlik }];
+const FLIGHT = ['add_flight', { side: 'blue', country: 'USA', type: 'F-16', count: 4, player: true, start: 'parkingCold',
+  airbaseId: incirlik }];
 const living = ({ state }) => groups(state).filter(isLife);
 const isFarFrom = (flight) => ({ units: [unit] }) => flight.units.every((one) => Math.hypot(one.x - unit.x, one.y - unit.y) >= 25);
 
@@ -41,8 +42,8 @@ test('another level takes the place of the first, and none takes everything away
 });
 
 test('without a player the base is said, with its side', () => {
-  const nobody = change(blankDraft(), ['set_life', { level: 'normal' }]);
-  assert.deepEqual([nobody.isError, nobody.answer.refused], [true, 'NOTHING_TO_FILL'], JSON.stringify(nobody.answer));
+  const asked = { operations: [{ op: 'set_life', input: { level: 'normal' } }] }, nobody = run(blankDraft(), 'change_mission', asked);
+  assert.deepEqual([nobody.isError, nobody.answer.refused, nobody.answer.params.why], [true, 'NOTHING_TO_FILL', 'NO_BASE_OF_PLAYERS']);
   const { draft, isError } = change(blankDraft(), ['set_life', { level: 'normal', bases: [{ airbaseId: incirlik }], side: 'blue' }]);
   assert.ok(!isError && living(draft).every(({ side, country }) => side === 'blue' && country === 'USA'));
 });
