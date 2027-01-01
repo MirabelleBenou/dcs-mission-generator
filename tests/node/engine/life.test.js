@@ -226,6 +226,8 @@ test('no aircraft in a hangar: neither on a building that the map knows, nor on 
     { buildings: { near } }, { stands: some }).map(({ id }) => id);
   const beside = (_, metres) => (metres > 1 ? [{}] : []), on = ({ x }, metres) => (metres > 1 || x === 40 ? [{}] : []);
   assert.deepEqual([idsOn(() => []), idsOn(beside), idsOn(on), idsOn(() => [], [stands[1]])], [[0], [0, 1], [0], [1]]);
+  // where the map knows its buildings, those for planes alone are left when they are the fewer
+  assert.deepEqual(idsOn(beside, [...stands.slice(0, 2), stand(3, true)]), [0, 3]);
   // once the scenery of a map is read in DCS, its stands say it, and the tiles of the F10 map are believed no more
   const read = (covered) => stands.slice(0, 2).map((one) => ({ ...one, covered }));
   assert.deepEqual([idsOn(() => [{}], read(false)), idsOn(() => [], read(false)), idsOn(beside, read(true))], [[0, 1], [0, 1], []]);

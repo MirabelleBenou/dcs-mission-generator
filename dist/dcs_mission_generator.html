@@ -78514,16 +78514,18 @@ const isUnderRoof = (room, stand, { x, y, radiusM }, shape = discAt({ x, y }, ra
   && room.isBuilt(shape, { x, y }, radiusM);
 
 /**
- * The stands that no roof covers, as far as our data go. A stand for planes alone may be in a hangar: one in four is on a building in
- * Germany and in Normandy. Where the map knows no building beside the stands, they are left alone, unless the airfield has no other.
+ * The stands that no roof covers, as far as our data go. Those for planes alone may be in a hangar: the scenery of DCS has something within
+ * 50 m of seven in ten of them in Germany, of two in ten of the others; of ten of the twelve of Incirlik. They are left alone where the
+ * airfield has more of the others, and wherever the map knows no building beside the stands, unless the airfield has no other.
  */
 function underTheSky({ buildings }, { stands }) {
   const isGuessed = ({ covered }) => covered === undefined;
   const open = stands.filter((stand) => !stand.sheltered && !stand.covered
     && !(isGuessed(stand) && buildings.near(stand, EDGE_M).length));
-  if (buildings.isRead || stands.some((stand) => buildings.near(stand, BUILT_M).length)) return open;
+  if (buildings.isRead) return open;
   const sure = open.filter((stand) => stand.helicopter || !isGuessed(stand));
-  return sure.length ? sure : open;
+  const isBlind = !stands.some((stand) => buildings.near(stand, BUILT_M).length);
+  return sure.length > (isBlind ? 0 : open.length / 2) ? sure : open;
 }
 return { isUnderRoof, underTheSky };
 })();
