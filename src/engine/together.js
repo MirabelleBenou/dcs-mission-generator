@@ -25,6 +25,8 @@ const TURN_DEG = 12;
 const NEAR = { metres: 2100, seconds: 310, stepM: 1000, exceptBaseM: 8000, targetM: 5000, onTargetSeconds: 160, divesWithinM: 26000,
   withinM: 38000 };
 const [AXES_TO_TRY, TARGETS_TO_TRY] = [8, 2];
+/** The AI is at its point, a little short of where it lands, so much before the hour of its landing at most. */
+const SOONER_S = 20;
 /** Beside the way of men, there is nothing else to strike: every group that fires is looked at. */
 const ON_THE_WAY_TO_TRY = 4;
 /** What opens the way: it can reach the helicopters, and stands near the objective. */
@@ -111,11 +113,13 @@ const NEXT = { afterS: 60, asideM: 1000 };
  */
 export function oneAfterTheOther(flights, place) {
   const isSet = (f) => f.crew === 'players' || Boolean(f.fixed);
-  let rank = flights.some(isSet) ? 1 : 0;
-  const taken = new Set();
+  // those who stay the shortest with the men whom they put down go first: on the way home too, each is then behind the one before it
+  const staysS = ({ route }) => route.points.find((p) => p.name === 'OBJ')?.waitS ?? 0;
+  const inTurn = flights.filter((f) => !isSet(f)).toSorted((a, b) => staysS(a) - staysS(b)).map(({ slot }) => slot);
+  const first = flights.some(isSet) ? 1 : 0, taken = new Set();
   return flights.map((flight) => {
     if (isSet(flight)) return flight;
-    const mine = rank++;
+    const mine = first + inTurn.indexOf(flight.slot);
     if (!mine) return flight;
     const { right, route } = aside(flight, mine, place, taken);
     taken.add(right);
@@ -248,8 +252,8 @@ const ROUTES = {
     const hourOf = (rotor) => (rotor.part === 'attack' ? -beforeMin(rotor, sessionMin) * 60 : 0);
     const tracks = rotors.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor, hourOf(rotor))
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
-    const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60;
-    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS }, tracks);
+    const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60, soonerS = scene.objective.pickup ? SOONER_S : 0;
+    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, tracks);
     const inSessionM = longestWayM(flight, sessionMin);
     const wantedIn = (longestOf) => [...free, ...last].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
@@ -396,9 +400,9 @@ function trackOf({ route, kmh, afterS = 0, apartS = 0 }, overS = 0) {
 
 /**
  * How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. It is over its target at
- * `overS` from H, or takes off at `leavesS` when it is not there in time.
+ * `overS` from H, or takes off at `leavesS` when it is not there in time. `soonerS`: somebody may be there so much before his hour.
  */
-function passesClose({ wayIn, wayOut, kmh, overS, leavesS }, places) {
+function passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, places) {
   if (!places.length) return 0;
   const target = wayOut[0], over = wayIn.length - 1;
   // it climbs first, as its route will say
@@ -408,7 +412,7 @@ function passesClose({ wayIn, wayOut, kmh, overS, leavesS }, places) {
   return track.reduce((sum, p) => {
     const metres = distance(p, target);
     if (metres > NEAR.divesWithinM) return sum;
-    const seconds = metres < NEAR.targetM ? NEAR.onTargetSeconds : NEAR.seconds;
+    const seconds = (metres < NEAR.targetM ? NEAR.onTargetSeconds : NEAR.seconds) + soonerS;
     return sum + (places.some((q) => Math.abs(p.s - q.s) < seconds && distance(p, q) < NEAR.metres) ? 1 : 0);
   }, 0);
 }

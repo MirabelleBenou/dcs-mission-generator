@@ -160,8 +160,11 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
       isSaid = ['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'OWN_HOUR'].some((code) => codes.has(code));
     if (homeS > order.sessionMin * 60 + 90 && !isSaid) say('T8 home too late', name, Math.round(homeS / 60));
     if (load.trips * flight.units.length < load.groups) say('T8 not enough trips', name, `${load.trips} ${load.groups}`);
+    // the point of the AI is short of the place where it lands, and from which it leaves
+    const flown = flight.players ? route : route.map((p, i) => ({ ...p, ...(i === pick && { x: from.x, y: from.y }),
+      ...(i === drop && { x: to.x, y: to.y }) }));
     const fire = foes.filter((foe) => foe.route.length < 2 && weapons(foe) > 0)
-      .map((foe) => ({ foe, m: metresUnder(route, foe, weapons(foe)) }))
+      .map((foe) => ({ foe, m: metresUnder(flown, foe, weapons(foe)) }))
       .filter(({ m }) => m > BRUSH_M);
     if (fire.length && !codes.has('WAY_UNDER_FIRE'))
       say('T9 goes through fire, unsaid', name, fire.map(({ foe, m }) => `${foe.name} ${Math.round(m)}`).join());
