@@ -3056,5 +3056,16 @@
   "base.name.heliport": "Helipad",
   "base.name.radar": "Radar site",
   "base.country.FRG": "FRG",
-  "base.country.GDR": "GDR"
+  "base.country.GDR": "GDR",
+  "op.support.circuit": "Circuit: shape",
+  "op.support.type": "Circuit: aircraft",
+  "op.support.axis": "Circuit: axis",
+  "op.support.length": "Circuit: length",
+  "op.support.altitude": "Circuit: altitude",
+  "op.support.speed": "Circuit: speed",
+  "op.support.tacan": "Circuit: TACAN",
+  "op.support.dataLink": "Circuit: data link",
+  "op.support.frequency": "Circuit: frequency",
+  "op.support.modulation": "Circuit: modulation",
+  "op.support.orders": "Circuit: protection"
 }

@@ -3056,5 +3056,16 @@
   "base.name.heliport": "Hélistation",
   "base.name.radar": "Site radar",
   "base.country.FRG": "RFA",
-  "base.country.GDR": "RDA"
+  "base.country.GDR": "RDA",
+  "op.support.circuit": "Circuit : forme",
+  "op.support.type": "Circuit : appareil",
+  "op.support.axis": "Circuit : axe",
+  "op.support.length": "Circuit : longueur",
+  "op.support.altitude": "Circuit : altitude",
+  "op.support.speed": "Circuit : vitesse",
+  "op.support.tacan": "Circuit : TACAN",
+  "op.support.dataLink": "Circuit : liaison de données",
+  "op.support.frequency": "Circuit : fréquence",
+  "op.support.modulation": "Circuit : modulation",
+  "op.support.orders": "Circuit : protection"
 }

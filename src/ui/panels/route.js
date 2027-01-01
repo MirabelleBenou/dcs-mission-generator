@@ -3,6 +3,7 @@ import { hasGround } from '../../core/ground.js';
 import { refuelPart } from './fuel.js';
 import { MARCH_FORMATIONS, NEAR_ROAD_M, USUAL, roadLegs } from '../../core/route.js';
 import { act, tryTo } from './run.js';
+import { routeLengthM } from '../way_there.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, refusable, section, tick } from '../kit.js';
@@ -18,7 +19,7 @@ const DETOUR = 3;
  * @param {import('./order.js').Generator} generator
  */
 export function routeSection(app, group, generator) {
-  const { route, category } = group, legs = roadLegs(route, app.terrain), long = legs.reduce((sum, { lengthM }) => sum + lengthM, 0);
+  const { route, category } = group, legs = roadLegs(route, app.terrain), long = routeLengthM(group, app.terrain);
   const ground = category === 'vehicle', moves = route.length > 1;
   return section({ id: 'group.route', title: t('route.title'), summary: moves ? distanceText(long) : t('route.stays'), body: [
     // where the fuel is spoken of first: the tanker is there for the whole way

@@ -1,6 +1,7 @@
 /** The sentence of a refusal: `refusal.<code>` in src/i18n, or `refusal.<code>.<why>` when the reason has a text of its own. */
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
+import { baseTitle } from './names.js';
 import { theatreName } from './rp.js';
 import { distanceText, speedText } from './units.js';
 import { anyTypeName, hourText, number, sideName, taskName } from './words.js';
@@ -8,6 +9,9 @@ import { anyTypeName, hourText, number, sideName, taskName } from './words.js';
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
   type: anyTypeName,
+  base: baseTitle,
+  wanted: baseTitle,
+  airfield: baseTitle,
   ship: anyTypeName,
   types: types => types.map(anyTypeName).join(', '),
   side: sideName,

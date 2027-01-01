@@ -1,11 +1,11 @@
-import { baseTitle } from './names.js';
 /**
  * The way to the objective, for every place of the page that says it: one way has one length, from the flight as it stands to the objective
  * as it is met.
  */
 import { distance } from '../core/geo.js';
+import { isAircraft } from '../core/kinds.js';
 import { roadLegs } from '../core/route.js';
-import { timesOf } from '../core/session.js';
+import { timesOf, wayLengthM } from '../core/session.js';
 import { loadTables } from '../core/tables.js';
 import { teamOf } from '../core/team.js';
 import { groups, tasksAt } from '../core/views.js';
@@ -36,12 +36,7 @@ export function wayThere(state, all, objective) {
   // one that strikes from afar: to where it fires from
   const to = there < 0 && zone < 0 ? firingPoint(state, first, objective) : Math.max(there, zone);
   return { distanceM: distance(first, objective), isZone: zone > 0, minutes: to > 0 ? timesOf(first.route.slice(0, to + 1)).flownMin : null,
-    base: baseTitleOf(state, first.route[0]?.airbaseId) };
-}
-
-function baseTitleOf(state, id) {
-  const name = loadTables().theatres.theatres[state.theatre]?.airports[id];
-  return name && baseTitle(name);
+    base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
 }
 
 /** A point of attack this close to the objective is one that fires at it. */
@@ -60,8 +55,12 @@ function firingPoint(state, { id, route }, objective) {
 export const asFlown = (reason, way) => (reason.code === 'FLIGHT_FROM_BASE' && way?.base === reason.params.base
   ? { ...reason, params: { ...reason.params, distanceM: way.distanceM, minutes: way.minutes ?? reason.params.minutes } } : reason);
 
-/** The length of a route, on its roads where it follows them. */
-export const routeLengthM = (route, terrain) => roadLegs(route, terrain).reduce((sum, { lengthM }) => sum + lengthM, 0);
+/**
+ * The length of the way of a group: on its roads where it follows them; that of a flight is counted as the checks and the draw count it,
+ * from the middle of its airfield.
+ */
+export const routeLengthM = ({ category, route }, terrain) => (isAircraft(category) ? wayLengthM(route)
+  : roadLegs(route, terrain).reduce((sum, { lengthM }) => sum + lengthM, 0));
 
 /** Whom a flight is the support of comes first: by the name that this one has now. */
 function servesOf(state, { id }) {

@@ -11,12 +11,16 @@ import { t } from '../../i18n.js';
 import { button, field, note, numberField, section, segmented, select, tick } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { groupTitle } from '../../titles.js';
-import { distanceText, heightField, heightText, wayField } from '../../units.js';
+import { distanceText, heightField, heightText, speedField, speedText, wayField } from '../../units.js';
 import { anyTypeName, bearing, bothWays, number } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { callsignFields } from './callsign.js';
 
 const KMH_PER_KT = 1.852;
+/** What a step of « Annuler » is called, by the first of these that a change of the circuit holds. */
+const STEPS = { type: 'type', headingDeg: 'axis', lengthM: 'length', altM: 'altitude', speedKmh: 'speed', tacan: 'tacan',
+  dataLink: 'dataLink', frequencyMhz: 'frequency', modulation: 'modulation', orders: 'orders' };
+const stepOf = changes => `op.support.${STEPS[Object.keys(STEPS).find(key => key in changes)] ?? 'circuit'}`;
 const SHORTEST_M = 5000, LONGEST_M = 400000;
 const FIRST_KT = 100, LAST_KT = 400;
 
@@ -31,8 +35,8 @@ export function supportSection(app, group) {
 }
 
 function bodyOf(app, group, support) {
-  const set = changes => tryTo(app, 'set_support', { groupId: group.id, ...changes }, 'op.support');
-  const tell = changes => tryTo(app, 'set_group', { groupId: group.id, ...changes }, 'op.support');
+  const set = changes => tryTo(app, 'set_support', { groupId: group.id, ...changes }, stepOf(changes));
+  const tell = changes => tryTo(app, 'set_group', { groupId: group.id, ...changes }, stepOf(changes));
   const { type, circuit, mhz, modulation, dataLink, linkNumber, immortal, invisible, kind } = support;
   return [
     select({ label: t('flight.type'), name: 'support.type', value: type, options: typesFor(app, group, support),
@@ -92,15 +96,18 @@ function levelFields(type, circuit, set, now) {
   const { altM, speedKmh } = circuit, { shown, kept, unit } = heightField(), post = postOf(loadTables(), type);
   const knots = Math.round(indicatedKt(speedKmh, altM)), step = unit === 'ft' ? 1000 : 500;
   const isBeyond = post && (altM > post.topM || knots < post.hold[0] || knots > post.hold[1]);
+  const fast = speedField(), ofKnots = value => fast.shown(value * KMH_PER_KT);
   return [
     el('div', { class: 'mg-two' },
       numberField({ label: t('support.height'), name: 'support.height', value: shown(altM), min: shown(500), max: shown(13000), step, unit,
         onChange: typed => set({ altM: kept(typed), speedKmh: trueKmh(indicatedKt(now().speedKmh, now().altM), kept(typed)) }) }),
-      numberField({ label: t('support.speed'), name: 'support.speed', value: knots, min: FIRST_KT, max: LAST_KT, step: 5, unit: 'kt',
-        onChange: typed => set({ speedKmh: trueKmh(typed, now().altM) }) })),
+      numberField({ label: t('support.speed'), name: 'support.speed', value: fast.shown(knots * KMH_PER_KT), min: ofKnots(FIRST_KT),
+        max: ofKnots(LAST_KT), step: fast.unit === 'kt' ? 5 : 10, unit: fast.unit,
+        onChange: typed => set({ speedKmh: trueKmh(fast.kept(typed) / KMH_PER_KT, now().altM) }) })),
     note([isBeyond && `⚠ ${t('support.beyond')}`,
-      post && t('support.holds', { low: post.hold[0], high: post.hold[1], top: heightText(post.topM) }),
-      t('support.true', { knots: Math.round(speedKmh / KMH_PER_KT) })].filter(Boolean).join(' ')),
+      post && t('support.holds', { low: speedText(post.hold[0] * KMH_PER_KT), high: speedText(post.hold[1] * KMH_PER_KT),
+        top: heightText(post.topM) }),
+      t('support.true', { speed: speedText(speedKmh) })].filter(Boolean).join(' ')),
   ];
 }
 
@@ -176,7 +183,7 @@ function clientLines(app, group) {
 function clientText({ group, takes, reach, fit }) {
   const type = typeName(loadTables(), group.category, group.units[0].type);
   const how = fit.can === false && takes === 'none' ? '' : t(`support.takes.${takes ?? 'unknown'}`);
-  const why = reach && t(`support.reach.${reach.why}`, { knots: reach.knots, low: reach.limits.low, high: reach.limits.high,
-    top: heightText(reach.limits.topM) });
+  const why = reach && t(`support.reach.${reach.why}`, { low: speedText(reach.limits.low * KMH_PER_KT),
+    high: speedText(reach.limits.high * KMH_PER_KT), top: heightText(reach.limits.topM) });
   return `${group.name} (${[type, how, why].filter(Boolean).join(', ')})`;
 }
