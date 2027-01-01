@@ -1,22 +1,22 @@
-"""The power lines: those of the map file of the game, or those read on the map tiles.
+"""The power lines: those of the map file of the game.
 
-    python3 power_lines.py --theatre Syria --map <Syria.sup5> --decoder <layers/ of DCS Airfield Charts> --out <sections>
-    python3 power_lines.py --theatre PersianGulf --tiles <lines.npz> --out <sections>
+    python3 power_lines.py --theatre Syria --map <Syria.sup5> [--pylons <pylons.txt>] --out <sections>
 
 The map file (`Mods/terrains/<theatre>/map/<theatre>.sup5`) has them in its layer ELT. A place of a line that has an altitude there is a
 pylon: DCS gives one for each that was looked at. Elsewhere the file only has where the line bends. `--pylons` adds those that a survey
 found in the game: a text of `x;y;height` a line, the height in metres or nothing.
 
-The section is JSON: a list of lines, each a list of places. `[x, y]` is a bend, `[x, y, height]` a pylon, its height 0 when nobody knows it.
+The section is JSON: a list of lines, each a list of places. `[x, y]` is a bend, `[x, y, height]` a pylon, its height 0 when nobody knows
+it.
 """
-import sys
+import os
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from graph import build
 from lines import at, distances, length
-from roads import read_fine
+from map_file import read_lines
 from theatres import grid_of, section_parser, write_json_section
 
 LAYER = 'ELT'
@@ -25,22 +25,15 @@ ON_LINE_M = 40              # a pylon of the game is this close to the line that
 LEAST_M = 300               # what is shorter and touches nothing carries nothing anywhere
 
 
-def read_map(path, decoder):
+def read_map(path):
     """The lines of the map file, as its blocks have them, and the places of their pylons."""
-    sys.path.insert(0, decoder)
-    import sup5
-    whole = sup5.read(path)
-    origins = {(group.layer, group.index): group.origin for group in whole.groups}
-    blocks = {}
-    for one in whole.objects:
-        if one.name == LAYER and one.primitive == 'LINELIST':
-            places = np.array(one.vertices, float).reshape(-1, 3)
-            east, north = places[:, 2] + origins[one.layer, one.group][1], places[:, 0] + origins[one.layer, one.group][0]
-            blocks.setdefault(one.layer, []).append((np.stack([north, east], 1), places[:, 1], np.array(one.indices).reshape(-1, 2)))
-    if not blocks:
+    layers = read_lines(path, LAYER)
+    if not layers:
         raise SystemExit(f'{path}: no layer {LAYER}; that this map has no power line is not known for all that')
-    # each level of zoom has them all, cut in larger pieces as one goes up
-    found = blocks[max(blocks, key=lambda layer: (round(sum(length(p) for p, _, _ in blocks[layer]), -4), layer))]
+    # each range of zoom has them all, cut in larger pieces as one goes up
+    metres = {layer: sum(np.hypot(*(places[pairs[:, 0]] - places[pairs[:, 1]]).T).sum() for places, _, pairs in blocks)
+              for layer, blocks in layers.items()}
+    found = layers[max(layer for layer in layers if metres[layer] > 0.999 * max(metres.values()))]
     lines = [places[piece] for places, _, pairs in found for piece in runs(pairs)]
     return lines, np.concatenate([places[heights != 0] for places, heights, _ in found])
 
@@ -109,32 +102,21 @@ def place_on(line, point):
 
 def main():
     p = section_parser(__doc__)
-    where = p.add_mutually_exclusive_group(required=True)
-    where.add_argument('--map', help='the map file of the game, .sup5')
-    where.add_argument('--tiles', help='the lines read on the map tiles, from extract_power_lines.py')
-    p.add_argument('--decoder', help='with --map: the directory `layers` of DCS Airfield Charts, where sup5.py is')
+    p.add_argument('--map', required=True, help='the map file of the game, .sup5')
     p.add_argument('--pylons', help='the pylons that a survey found in the game: x;y;height')
     a = p.parse_args()
-    grid, meta = grid_of(a), {}
-    if a.map:
-        if not a.decoder:
-            p.error('--map needs --decoder')
-        found, pylons = read_map(a.map, a.decoder)
-        sources = [f'DCS World map file {a.map.replace(chr(92), "/").split("/")[-1]}, layer {LAYER}']
-    else:
-        zones, found, sources = read_fine([a.tiles])
-        pylons, meta = np.zeros((0, 2)), {'zones': [zone.round().astype(int).tolist() for zone in zones]}
+    found, pylons = read_map(a.map)
     heights = np.zeros(len(pylons))
     if a.pylons:
         more, high = read_pylons(a.pylons)
         # the survey knows better than the map file where they are, and how high
         alone = cKDTree(more).query(pylons)[0] > ON_LINE_M if len(pylons) else np.zeros(0, bool)
         pylons, heights = np.concatenate([more, pylons[alone]]), np.concatenate([high, heights[alone]])
-    lines, lost = with_pylons(joined(found, grid), pylons, heights)
+    lines, lost = with_pylons(joined(found, grid_of(a)), pylons, heights)
     places = [place for line in lines for place in line]
     print(f'{sum(length(np.array([p[:2] for p in line], float)) for line in lines) / 1000:.0f} km in {len(lines)} lines, '
           f'{sum(len(p) == 3 for p in places)} pylons of {len(places)} places; {lost} pylons of no line')
-    write_json_section(a.out, 'lines', lines, sources, meta)
+    write_json_section(a.out, 'lines', lines, [f'DCS World map file {os.path.basename(a.map)}, layer {LAYER}'])
 
 
 if __name__ == '__main__':

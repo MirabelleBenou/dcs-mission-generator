@@ -84,8 +84,8 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(powerLineLayer(), threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(), groupLayer(), unitLayer(),
-    labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
+  layers.push(powerLineLayer(), threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(),
+    groupLayer(), unitLayer(), labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);

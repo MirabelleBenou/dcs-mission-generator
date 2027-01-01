@@ -75,7 +75,8 @@ export function executionLines(picture, words) {
   const { flights } = picture;
   const ways = flights.length ? wayLines(picture, words) : withoutFlights(picture, words);
   const wires = wiresText(picture, words);
-  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...(wires ? [['execution.wires', wires]] : [])];
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words),
+    ...(wires ? [['execution.wires', wires]] : [])];
 }
 
 /** The power lines beside the places where one lands, and across the way; on a map whose lines nobody knows, only that DCS has some. */
@@ -83,7 +84,8 @@ function wiresText({ flights, powerLines }, words) {
   if (!powerLines) return flights.some(({ route }) => route.some(isAmongWires)) ? words.say('execution.wires') : null;
   const far = (metres) => words.distance(metres < 1000 ? Math.max(100, Math.round(metres / 100) * 100) : Math.round(metres / 1000) * 1000);
   const stops = powerLines.stops.map(({ stop, distanceM, towardsDeg }) => (
-    words.say(`execution.wires.${stop === 'pick' ? 'byPick' : 'byDrop'}`, { distance: far(distanceM), towards: words.towards(towardsDeg) })));
+    words.say(`execution.wires.${stop === 'pick' ? 'byPick' : 'byDrop'}`,
+      { distance: far(distanceM), towards: words.towards(towardsDeg) })));
   const legs = powerLines.legs.map(({ from, to, n, distanceM }) => (
     words.say(`execution.wires.${n > 1 ? 'many' : 'one'}`, { n, from, to, ofFrom: words.of(from), distance: far(distanceM) })));
   if (!stops.length && !legs.length) return null;

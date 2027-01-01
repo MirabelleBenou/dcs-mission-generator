@@ -7,12 +7,15 @@ import { loadTables } from '../../core/tables.js';
 import { isDrawnWhole, pictureOfGround, reliefAround } from '../rp_ground.js';
 import { breather, inOneGo } from './breath.js';
 import { buildingsAround } from './buildings.js';
+import { linesAround } from './wires.js';
 import { AROUND_M, Ground, PIECE_M, Piece, TABLE_M, heightSource, piecesUnder, toDcs, touches } from './ground.js';
 import { COUNTRY_PX, MAP_PX, SHEET_M, paintCountry, paintGround, pxOf } from './picture.js';
 import { apartIn, plantPiece, woodArea } from './trees.js';
 
 const PATIENCE_MS = 10000;                     // past it, the view does without what has not come
 const TOWN_STEP_M = 250;
+/** A piece of a line whose middle is at the edge of a piece of the ground. */
+const STRADDLES_M = 1;
 const SEEN_M = 5000;                            // from a unit, the buildings that are further are lost in the haze
 const BLOCK_M = 4 * PIECE_M, MOST_BLOCKS = 6;   // a map that is drawn anew is asked for by squares of that side
 const MARGIN_M = 250, AHEAD_M = 1000;           // how far off the table the ground is ready: on each side, and where one goes
@@ -28,6 +31,7 @@ const SPARE_M = 500;                            // the relief is not read closer
  * @property {HTMLCanvasElement} picture
  * @property {number[]} country   the mean colour of its map
  * @property {import('./buildings.js').Building[]} buildings
+ * @property {ReturnType<typeof linesAround>} lines
  * @property {import('./trees.js').Tree[]} trees
  * @property {string[]} lacks     what it does without: 'relief.coarse', 'relief.flat', 'map', 'roads', 'homes', 'buildings'
  */
@@ -81,7 +85,9 @@ export class Place {
     const { picture, country, isWood } = await paintGround({ base, terrain, centre, x, z, buildings: near, roads }, breathe);
     await breathe();
     const lacks = [quality !== 'fine' && `relief.${quality}`, !base && 'map', terrain && missingBuildings(terrain, middle)].filter(Boolean);
-    return { key, x, z, grid, picture, country, buildings: near.filter(isOn), isWood, woodM2: woodArea(isWood, PIECE_M), lacks };
+    const all = linesAround(terrain, centre, heightAt, spot, PIECE_M / 2 + STRADDLES_M);
+    const lines = { wires: all.wires.filter(isOn), pylons: all.pylons.filter(isOn) };
+    return { key, x, z, grid, picture, country, buildings: near.filter(isOn), lines, isWood, woodM2: woodArea(isWood, PIECE_M), lacks };
   }
 
   plant({ isWood, woodM2, ...piece }) {
@@ -204,8 +210,10 @@ export class Place {
     const { centre, terrain, ground } = this, { x, z } = ground.around, heightAt = (east, south) => ground.heightAt(east, south);
     const buildings = buildingsAround(terrain, loadTables().unitSizes.scenery, centre, heightAt, spot, SEEN_M)
       .filter(one => !ground.pieceAt(one.x, one.z));
+    const isBeyond = one => !ground.pieceAt(one.x, one.z), all = linesAround(terrain, centre, heightAt, spot, SEEN_M);
+    const lines = { wires: all.wires.filter(isBeyond), pylons: all.pylons.filter(isBeyond) };
     const base = await inTime(pictureOfGround(toDcs(centre, { x, z }), AROUND_M, COUNTRY_PX));
-    return { buildings, picture: base && paintCountry(base) };
+    return { buildings, lines, picture: base && paintCountry(base) };
   }
 
   close() {

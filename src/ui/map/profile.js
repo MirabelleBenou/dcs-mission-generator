@@ -1,7 +1,8 @@
 /** The ground profile, « Affichage › Profil du sol »: it shows the way of the chosen group, and follows each of its changes. */
 import { hasGround } from '../../core/ground.js';
 import { linesOf } from '../../core/power-lines.js';
-import { display, onDisplay, onLanguage, setKnowsLines, setRouteCount, showProfile, threatGrid, toDcs, toLatLng } from '../rp.js';
+import { display, onDisplay, onLanguage, setRouteCount, showProfile, threatGrid, toDcs, toLatLng } from '../rp.js';
+import { setKnowsLines } from '../rp_lines.js';
 import { countRoutes, groundTile, groupToShow, routeOf, threatsOn } from './profile_data.js';
 
 const TILES_KEPT = 48;

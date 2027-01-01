@@ -33,6 +33,39 @@ export function buildingBox() {
 export const buildingPlaces = buildings => buildings.flatMap(({ x, y, z, turn, widthM, heightM, lengthM, shelter }) => [
   x, y, z, turn, widthM, heightM, lengthM, 0, ...(shelter ? SHELTER : WALL), 0, 0]);
 
+const IRON = [0.34, 0.31, 0.42], ARMS_M = 13, STRAND_M = 0.9;
+/** Where the arms of a pylon are, and the wires with them, as a share of its height; how far the wires are from the middle. */
+const ARM_AT = [0.78, 0.94], ARM_THICK = 0.02, WIRES_AT = 0.47;
+
+/** What is made of iron has no floor line, and the same shade on all sides. */
+function ironOf(draw) {
+  const shape = new Shape();
+  draw(shape);
+  const { vertices } = shape;
+  for (let i = 0; i < vertices.length; i += VERTEX_NUMBERS) [vertices[i + 8], vertices[i + 9]] = [0, 0.95];
+  return vertices;
+}
+
+/** A pylon of one metre, that its height stretches: a mast and two arms. Nobody knows what those of each map look like. */
+export const pylonShape = () => ironOf(shape => {
+  shape.block(WHITE, [-0.05, 0.05], [0, 1], 0.05);
+  ARM_AT.forEach(up => shape.block(WHITE, [-0.03, 0.03], [up, up + ARM_THICK], 0.5));
+});
+
+/** The wires of a line, at the ends of the arms. */
+export const wireShape = () => ironOf(shape => {
+  for (const up of ARM_AT) for (const side of [-WIRES_AT, WIRES_AT]) {
+    shape.box(WHITE, [-0.5, 0.5], [up, up + ARM_THICK / 2], [side - STRAND_M / ARMS_M / 2, side + STRAND_M / ARMS_M / 2]);
+  }
+});
+
+/** @param {import('./wires.js').Pylon[]} pylons */
+export const pylonPlaces = pylons => pylons.flatMap(({ x, y, z, turn, heightM }) => [
+  x, y, z, turn, ARMS_M, heightM, ARMS_M, 0, ...IRON, 0, 0]);
+/** @param {import('./wires.js').Wire[]} wires */
+export const wirePlaces = wires => wires.flatMap(({ x, y, z, turn, heightM, lengthM }) => [
+  x, y, z, turn, ARMS_M, heightM, lengthM, 0, ...IRON, 0, 0]);
+
 /** A crown of six sides, a little wider below its middle. */
 export function treeCrown() {
   const rings = [[-0.35, 0.92], [0.42, 0.86], [1, 0]], sides = 6, vertices = [];

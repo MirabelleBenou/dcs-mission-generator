@@ -43,7 +43,8 @@ VIEWS = Path('data') / 'views'
 VIEWS_LICENCE = HERE / 'assets' / 'views' / 'LICENSE.md'
 VIEWS_DRAWINGS = HERE / 'assets' / 'views' / 'drawings.json'     # the drawings, packed once by tools/pack_views.py
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
-MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js', 'src/ui/rp_lists.js')      # the only modules that may use a name of the Route Planner
+# the only modules that may use a name of the Route Planner
+MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js', 'src/ui/rp_lines.js', 'src/ui/rp_lists.js')
 
 # Every change made to the Route Planner: (name, reason, text of the page, text that replaces it). Each text must be there exactly once.
 RETOUCHES = [

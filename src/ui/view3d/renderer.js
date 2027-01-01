@@ -7,7 +7,7 @@ import { openGpu } from './gpu.js';
 import { AROUND_M, PIECE_M, TABLE_M, touches } from './ground.js';
 import {
   UNIT_ATTRIBUTES, buildingBox, buildingPlaces, countryMesh, farCrown, isInSight, pieceMesh, pins, sideIndices, sideLists, sideNumbers,
-  square, things, treeCrown, treePlaces, unitPlaces,
+  square, things, treeCrown, treePlaces, unitPlaces, pylonPlaces, pylonShape, wirePlaces, wireShape,
 } from './meshes.js';
 import { SHEET_M } from './picture.js';
 import {
@@ -110,6 +110,7 @@ class Renderer {
     given.pieces ??= new Map();
     this.put('countryPicture', NOTHING);
     this.put('farBuildings', NOTHING);
+    this.put('farLines', NOTHING);
     this.setAround();
     this.put('sides', gpu.mesh(sideLists(sideNumbers(place.ground)), { indices: sideIndices() }));
     this.floor = null;
@@ -126,7 +127,7 @@ class Renderer {
   }
 
   /** How each part of a piece is made. @param {import('./place.js').PieceOfPlace} piece */
-  makersOf({ grid, picture, buildings, trees }) {
+  makersOf({ grid, picture, buildings, trees, lines }) {
     const { gpu } = this;
     return [
       ['picture', () => gpu.picture(picture)],
@@ -136,7 +137,14 @@ class Renderer {
       }],
       ['buildings', () => this.many(buildingBox(), buildingPlaces(buildings))],
       ['trees', () => this.wood(trees, grid)],
+      ['lines', () => this.strung(lines)],
     ];
+  }
+
+  /** Power lines, and the pylons that are known. @param {ReturnType<import('./wires.js').linesAround>} lines */
+  strung({ wires, pylons }) {
+    const meshes = [this.many(wireShape(), wirePlaces(wires)), this.many(pylonShape(), pylonPlaces(pylons))];
+    return { draw: () => meshes.forEach(mesh => mesh.draw()), free: () => meshes.forEach(mesh => mesh.free()) };
   }
 
   /** The trees of a piece, with the simpler ones that are drawn from afar. */
@@ -194,6 +202,7 @@ class Renderer {
     this.given.country = country;
     this.put('countryPicture', country.picture ? this.gpu.picture(country.picture) : NOTHING);
     this.put('farBuildings', this.many(buildingBox(), buildingPlaces(country.buildings)));
+    this.put('farLines', this.strung(country.lines));
   }
 
   /** Only those that are not the same as before are given to the card. @param {import('./units.js').ViewUnit[]} units
@@ -291,8 +300,8 @@ class Renderer {
     const { parts, gpu: { gl } } = this;
     program.use(uniforms, { uKind: KINDS.building });
     gl.enable(gl.CULL_FACE);
-    pieces.forEach(piece => piece.parts.buildings.draw());
-    if (far) parts.farBuildings.draw();
+    pieces.forEach(({ parts: { buildings, lines } }) => [buildings, lines].forEach(part => part.draw()));
+    if (far) [parts.farBuildings, parts.farLines].forEach(part => part.draw());
     program.set({ uKind: KINDS.tree });
     pieces.forEach(piece => piece.parts.trees.draw(simple));
     gl.disable(gl.CULL_FACE);

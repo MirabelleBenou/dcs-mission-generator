@@ -1,13 +1,13 @@
 {
   "Caucasus": {
-    "bytes": 4522277,
-    "file": "Caucasus-6b3f87d1b98f.mgt",
-    "sha256": "6b3f87d1b98f13daff649318a4780165616231271120dcf94df1b7161b3ec677"
+    "bytes": 4630828,
+    "file": "Caucasus-cde815920909.mgt",
+    "sha256": "cde815920909786639bb0d82a06a6a93e3a44892ed97fba597fc9458eaed0d50"
   },
   "GermanyCW": {
-    "bytes": 13503004,
-    "file": "GermanyCW-4fcb8f3897da.mgt",
-    "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
+    "bytes": 13534392,
+    "file": "GermanyCW-c750970479d6.mgt",
+    "sha256": "c750970479d69d235e8a20f959510f10512b3d07f5191ef022b8efbc06fb3a4d"
   },
   "Nevada": {
     "bytes": 3629142,
@@ -25,8 +25,8 @@
     "sha256": "766428f95ec5859d7a4e4ad5c92388a742ed52c732466074b36aa5a3fc211d6e"
   },
   "Syria": {
-    "bytes": 12799109,
-    "file": "Syria-c15a7bf8bc38.mgt",
-    "sha256": "c15a7bf8bc38faeb2a9586d514a4f31bea2d7d75ee2cdbc3854e8a50541286da"
+    "bytes": 12897106,
+    "file": "Syria-2df9dda6fdd0.mgt",
+    "sha256": "2df9dda6fdd0a0bbaa699415a48fe445f1e78d21eea6dc1cf3abb266e30445e4"
   }
 }

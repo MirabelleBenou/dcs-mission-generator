@@ -36,7 +36,8 @@ export function powerLines({ state, tables, terrain, ours }) {
     if (!objective) return [];
     const [first] = crossingsOf(terrain, group.route).filter(({ from }) => !said.has(from))
       .map((place) => distance(place, objective)).filter((metres) => metres < withinM).sort((a, b) => a - b);
-    return first === undefined ? [] : [{ params: { why: 'comesDown', name: group.name, distanceM: Math.round(first) }, refs: [refTo(group)] }];
+    if (first === undefined) return [];
+    return [{ params: { why: 'comesDown', name: group.name, distanceM: Math.round(first) }, refs: [refTo(group)] }];
   };
   return ours.flatMap((group) => {
     if (!isAircraft(group.category)) return padsOf(group).flatMap((pad) => beside(group, pad.name, 'near', [pad]));
@@ -47,7 +48,8 @@ export function powerLines({ state, tables, terrain, ours }) {
     const low = [...legs.values()].map(({ from, to, heightM }) => (
       { params: { why: 'low', name: group.name, from, to, heightM: Math.round(heightM) }, refs: [refTo(group)] }));
     const [start] = group.route, stops = carriedBy(state, tables, group.id);
-    return [...low, ...fights(group, legs, stops.length ? COMES_DOWN_M.lands : COMES_DOWN_M.attacks), ...beside(group, group.name, 'starts', ON_THE_GROUND.includes(start?.type) ? [start] : []),
+    return [...low, ...fights(group, legs, stops.length ? COMES_DOWN_M.lands : COMES_DOWN_M.attacks),
+      ...beside(group, group.name, 'starts', ON_THE_GROUND.includes(start?.type) ? [start] : []),
       ...beside(group, group.name, 'lands', stops.flatMap(({ from, to }) => [from, to]))];
   });
 }

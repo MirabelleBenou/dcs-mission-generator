@@ -87,6 +87,6 @@ def write_section(directory, name, data, meta, sources):
     print(f'{name}: {len(data)} bytes')
 
 
-def write_json_section(directory, name, value, sources, meta=None):
+def write_json_section(directory, name, value, sources):
     """A section small enough to be plain JSON."""
-    write_section(directory, name, json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode(), meta or {}, sources)
+    write_section(directory, name, json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode(), {}, sources)
