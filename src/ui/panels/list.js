@@ -37,6 +37,7 @@ import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
+import { openById } from './triggers/sentence.js';
 import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'support', 'placed'];
@@ -175,6 +176,7 @@ function outcome({ store: { state }, work: { intel } }, story) {
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
+  if (story.atOnce) said.push(t('hours.support.atOnce'));
   if (genre === 'support' && story.waits) said.push(...waitingSaid(story, { hour, told }));
   else if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: told(atS), over }));
   if (genre === 'interdiction') said.push(t(stops ? 'hours.interdiction.stops' : 'hours.interdiction', { hour: told(atS) }));
@@ -234,6 +236,8 @@ function drawSection(app, { story, way, far }, generator) {
       // nothing is won by those who cover nobody
       story && !story.nobody && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
       story?.genre === 'support' && note(forcesText(state, story, all.some(item => item.code === 'FORCE_CRUSHED'))),
+      story?.waits && el('div', { class: 'mg-row' }, button({ label: t('list.fight.set'), icon: 'triggers', quiet: true, name: 'fight.set',
+        onClick: () => openById(app, story.waits.sentenceId) })),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map((text, i) => el('li', {}, text,
         fuelHelp(app, refused[i], generator)))),

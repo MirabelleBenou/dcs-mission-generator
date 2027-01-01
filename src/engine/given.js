@@ -91,7 +91,8 @@ function givenContact(world, random, objective, base) {
     const advance = isComing ? { by: 'friends' } : fights.isMoving ? { by: 'enemy' } : null;
     const friends = { ...facing, line: lineBetween(world.terrain, fights, facing) };
     // two forces of an earlier draw that stay still wait for the players; those of the user have their own hour
-    const isOurs = world.mission.last.waits.some(({ waits }) => [group, facing.group].every(({ id }) => waits.includes(id)));
+    const { waits: waiting, atOnce } = world.mission.last, pair = [group.id, facing.group.id];
+    const isOurs = [...waiting.map(({ waits }) => waits), atOnce].some((ids) => pair.every((id) => ids.includes(id)));
     return { ...place, isThere: true, hasOwnHour: !isOurs, friends, advance, strength: compared(world, facing.units, group.units, level) };
   }
   const placed = friendsFacing(world, random, fights, base);

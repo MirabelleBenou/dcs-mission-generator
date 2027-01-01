@@ -172,7 +172,7 @@ function sentencesIn(state, ids, tables) {
 function notesOf(state) {
   const { summary } = state.meta.generator || {};
   const listOf = (name, isGood) => (summary && Array.isArray(summary[name]) ? summary[name].filter((v) => v && isGood(v)) : []);
-  const { base, objective, meeting, lift } = summary || {};
+  const { base, objective, meeting, lift, contact, success } = summary || {};
   const isPlace = (p) => Boolean(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
   return {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
@@ -180,6 +180,8 @@ function notesOf(state) {
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
     signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'
       && (s.waits === undefined || Array.isArray(s.waits))),
+    /** Two forces that fought from the start, as somebody asked: they may be made to wait as well as those that did. */
+    atOnce: contact?.atOnce ? [success?.groupId, success?.friendsId] : [],
     // what each flight went for
     aimOf: (group) => {
       const targetId = partIn(state.meta.generator, group)?.targetId;

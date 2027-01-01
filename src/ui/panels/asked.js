@@ -1,5 +1,6 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
 import { heldSites, siteOf } from '../../engine/clean.js';
+import { MINUTES_BEFORE } from '../../engine/order.js';
 import { seedFrom } from '../../engine/random.js';
 import { partIn } from '../../engine/tuning.js';
 import { loadTables } from '../../core/tables.js';
@@ -22,6 +23,7 @@ export const YEAR_OF_MAP = { MarianaIslandsWWII: 1944, Normandy: 1944 };
 
 /** Of a force whose size is left to the draw. */
 export const ANY_SIZE = 'any';
+const USUAL_START = 'onArrival';
 
 /** A seed that can be read aloud. */
 export const newSeed = () => seedFrom(Math.random);
@@ -34,7 +36,8 @@ export function freshOrder() {
   return { genre: null, period: null, sessionMin: null, side: null,
     flights: [{ type: null, count: 2, airfieldId: null }], expected: 6, crews: null,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
-    fighters: false, patrols: true, friendly: false, theirSize: ANY_SIZE, ourSize: ANY_SIZE, seed: newSeed() };
+    fighters: false, patrols: true, friendly: false, theirSize: ANY_SIZE, ourSize: ANY_SIZE,
+    fightStart: USUAL_START, fightMinutes: MINUTES_BEFORE.usual, seed: newSeed() };
 }
 
 /** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
@@ -307,11 +310,12 @@ const comingIn = ({ genre, flights, expected, crews }, there) => (genre === 'tra
   ? crews ?? undefined : expected);
 
 /** What was chosen of the fight of a close support. An enemy that is there already keeps its size. */
-function fightOf({ genre, theirSize, ourSize }, chosen) {
+function fightOf({ genre, theirSize, ourSize, fightStart = USUAL_START, fightMinutes }, chosen) {
   if (genre !== 'support') return {};
   const isSaid = size => Boolean(size) && size !== ANY_SIZE;
   const forces = { ...(!chosen && isSaid(theirSize) && { enemy: theirSize }), ...(isSaid(ourSize) && { friends: ourSize }) };
-  return Object.keys(forces).length ? { forces } : {};
+  return { ...(Object.keys(forces).length && { forces }), ...(fightStart !== USUAL_START && {
+    fight: { starts: fightStart, ...(fightStart === 'before' && { minutes: fightMinutes }) } }) };
 }
 
 /**

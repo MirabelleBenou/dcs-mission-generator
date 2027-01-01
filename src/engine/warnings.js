@@ -40,6 +40,15 @@ function ofTheForces({ order: { forces = {} }, tables }, objective, contact) {
     ...(crushed ? [{ role: 'objective', code: 'FORCE_CRUSHED', params: { what: crushed, ratio: timesAsStrong(contact.ratio) } }] : [])];
 }
 
+/** The minutes that were asked for, and that the flights leave no room for; or two forces that the mission had, with their own hour. */
+function ofTheHour({ order: { fight } }, { waits }, flights) {
+  if (fight?.starts !== 'before') return [];
+  if (!waits) return [{ role: 'objective', code: 'FIGHT_KEEPS_ITS_HOUR' }];
+  const minutes = Math.round(-waits.shotsAfterS / 60);
+  return !flights.length || minutes === fight.minutes ? [] : [{ role: 'flight', code: 'FIGHT_NOT_SO_SOON',
+    params: { ...(minutes < 1 ? { what: 'none' } : { minutes }), asked: fight.minutes, rangeM: waits.distanceM } }];
+}
+
 /** What the players should know: said once per cause, whatever the number of flights. */
 export function warnings(world, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
   const { mission, order, means, tables } = world;
@@ -64,7 +73,7 @@ export function warnings(world, { bases, objective, isAnywhere, story: { contact
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
-    ...(contact ? ofTheForces(world, objective, contact) : []),
+    ...(contact ? [...ofTheForces(world, objective, contact), ...ofTheHour(world, contact, flights)] : []),
     ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
     ...said(contact && !contact.waits && lateMin >= GONE_MIN, 'flight', 'FRIENDS_GONE', { minutes: lateMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),

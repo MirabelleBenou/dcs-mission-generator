@@ -162,3 +162,16 @@ test('« we will be two » in a transport: the crews who come go back for the ot
   const all = run(blankDraft(), 'draw_mission', { ...asked, expected_players: 9 }).draft.state.meta.generator.summary.lift;
   assert.deepEqual(all.loads.map(({ come, trips }) => [come, trips]), [[4, 1]], 'more than there are seats is everybody');
 });
+
+test('the sizes of two forces and the start of their fight are asked in words, told back, and kept by the next draw', () => {
+  const wanted = { enemy_size: 'large', our_size: 'small', fight_starts: 'before', fight_minutes: 5 };
+  const { draft, answer, isError } = run(blankDraft(), 'draw_mission', { genre: 'support', ...wanted });
+  assert.equal(isError, false, JSON.stringify(answer));
+  assert.match(JSON.stringify(answer), /times our troops/);
+  const again = run(draft, 'draw_mission', { difficulty: 'hard' }).draft;
+  for (const { state } of [draft, again]) {
+    const { forces, fight } = state.meta.generator.order, { lastDraw } = missionSummary({ state, ...env });
+    assert.deepEqual([forces, fight], [{ enemy: 'large', friends: 'small' }, { starts: 'before', minutes: 5 }]);
+    assert.deepEqual(Object.fromEntries(Object.keys(wanted).map((name) => [name, lastDraw[name]])), wanted);
+  }
+});

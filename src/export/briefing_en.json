@@ -186,6 +186,7 @@
     "situation.support.holds": "The enemy is marching on our troops{where}. Contact is expected at about {time}.",
     "situation.support.advances": "Our troops are advancing on an enemy position{where}. Contact is expected at about {time}.",
     "situation.support.fights": "The enemy is in contact with our troops{where}.",
+    "situation.support.atOnce": " The fight begins as the mission starts, without waiting for the flights.",
     "situation.support.holds.waits": "The fight waits for a flight to arrive{where}: the enemy then marches on our troops.",
     "situation.support.advances.waits": "The fight waits for a flight to arrive{where}: our troops then advance on an enemy position.",
     "situation.support.inRange.waits": "The fight begins as the flights arrive{where}: our troops and the enemy are already in range of each other.",

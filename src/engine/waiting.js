@@ -22,8 +22,13 @@ const OTHERS_WITHIN_M = 15000;
 const LOOK_EVERY_M = 250;
 const AIRCRAFT = ['plane', 'helicopter'];
 
-/** How long before the players are over the objective the two forces wake. @param {number} drivesS until the first shot, once awake */
-export const wakesBeforeS = (drivesS) => Math.max(LEAST_LEAD_S, drivesS - THERE_BEFORE_S);
+/**
+ * How long before the players are over the objective the two forces wake.
+ * @param {number} drivesS until the first shot, once awake
+ * @param {{ starts: string, minutes?: number }} [fight] what the order asks: first shots so many minutes before the players
+ */
+export const wakesBeforeS = (drivesS, fight) => (fight?.starts === 'before' ? drivesS + fight.minutes * 60
+  : Math.max(LEAST_LEAD_S, drivesS - THERE_BEFORE_S));
 
 /**
  * At what distance of the force that stands they wake, for whom, and so the hour of the first shot.
@@ -35,20 +40,21 @@ export const wakesBeforeS = (drivesS) => Math.max(LEAST_LEAD_S, drivesS - THERE_
  *   the side; `later`: { slots, afterS, withinM }, the planes of players that open the way for them: too early and too fast for the others,
  *   so that they have come only counts from the hour at which these should be there; `opensS`: the first shot, from when they wake;
  *   `shotsAfterS`: the same from the first flight over the objective, less than nothing when it is before; `isInRange`: nobody has to come
- *   to the other to fire
+ *   to the other to fire, and they wake as the players arrive
  */
 export function withWake(world, scene, flights) {
   const { objective, story: { contact } } = scene;
   if (!contact?.waits) return scene;
-  const { drivesS } = contact.waits, isInRange = drivesS < LEAST_LEAD_S;
+  const { fight } = world.order, { drivesS } = contact.waits, firesAtOnce = drivesS < LEAST_LEAD_S;
+  const isInRange = firesAtOnce && fight?.starts !== 'before';
   // around the one that does not move, and around the objective when neither does: the flights go there
   const around = contact.stance === 'advances' || !objective.advance ? 'enemy' : 'friends';
   const stands = around === 'enemy' ? objective : contact;
-  const guests = flights.filter((f) => f.part === undefined || f.part === 'main'), leadS = wakesBeforeS(drivesS);
+  const guests = flights.filter((f) => f.part === undefined || f.part === 'main'), leadS = wakesBeforeS(drivesS, fight);
   const ways = guests.map((flight) => wayBefore(flight, leadS)).filter(Boolean);
   const wantedM = ways.length ? Math.min(...ways.map((way) => nearestM(way, stands))) : leadS * world.players.kmh / 3.6;
   const homeM = Math.min(distance(scene.base, stands), ...ways.map(([start]) => distance(start, stands))) * WAKE_M.shareOfWay;
-  const leastM = isInRange ? Math.max(WAKE_M.leastInRange, roundUp(distance(objective, stands) + WAKE_M.pastGoalM)) : WAKE_M.least;
+  const leastM = firesAtOnce ? Math.max(WAKE_M.leastInRange, roundUp(distance(objective, stands) + WAKE_M.pastGoalM)) : WAKE_M.least;
   const distanceM = Math.max(leastM, Math.floor(Math.min(wantedM, homeM, WAKE_M.most) / WAKE_M.step) * WAKE_M.step);
   const comesS = ways.length ? Math.min(...guests.map((flight) => entersS(flight, stands, distanceM))) : contact.atS - drivesS;
   const atS = Math.round(comesS + drivesS), slotsOf = (some) => some.map(({ slot }) => slot);

@@ -11,7 +11,7 @@ import { briefing, clock, groupById } from '../../core/views.js';
 import { fields } from '../../core/ops/define.js';
 import { FORCE_SIZES } from '../../engine/force_size.js';
 import { GENRES } from '../../engine/genres.js';
-import { SESSION_MIN } from '../../engine/order.js';
+import { FIGHT_STARTS, MINUTES_BEFORE, SESSION_MIN } from '../../engine/order.js';
 import { isColumn, withColumn, withoutColumn } from './column.js';
 import { attempt, draftOn, withBatch } from './draft.js';
 import { cardsOf, flightSchema, ofTheirTime } from './flights.js';
@@ -47,6 +47,8 @@ transport with flights, expected_players is how many of their aircraft have a cr
 - enemy_size, our_size: for support, how many armoured vehicles each of the two forces has: small (3 to 4), medium (5 to 7), large \
 (8 to 11), or any, for the draw to choose: ours are then a little weaker than the enemy, by the difficulty. The enemy is the objective; \
 one that was there already keeps its size. The answer warns when one crushes the other.
+- fight_starts: for support, onArrival (the usual: the two forces wait for the flights), before (first shots fight_minutes, 1 to 10, \
+before the flights are there; 3 when it is left out) or atOnce (they fight from the start of the mission: the flights may come too late).
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
 - life: how lived in the bases of the players look, for the eye alone: none, light, normal, rich.
@@ -75,6 +77,8 @@ export const orderSchema = (tables) => fields({
   'friendly?': YES_NO,
   'enemy_size?': SIZE,
   'our_size?': SIZE,
+  'fight_starts?': { enum: FIGHT_STARTS },
+  'fight_minutes?': { type: 'integer', minimum: MINUTES_BEFORE.least, maximum: MINUTES_BEFORE.most },
   'awacs?': YES_NO,
   'tanker?': YES_NO,
   'forward_pad?': YES_NO,
@@ -84,7 +88,7 @@ export const orderSchema = (tables) => fields({
 
 const PLAIN = { genre: 'genre', side: 'side', session_min: 'sessionMin', difficulty: 'difficulty', expected_players: 'expected',
   patrols: 'patrols', fighters: 'fighters', friendly: 'friendly', enemy_size: 'theirSize', our_size: 'ourSize',
-  awacs: 'awacs', tanker: 'tanker', forward_pad: 'farp' };
+  fight_starts: 'fightStart', fight_minutes: 'fightMinutes', awacs: 'awacs', tanker: 'tanker', forward_pad: 'farp' };
 /** With one of these, a column that stays on its road is made again. */
 const REMAKE = ['difficulty', 'period', 'date'];
 

@@ -5,15 +5,15 @@
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   isUrgent: boolean, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   waits?: { afterS: number | null, overS: number | null, isInRange: boolean, tanks: 'ours' | 'theirs' | 'both' | null,
- *     later?: { names: string[], fromS: number, wakesS: number, isFirst: boolean } },
- *   byS?: number | null, lateS?: number | null, stops: boolean,
+ *   waits?: { sentenceId: number, afterS: number | null, overS: number | null, isInRange: boolean,
+ *     tanks: 'ours' | 'theirs' | 'both' | null, later?: { names: string[], fromS: number, wakesS: number, isFirst: boolean } },
+ *   atOnce?: true, byS?: number | null, lateS?: number | null, stops: boolean,
  *   waves: { ids: number[], afterS: number }[],
  *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
  *   the hour of the column at that place, in seconds from the start of the mission; `waits`: the two forces wait for a flight, and `atS` is
  *   only the hour if it is on time: `afterS`, how long after it the first shots come, `overS`, its hour over the objective as it is now,
  *   `tanks`, who has some: they fire from afar, `later`, the flights that are enough from `fromS` on, `isFirst` when they come before it;
- *   `waves`: the flights that do not go over the objective
+ *   `atOnce`: somebody chose that they fight from the start; `waves`: the flights that do not go over the objective
  *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
  *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
  *   hour by which they have to, `lateS` that of the patrol that comes after it
@@ -124,18 +124,21 @@ const TOLD = {
  * after the others that are enough from their own hour on, when these come first. Without the sentence that holds them, they set off as the
  * mission starts. With another distance, nobody knows how long it takes.
  */
-function hourOfContact({ atS, waits }, { state, all, side, ours, theirs }) {
-  const hour = Number.isFinite(atS) ? atS : null, pair = [ours.id, theirs.id];
+function hourOfContact({ atS, waits: noted, atOnce }, { state, all, side, ours, theirs }) {
+  // two forces that fight from the start may be made to wait since, by a sentence written by hand
+  const hour = Number.isFinite(atS) ? atS : null, pair = [ours.id, theirs.id], waits = noted ?? (atOnce && { drivesS: hour });
   if (!waits) return { atS: hour };
   const isOfBoth = ({ recipe, values }) => recipe === 'fightWaits' && pair.every((id) => [values?.groupId, values?.otherId].includes(id));
   const sentence = notesOf(state).find(isOfBoth);
+  if (!sentence && atOnce) return { atS: hour, atOnce: true };
   if (!sentence) return { atS: Number.isFinite(waits.drivesS) ? Math.max(1, waits.drivesS) : null };
   const { flights, distanceM } = sentence.values, isOurs = (g) => g.side === side && !g.dead && !g.lateActivation;
   const awaited = all.filter((g) => isOurs(g) && (flights ? flights.includes(g.id) : isForIt(g)));
   const hours = awaited.map((g) => g.route.find(({ name }) => name === 'OBJ')?.etaS).filter((s) => s > 0);
   const overS = hours.length ? Math.min(...hours) : null;
   const afterS = Number.isFinite(waits.shotsAfterS) && distanceM === waits.distanceM ? waits.shotsAfterS : null;
-  const told = { afterS, overS, isInRange: Boolean(waits.isInRange) && afterS !== null, tanks: tanksOf(ours, theirs) };
+  const isInRange = Boolean(waits.isInRange) && afterS !== null;
+  const told = { sentenceId: sentence.id, afterS, overS, isInRange, tanks: tanksOf(ours, theirs) };
   const later = laterIn(sentence.values, { all, isOurs });
   if (overS === null || afterS === null) return { atS: null, waits: { ...told, ...(later && { later: { ...later, isFirst: false } }) } };
   const firstS = overS + afterS, othersS = later ? later.wakesS + (waits.drivesS ?? 0) : Infinity, isFirst = othersS < firstS - SAME_HOUR_S;

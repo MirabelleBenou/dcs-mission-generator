@@ -290,7 +290,7 @@ function heldText(picture, words) {
   if (story?.genre === 'support') {
     const key = story.atS ? story.stance : 'fights',
       time = words.time(startS + (story.atS ?? 0));
-    return words.say(`situation.support.${key}`, { where, time });
+    return words.say(`situation.support.${key}`, { where, time }) + (story.atOnce ? words.say('situation.support.atOnce') : '');
   }
   if (story?.genre === 'interdiction') {
     if (story.atS === null) return words.say('situation.column.somewhere', { where });

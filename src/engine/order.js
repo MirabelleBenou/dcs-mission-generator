@@ -24,6 +24,9 @@ const PERIODS = {
 const FLIGHT_SIZE = 4;
 const CREWS = ['players', 'ai'];
 const MOST_PLAYERS = 100;
+/** When two forces of a close support begin to fight: as the flights arrive, so many minutes before, or as the mission starts. */
+export const FIGHT_STARTS = ['onArrival', 'before', 'atOnce'];
+export const MINUTES_BEFORE = { least: 1, most: 10, usual: 3 };
 
 /**
  * @param {object} order as the screen gives it; see ARCHITECTURE.md, section 8
@@ -57,12 +60,18 @@ export function readOrder(order, clock) {
   const sizes = Object.keys(FORCE_SIZES), { forces } = order;
   const wrongForce = ['enemy', 'friends'].find((who) => !isOneOf(forces?.[who], sizes));
   if (wrongForce) return bad(`forces.${wrongForce}`);
+  const fight = order.fight && { starts: 'onArrival', ...order.fight };
+  if (fight && !FIGHT_STARTS.includes(fight.starts)) return bad('fight.starts');
+  if (fight?.starts === 'before') {
+    fight.minutes ??= MINUTES_BEFORE.usual;
+    if (!(fight.minutes >= MINUTES_BEFORE.least && fight.minutes <= MINUTES_BEFORE.most)) return bad('fight.minutes');
+  }
   if (order.life && problemWith(LIFE_ORDER, order.life)) return bad('life');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
     order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
-      ...(forces && { forces }), extras: { fighters: false, patrols: false, friendly: false, ...extras } },
+      ...(forces && { forces }), ...(fight && { fight }), extras: { fighters: false, patrols: false, friendly: false, ...extras } },
   };
 }
 

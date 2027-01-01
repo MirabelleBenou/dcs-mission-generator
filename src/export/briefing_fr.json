@@ -206,6 +206,7 @@
     "situation.support.holds": "L’adversaire marche sur nos troupes{where}. Le contact est attendu vers {time}.",
     "situation.support.advances": "Nos troupes avancent sur une position adverse{where}. Le contact est attendu vers {time}.",
     "situation.support.fights": "L’adversaire est au contact de nos troupes{where}.",
+    "situation.support.atOnce": " Le combat commence dès le début de la mission, sans attendre les vols.",
     "situation.support.holds.waits": "Le combat attend l’arrivée d’un vol{where} : l’adversaire marche alors sur nos troupes.",
     "situation.support.advances.waits": "Le combat attend l’arrivée d’un vol{where} : nos troupes avancent alors sur une position adverse.",
     "situation.support.inRange.waits": "Le combat commence à l’arrivée des vols{where} : nos troupes et l’adversaire sont déjà à portée de tir.",

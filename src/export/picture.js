@@ -437,6 +437,7 @@ function toldOf(context, story) {
     atS: atS === null || !isTold ? null : hour(atS),
     // without intelligence, nobody says that the enemy has tanks
     ...(story.waits && { waits: { ...story.waits, tanks: intel === 'none' && story.waits.tanks !== 'ours' ? null : story.waits.tanks } }),
+    ...(story.atOnce && { atOnce: true }),
     isUrgent,
     troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,

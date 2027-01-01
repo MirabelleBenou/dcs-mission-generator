@@ -46,10 +46,13 @@ export function settleStory(world, scene, arrivalS = expectedS(world, scene)) {
  */
 export function waitForFlights(world, scene, flights) {
   const { objective: { given, advance, isThere }, story: { contact } } = scene;
-  if (contact?.waits && flights.length) return settleStory(world, scene, firstOver(flights));
+  if (isFree(contact) && flights.length) return settleStory(world, scene, firstOver(flights));
   if (!isLate(scene, flights) || (given && (!advance || isThere))) return scene;
   return settleStory(world, scene, firstOver(flights)) ?? scene;
 }
+
+/** Does the hour of the flights say nothing to this fight, and the other way round? It waits for them, or it begins with the mission. */
+const isFree = (contact) => Boolean(contact?.waits || contact?.atOnce);
 
 /** The hour of the players over the objective: that of the first ones, or H when they work together. */
 export const firstOver = (flights) => Math.min(...flights.map((f) => f.hours?.objectiveS ?? f.overS));
@@ -133,8 +136,10 @@ const SETTLE = {
     const [ours, theirs] = [timed.friends, timed].map((force) => (force.group ?? force).units);
     const [comes, stands] = advance?.by === 'friends' ? [ours, theirs] : [theirs, ours];
     const drivesS = fightS(world, firstShotAtM(stands, comes, world.tables), timed, timed.friends);
+    const { fight } = world.order;
     const contact = hasOwnHour ? contactOf(objective, drivesS)
-      : contactOf(objective, arrivalS - wakesBeforeS(drivesS) + drivesS, { drivesS });
+      : fight?.starts === 'atOnce' ? { ...contactOf(objective, drivesS), atOnce: true }
+        : contactOf(objective, arrivalS - wakesBeforeS(drivesS, fight) + drivesS, { drivesS });
     // those who wait for the players are met whenever these come; a force that has its hour is met as it opens fire, at the soonest
     const meeting = { x, y, atS: hasOwnHour ? Math.max(arrivalS, contact.atS) : arrivalS };
     const start = advance && startOf(advance.by === 'friends' ? timed.friends : timed);
@@ -155,7 +160,7 @@ const SETTLE = {
  */
 export function timeFlights(world, { story }, flights) {
   const { genre, sessionMin } = world.order;
-  const meetingS = story.meeting && !story.contact?.waits ? story.meeting.atS : 0;
+  const meetingS = story.meeting && !isFree(story.contact) ? story.meeting.atS : 0;
   if (world.players.isTeam) return settleHours(flights, { sessionMin, notBeforeS: meetingS });
   const naturalS = (flight) => Math.round((flight.opensS ?? 0)
     + (startUpMinOf(flight, flight.base?.airfield) + flight.route.minutesToObjective) * 60);

@@ -51,3 +51,30 @@ def test_the_sizes_are_asked_of_a_close_support_alone(online):
     assert mission.field('order.theirSize').count() == 1
     mission.field('order.genre=strike').click()
     assert mission.field('order.theirSize').count() == 0
+
+
+def test_the_start_of_the_fight_is_chosen_said_and_set_again_from_the_result(online):
+    mission = support(online(language='fr').with_terrain())
+    assert mission.field('order.fightMinutes').count() == 0
+    mission.choose('order.fightStart', 'before')
+    slider = mission.field('order.fightMinutes')
+    assert slider.input_value() == '3'
+    slider.press('ArrowRight')
+    slider.press('ArrowRight')
+    said = drawn(mission)
+    assert 'premiers tirs viennent environ 5 min avant qu’il soit sur place' in said, said
+    assert mission.page.evaluate('missionGenerator.store.state.meta.generator.order.fight') == {'starts': 'before', 'minutes': 5}
+    mission.field('fight.set').click()
+    fight = next(one for one in mission.ask('list_triggers')['sentences'] if one['recipe'] == 'fightWaits')
+    assert mission.field(f'trigger.{fight["id"]}').get_attribute('aria-expanded') == 'true'
+
+
+def test_a_fight_that_waits_for_nobody_warns_that_the_flights_may_be_late(online):
+    mission = support(online(language='fr').with_terrain())
+    mission.choose('order.fightStart', 'atOnce')
+    assert 'les vols peuvent arriver trop tard' in plain(mission.page.locator('[data-fold="order.fight"]').inner_text())
+    said = drawn(mission)
+    assert 'dès le début de la mission, sans attendre les vols' in said and 'après les premiers tirs' in said, said
+    assert mission.field('fight.set').count() == 0
+    mission.tab('briefing')
+    assert 'sans attendre les vols' in plain(mission.page.locator('.mg-briefing').inner_text())

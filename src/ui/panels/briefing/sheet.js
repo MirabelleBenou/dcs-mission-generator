@@ -16,6 +16,7 @@ import { language, t } from '../../i18n.js';
 import { button, message, note, section } from '../../kit.js';
 import { groupTitle, titleOf } from '../../titles.js';
 import { toldWith } from '../../told.js';
+import { drawnText } from '../../why.js';
 import { firstText, hourText, number, sideName } from '../../words.js';
 import { checksOf, wrongText } from '../checks.js';
 import { isSeen, sentenceOf } from '../equipment/words.js';
@@ -90,6 +91,9 @@ function unsureOf(app, sentences) {
     ...all.filter(({ id, lateActivation }) => lateActivation && !called.has(id))
       .map(group => t('sheet.neverCalled', { name: groupTitle(group) })),
     story?.isUrgent && t('sheet.holds'),
+    story?.atOnce && t('sheet.atOnce'),
+    ...(story?.isUrgent ? state.meta.generator.refused ?? [] : []).filter(({ code }) => code === 'FORCE_CRUSHED')
+      .map(one => drawnText(one)),
     f10Drawings(state).drawings.length > 0 && t('sheet.f10'),
     wantsMaps(state) && t('sheet.map'),
     ...wrong.map(({ code, params }) => t('sheet.check', { title: firstText([`check.${code}`, 'check.other'], { code }),
