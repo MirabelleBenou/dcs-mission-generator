@@ -182,7 +182,8 @@ function outcome({ store: { state }, work: { intel } }, story) {
 
 /** Two forces that wait for a flight: that first, then the first shots, which have an hour only as long as the flights are on time. */
 function waitingSaid({ atS, waits: { afterS, overS, isInRange } }, { hour, told }) {
-  const minutes = Math.max(1, Math.round(afterS / 60)), shots = afterS === null ? '' : isInRange ? '.inRange' : '.shots';
+  const minutes = Math.max(1, Math.round(Math.abs(afterS) / 60));
+  const shots = afterS === null ? '' : isInRange ? '.inRange' : afterS < 0 ? '.before' : '.shots';
   return [t(`hours.support.waits${shots}`, { minutes }),
     atS !== null && t(`hours.support.onTime${isInRange ? '.inRange' : ''}`, { hour: told(atS), over: hour(overS) })].filter(Boolean);
 }

@@ -85,12 +85,24 @@ possible. Men who get off no longer stand on a railway.
 **In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a
 half after the first shot, before the pilots came.
 
-- **The two forces wait for the players**, out of range of each other, and neither fires nor moves until a flight is near, whatever the hour:
-  one that is late finds no graveyard, and one that is early does not wait over an empty field. From then on the time counts: the enemy is
-  in range some five minutes later, two minutes after the flights are over the objective.
-- How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs.
-- The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
-- « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
+- **The two forces wait for the players**, and neither fires nor moves until a flight is near, whatever the hour: one that is late finds no
+  graveyard, and one that is early does not wait over an empty field. The result, the reasons and the briefing say that first. From then on
+  the time counts. Armoured carriers then need some five minutes to be in range, and fire about two minutes after the flights are over the
+  objective: DCS showed it, to half a minute.
+- **Tanks do not wait for that.** In DCS, T-55 and M-60 opened with high explosive a few seconds after they woke, 3.8 km apart, and three
+  minutes before the planes came: these found two T-55 left out of seven, and five M-60 out of six. The page and the briefing say that the
+  fight begins at once, and how long before the flights.
+- The hour of the first shots is only given for flights that are on time, and follows them when you change their base, their start or their
+  way. Nobody knows how long ours hold, and no number of minutes is promised.
+- With helicopters and planes of players together, the fight waits for the helicopters; from the hour at which these should be there, it is
+  enough that the planes came. Helicopters that are later than that may find it over.
+- A force of yours that has ours in range from where it stands, and that you make the objective, only wakes as the flights arrive.
+- How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs, nor to a place from
+  where nobody would fire.
+- Two forces that you lock go on waiting when you draw something else, for the flights that are left, or for any aircraft of their side.
+- « A fight waits for the players » is a new sentence of the triggers, for two ground forces of two vehicles at least that you placed. Seen in
+  DCS with flights of the AI, not with players yet. It says when a force or a flight has changed sides, when another sentence holds the same
+  two forces, and when they are too near each other or too far to fight.
 
 **The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
 of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
@@ -104,7 +116,8 @@ of those without their ground. Each file is downloaded once (less than 1 MB), an
 
 **What DCS has shown since.**
 
-- **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.
+- **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says,
+  also when you send the flight later.
 - A cold start is longer on a large airfield (14 minutes) and shorter on a ship (6). With its engines running, a helicopter is in the air in a
   minute, and a plane in three.
 - Columns are reckoned at the speed that DCS gives them on each map, light armour across the fields too.

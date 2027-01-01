@@ -311,12 +311,13 @@ export function withAdvance(objective) {
 /**
  * What the briefing and the triggers need to know: who comes to whom, where our force fights, when the first shot is fired.
  * @param {number} atS its hour, in seconds from the start of the mission
- * @param {number} [drivesS] for two forces that wait for the players: how long after they are let go
+ * @param {{ drivesS: number, opensS: number }} [waits] for two forces that wait for the players: how long after they are let go; `opensS`:
+ *   the same for the first shot of all, since tanks open with high explosive from much further than they are counted on to hit
  */
-export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, drivesS) {
+export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, waits) {
   return {
     stance: advance && advance.by === 'friends' ? 'advances' : 'holds', x, y, line, atS,
-    ratio: Math.round(foe / own * 100) / 100, ...(drivesS !== undefined && { waits: { drivesS } }),
+    ratio: Math.round(foe / own * 100) / 100, ...(waits && { waits }),
   };
 }
 

@@ -1705,6 +1705,7 @@
  "hours.support.alone": "First shots at about {hour}.",
  "hours.support.waits": "The fight waits for a flight to arrive.",
  "hours.support.waits.shots": "The fight waits for a flight to arrive: the first shots come about {minutes} min later.",
+ "hours.support.waits.before": "The fight waits for a flight to arrive. Tanks take part in it: they fire at once, about {minutes} min before that flight is there.",
  "hours.support.waits.inRange": "The fight begins as the flights arrive: the two forces are already in range of each other.",
  "hours.support.onTime": "If the flights are on time: there at {over}, first shots at about {hour}.",
  "hours.support.onTime.inRange": "That is at about {hour} if the flights are on time.",

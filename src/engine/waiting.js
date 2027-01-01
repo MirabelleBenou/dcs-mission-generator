@@ -14,7 +14,7 @@ const THERE_BEFORE_S = 2 * 60;
 const LEAST_LEAD_S = 60;
 /**
  * The distance at which they wake: a round number, never so near that one is over them already, nor so far that it is our own base, or a
- * tanker that is at home. Those that fire at once wait until one is nearer, but never so near that he goes where he goes without waking them.
+ * tanker that is at home. Those that fire at once wait until one is nearer, but not so near that he is there without waking them.
  */
 const WAKE_M = { least: 4000, leastInRange: 2000, pastGoalM: 250, most: 60000, step: 500, shareOfWay: 0.8 };
 /** How near the planes that open the way for others come to what they strike beside the objective: they are remembered from there. */
@@ -34,12 +34,12 @@ export const wakesBeforeS = (drivesS) => Math.max(LEAST_LEAD_S, drivesS - THERE_
  *   of the two its zone is around, `friends` or `enemy`; `slots`: the flights that are watched, or null for any aircraft of the side;
  *   `later`: { slots, afterS, withinM }, the planes of players that open the way for them: they are too early and too fast for the others,
  *   so that they have come only counts from the hour at which these should be there; `shotsAfterS`: how long after the first flight is over
- *   the objective; `isInRange`: nobody has to come to the other to fire
+ *   the objective, before it when it is less than nothing; `isInRange`: nobody has to come to the other to fire
  */
 export function withWake(world, scene, flights) {
   const { objective, story: { contact } } = scene;
   if (!contact?.waits) return scene;
-  const { drivesS } = contact.waits, isInRange = drivesS < LEAST_LEAD_S;
+  const { drivesS, opensS } = contact.waits, isInRange = drivesS < LEAST_LEAD_S;
   // around the one that does not move, and around the objective when neither does: the flights go there
   const around = contact.stance === 'advances' || !objective.advance ? 'enemy' : 'friends';
   const stands = around === 'enemy' ? objective : contact;
@@ -54,7 +54,7 @@ export function withWake(world, scene, flights) {
   const thereS = Math.min(...guests.map(hourOf));
   const others = flights.filter((f) => !guests.includes(f) && f.crew !== 'ai' && COME_AFTER.has(f.part));
   const waits = { drivesS, distanceM, around, slots: isAlone(world, flights, guests) ? null : slotsOf(guests),
-    shotsAfterS: guests.length ? Math.round(atS - thereS) : drivesS - leadS, ...(isInRange && { isInRange }),
+    opensS, shotsAfterS: (guests.length ? Math.round(atS - thereS) : drivesS - leadS) - (drivesS - opensS), ...(isInRange && { isInRange }),
     ...(guests.length && others.length && {
       later: { slots: slotsOf(others), afterS: Math.max(1, Math.round(thereS)), withinM: Math.max(OTHERS_WITHIN_M, distanceM) } }) };
   return { ...scene, story: { ...scene.story, contact: { ...contact, atS, waits } } };

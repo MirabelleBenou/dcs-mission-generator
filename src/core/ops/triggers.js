@@ -122,7 +122,7 @@ export const listTriggers = defineOp({
   returns: {
     sentences:
       '`{ id, recipe, name, values, places, zoneId, fromZoneId, groupIds, traps, problems }`; `zoneId`: the zone that is its own, or ' +
-      'null; `fromZoneId`: where troops are taken aboard; `groupIds`: the groups that are its own',
+      'null; `fromZoneId`: where troops are taken aboard, or the wider zone of a fight; `groupIds`: the groups that are its own',
     fromFile: '`{ index, name, kind, event, conditions, actions, missing }`, kept as they are',
     scripts: '`{ name, loadAt, problems }`',
   },

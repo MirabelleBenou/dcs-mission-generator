@@ -1705,6 +1705,7 @@
  "hours.support.alone": "Premiers tirs vers {hour}.",
  "hours.support.waits": "Le combat attend l’arrivée d’un vol.",
  "hours.support.waits.shots": "Le combat attend l’arrivée d’un vol : les premiers tirs viennent environ {minutes} min après.",
+ "hours.support.waits.before": "Le combat attend l’arrivée d’un vol. Des chars y prennent part : ils tirent aussitôt, environ {minutes} min avant que ce vol soit sur place.",
  "hours.support.waits.inRange": "Le combat commence à l’arrivée des vols : les deux forces sont déjà à portée de tir l’une de l’autre.",
  "hours.support.onTime": "Si les vols sont à l’heure : sur place à {over}, premiers tirs vers {hour}.",
  "hours.support.onTime.inRange": "Ce sera vers {hour} si les vols sont à l’heure.",

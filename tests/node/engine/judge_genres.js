@@ -153,7 +153,7 @@ const apartOf = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b)
 /** How long the one that comes drives before it is in range: of the guns of either, or of the missiles of the one that stands. */
 function drivesFor(foe, ours, tables) {
   const stands = [foe, ours].find((g) => g.route.length < 2) ?? ours;
-  const isLaunched = !stands.units.some(({ type }) => tables.groundRanges.types[type]?.missile?.neverLaunched);
+  const isLaunched = !stands.units.some(({ type }) => tables.groundRanges.types[type]?.missile?.heldBack);
   const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands, tables) : 0);
   const lengthS = (g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables);
   const lastS = Math.max(...[foe, ours].map(lengthS));
