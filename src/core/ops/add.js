@@ -4,7 +4,8 @@ import { insertGroup, freeName, nextIds, usedNames, checkName } from '../edit.js
 import { hasStock, newStock, staticGroup, vehicleGroup } from '../build.js';
 import { isAircraftStatic, requireStatic, requireVehicle } from '../fitness.js';
 import { pointsOf, putRoute, waypoint } from '../route.js';
-import { headingTo } from '../geo.js';
+import { headingTo, normalDeg, offset } from '../geo.js';
+import { deckRoom, requireOnDeck, shipOn } from '../deck-room.js';
 import { LAYOUT_NAMES, MAX_VEHICLES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { LOOK } from '../looks.js';
 import { ON_ROAD } from '../kinds.js';
@@ -13,10 +14,10 @@ import { defaultLivery } from '../liveries.js';
 import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
 import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
 import { crateRange, isLoad } from '../transport.js';
-import { groups, tasksAt } from '../views.js';
+import { groupById, groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { GROUP_KEYS } from './groups.js';
-import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
+import { AI_SKILLS, DEGREES, ID, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 
 const UNIT_SPEC = fields({
   type: NAME,
@@ -162,8 +163,9 @@ const HIDDEN = Object.fromEntries(['hiddenOnMap', 'hiddenOnMfd', 'hiddenOnPlanne
 
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
 export function addOneStatic(ctx, state, input) {
-  const { side, country, type, pos, headingDeg = 0, name, livery, dead, hidden, look: given, massKg, meta } = input;
-  const drawn = requireStatic(ctx, { type, look: given }, pos),
+  const { side, country, type, onShip, name, livery, dead, hidden, look: given, massKg, meta } = input,
+    { pos, headingDeg = 0, deck } = onShip ? placeOnShip(ctx, state, input) : input;
+  const drawn = requireStatic(ctx, { type, look: given }, deck ? null : pos),
     look = massKg === undefined ? drawn : { ...drawn, mass: massOf(ctx.tables, { type, look: drawn }, massKg) },
     ids = nextIds(state),
     used = usedNames(state);
@@ -182,10 +184,34 @@ export function addOneStatic(ctx, state, input) {
     headingDeg,
     livery: colours,
     dead,
+    deck,
   });
   if (hidden) Object.assign(group, HIDDEN);
   const next = insertGroup(ctx, state, { side, country, category: 'static' }, fromJS(group), { source: 'placed', role: 'placed', ...meta });
   return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
+}
+
+/** The place of the map, and its heading, of a static that is put on a deck. Refused: NEED_ONE_TARGET, NO_DECK_THERE. */
+function placeOnShip({ tables }, state, { onShip, pos, headingDeg }) {
+  const { shipId, aheadM, rightM, turnDeg = 0 } = onShip;
+  if (pos || headingDeg !== undefined) throw new Refusal('NEED_ONE_TARGET', { allowed: ['pos + headingDeg', 'onShip'] });
+  const ship = requireOnDeck(state, tables, { shipId, x: aheadM, y: rightM });
+  return {
+    pos: offset(ship, ship.headingDeg, aheadM, rightM),
+    headingDeg: normalDeg(ship.headingDeg + turnDeg),
+    deck: { shipId, aheadM, rightM, turnDeg },
+  };
+}
+
+/** What would be in the way of the flights of the deck that it was put on: nobody is refused, for DCS says nothing of it either. */
+function saidOfDeck({ tables }, state, { type, onShip, name }) {
+  if (!onShip) return [];
+  const { shipId, aheadM, rightM, turnDeg = 0 } = onShip, ship = shipOn(state, shipId);
+  const met = deckRoom(state, ship, tables).problemsOf({ type, x: aheadM, y: rightM, headingDeg: turnDeg }, [])
+    .find(({ code }) => code === 'flight');
+  const names = met?.groupIds.map((id) => groupById(state, id).name).join(', ');
+  return met ? [{ code: 'DECK_IN_THE_WAY', params: { name, ship: ship.name, spot: met.spot, ...(names ? { names } : { why: 'mayCome' }) },
+    refs: met.groupIds.map((id) => ({ kind: 'group', id })) }] : [];
 }
 
 /** The mass that somebody gives a crate. Refused: NOT_A_LOAD, and BAD_VALUE beyond what a crate of its type weighs. */
@@ -285,13 +311,16 @@ const MASS = { type: 'number', minimum: 1 },
 
 export const addStatic = defineOp({
   name: 'add_static',
-  summary: 'Puts a building, or any static, on the map.',
+  summary:
+    'Puts a building, or any static, on the map at `pos`, or on the deck of a ship with `onShip`: so many metres ahead of its point and to ' +
+    'starboard, turned from its heading. It is then tied to the ship, which takes it along.',
   input: fields({
     side: SIDE,
     country: NAME,
     type: NAME,
-    pos: POINT,
+    'pos?': POINT,
     'headingDeg?': DEGREES,
+    'onShip?': fields({ shipId: ID, aheadM: { type: 'number' }, rightM: { type: 'number' }, 'turnDeg?': DEGREES }),
     'name?': NAME,
     'livery?': NAME,
     'dead?': YES_NO,
@@ -302,6 +331,11 @@ export const addStatic = defineOp({
   refuses: [
     NOT_A_LOAD,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
+    { code: 'NEED_ONE_TARGET', when: '`pos` and `onShip` together, or neither' },
+    {
+      code: 'NO_DECK_THERE',
+      when: '`why`: `ship`, that unit is no ship; `plan`, we do not know its deck; `outside` or `island`, the place is not on the deck',
+    },
     REFUSALS.unknownCountry,
     REFUSALS.otherSide,
     REFUSALS.badGround,
@@ -310,12 +344,14 @@ export const addStatic = defineOp({
   ],
   returns: { groupId: 'id of the group', unitId: 'id of the unit' },
   run(ctx, input) {
+    if (!input.pos && !input.onShip) throw new Refusal('NEED_ONE_TARGET', { allowed: ['pos', 'onShip'] });
     const {
       state,
       groupId,
       unitIds: [unitId],
     } = addOneStatic(ctx, ctx.state, input);
-    return { state, groupId, unitId, changed: [{ kind: 'group', id: groupId }] };
+    const warnings = saidOfDeck(ctx, state, { ...input, name: groupById(state, groupId).name });
+    return { state, groupId, unitId, changed: [{ kind: 'group', id: groupId }], warnings };
   },
 });
 
