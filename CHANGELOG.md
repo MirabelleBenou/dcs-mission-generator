@@ -18,10 +18,15 @@ narrow screen. Write what you want, in French or in English: « a night strike o
 T-72 by T-55 and make it rain », « further from the town ».
 
 - The assistant works on a **draft**. The map shows it in the place of the mission, with a band, a dashed frame, a ring around what is new and
-  a cross where something goes away. The card says all that changes, with its value, in the words of « Undo »: it compares the two missions.
-  What was refused and why, and the checks that it gives rise to, come with it. What it takes out of a file that you opened is named apart.
+  a cross where something goes away. Touch a symbol to know what it is, and what becomes of it. The card says all that changes, with its
+  value, in the words of « Undo »: it compares the two missions. What was refused and why, and the checks that it gives rise to, come with
+  it. What it takes out of a file that you opened is named apart.
+- **The card says what you will fly, and against what**: « 4 × OH-58D, attack, from Minakh », how hard the enemy is, the objective with all
+  that defends it, then each other site. What every site is made of, the name of the mission and the side of the airfields are one touch
+  further, under « The details ».
 - **Nothing changes until « Apply »**, which is one step of undo. Answer to go on from there, or drop it. When you change the mission in the
-  meantime, the proposal follows, or says that it no longer holds and what changed: it never touches what you put by hand.
+  meantime, the proposal follows, or says that it no longer holds and what changed: it never touches what you put by hand. When you undo it,
+  its card says so, and you can take it again.
 - It asks the generator for a whole mission, and retouches with the same operations and the same refusals as the page. It does not open or
   save anything, and leaves locked groups alone. No script comes in, goes out or is copied by it.
 - **Say where a column leaves from and where it goes**: « stop a convoy between Homs and Hama ». The card says where it really goes, and when
@@ -30,7 +35,8 @@ T-72 by T-55 and make it rain », « further from the town ».
   group that another draw changed are on the card.
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
   api.anthropic.com. Erasing it erases it in every window of the page. You choose the model and the limit of a request, which is not passed;
-  each answer says what it cost at most. A limit that is too low for the model is said before anything goes out. **Without a key**, the page
+  each answer says what it cost at most. Each limit says what it is enough for with that model, and one that is too low is refused before
+  anything goes out. **Without a key**, the page
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 
@@ -47,7 +53,8 @@ once (4 and 5 MB), and each has its offline page.
 - Neither map of sea nor ship on Nevada: the list of bases offers none that the draw would put, and an order that asks for one is refused at
   once.
 - A plane on an airfield of which no runway is known says so, in the list of bases and in the checks.
-- A mission dated before 1961 says once that the generator starts that year, and offers it, the day and the month kept. The form no longer
+- A mission dated before 1961 says once that the generator is made for that year and later (before, the enemy is scarce or from another
+  time), and offers it, the day and the month kept. The form no longer
   moves an early mission to 1986 by itself. Placing by hand does not change.
 
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten

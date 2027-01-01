@@ -60,6 +60,18 @@ export const isUseful = (room) => room !== null && !room.isLast;
 export const leastLimit = (model, letters = USUAL_LETTERS) => LIMITS.find((limit) => isUseful(createPurse({ model, limit })
   .next(letters, false))) ?? null;
 
+/** A turn as they usually are: the tokens that he writes, the letters that come on top of what goes out, and those of a token. */
+const USUAL_TURN = { output: 1500, letters: 6000, perToken: 3.2 }, MANY = 12;
+
+/** About how many times he can look or change something before he has to conclude. @param {string} model @param {number} limit */
+export function turnsWithin(model, limit) {
+  const purse = createPurse({ model, limit }), { output, letters, perToken } = USUAL_TURN;
+  let turns = 0;
+  for (let all = USUAL_LETTERS, before = 0; turns < MANY && isUseful(purse.next(all, false)); before = all, all += letters, turns++)
+    purse.pay({ input: Math.ceil(all / perToken), written: Math.ceil((all - before) / perToken), output }, letters / 2);
+  return turns;
+}
+
 /** For who sets no limit: an answer may be as long as it can. */
 export const openPurse = { next: (_, mustConclude) => ({ most: MOST_TOKENS, isLast: mustConclude }), pay() {}, payInFull() {},
   spent: { dollars: null, tokens: 0 } };

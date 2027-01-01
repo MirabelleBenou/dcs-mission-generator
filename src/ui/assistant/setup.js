@@ -5,7 +5,7 @@ import { button, message, note, segmented, select, tick } from '../kit.js';
 import { spoken } from '../words.js';
 import { LIMITS, MOST_TOKENS, WAYS } from './choices.js';
 import { KEY_PAGE, MODELS, modelOf } from './claude.js';
-import { leastLimit } from './purse.js';
+import { leastLimit, turnsWithin } from './purse.js';
 import { MOST_TURNS } from './talk.js';
 import { dollarsText } from './thread.js';
 
@@ -41,9 +41,17 @@ const pricesText = (key, { input, output, tokens }) => t(key, { input: amount(in
 const priceText = ({ price }) => (price ? [pricesText('assistant.model.price', price),
   price.beyond && pricesText('assistant.model.beyond', price.beyond)].filter(Boolean).join(' ') : t('assistant.model.noPrice'));
 
+/** What so many turns are enough for, from the fewest. */
+const ENOUGH = [[1, 'none'], [4, 'touch'], [8, 'simple'], [12, 'whole'], [Infinity, 'long']];
+/** « 0,10 $ : une petite retouche ». */
+function limitText(model, dollars) {
+  const turns = turnsWithin(model, dollars), [, name] = ENOUGH.find(([below]) => turns < below);
+  return t('assistant.limit.for', { dollars: amount(dollars), what: t(`assistant.limit.for.${name}`) });
+}
+
 const limitOf = ({ model, limit }, set) => (modelOf(model).price ? [
   select({ label: t('assistant.limit'), name: 'assistant.limit', value: String(limit), onChange: (value) => set({ limit: Number(value) }),
-    options: LIMITS.map((dollars) => ({ value: String(dollars), label: t('assistant.limit.dollars', { dollars: amount(dollars) }) })) }),
+    options: LIMITS.map((dollars) => ({ value: String(dollars), label: limitText(model, dollars) })) }),
   note(t('assistant.limit.text', { turns: MOST_TURNS })),
   limit < leastLimit(model) && el('p', { class: 'mg-a-short' }, t('assistant.limit.low', { dollars: amount(leastLimit(model)) }))]
   : [note(t('assistant.limit.tokens', { n: MOST_TOKENS, turns: MOST_TURNS }))]);

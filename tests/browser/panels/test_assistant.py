@@ -115,7 +115,14 @@ def test_what_is_proposed_shows_on_the_map_and_changes_nothing_until_it_is_appli
     said = card.locator('.mg-a-say')
     assert said.inner_text() == HOSTILE and said.locator('*').count() == 0, 'what the model says is text'
     changes = card.locator('[data-part=changes] li').all_inner_texts()
-    assert any(line.startswith('Générer') for line in changes) and any(line.startswith('Posé') for line in changes), changes
+    assert any(line.startswith('Générer') for line in changes) and len(changes) <= 5, changes
+    assert any('4 × ' in line and 'attaque, d' in line for line in changes), 'who flies, and from where'
+    assert any(line.startswith('Adversaire facile') for line in changes), changes
+    details = card.locator('[data-part=details]')
+    assert not details.locator('li').first.is_visible()
+    details.locator('summary').click()
+    assert any(line.startswith('Posé') for line in details.locator('li').all_inner_texts())
+    look('the details')
     page.click('[name="assistant.close"]')
     look('the band alone')
     page.click('[name="draft.apply"]')
@@ -127,6 +134,59 @@ def test_what_is_proposed_shows_on_the_map_and_changes_nothing_until_it_is_appli
     assert page.evaluate('[missionGenerator.store.canUndo, missionGenerator.store.state.meta.generator]') == [False, None]
     assert page.title() != 'broken'
     assert wrong == {}
+
+
+@pytest.mark.parametrize('size', ['tablet', 'phone'])
+def test_a_touch_on_the_proposal_says_what_a_thing_is_and_changes_nothing(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    assert 'outils' in page.locator('.mg-draft-band p').inner_text(), 'why the tools are not there'
+    state = page.evaluate_handle('missionGenerator.draft.store.state')
+    card, flight, sheet = [page.locator(one) for one in ('.mg-card-map', '.mg-mark.mg-proposed[title^="FLT-01"]', '.mg-assistant')]
+    flight.tap()
+    card.wait_for()
+    box = card.bounding_box()
+    assert box['y'] + box['height'] <= sheet.bounding_box()['y'], 'above the sheet, and not under it'
+    card.locator('button').tap()
+    page.click('[name="assistant.close"]')
+    page.locator('.mg-draft-band [name="draft.open"]').wait_for()
+    flight.tap()
+    card.wait_for()
+    said = card.inner_text()
+    assert 'FLT-01' in said and 'Bleu, 4 × ' in said and 'Nouveau, posé par le tirage.' in said, said
+    assert card.locator('button').count() == 1, 'to close it: there is nothing to change here'
+    found = [page.evaluate(check) for check in (OVERFLOW, CONTRAST, EDGES, SMALL_TARGETS)]
+    assert not any(found), found
+    card.locator('button').tap()
+    assert not card.is_visible()
+    page.keyboard.press('Delete')
+    assert page.evaluate('missionGenerator.store') is None and page.evaluate('state => missionGenerator.draft.store.state === state', state)
+    page.click('[name="draft.apply"]')
+    page.wait_for_function('missionGenerator.store')
+    assert not card.is_visible(), 'what was chosen in the proposal is not chosen in the mission'
+
+
+def test_a_proposal_that_is_undone_says_so_and_can_be_taken_again(assisted):
+    mission = assisted(STRIKE, words('Voilà.'))
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.click('[name="assistant.apply"]')
+    card = page.locator('.mg-a-card')
+    assert card.get_attribute('data-status') == 'applied'
+    page.click('.mg-commands [name=undo]')
+    assert card.get_attribute('data-status') == 'undone' and 'Annulée' in card.locator('header').inner_text()
+    page.click('.mg-commands [name=redo]')
+    assert card.get_attribute('data-status') == 'applied' and page.locator('[name="assistant.takeAgain"]').count() == 0
+    page.click('.mg-commands [name=undo]')
+    page.click('[name="assistant.takeAgain"]')
+    proposed(mission)
+    assert page.evaluate('missionGenerator.store.state.meta.generator') is None
+    page.click('[name="assistant.apply"]')
+    assert page.evaluate('!!missionGenerator.store.state.meta.generator')
 
 
 def test_a_proposal_on_a_mission_is_answered_dropped_and_followed(assisted):

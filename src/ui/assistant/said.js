@@ -38,6 +38,8 @@ const isCoded = (item) => typeof item === 'object' && item !== null && typeof it
 
 /** The text of a script goes nowhere: that there is one is all there is to know. */
 const SCRIPT_KEYS = ['lua', 'script', 'command'];
+/** What DCS runs in a trigger of the file, as an action or as a condition: its text is under the same name as that of a message. */
+const RUNS_LUA = /^(a_do_script|c_lua_predicate)$/, TEXT_KEYS = ['text', 'KeyDict_text'];
 const notShown = (text) => `a script of ${text.length} characters, that is not shown`;
 
 /** The same value with a sentence wherever there was a code. @param {*} value @param {object} tables */
@@ -46,7 +48,9 @@ export function withSentences(value, tables) {
   if (typeof value !== 'object' || value === null) return value;
   // that of a trigger of the file is the value of a blank
   if (value.type === 'script' && typeof value.start === 'string') return { ...value, start: notShown(value.start) };
-  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, listSaid(name, item, tables)]));
+  const isHidden = (name, item) => RUNS_LUA.test(value.predicate) && TEXT_KEYS.includes(name) && typeof item === 'string';
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name,
+    isHidden(name, item) ? notShown(item) : listSaid(name, item, tables)]));
 }
 
 function listSaid(name, item, tables) {

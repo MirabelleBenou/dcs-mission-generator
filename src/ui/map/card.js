@@ -1,4 +1,4 @@
-/** In read mode, what the chosen thing is, in a card on the map. The panel says the rest. */
+/** In read mode, or in a proposal, what the chosen thing is, in a card on the map. The panel says the rest. */
 import { distance } from '../../core/geo.js';
 import { remove } from '../actions.js';
 import { el } from '../dom.js';
@@ -9,7 +9,7 @@ import { map, mapBars, setMode, toMgrs } from '../rp.js';
 import { reasonsOf, routeLengthM } from '../way_there.js';
 import { whyList } from '../why.js';
 import { distanceText } from '../units.js';
-import { composition } from '../words.js';
+import { composition, sideName } from '../words.js';
 import { groupLook, targetLook } from './look.js';
 
 /** @param {import('../app.js').App} app @returns {{ draw: (scene: Object) => void }} */
@@ -19,10 +19,11 @@ export function createCard(app) {
   keepClear([element, ...mapBars()]);
   let shown = null;
   return {
-    draw({ selected, reading, tables, nameOf }) {
-      const thing = reading ? selected : null;      // the ruler and the pencil have a bar in its place
+    draw({ selected, reading, proposed, becomes, tables, nameOf }) {
+      const thing = reading || proposed ? selected : null;      // the ruler and the pencil have a bar in its place
       element.hidden = !thing;
-      const parts = thing && content(app, thing, tables, nameOf(thing)), html = parts?.map(part => part.outerHTML).join();
+      const parts = thing && (proposed ? proposedContent(app.draft, thing, tables, { title: nameOf(thing), becomes })
+        : content(app, thing, tables, nameOf(thing))), html = parts?.map(part => part.outerHTML).join();
       if (thing && (shown?.thing !== thing || shown.html !== html)) {
         shown = { thing, html };
         element.replaceChildren(...parts);
@@ -49,10 +50,26 @@ function keepClear(elements) {
   [...elements, frame].forEach(element => sizes.observe(element));
 }
 
-function content(app, { kind, id, view }, tables, title) {
-  const { session } = app;
+function lookOf({ kind, view }, tables) {
   const look = el('span', { class: 'mg-card-look' });
   look.innerHTML = (kind === 'target' ? targetLook(view) : groupLook(view, tables)).html;       // our drawing: nothing of the file is in it
+  return look;
+}
+
+/** What a thing of a proposal is, whose it is, and what becomes of it. Nothing there is to be changed: there is no button for it. */
+function proposedContent({ session }, thing, tables, { title, becomes }) {
+  const { kind, key, view } = thing, lines = becomes(key);
+  const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
+  return [
+    el('header', {}, lookOf(thing, tables), el('b', {}, title), close),
+    kind === 'group' && el('p', {}, [sideName(view.side), composition(view)].join(', ')),
+    el('p', {}, toMgrs(view)),
+    ...lines.map(line => el('p', { class: 'mg-card-becomes' }, line)),
+  ].filter(Boolean);
+}
+
+function content(app, thing, tables, title) {
+  const { session } = app, { kind, id, view } = thing, look = lookOf(thing, tables);
   const route = kind === 'group' && view.route.length > 1
     && t('card.route', { distance: distanceText(routeLengthM(view, app.terrain)) });
   const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });

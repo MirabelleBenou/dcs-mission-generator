@@ -48,6 +48,63 @@ test('a proposal changes nothing until « Apply », which is one step of undo', 
   assert.equal(app.store.canUndo, false);
 });
 
+test('what was applied and then undone says so, and can be taken again; a redo makes it applied once more', async () => {
+  const { app, desk } = deskOn(proposes(TANKS, RAIN)), { state } = app.store, status = () => desk.thread.at(-1).status;
+  await desk.ask('Des chars et la pluie.');
+  desk.apply();
+  const after = app.store.state;
+  app.store.run('set_briefing', { title: 'À la main' }, 'op.title');
+  app.store.undo();
+  assert.deepEqual([status(), desk.canTake(desk.thread.at(-1))], ['applied', false], 'what came later was undone, and not this');
+  app.store.undo();
+  assert.deepEqual([status(), desk.canTake(desk.thread.at(-1)), app.draft], ['undone', true, null]);
+  app.store.redo();
+  assert.deepEqual([status(), app.store.state === after], ['applied', true]);
+  app.store.undo();
+  const { changes } = desk.thread.at(-1).proposal;
+  desk.takeAgain(desk.thread.at(-1));
+  assert.deepEqual([status(), desk.isWaiting, app.store.state === state, app.store.canRedo], ['waiting', true, true, true]);
+  assert.deepEqual(desk.thread.at(-1).proposal.changes, changes, 'the same card');
+  desk.apply();
+  assert.deepEqual([status(), groups(app.store.state).length, weather(app.store.state).preset], ['applied', 2, 'RainyPreset1']);
+  app.store.undo();
+  assert.equal(status(), 'undone', 'as often as one wants');
+});
+
+test('a proposal that was undone is taken again on what the mission is now, or says that it no longer holds', async () => {
+  const retype = { op: 'set_unit', input: { unitId: 1, type: 'T-72B' } };
+  const { app, desk } = deskOn([...proposes(retype), ...proposes(RAIN)]);
+  const undone = () => desk.thread.find(({ status }) => status === 'undone');
+  await desk.ask('Un T-72.');
+  desk.apply();
+  app.store.undo();
+  app.store.run('set_briefing', { title: 'À la main' }, 'op.title');
+  desk.takeAgain(undone());
+  assert.deepEqual([app.draft.base === app.store.state, groupById(app.draft.store.state, 1).units[0].type], [true, 'T-72B']);
+  desk.apply();
+  app.store.undo();
+  await desk.ask('La pluie.');
+  desk.takeAgain(undone());
+  assert.equal(weather(app.draft.store.state).preset, 'RainyPreset1', 'what waits is answered first');
+  desk.drop();
+  app.store.run('delete_objects', { refs: [{ kind: 'group', id: 1 }] }, 'op.delete');
+  desk.takeAgain(undone());
+  const { status, why } = desk.thread.find(({ request }) => request === 'Un T-72.');
+  assert.deepEqual([status, Boolean(why), desk.isWaiting], ['lost', true, false]);
+});
+
+test('once its mission is closed, what was undone cannot be taken again', async () => {
+  const { app, desk } = deskOn(proposes(RAIN));
+  await desk.ask('La pluie.');
+  desk.apply();
+  app.store.undo();
+  app.closeMission();
+  const [, entry] = desk.thread;
+  assert.deepEqual([entry.status, desk.canTake(entry)], ['undone', false]);
+  desk.takeAgain(entry);
+  assert.equal(app.draft, null);
+});
+
 test('« Drop » leaves the mission as it was, and he is told at the next request', async () => {
   const { app, desk, sent } = deskOn([...proposes(RAIN), answer(words('D’accord.'))]), { state } = app.store;
   await desk.ask('La pluie.');

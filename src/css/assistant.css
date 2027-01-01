@@ -40,8 +40,15 @@
 .mg-a-card > header > span { color: var(--mg-text-2); font-size: 13px; }
 .mg-a-card[data-status="waiting"] { border: 2px dashed var(--mg-accent); }
 .mg-a-card[data-status="waiting"] > header > span { color: var(--mg-accent); }
-.mg-a-card:is([data-status="old"], [data-status="dropped"], [data-status="lost"]) .mg-a-parts { opacity: .7; }
+.mg-a-card:is([data-status="old"], [data-status="dropped"], [data-status="lost"], [data-status="undone"]) .mg-a-parts { opacity: .7; }
 .mg-a-parts { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+/* a finger opens the details: the line is as high as a button */
+.mg-a-part > summary {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; color: var(--mg-text-2); cursor: pointer;
+}
+.mg-a-part > summary::-webkit-details-marker { display: none; }
+.mg-a-part > summary::before { content: '▸'; }
+.mg-a-part[open] > summary::before { content: '▾'; }
 .mg-a-warns { padding-left: 10px; border-left: 3px solid var(--mg-warn); }
 .mg-a-short { color: var(--mg-warn); font-size: 13px; }
 .mg-a-actions { display: flex; gap: 8px; }
@@ -100,6 +107,8 @@
   .mg-a-thread > *, .mg-a-foot { box-sizing: border-box; width: 100%; max-width: 720px; margin-inline: auto; }
   .mg-a-thread > .mg-a-ask { width: fit-content; margin-right: 0; }
   .mg-draft-band { left: 64px; }
+  /* what was touched is said above the sheet, where the map shows */
+  .mg-assisted .mg-card-map { bottom: calc(min(56dvh, 620px) + 10px); max-height: calc(100% - min(56dvh, 620px) - 20px); }
 }
 @media (max-width: 719.98px) {
   .mg-assistant :is(textarea, .mg-a-key input[type="password"]) { font-size: 16px; }

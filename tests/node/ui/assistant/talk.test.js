@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../../src/core/views.js';
-import { ADDRESS, MODELS, claudeService, dollarsAt, dollarsOf } from '../../../../src/ui/assistant/claude.js';
-import { LIMITS } from '../../../../src/ui/assistant/choices.js';
-import { createPurse, leastLimit } from '../../../../src/ui/assistant/purse.js';
+import { ADDRESS, MODELS, claudeService, dollarsAt, dollarsOf, modelOf } from '../../../../src/ui/assistant/claude.js';
+import { LIMITS, MOST_TOKENS } from '../../../../src/ui/assistant/choices.js';
+import { createPurse, leastLimit, turnsWithin } from '../../../../src/ui/assistant/purse.js';
 import { MOST_TURNS, createTalk } from '../../../../src/ui/assistant/talk.js';
 import { KEY, TANKS, answer, blankDraft, env, fakeFetch, tables, use, words } from './kit.js';
 
@@ -222,8 +222,9 @@ test('a request never costs more than its limit, whatever grows: the end of it i
       return new Response(JSON.stringify({ content, stop_reason: type === 'none' ? 'end_turn' : 'tool_use', usage }));
     };
     const talk = createTalk(claudeService({ fetch, keyOf: () => KEY, modelId: () => model, wait: async () => {} }));
-    const { spent } = await ask(talk, { purse });
+    const { spent, say } = await ask(talk, { purse });
     assert.ok(paid.dollars <= limit, `${model} ${limit}: ${paid.dollars}`);
+    assert.equal(say, 'Je conclus.', `${model} ${limit}: the last word was kept for`);
     assert.ok(Math.abs(purse.spent.dollars - paid.dollars) < 1e-9 && spent.turns > 0);
   }
 });
@@ -239,6 +240,45 @@ test('when there is no room for one more answer, it ends with what was done, and
   assert.ok(tokens.spent.tokens <= 200000 && tokens.spent.dollars === null, 'of a model without a price, tokens are the limit');
 });
 
+test('what comes from the cache of the service is read all the same, and counts', async () => {
+  const usage = { input_tokens: 1000, cache_creation_input_tokens: 4000, cache_read_input_tokens: 46000, output_tokens: 1000 };
+  const purse = createPurse({ model: SONNET, limit: 2 }), { talk } = talkWith(costing(usage, words('Voilà.')));
+  const { spent } = await ask(talk, { purse });
+  assert.deepEqual([spent.input, purse.spent.tokens], [51000, 52000]);
+  assert.ok(Math.abs(purse.spent.dollars - dollarsOf(SONNET, { input: 51000, written: 4000, output: 1000 })) < 1e-9);
+});
+
+test('the last word is asked for only when there is money for it, and holds no more than what is left', () => {
+  for (const { id: model } of MODELS) for (const limit of LIMITS) {
+    const { price } = modelOf(model), again = 20000, rooms = [];
+    for (let share = 0; share <= 1; share += 0.05) {
+      const purse = createPurse({ model, limit });
+      purse.pay({ input: Math.floor(limit * share / price.input * 1e6), output: 0 });
+      purse.pay({ input: again, output: 0 });
+      const { dollars } = purse.spent, room = purse.next(0, true);
+      rooms.push(room);
+      if (!room) continue;
+      assert.ok(room.most >= 1000 && room.isLast, `${model} ${limit}: room for a few sentences, or nothing`);
+      assert.ok(dollars + dollarsAt(price, { input: again, written: again, output: room.most }) <= limit, `${model} ${limit} ${share}`);
+    }
+    assert.equal(rooms.at(-1), null, `${model} ${limit}: nothing is left`);
+  }
+});
+
+test('a model whose price nobody knows stops at so many tokens, its last word with them', async () => {
+  const purse = createPurse({ model: 'to come', limit: 2, price: null }), rooms = [];
+  let letters = 40000;
+  for (let room = purse.next(letters, false); room && rooms.length < 20; room = purse.next(letters, false)) {
+    rooms.push(room);
+    purse.pay({ input: letters / 2, output: room.most }, room.most * 2);
+    letters += room.most * 2 + 1000;
+    if (room.isLast) break;
+  }
+  assert.ok(rooms.length > 2 && rooms.at(-1).isLast, 'it is told when to conclude');
+  assert.ok(purse.spent.tokens <= MOST_TOKENS && purse.spent.tokens > MOST_TOKENS / 2, String(purse.spent.tokens));
+  assert.equal(purse.next(letters, true), null);
+});
+
 test('a limit that would not let him do anything is said before anything goes out', async () => {
   for (const { id: model } of MODELS) {
     const least = leastLimit(model), { talk, sent } = talkWith(answer(words('Voilà.')), answer(words('Voilà.')));
@@ -250,6 +290,14 @@ test('a limit that would not let him do anything is said before anything goes ou
     }
   }
   assert.deepEqual([leastLimit(HAIKU), leastLimit(SONNET) <= 0.25, leastLimit(OPUS) <= 0.5], [0.1, true, true]);
+});
+
+test('what a limit is enough for is known beforehand: nothing under the least one, and more with more money', () => {
+  for (const { id: model } of MODELS) {
+    const turns = LIMITS.map((limit) => turnsWithin(model, limit)), least = leastLimit(model);
+    LIMITS.forEach((limit, i) => assert.equal(turns[i] > 0, limit >= least, `${model} ${limit}`));
+    assert.deepEqual(turns, [...turns].sort((a, b) => a - b));
+  }
 });
 
 test('the oldest requests give way before the limit does, and the last one stays', async () => {
