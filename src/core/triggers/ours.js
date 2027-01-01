@@ -69,6 +69,7 @@ function meaningOfRule(catalog, rule) {
 /** A sentence that carries something names its zones, its units and a group for each that it carries. */
 function isWhole({ recipe, values, made: { zoneId, fromZoneId, unitIds, groupIds, men } }) {
   if (recipe === 'loadDelivered') return Boolean(zoneId && unitIds);
+  if (recipe === 'troopsArrived') return Boolean(zoneId && values.troops?.length);
   return recipe !== 'troopsCarried' || Boolean(zoneId && fromZoneId && unitIds && men && groupIds?.length === values.troops?.length);
 }
 
@@ -132,7 +133,8 @@ export function writeSentence(ctx, state, { id, recipe, name, values, made }, ol
     [worded, keys] = recipe === SCRIPTS ? [state, {}] : putTexts(state, texts, old?.made.keys);
   const stays = old && !afresh && !values.to && isSamePlace(middleOf(old.values), middleOf(values)),
     [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
-  const beside = values.troops && !values.from && stepBeside(ctx, state, menOfValues(state, values), values.to, old?.made.beside),
+  const isCarried = values.flightId && values.troops,
+    beside = isCarried && !values.from && stepBeside(ctx, state, menOfValues(state, values), values.to, old?.made.beside),
     from = fromZoneOfValues(state, values, { beside: beside || undefined }),
     [ready, fromZoneId] = putCircle(ctx, zoned, { id: old?.made.fromZoneId }, name, from),
     { state: peopled, groupIds } = from ? putArrivals(ctx, ready, values, old, from, moved) : { state: ready };

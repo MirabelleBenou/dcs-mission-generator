@@ -74,6 +74,20 @@ const WRITERS = {
     ...marking(id, side, [[zone, keys.toMark]]),
     once([{ predicate: 'c_cargo_unhooked_in_zone', cargo, zone }], [...message(side, keys.text), ...counted(points)]),
   ],
+  // men whom the AI puts down are the same as those who climbed aboard: a group counts once all of it is there
+  troopsArrived: ({ troops, enough = troops.length, points, side, beforeS }, { zoneId: zone, keys }, flag, id) => {
+    const there = `${flag}_THERE`,
+      oneMore = { predicate: 'a_inc_flag', flag: there, value: 1 },
+      isEnough = { predicate: 'c_flag_more', flag: there, value: enough - 1 },
+      isLate = { predicate: 'c_flag_less', flag: there, value: enough },
+      inTime = beforeS ? [{ predicate: 'c_time_before', seconds: beforeS }] : [];
+    return [
+      ...marking(id, side, [[zone, keys.toMark]]),
+      ...troops.map((group) => once([{ predicate: 'c_all_of_group_in_zone', group, zone }], [oneMore])),
+      once([isEnough, ...inTime], [...message(side, keys.text), ...counted(points)]),
+      ...(beforeS && keys.late ? [once([after(beforeS), isLate], message(side, keys.late))] : []),
+    ];
+  },
   playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],
   ambush: (values, made) => [
     once([after(1)], [{ predicate: 'a_group_off', group: values.groupId }]),

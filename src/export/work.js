@@ -10,7 +10,7 @@ import { pictureOf } from './picture.js';
 import { legsOf, passesAtM, together } from './legs.js';
 import { targetText, togetherInTime } from './briefing_flights.js';
 import { fieldsOf, radioPlanOf, targetsOf } from './work_tables.js';
-import { clockText, wordsOf } from './words.js';
+import { clockText, wordsFor } from './words.js';
 
 const FORMAT = 'dcs-mission-plan-work-v1';
 /** What the Route Planner keeps; it drops the rest without a word. */
@@ -33,7 +33,7 @@ const FAR_M = 6000;
 export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', maps = {}, ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
-    words = wordsOf(lang),
+    words = wordsFor(picture, lang),
     briefing = briefingOf(picture, lang, state.meta.briefing),
     { theatre } = picture;
   const { routes, flights, warnings: limits } = flightKeys(picture, seed),

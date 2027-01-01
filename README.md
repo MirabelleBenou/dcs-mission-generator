@@ -37,7 +37,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
-- **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
+- **Generate** a strike, close support, an interdiction, an air defence hunt or a transport of troops, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
 - **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.

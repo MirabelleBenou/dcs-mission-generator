@@ -88,6 +88,7 @@ local function tell(g, what, value) if groups[g] then groups[g][what] = value en
 
 local known = {
   c_time_after = function(s) return now > s end,
+  c_time_before = function(s) return now < s end,
   c_time_since_flag = function(f, s) return flag(f) ~= 0 and now >= raised[f] + s end,
   c_flag_equals = function(f, v) return flag(f) == v end,
   c_flag_less = function(f, v) return flag(f) < v end,
@@ -105,6 +106,12 @@ local known = {
   c_part_of_group_in_zone = function(g, z)
     if not tracks then return has(inside, 'group ' .. g) end
     return anyNear(z, function(track) return track.group == g end)
+  end,
+  c_all_of_group_in_zone = function(g, z)
+    if not tracks then return has(inside, 'all ' .. g) end
+    if gone[g] or not groups[g] then return false end
+    for id, owner in pairs(owners) do if owner.track.group == g and not near(id, z) then return false end end
+    return true
   end,
   c_unit_in_zone = function(u, z)
     if seats then return isIn(seat(u).zone, z) end

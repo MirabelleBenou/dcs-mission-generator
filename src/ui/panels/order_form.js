@@ -18,7 +18,8 @@ import { othersPart } from './order_flights.js';
 import { foesNote, playersPart } from './order_players.js';
 import { canTrain, trainingParts } from './order_training.js';
 
-const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', training: 'training' };
+const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', transport: 'lift',
+  training: 'training' };
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -50,7 +51,7 @@ function keptPart(state) {
   return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
-/** The four genres first: what the next questions are about. Another genre has other objectives, and other flights. */
+/** The five genres first: what the next questions are about. Another genre has other objectives, and other flights. */
 function genreChoice(app, { genre, objective }, set, { asked, ask }) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
@@ -61,7 +62,8 @@ function genreChoice(app, { genre, objective }, set, { asked, ask }) {
   const values = Object.keys(PICTURES).filter(value => value !== 'training' || canTrain(app));
   const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
     options: values.map(value => ({ value, label: label(value) })) });
-  return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)));
+  return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)),
+    !asked && genre === 'transport' && note(t('genre.transport.untried')));
 }
 
 /** The kind of mission is still there, to come back to another one. */
@@ -115,15 +117,16 @@ function missionPart(app, order, change, training) {
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
       change({ sessionMin: Number(value) }),
       options: sessionsWith(sessionMin).map(value => ({ value: String(value), label: `${value} min` })) }),
-    GENRES[genre].keepsHours && note(t('order.session.hours')),
+    GENRES[genre].keepsHours && note(t(genre === 'transport' ? 'order.session.trips' : 'order.session.hours')),
   ].filter(Boolean) });
 }
 
 function objectivePart(app, { genre, objective, near, mediumRange }, set) {
-  const chosen = app.store && chosenObjective(app.store.state), title = t('order.objective');
+  const isDrop = genre === 'transport', chosen = app.store && chosenObjective(app.store.state);
+  const title = t(isDrop ? 'order.drop' : 'order.objective');
   if (chosen) {
     return section({ id: 'order.objective', title, summary: chosen.title,
-      body: [note(t('order.objective.chosen', { objective: chosen.title })),
+      body: [note(t(isDrop ? 'order.drop.chosen' : 'order.objective.chosen', { objective: chosen.title })),
         // a target of the map stands still: the other genres are about troops
         genre !== 'strike' && chosen.ref.kind === 'target' && notice({ title: t('order.objective.wrong'), text: t('draw.NOT_FOR_GENRE') }),
       ].filter(Boolean) });
@@ -134,7 +137,8 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
   const towns = (app.terrain?.towns ?? []).filter(isTown).sort((a, b) => a.name.localeCompare(b.name));
   return section({ id: 'order.objective', title, open: false,
     summary: `${objective === 'any' ? t('order.any') : t(`objective.${objective}`)}${near ? `, ${near.name}` : ''}`, body: [
-      select({ label: t('order.nature'), name: 'order.nature', value: objective, onChange: value => set({ objective: value }),
+      // men are taken to troops of ours: there is nothing else to choose but where
+      !isDrop && select({ label: t('order.nature'), name: 'order.nature', value: objective, onChange: value => set({ objective: value }),
         options: [{ value: 'any', label: t('order.any') }, ...kinds] }),
       objective === 'samSite' && tick({ label: t('order.mediumRange'), name: 'order.mediumRange', value: mediumRange,
         onChange: on => set({ mediumRange: on }) }),
@@ -145,7 +149,7 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
           const town = towns.find(item => item.name === name);
           set({ near: town ? { name, x: town.x, y: town.y } : null });
         } }),
-      note(t('order.objective.help')),
+      note(t(isDrop ? 'order.drop.help' : 'order.objective.help')),
     ].filter(Boolean) });
 }
 

@@ -35,6 +35,9 @@ export function depthOf({ front, bullseyes }) {
   return (p, side) => ((isInField(p) === isRedField) === (side === 'red') ? 1 : -1) * metres(p);
 }
 
+/** « Just in front », for men who are taken to a place, and for those who hold it. */
+const AHEAD_M = 1600;
+
 /** @returns {string[]} one line per broken rule, as `judge` does; none on a map without a line */
 export function judgeFront({ before, after }, order, result, { terrain, tables }) {
   const theatre = tables.theatres.theatres[after.theatre];
@@ -52,11 +55,15 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const struck = after.meta.targets.find((t) => t.id === after.meta.objective?.target && t.kind === 'runway')?.airfieldId;
   const objectiveM = depth(summary.objective, enemy), baseM = depth(summary.base, order.side);
 
-  if (objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
+  // men are taken to our own side, or just in front: further, it is said
+  const isHome = order.genre === 'transport';
+  if (isHome && !behindM && objectiveM > AHEAD_M && !told.includes('DROP_ACROSS_THE_LINE'))
+    say('F1 across the line and not told', 'drop-off', objectiveM);
+  if (!isHome && objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
   if (behindM && !isGiven(struck) && (objectiveM < behindM[0] - RUNWAY_M || objectiveM > behindM[1] + RUNWAY_M)) {
     say('F1 not as deep as the real one', 'objective', objectiveM);
   }
-  if (!isAsked && !behindM && !isGiven(struck)) {
+  if (!isAsked && !behindM && !isGiven(struck) && !isHome) {
     const [least, most] = order.genre === 'support' ? [0, CONTACT_M] : [LEAST_M - 1, baseM < 0 ? Infinity : MOST_M];
     if (objectiveM < least || objectiveM > most) say('F1 not where the enemy is', 'objective', objectiveM);
   }
@@ -67,14 +74,20 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const deepest = (g, side) => Math.min(...[g, ...g.route].map((p) => depth(p, side)));
   const isFlight = (g) => ['plane', 'helicopter'].includes(g.category);
   // an objective on our side is the wish of the user, and what guards it comes with it
-  if (objectiveM >= 0) {
-    drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M)
+  if (objectiveM >= 0 || isHome) {
+    // the patrol that comes too late for the men drives to where they got off: it starts at home
+    const isLate = (g) => isHome && g.meta.slot === 'late' && depth(g, enemy) >= 0;
+    drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M && !isLate(g))
       .forEach((g) => say('F3 on our side', g.name, deepest(g, enemy)));
   }
   // in front of what somebody asked for, the troops to help are where it is, and that is said
   const isTold = (isAsked || isDeep(behindM)) && told.includes('FRIENDS_ACROSS_THE_LINE');
   const across = drawn.filter((g) => g.side === order.side && !isFlight(g) && deepest(g, order.side) < -FORMATION_M);
-  across.filter((g) => !(isTold && g.meta.slot === 'friends'))
+  // who holds the place is no further ahead than the men who are taken there
+  const isAhead = (g) => isHome && g.meta.slot === 'objective' && deepest(g, order.side) >= Math.min(0, -objectiveM) - FORMATION_M;
+  // the men wait near the base: across the line too, when somebody chose one there, and that is said
+  const isNearBase = (g) => isHome && g.meta.slot === 'pickup' && told.includes('BASE_ACROSS_THE_LINE');
+  across.filter((g) => !(isTold && g.meta.slot === 'friends') && !isAhead(g) && !isNearBase(g))
     .forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
   const isAnyAcross = drawn.some((g) => g.meta.slot === 'friends' && deepest(g, order.side) < FORMATION_M);
   if (told.includes('FRIENDS_ACROSS_THE_LINE') && !isAnyAcross) say('F4 told, and nobody is across', 'friends', 0);

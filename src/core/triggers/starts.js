@@ -18,6 +18,7 @@ import { startUpMinOf } from '../session.js';
 import { flownWay, meetingPlace } from '../player-checks.js';
 import { teamOf } from '../team.js';
 import { freeName, usedNames } from '../edit.js';
+import { carriages } from '../carriage.js';
 import { groups } from '../views.js';
 import { awayFromWay, comesInS, firstPassed, hourToBeMet, isMet, meetsAtS, meetsFighters } from './hours.js';
 import { sentencesOf } from './ours.js';
@@ -81,6 +82,7 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     players,
     taken,
     carried,
+    lifts: carriages(state, tables).filter(({ how, to, troops }) => how === 'ai' && to && troops.length),
     middle,
     team,
     lead,
@@ -272,7 +274,9 @@ const STARTS = {
   reinforceMaybe: (scene, { called, isAsked }) => (called ? { spawnId: called.id, ...hourFor(scene, called, isAsked) } : 'called'),
   reactToLosses(scene, { called }) {
     if (!called) return 'called';
-    const watched = [scene.main, ...scene.enemies.toSorted(byNearest(scene.middle))].find(
+    // what is ours to hold is no loss of the enemy
+    const held = scene.main?.side === scene.side ? [] : [scene.main];
+    const watched = [...held, ...scene.enemies.toSorted(byNearest(scene.middle))].find(
       (group) =>
         group &&
         ON_THE_GROUND.includes(group.category) &&
@@ -294,6 +298,11 @@ const STARTS = {
     const distanceM = clearOf(scene, column, 15000),
       stands = column.route[0]; // the sentence holds it where it starts
     return { groupId: column.id, distanceM, ...meantFor(scene, { route: [stands] }, distanceM) };
+  },
+  troopsArrived({ lifts, carried, all, side }) {
+    const isOurs = ({ flightId, troops }) => all.find(({ id }) => id === flightId)?.side === side && !troops.some((id) => carried.has(id));
+    const lift = lifts.find(isOurs);
+    return lift ? { troops: lift.troops, to: { x: lift.to.x, y: lift.to.y } } : 'lift';
   },
   flightLanded(scene) {
     const flight =

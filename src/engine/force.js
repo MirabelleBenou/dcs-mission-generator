@@ -191,7 +191,7 @@ export function chooseForce(random, need, means) {
     purse.cover(`light${round}`, rank);
     if (need.extras.patrols) purse.add(`patrol${round}`, 0);
   }
-  for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
+  if (defends.second !== false) for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
   return { groups: purse.groups, fighters, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
 }
 

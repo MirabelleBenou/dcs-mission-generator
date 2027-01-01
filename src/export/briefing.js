@@ -20,7 +20,7 @@ import { carryLines, waitingLines } from './briefing_carried.js';
 import { atOf, nearestOf, whereOf } from './briefing_places.js';
 import { weatherLines } from './briefing_weather.js';
 import { LEVELS, pictureOf } from './picture.js';
-import { LANGUAGES, wordsOf } from './words.js';
+import { LANGUAGES, wordsFor } from './words.js';
 
 const NEAR_M = 1000;
 const MOST_PLACES = 5;
@@ -85,7 +85,7 @@ export function levelWarnings(state, picture, texts) {
 
 /** The same, from a picture, however long it is. */
 export function briefingOf(picture, lang, corrections = {}, everyLine = false) {
-  const words = wordsOf(lang);
+  const words = wordsFor(picture, lang);
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
     const own = SAME_AT_EVERY_LEVEL.includes(id) ? [picture.side] : [picture.side, picture.intel],
       prefix = [lang, ...(FOR_EVERYBODY.includes(id) ? [] : own)].join('.');
@@ -292,6 +292,7 @@ function heldText(picture, words) {
     if (story.atS === null) return words.say('situation.column.somewhere', { where });
     return words.say(story.stops ? 'situation.column.stops' : 'situation.column', { where, time: words.time(startS + story.atS) });
   }
+  if (story?.genre === 'transport') return words.say('situation.transport', { where });
   if (objective.ours) return words.say('situation.ours', { where, the: theObjective(words, objective) });
   const form = objective.moves && words.text('things', objective.thing, 'moving') ? 'moving' : 'held';
   return words.ofThing(objective.thing, form, { where, ...namesIn(words, objective) });
@@ -339,6 +340,8 @@ function enemyLines(picture, words) {
     ]);
   // short of everything, only what stands or is met far from its start is told: nothing may be said of what is not fixed
   if (!lines.length) lines.push(['enemy.quiet', words.say(intel === 'known' ? 'enemy.quietFixed' : 'enemy.quiet')]);
+  const { lateS } = picture.story ?? {};
+  if (Number.isFinite(lateS)) lines.push(['enemy.late', words.say('enemy.late', { time: words.time(picture.startS + lateS) })]);
   if (fighters.length) lines.push(['enemy.fighters', words.say('enemy.fighters', { list: words.list(fighters) })]);
   if (intel === 'known') return [...lines, ['enemy.untold', words.say('enemy.untold')]];
   return [...lines, ...seenLines(picture, words)];
@@ -440,9 +443,14 @@ function seenLines(picture, words) {
 // ---------------------------------------------------------------- objective
 
 /** What to do, and where. */
-function orderText({ objective, intel, story }, words) {
+function orderText({ objective, intel, story, startS, transports }, words) {
   const { place, radiusM } = objective,
     names = namesIn(words, objective);
+  if (story?.genre === 'transport' && transports.length) {
+    const men = transports.reduce((sum, one) => sum + one.men, 0);
+    return words.say('objective.transport',
+      { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
+  }
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
   const own = { support: 'objective.support', interdiction: story?.stops ? 'objective.destroy' : 'objective.stop' }[story?.genre];
   const order = own ? words.say(own, { the: theObjective(words, objective) }) : words.ofThing(objective.thing, 'order', names);
@@ -470,7 +478,8 @@ function objectiveLines(picture, words) {
 
 /** What the mission is won with, and the smoke that shows who is who. */
 function successLines({ objective: { thing }, story, startS }, words) {
-  if (!story || story.nobody) return [];
+  // who carries men reads it with what he carries
+  if (!story || story.nobody || story.genre === 'transport') return [];
   const { genre, stance, end, signal, stops } = story,
     lines = [];
   if (genre === 'interdiction' && end) {

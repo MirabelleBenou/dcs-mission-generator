@@ -131,12 +131,16 @@ function heading(app, { all, theirs, objective, onClose }) {
   const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched })
     : t('list.untouched')];
   const toCarry = app.store.run('list_triggers', {}).sentences.filter(({ recipe }) => CARRYING.includes(recipe)).length;
-  const about = file ? file.join(' ') : !all.length ? t('mission.empty') : objective ? t('list.objective', { objective: objective.title })
-    : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
+  const about = file ? file.join(' ') : !all.length ? t('mission.empty')
+    : objective ? t(isLift(app.store.state) ? 'list.drop' : 'list.objective', { objective: objective.title })
+      : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
   return el('header', { class: 'mg-heading' },
     el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')), el('p', {}, about)),
     button({ label: t('mission.close'), quiet: true, onClick: onClose }));
 }
+
+/** What was drawn carries men: they are put down where the objective of another mission would be. */
+const isLift = ({ meta: { generator } }) => generator?.summary?.genre === 'transport';
 
 /** The sentences that give the crews something to do, without an objective. */
 const CARRYING = ['troopsCarried', 'loadDelivered'];
@@ -157,6 +161,7 @@ function outcome({ store: { state }, work: { intel } }, story) {
   const hour = seconds => hourText(startS + seconds), told = seconds => hour(toldHour(story, seconds, { startS, intel }));
   const flown = startUpMin ? (summary.flights ?? []).flatMap(({ overS }) => overS ?? []) : [];
   const over = flown.length ? hour(summary.package?.atS ?? Math.min(...flown)) : '';
+  if (genre === 'transport') return carriedOutcome(summary, { story, hour, over });
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
@@ -165,6 +170,16 @@ function outcome({ store: { state }, work: { intel } }, story) {
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
+}
+
+/** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
+function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
+  const { loads = [] } = lift ?? {}, sum = field => loads.reduce((total, load) => total + load[field], 0), all = sum('groups');
+  const enough = sum('enough'), trips = Math.max(1, ...loads.map(load => load.trips));
+  const key = all === 1 ? '.single' : enough === all ? '.all' : '';
+  const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
+    trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];
+  return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
 }
 
 /** What the draw says of the mission and that is nothing missing: a note, not a warning. */
@@ -249,7 +264,7 @@ function facts(state, groupsThere, way) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
     return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
   }
-  return factsRow([[distanceText(way.distanceM), t('list.toObjective')],
+  return factsRow([[distanceText(way.distanceM), t(isLift(state) ? 'list.toDrop' : 'list.toObjective')],
     [way.minutes === null ? '–' : `${way.minutes} min`, t(way.isZone ? 'list.zoneTime' : 'list.flightTime')], last]);
 }
 
@@ -289,9 +304,15 @@ const inFlights = group => isFlight(group) && (group.players > 0 || isAiOfDraw(g
 const isAiOfDraw = group => isFlight(group) && !group.players && group.meta?.role === 'flight';
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
-/** The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship. */
-const listedWith = (state, group) => (group.meta?.rescueOf && group.meta.touched === false
-  ? groups(state).find(({ units }) => units.some(({ id }) => id === group.meta.rescueOf)) ?? group : group);
+/**
+ * The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship, and men who get off with
+ * those who climbed aboard.
+ */
+function listedWith(state, group) {
+  const { rescueOf, touched } = group.meta ?? {}, source = standsFor(group);
+  if (source) return groups(state).find(({ name }) => name === source) ?? group;
+  return (rescueOf && touched === false && groups(state).find(({ units }) => units.some(({ id }) => id === rescueOf))) || group;
+}
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */

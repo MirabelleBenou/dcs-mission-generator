@@ -35,14 +35,15 @@ export function withLine(mission, line) {
  * @returns {{ airbaseId: number, side: 'blue'|'red' }[]}
  */
 export function drawFront({ mission, line, order, enemy }, { bases, objective }) {
-  const [base] = bases;
+  // men are taken to our own side: the front runs just beyond the place, and not halfway to it
+  const [base] = bases, foe = objective.foe ?? objective;
   const homes = new Set(bases.map((b) => b.airfield && b.airfield.id));
   const isFree = areFree(mission);
   const sideOf = (airfield) => {
     if (homes.has(airfield.id)) return order.side;
     if (objective.airfield && objective.airfield.id === airfield.id) return enemy;
     if (line) return airfield.isByLine ? airfield.side : null;
-    const [fromBase, fromObjective] = [distance(airfield, base), distance(airfield, objective)];
+    const [fromBase, fromObjective] = [distance(airfield, base), distance(airfield, foe)];
     return Math.min(fromBase, fromObjective) > FRONT_M ? null : fromBase < fromObjective ? order.side : enemy;
   };
   return mission.airfields.filter((a) => (a.side === null || a.isByLine) && a.isKnown && (isFree(a) || homes.has(a.id)))

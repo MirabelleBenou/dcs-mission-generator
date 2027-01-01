@@ -10,8 +10,11 @@ import { storyOf } from '../../../src/export/story.js';
 import { EVERYTHING, apply, blank, orderWith, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
+/** Men are taken by who has room for them. */
+const typeFor = (genre) => (genre === 'transport' ? 'UH-1H' : 'F-5E-3');
 const drawnIn = (year) => Object.keys(GENRES).flatMap((genre) => ['blue', 'red'].map((side) => {
-  const order = orderWith({ genre, side, date: `${year}-06-06`, seed: 'first', players: { flights: [{ type: 'F-5E-3', count: 2 }] } });
+  const flights = [{ type: typeFor(genre), count: 2 }];
+  const order = orderWith({ genre, side, date: `${year}-06-06`, seed: 'first', players: { flights } });
   const { summary, refused } = draw(order, { terrain, state: blank(), tables, tries: {} });
   return summary ? 'drawn' : refused[0].code;
 }));

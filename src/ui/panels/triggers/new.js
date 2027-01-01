@@ -12,7 +12,7 @@ const INTENTS = {
   surprise: ['ambush', 'playerNear'],
   arrive: ['reinforceAtTime', 'reinforceMaybe', 'convoyLeaves'],
   react: ['reactToLosses', 'groupDestroyed', 'threatSwitchedOff'],
-  carry: ['troopsCarried', 'loadDelivered'],
+  carry: ['troopsCarried', 'loadDelivered', 'troopsArrived'],
   say: ['messageAtStart', 'radioCommand', 'flightLanded'],
   end: ['endMission'],
 };

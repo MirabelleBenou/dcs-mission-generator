@@ -31,9 +31,8 @@ test('in any drawn mission, each sentence that is offered can be written as it i
         else assert.deepEqual(written(state, { recipe, values }).warnings, [], `${genre} S${seed} ${recipe}`);
       }
     }
-  assert.ok(
-    Object.keys(lacks).every((recipe) => ['convoyLeaves', 'ambush', 'threatSwitchedOff'].includes(recipe) || CALLING.includes(recipe)),
-  );
+  const mayLack = ['convoyLeaves', 'ambush', 'threatSwitchedOff', 'troopsArrived', ...CALLING];
+  assert.ok(Object.keys(lacks).every((recipe) => mayLack.includes(recipe)));
   const total = Object.values(lacks).flat().length;
   assert.ok(total < 0.15 * GENRES.length * 12 * RECIPES.length, `${total} sentences without a start`);
 });
@@ -160,6 +159,7 @@ test('an empty mission can only greet its players, and says what the other sente
     reinforceMaybe: 'called',
     reactToLosses: 'called',
     convoyLeaves: 'column',
+    troopsArrived: 'lift',
     flightLanded: 'flight',
     radioCommand: 'place',
     threatSwitchedOff: 'threat',

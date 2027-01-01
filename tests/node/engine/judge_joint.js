@@ -21,6 +21,9 @@ const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
 
+/** The mark where men get off, in both languages, with its number from the second one on. */
+const DROPS = /^(DÉPOSE|DROP-OFF)( \d+)?$/;
+
 /** @returns {string[]} one line per broken rule. The arguments are those of `judge`; a mission without a team keeps all of them. */
 export function judgeJoint({ before, after }, order, result, { terrain, tables }) {
   const wrong = [];
@@ -93,9 +96,11 @@ export function wayOf({ route, units, category }, { role, lateS = 0 }, kmh, terr
   }
   const places = route.slice(1).flatMap((p, i) => {
     const from = route[i];
-    const count = Math.max(1, Math.ceil(distance(p, from) / 1000));
+    const count = Math.max(1, Math.ceil(distance(p, from) / 1000)), took = at[i + 1] - at[i];
+    // who takes men somewhere stays on the ground with them, then flies at his pace
+    const stays = role === 'transport' ? Math.max(0, took - distance(p, from) / metresPerS(i + 1)) : 0;
     return Array.from({ length: count }, (_, k) => ({ x: from.x + (p.x - from.x) * k / count, y: from.y + (p.y - from.y) * k / count,
-      heightM: heightAt(p, from, k / count), s: at[i] + (at[i + 1] - at[i]) * k / count }));
+      heightM: heightAt(p, from, k / count), s: at[i] + stays + (took - stays) * k / count }));
   });
   return { at, places, count: units.length };
 }
@@ -127,14 +132,16 @@ function checkClock(member, { team, after, order, told, say }) {
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
   const leavesAtOnce = crew === 'ai' && isNear(route[0].etaS + startMin * MIN, takeOffS) && way.at[0] >= takeOffS;
   if (!isNear(way.at[0], takeOffS) && !leavesAtOnce) say('J2 take-off', name, `${Math.round(way.at[0])} told ${takeOffS}`);
-  const over = route.findIndex((p) => ['OBJ', 'TGT'].includes(p.name));
+  // who takes men somewhere is over his place where they get off: that point has the name of their mark
+  const overName = role === 'transport' ? route.find((p) => DROPS.test(p.name))?.name : targetId === undefined ? 'OBJ' : 'TGT';
+  const over = route.findIndex((p) => ['OBJ', 'TGT', overName].includes(p.name));
   // the racetrack is between the point of the hour and the next one, the last before the way home
   const station = stationOf(way, onStationS);
   if (over < 0 && station < 0) { say('J2 nowhere at its hour', name); return; }
   const compared = (i, s) => `${Math.round(way.at[i])} told ${s}`;
   if (over >= 0 && !isNear(way.at[over], atS ?? onStationS)) say('J2 over its place', name, compared(over, onStationS));
   if (over >= 0 && !isNear(way.at[over + 1], untilS)) say('J2 away', name, compared(over + 1, untilS));
-  if (atS !== undefined && route[over]?.name !== (targetId === undefined ? 'OBJ' : 'TGT')) say('J2 not over what it goes for', name);
+  if (atS !== undefined && route[over]?.name !== overName) say('J2 not over what it goes for', name);
   if (atS === undefined && route.some((p) => p.name === 'OBJ')) say('J2 over the objective and not told', name);
   const attacks = route.some((p) => ['IP', 'OBJ'].includes(p.name));
   if (role !== 'strike' && role !== 'support' && atS === undefined && attacks) say('J9 attacks', name);
@@ -144,7 +151,8 @@ function checkClock(member, { team, after, order, told, say }) {
     if (way.at[station + 1] < untilS && !member.lateS) say('J2 leaves before its hour', name);
   }
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
-  const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
+  // the stops of who takes men somewhere are in his route already
+  const homeS = way.at.at(-1) + (atS === team.atS && role !== 'transport' ? overMin * MIN : 0);
   const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
   const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
@@ -186,9 +194,10 @@ function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
   const tasks = group.route.flatMap((_, i) => tasksAt(after, group.id, i).map((t) => t.task));
   // helicopters have no task of air cover in DCS: they go as an escort, and keep their racetrack
   const covers = group.task === 'CAP' ? ['cap', 'orbit'] : ['orbit'];
-  const wanted = atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
+  const wanted = role === 'transport' ? ['pickUp', 'dropOff'] : atS === undefined && role === 'sead' ? ['engageGroup'] :
+    role === 'cap' ? covers : role === 'escort' ? ['escort']
     : ['attackGroup', 'bombPoint'];
-  const isEnough = role === 'cap' ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
+  const isEnough = ['cap', 'transport'].includes(role) ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
   const excuses = ['AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED', 'NO_RADAR_TO_HUNT'];
   if (!isEnough && !excuses.some((code) => told.has(code))) say('J12 the AI has nothing to do', name, tasks.join());
 }
@@ -242,7 +251,9 @@ function checkFighters({ before, all, order, team: { atS: H }, members, told, sa
   const count = foes.reduce((sum, g) => sum + g.units.length, 0);
   if (count && !order.extras.fighters && foes.some((g) => g.meta.source === 'generated')) say('J11 somebody comes unasked', '', count);
   if (!cover) return;
-  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
+  // in a mission of transport, who finds nothing to strike keeps the sky in the end: the enemy had no fighters left for him, and it is said
+  const isSpent = order.genre === 'transport' && told.has('BUDGET_SPENT');
+  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE') && !isSpent) say('J11 nobody comes');
   if (foes.some((g) => groups(before).some(({ id }) => id === g.id))) return;
   if (order.difficulty !== 'hard' && count > cover) say('J11 more than one for one', '', `${count} ${cover}`);
   foes.filter((g) => g.meta.source === 'generated').forEach((g) => {

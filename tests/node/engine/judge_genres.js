@@ -40,7 +40,8 @@ export function judgeGenre({ before, after }, order, result, { terrain, tables }
   return wrong;
 }
 
-const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE' };
+const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE',
+  transport: 'DELIVER' };
 
 /** The mission says what it is won with, and that thing is in it. */
 function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, say }) {
@@ -50,7 +51,9 @@ function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, 
   const target = after.meta.targets.find((t) => t.id === success.targetId);
   const group = byId(success.groupId);
   if (!target && !group) say('G1 nothing to win with');
-  if (group && group.side !== enemy && !isAsked) say('G1 not an enemy', group);
+  // men are taken to troops of ours, who hold the place
+  const wanted = order.genre === 'transport' ? order.side : enemy;
+  if (group && group.side !== wanted && !isAsked) say('G1 not of the side that it should be', group);
   const { objective } = after.meta;
   if (objective.group !== success.groupId || objective.target !== success.targetId) say('G1 not the objective of the mission');
 }

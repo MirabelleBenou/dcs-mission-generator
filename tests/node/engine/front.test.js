@@ -37,6 +37,10 @@ import { largeBases, terrain } from './theatre.js';
 const [fr, en] = ['fr', 'en'].map((lang) => JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')));
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
 const DRAWS_OF_A_GENRE = 36;
+/** Men may be taken this far beyond the line. */
+const JUST_AHEAD_M = 2000;
+/** The genres whose prints were taken: a draw that carries men is judged by `judge_transport.js`. */
+const OF_THEN = ['strike', 'support', 'interdiction', 'airDefence'];
 
 /** From anywhere, from a base, near a place, by a team, with all the extras or none. */
 function orderNumber(genre, i) {
@@ -63,7 +67,7 @@ function printOf(genre, i) {
 
 test('on a map without a front line, every draw is the one that it was before there were any',
   { skip: Boolean(tables.theatres.theatres[THEATRE].front) && `${THEATRE} has a front line` }, () => {
-    const prints = Object.fromEntries(Object.keys(GENRES).map((genre) => [
+    const prints = Object.fromEntries(OF_THEN.map((genre) => [
       genre, Array.from({ length: DRAWS_OF_A_GENRE }, (_, i) => printOf(genre, i))]));
     const taken = JSON.parse(readFileSync(PRINTS, 'utf8'));
     if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ ...taken, [THEATRE]: prints }, null, 1)}\n`);
@@ -153,13 +157,16 @@ test('the engine and the judge read the same line, and it parts what the names o
 test('of any genre, for each side and in both periods, everybody is on his side of the line', without, () => {
   for (const genre of Object.keys(GENRES)) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {
     for (let i = 0; i < 4; i++) {
-      const type = i % 2 ? 'Mi-24P' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
+      const isLift = genre === 'transport', other = isLift ? 'Mi-8MT' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
+      const type = i % 2 ? 'Mi-24P' : other;
       const order = orderWith({ genre, side, period, date: DATES[period], seed: `line${i}`, sessionMin: 90, extras: EVERYTHING,
         players: { flights: [{ type, count: 2 }] } });
       const { result } = play(order, terrain); // `judge_front.js` has a look at each
       const said = codesOf(result);
       assert.ok(result.summary && !said.some((code) => /_ON_OUR_SIDE|ACROSS_THE_LINE|TOO_FAR/.test(code)), said.join());
-      assert.ok(depth(result.summary.objective, OTHER[side]) > 0 && depth(result.summary.base, side) > 0);
+      // men are taken to our side, or just in front
+      const beyondM = depth(result.summary.objective, OTHER[side]);
+      assert.ok((isLift ? beyondM < JUST_AHEAD_M : beyondM > 0) && depth(result.summary.base, side) > 0);
     }
   }
 });
@@ -168,9 +175,12 @@ test('what the user wants goes before the line, and the page says so', without, 
   const side = 'blue', isDeep = (a) => depth(a, 'blue') > 60000;
   const home = largeBases.find(isDeep), away = largeBases.find((a) => depth(a, 'red') > 60000);
   for (const genre of Object.keys(GENRES)) {
-    const near = terrain.towns.find((town) => depth(town, 'blue') > 60000);
+    // an attack at home, or men who are taken to the other side
+    const isLift = genre === 'transport', [whose, code] = isLift ? ['red', 'DROP_ACROSS_THE_LINE'] : ['blue', 'OBJECTIVE_ON_OUR_SIDE'];
+    const [leastM, mostM] = isLift ? [15000, 30000] : [60000, Infinity];
+    const near = terrain.towns.find((town) => depth(town, whose) > leastM && depth(town, whose) < mostM);
     const asked = play(orderWith({ genre, side, seed: 'near', objective: { near: { x: near.x, y: near.y } } }), terrain).result;
-    assert.ok(codesOf(asked).includes('OBJECTIVE_ON_OUR_SIDE') && depth(asked.summary.objective, 'blue') > 0, genre);
+    assert.ok(codesOf(asked).includes(code) && depth(asked.summary.objective, whose) > 0, genre);
     const flights = [{ type: 'Mi-24P', count: 2, airfieldId: away.id }];
     const across = play(orderWith({ genre, side, seed: 'base', players: { flights } }), terrain).result;
     assert.ok(codesOf(across).includes('BASE_ACROSS_THE_LINE'), genre);

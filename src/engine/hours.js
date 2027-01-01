@@ -47,9 +47,9 @@ export const readyMin = (flight, from, objective, sessionMin) => beforeMin(fligh
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
 
-/** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with. */
+/** Seconds from one place of a route to another, at the pace of the flight or of those that it goes with; and what it waits there. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
-  .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
+  .reduce((sum, p, i) => sum + (points[from + i].waitS ?? 0) + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = (flight) => (
   (flight.crew === 'ai' && HOT_START_MIN[flight.group?.route[0]?.type]) || startUpMinOf(flight)) * 60;
 /** A way there and back that hardly parts is this much longer than the straight line. */
@@ -108,7 +108,8 @@ export function settleHours(flights, need) {
 export function withRealRoom(flights, sessionMin) {
   return flights.map((flight) => {
     const { part, category, fixed, hours, isUnlocked, kmh, longestM, opensS = 0, route: { points } } = flight;
-    if (part !== 'main' || fixed || !hours) return flight;
+    // who carries men has his trips counted already
+    if (part !== 'main' || fixed || !hours || flight.lift) return flight;
     const straightM = 2 * distance(points[0], points[flight.route.key]), atMin = hours.onStationS / 60;
     const eachMin = Math.min(atMin - (opensS + startUpS(flight)) / 60, sessionMin - SESSION[category].overMin - atMin);
     const realM = Math.min(SESSION[category].mostM, 2 * eachMin * kmh * 1000 / 60);
@@ -197,7 +198,7 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     // as the route has it: the hour of its first point is a whole second, and the leg to it comes before
     const firstS = Math.round(onStationS - flyingS(flight, 1, key));
     const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(firstS - flyingS(flight, 0, 1));
-    const overS = part === 'main' ? SESSION[category].overMin * 60 : 0;
+    const overS = part === 'main' && !flight.lift ? SESSION[category].overMin * 60 : 0;
     const endS = Math.round(untilS + homeS + overS + (station ? flyingS(flight, key, last) : 0));
     return {
       ...flight, ...(isOverObjective(flight) && { overS: onStationS }), ...(isBehind && { isBehind }),

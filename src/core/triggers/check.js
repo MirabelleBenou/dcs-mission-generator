@@ -4,6 +4,7 @@
  * and a trigger left without any goes off at once.
  */
 import { get } from '../lua.js';
+import { carriages } from '../carriage.js';
 import { distance } from '../geo.js';
 import { entriesOf } from '../entries.js';
 import { jobOf } from '../jobs.js';
@@ -34,6 +35,7 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * ZONE_STAYS_BEHIND: what it is about has a way to go, and its zone does not go with it; writing it again puts that right too.
  * ROLLS_LATER: the same, for a group that comes later; nothing can be done. SHIP_UNDER_WAY: a ship goes on with whoever landed on it, and
  * DCS does not see him stop.
+ * NOBODY_BRINGS_THEM and ARRIVES_ELSEWHERE: of men whose arrival is counted, those whom no flight of the AI takes, or takes elsewhere.
  * ALREADY_THERE: it comes true as soon as the mission starts, for somebody who is `distanceM` away; at less than `fitsM` it would wait.
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
@@ -57,6 +59,7 @@ export function problemsOf(state, sentence, untold = null, tables = loadTables()
     ...ofZone(state, sentence),
     ...ofGroups(state, sentence, tables),
     ...ofTroops(state, sentence, tables),
+    ...ofArrivals(state, sentence, tables),
     ...ofLoad(state, sentence),
     ...ofNames(sentence, untold),
   ];
@@ -118,8 +121,8 @@ function ofNames(sentence, untold) {
 }
 
 /** Who is in the zone from the start? A group that waits for a trigger is not there. */
-function ofZone(state, { values: { flightId, aircraft, side, distanceM, around, groupId, loadId } }) {
-  if (!distanceM || loadId) return [];
+function ofZone(state, { values: { flightId, aircraft, side, distanceM, around, groupId, loadId, troops } }) {
+  if (!distanceM || loadId || troops) return [];
   const middle = placeOf(state, around ?? { kind: 'group', id: groupId });
   const kinds = aircraft ? [aircraft] : AIRCRAFT,
     watched = flightId ? [groupById(state, flightId)] : groups(state).filter((g) => g.side === side && kinds.includes(g.category));
@@ -257,6 +260,22 @@ function ofTroops(state, { recipe, values, made }, tables) {
   }
   if (made.groupIds && !arrivalsInStep(state, { values, made })) say('MEN_CHANGED', []);
   return found;
+}
+
+/** The men whose arrival a sentence counts: somebody has to bring them there, or they go by themselves, and they are not there yet. */
+function ofArrivals(state, { recipe, values: { troops, to, distanceM } }, tables) {
+  if (recipe !== 'troopsArrived') return [];
+  const lifts = carriages(state, tables).filter(({ how }) => how === 'ai');
+  return troops.flatMap((id) => {
+    const group = groupById(state, id),
+      refs = [refOf(group)],
+      farM = Math.max(...group.units.map((unit) => distance(unit, to)));
+    if (farM < distanceM) return [{ code: 'ALREADY_THERE', params: { distanceM: farM, fitsM: shortOf(farM) }, refs }];
+    const lift = lifts.find((one) => one.troops.includes(id));
+    if (!lift?.to) return rolls(group) ? [] : [{ code: 'NOBODY_BRINGS_THEM', params: { group: group.name }, refs }];
+    const apartM = distance(lift.to, to);
+    return apartM < distanceM ? [] : [{ code: 'ARRIVES_ELSEWHERE', params: { group: group.name, distanceM: apartM }, refs }];
+  });
 }
 
 /** A load that is there already: DCS counts it as delivered as soon as the mission starts, and nobody has touched it. */
