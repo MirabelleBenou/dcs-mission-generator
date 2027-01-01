@@ -57,3 +57,14 @@ test('an order says how lived in the bases look; the next one keeps it until ano
   const { draft: bare } = run(again, 'draw_mission', { life: 'none' });
   assert.equal(living(bare).length, 0);
 });
+
+test('a transport is drawn with life in one order, and he reads both', () => {
+  const order = { genre: 'transport', side: 'blue', flights: [{ aircraft: 'UH-1H', count: 2 }], life: 'normal' };
+  const { draft, answer, isError } = run(blankDraft(), 'draw_mission', order);
+  assert.equal(isError, false, JSON.stringify(answer));
+  assert.equal(answer.lifeOfTheBases.put, living(draft).length);
+  assert.ok(living(draft).length > 0);
+  const summary = missionSummary({ state: draft.state, ...env });
+  assert.equal(summary.lifeOfTheBases.put, living(draft).length);
+  assert.ok(JSON.stringify(summary).includes('transport'), 'the mission of transport is read too');
+});
