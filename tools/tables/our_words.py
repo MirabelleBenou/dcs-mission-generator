@@ -354,7 +354,6 @@ RAMP = [
     ['Cone02', 'M92_Cone02', 1, {'fr': 'Cône rayé', 'en': 'Striped cone'}, [0.4, 0.4]],
     ['Toolbox01', 'M92_Toolbox01', 1, {'fr': 'Caisse à outils', 'en': 'Toolbox'}, [0.9, 0.5]],
     ['Toolbox02', 'M92_Toolbox02', 1, {'fr': 'Servante d’atelier', 'en': 'Tool cabinet'}, [0.9, 0.5]],
-    ['GeneratorF', 'GeneratorF', 100, {'fr': 'Groupe électrogène', 'en': 'Generator'}, [3.8, 4.3]],
     ['Oil Barrel', 'M92_Oilbarrel', 1, {'fr': 'Fût', 'en': 'Drum'}, [0.6, 0.6]],
     ['Cargo01', 'M92_Cargo01', 1, {'fr': 'Palette de vivres', 'en': 'Pallet of rations'}, [1.5, 1.5]],
     ['Cargo03', 'M92_Cargo03', 1, {'fr': 'Palette de caisses', 'en': 'Pallet of boxes'}, [1.5, 1.5]],

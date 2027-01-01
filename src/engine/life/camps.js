@@ -52,8 +52,9 @@ export function operationsOf(world, base, role, laid, from) {
 }
 
 /** So many camps beside an airfield, each of another sort, a whole one each time. */
-export function campsBeside(world, random, { base, room, eye, count, left, role, from }) {
-  const layouts = [...world.tables.life.camps], operations = [], runway = base.field?.runways.find(({ headingDeg }) => headingDeg !== undefined);
+export function campsBeside(world, random, { base, room, eye, count, left, kind, from }) {
+  const layouts = [...world.tables.life.camps], operations = [];
+  const runway = base.field?.runways.find(({ headingDeg }) => headingDeg !== undefined);
   for (let n = 0; n < count && layouts.length; n++) {
     const layout = pick(random, layouts);
     layouts.splice(layouts.indexOf(layout), 1);
@@ -62,7 +63,7 @@ export function campsBeside(world, random, { base, room, eye, count, left, role,
     const laid = layAround(random, room, eye, pieces, { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye) });
     if (!laid) break;
     laid.forEach((one) => room.take(one, one.radiusM));
-    operations.push(...operationsOf(world, base, role, laid, from + operations.length));
+    operations.push(...operationsOf(world, base, kind, laid, from + operations.length));
   }
   return operations;
 }

@@ -56,7 +56,8 @@ export function sceneAround({ tables, year }, random, { stand, headingDeg, aircr
     const { type, radiusM: r } = pick(random, types), room = { l, w, L, W, r };
     const spots = [first, -first].flatMap((side) => SPOTS[sort](room, side));
     const isIn = ([ahead, right]) => Math.abs(ahead) + r <= L && Math.abs(right) + r <= W;
-    const isApart = ([ahead, right]) => placed.every((other) => Math.hypot(other.ahead - ahead, other.right - right) >= other.r + r + APART_M);
+    const isApart = ([ahead, right]) => placed
+      .every((other) => Math.hypot(other.ahead - ahead, other.right - right) >= other.r + r + APART_M);
     const spot = spots.find((one) => isIn(one) && isApart(one) && (CLOSE.includes(sort) || isClear(one, r, room)));
     if (spot) placed.push({ type, r, ahead: spot[0], right: spot[1], turn: spot[2] });
   }

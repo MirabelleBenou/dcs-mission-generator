@@ -15,6 +15,7 @@ import { requireWritable } from '../foreign.js';
 import { groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
+import { inTheWayOf } from '../life.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addShips, addStatic, placeTemplate } from './add.js';
 import { setRescue, setShip, turnIntoWind } from './ships.js';
@@ -240,7 +241,17 @@ function withFollowers(ctx, op, result) {
   return state === followed.state ? followed : { ...followed, state, changed: distinct([...followed.changed, ...changed]) };
 }
 
-function withMoves(ctx, op, result) {
+/** What gave life to a stand makes way for the aircraft that starts there. */
+function withRoomMade(ctx, result) {
+  const ids = result.state === ctx.state || !result.changed ? [] : inTheWayOf(result.state, result.changed);
+  if (!ids.length) return result;
+  const refs = ids.map((id) => ({ kind: 'group', id })),
+    { state } = deleteObjects.run({ ...ctx, state: result.state }, { refs, evenIfReferenced: true });
+  return { ...result, state, warnings: [...result.warnings, { code: 'LIFE_MADE_WAY', params: { n: ids.length }, refs: [] }] };
+}
+
+function withMoves(ctx, op, asked) {
+  const result = withRoomMade(ctx, asked);
   const { state: landed, landing } = result.state === ctx.state ? { ...result, landing: [] } : aboard(ctx, result),
     { state, followed } = followObjective(ctx, ctx.state, landed, result.changed),
     flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));

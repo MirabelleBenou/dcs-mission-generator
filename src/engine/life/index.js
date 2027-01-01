@@ -15,7 +15,7 @@ import { standsLife } from './stands.js';
  *   keepFree?: number, radioLang?: 'en'|'fr', seed: string }} Asked  LIFE_ASKED of src/core/life.js
  * @typedef {{ operations: { op: string, input: object }[], told: { code: string, params: object }[],
  *   count: { statics: number, flights: number, bases: number, ships: number } }} Life
- *   told: what could not be done, and why; the screen has the words
+ *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, those that were given life
  *
  * @typedef {object} LifeWorld what a kind works with
  * @property {object} state the mission, without the life that goes away @property {object|null} terrain @property {object} tables
@@ -57,8 +57,9 @@ export function lifeFor(asked, { state, terrain, tables }) {
       count: added(life.count, made.count) };
     world.room = { statics: world.room.statics - made.count.statics, flights: world.room.flights - made.count.flights };
   }
-  const first = { op: 'set_life', input: { asked, count: life.count } };
-  return { ...life, operations: [first, ...shifted(life.operations, 1)] };
+  const first = { op: 'set_life', input: { asked, count: life.count, told: life.told } };
+  return { ...life, operations: [first, ...shifted(life.operations, 1)],
+    bases: bases.map(({ kind, id, name, side }) => ({ kind, id, name, side })) };
 }
 
 const EARLIER = /^\$(\d+)\./;

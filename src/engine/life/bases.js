@@ -39,7 +39,8 @@ export function basesFor(asked, { state, terrain, tables, level }) {
   for (const group of all.filter((one) => isPad(one) || one.category === 'ship')) {
     const kind = group.category === 'ship' ? 'ship' : 'pad';
     for (const unit of group.units.filter(({ kind: of }) => kind === 'ship' || of === 'Heliports')) {
-      const same = kind === 'pad' && [...known.values()].find((one) => one.pads && one.side === group.side && distance(one, unit) < SAME_BASE_M);
+      const isSame = (one) => one.pads && one.side === group.side && distance(one, unit) < SAME_BASE_M;
+      const same = kind === 'pad' && [...known.values()].find(isSame);
       if (same) known.set(keyOf(kind, unit.id), same).get(keyOf(kind, unit.id)).pads.push(unit);
       else add(kind, unit.id, { name: kind === 'ship' ? unit.name : group.name, x: unit.x, y: unit.y, side: group.side, group,
         ...(kind === 'pad' && { pads: [unit] }) });
@@ -75,7 +76,9 @@ function chosenOf({ where, chosen = [], side }, all, known, level) {
     return [...new Set(chosen.map(({ airbaseId, padId, shipId }) => known.get(airbaseId ? keyOf('airfield', airbaseId)
       : padId ? keyOf('pad', padId) : keyOf('ship', shipId))))].filter(Boolean);
   }
-  const ours = all.filter(({ players }) => players > 0).sort((a, b) => b.players - a.players);
+  const seated = all.filter(({ players }) => players > 0).sort((a, b) => b.players - a.players);
+  // without any player yet, those that somebody prepared for them: the bases of the flights, and the pads
+  const ours = seated.length ? seated : all.filter(({ kind, flights }) => flights.length > 0 || kind === 'pad');
   const [first] = ours, own = side ?? first?.side;
   const others = where === 'side' && own ? all.filter((base) => base.side === own && !base.players && base.kind !== 'ship')
     .sort((a, b) => b.flights.length - a.flights.length || (first ? distance(a, first) - distance(b, first) : a.id - b.id)) : [];

@@ -3,9 +3,11 @@
  * the notes, and a name of its own, by which it is still known once the DCS editor has thrown our notes away.
  */
 import { problemWith } from './schema.js';
-import { siteKey } from './locks.js';
+import { heldGroups, siteKey } from './locks.js';
 import { referencesTo } from './references.js';
-import { groups } from './views.js';
+import { isAircraft } from './kinds.js';
+import { groupById, groups } from './views.js';
+import { distance } from './geo.js';
 
 export const LIFE_LEVELS = ['light', 'normal', 'rich'];
 /** In the order in which they are put: what is left of the ceiling goes to the next. */
@@ -44,9 +46,19 @@ export const LIFE_COUNT = {
   required: ['statics', 'flights', 'bases', 'ships'],
   additionalProperties: false,
 };
+/** What could not be done, as codes: the screen writes the sentence. */
+export const LIFE_TOLD = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { code: { type: 'string' }, params: { type: 'object' } },
+    required: ['code', 'params'],
+    additionalProperties: false,
+  },
+};
 const LIFE = {
   type: 'object',
-  properties: { asked: LIFE_ASKED, count: LIFE_COUNT },
+  properties: { asked: LIFE_ASKED, count: LIFE_COUNT, told: LIFE_TOLD },
   required: ['asked', 'count'],
   additionalProperties: false,
 };
@@ -86,4 +98,28 @@ function citedAmong(state, all) {
   if (!referencesTo(state, refs).some(({ breaks, by }) => breaks || by.kind === 'objective')) return [];
   return refs.filter((ref) => referencesTo(state, [ref]).some(({ breaks, by }) => (breaks || by.kind === 'objective')
     && !(by.kind === 'group' && refs.some(({ id }) => id === by.id)))).map(({ id }) => id);
+}
+
+/** Does a piece leave its place to a flight? Yes, but for one whose padlock is on. */
+export function makesWay(state, groupId) {
+  const group = groupById(state, groupId);
+  return isLife(group) && !heldGroups(state).has(groupId);
+}
+
+/** This close to the middle of a stand, a piece is on it, whatever it is. */
+const IN_THE_WAY_M = 14;
+
+/**
+ * The pieces that stand where an aircraft of these groups starts, each with its scene: they go away, and nobody is asked.
+ * @param {{ kind: string, id: number }[]} changed @returns {number[]} ids of groups
+ */
+export function inTheWayOf(state, changed) {
+  const coming = [...new Set(changed.filter(({ kind }) => kind === 'group').map(({ id }) => id))].map((id) => groupById(state, id))
+    .filter((group) => group && isAircraft(group.category) && !isLife(group) && group.route[0]?.type !== 'turningPoint');
+  if (!coming.length) return [];
+  const units = coming.flatMap((group) => group.units), notes = state.meta.groups;
+  const pieces = groups(state).filter((group) => isLife(group) && makesWay(state, group.id));
+  const isHit = (piece) => units.some((unit) => distance(unit, piece) < IN_THE_WAY_M);
+  const hit = new Set(pieces.filter(isHit).map(({ id }) => siteKey(notes, id)));
+  return pieces.filter(({ id }) => hit.has(siteKey(notes, id))).map(({ id }) => id);
 }

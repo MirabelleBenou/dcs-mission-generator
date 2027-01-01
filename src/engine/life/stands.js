@@ -2,7 +2,7 @@
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { get } from '../../core/lua.js';
-import { hasRunwayFor, isRunwayUnknown } from '../../core/runways.js';
+import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf } from '../../core/stands.js';
 import { stockView } from '../../core/stocks.js';
 import { airbaseSides, groups } from '../../core/views.js';
@@ -37,7 +37,7 @@ export function standsLife(asked, world, random) {
     if (parked.said) told.push(parked.said);
     const { level: { camps } } = world;
     const eye = eyeOf(base) ?? parked.aircraft[0]?.stand ?? base;
-    const made = campsBeside(world, random, { base, room, eye, count: camps, left: left(), role: 'stands', from: operations.length });
+    const made = campsBeside(world, random, { base, room, eye, count: camps, left: left(), kind: 'stands', from: operations.length });
     operations.push(...made);
     if (operations.length > before) count.bases++;
   }
@@ -80,7 +80,8 @@ function parkOn(asked, world, random, base, room, left) {
   const landing = landingOn(state, field.id);
   const cast = castFor(tables, base, free, year, random);
   const params = { base: base.name };
-  if (!free.length || !cast.length) return { ...nobody, said: { code: free.length ? 'NO_AIRCRAFT' : 'BASE_FULL', params: { ...params, year } } };
+  if (!free.length) return { ...nobody, said: { code: 'BASE_FULL', params } };
+  if (!cast.length) return { ...nobody, said: { code: 'NO_AIRCRAFT', params: { ...params, year } } };
   const isOpen = airbaseIsOpen(state, field.id), keepFree = asked.keepFree ?? (base.players || isOpen ? KEPT_FREE : 0);
   const open = field.stands.filter((stand) => !holders.get(stand.id).length);
   const reserve = reserveOf(tables, open, landing, keepFree);
@@ -125,8 +126,10 @@ export function reserveOf(tables, open, landing, keepFree) {
  * one that carries.
  */
 function castFor(tables, base, free, year, random) {
-  const { field } = base, isHere = ({ type, category, sizeM }) => free.some((stand) => fits(stand, category, sizeM))
-    && (isRunwayUnknown(field, { category }) || field.runways.every(({ lengthM }) => !lengthM) || hasRunwayFor(field, { type, category }, tables));
+  // on a map without its ground nobody knows how long a runway is: the aircraft is then taken at its word
+  const { field } = base, isUnknown = field.runways.every(({ lengthM }) => !lengthM);
+  const isHere = ({ type, category, sizeM }) => free.some((stand) => fits(stand, category, sizeM))
+    && (isUnknown || hasRunwayFor(field, { type, category }, tables));
   const flown = [...base.flights].sort((a, b) => b.players - a.players).map((flight) => flownAs(tables, flight)).filter(Boolean);
   const own = flown.filter(isHere).slice(0, 1), year0 = aircraftOf(tables, base.country, year).filter(isHere);
   const others = year0.filter(({ type }) => !flown.some((one) => one.type === type));
@@ -253,7 +256,8 @@ function rowOf(stands, stand, beside) {
 function towardsRunway({ runways }, place) {
   const known = runways.filter(({ lengthM }) => lengthM);
   if (!known.length) return null;
-  const nearest = known.map((runway) => ({ runway, awayM: distanceToPath(place, endsOf(runway)) })).sort((a, b) => a.awayM - b.awayM)[0].runway;
+  const nearest = known.map((runway) => ({ runway, awayM: distanceToPath(place, endsOf(runway)) }))
+    .sort((a, b) => a.awayM - b.awayM)[0].runway;
   const across = [90, 270].map((way) => nearest.headingDeg + way), to = headingTo(place, nearest);
   return angleBetween(across[0], to) < angleBetween(across[1], to) ? across[0] : across[1];
 }

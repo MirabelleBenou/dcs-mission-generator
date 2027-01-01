@@ -82,7 +82,6 @@
 "Cone02":{"category":"Fortifications","shape":"M92_Cone02","rate":1,"role":"ramp","name":{"fr":"Cône rayé","en":"Striped cone"},"sizeM":[0.4,0.4],"sizeKnown":false,"life":null},
 "Toolbox01":{"category":"Fortifications","shape":"M92_Toolbox01","rate":1,"role":"ramp","name":{"fr":"Caisse à outils","en":"Toolbox"},"sizeM":[0.9,0.5],"sizeKnown":false,"life":null},
 "Toolbox02":{"category":"Fortifications","shape":"M92_Toolbox02","rate":1,"role":"ramp","name":{"fr":"Servante d’atelier","en":"Tool cabinet"},"sizeM":[0.9,0.5],"sizeKnown":false,"life":null},
-"GeneratorF":{"category":"Fortifications","shape":"GeneratorF","rate":100,"role":"ramp","name":{"fr":"Groupe électrogène","en":"Generator"},"sizeM":[3.8,4.3],"sizeKnown":false,"life":null},
 "Oil Barrel":{"category":"Fortifications","shape":"M92_Oilbarrel","rate":1,"role":"ramp","name":{"fr":"Fût","en":"Drum"},"sizeM":[0.6,0.6],"sizeKnown":false,"life":null},
 "Cargo01":{"category":"Fortifications","shape":"M92_Cargo01","rate":1,"role":"ramp","name":{"fr":"Palette de vivres","en":"Pallet of rations"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null},
 "Cargo03":{"category":"Fortifications","shape":"M92_Cargo03","rate":1,"role":"ramp","name":{"fr":"Palette de caisses","en":"Pallet of boxes"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null},

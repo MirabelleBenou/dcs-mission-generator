@@ -35,7 +35,7 @@ export function padsLife(asked, world, random) {
         operations.push(...operationsOf(world, base, 'pads', laid, operations.length));
       }
       operations.push(...campsBeside(world, random, { base, room: around, eye: base, count: world.level.camps - 1, left: left(),
-        role: 'pads', from: operations.length }));
+        kind: 'pads', from: operations.length }));
     }
     if (operations.length > before) count.bases++;
     const wanted = world.level.helicopters;
@@ -56,7 +56,8 @@ function helicoptersBeside(world, random, { base, room, left }) {
   const wanted = Math.min(level.helicopters, left);
   for (let n = 0; cast.length && operations.length < wanted; n++) {
     const aircraft = cast[n % cast.length], radiusM = Math.max(...aircraft.sizeM.slice(0, 2)) / 2;
-    const pair = Array.from({ length: Math.min(2, wanted - operations.length) }, (_, i) => ({ x: i * -4, y: i * APART_M, headingDeg: 0, radiusM }));
+    const pair = Array.from({ length: Math.min(2, wanted - operations.length) }, (_, i) => (
+      { x: i * -4, y: i * APART_M, headingDeg: 0, radiusM }));
     const laid = layAround(random, room, base, pair, { awayM: AWAY_M, headingDeg: base.group.headingDeg + Math.round(random() * 4) * 10 });
     if (!laid) break;
     for (const one of laid) {

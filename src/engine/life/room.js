@@ -31,9 +31,11 @@ export function roomAround({ state, terrain, tables }, base) {
     : units.filter((unit) => isNear(unit)).map((unit) => ({ x: unit.x, y: unit.y, radiusM: radiusOf(tables, category, unit.type),
       leaves: isAircraft(category) }))));
   // where somebody lands outside of an airfield or comes to take men, and the ways of the columns
-  const landings = all.filter(({ category }) => isAircraft(category)).flatMap(({ route }) => route.slice(1)
-    .filter((point) => isNear(point) && point.airbaseId === null && point.padUnitId === null && (point.type === 'landing' || point.tasks > 0)));
-  const ways = all.filter(({ category, route }) => category === 'vehicle' && route.length > 1 && route.some(isNear)).map(({ route }) => route);
+  const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (point.type === 'landing' || point.tasks > 0);
+  const landings = all.filter(({ category }) => isAircraft(category))
+    .flatMap(({ route }) => route.slice(1).filter((point) => isNear(point) && isOutside(point)));
+  const ways = all.filter(({ category, route }) => category === 'vehicle' && route.length > 1 && route.some(isNear))
+    .map(({ route }) => route);
   const runways = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM).map((runway) => [1, -1]
     .map((way) => offset(runway, runway.headingDeg, way * (runway.lengthM / 2 + RUNWAY_END_M))));
   const taken = [];

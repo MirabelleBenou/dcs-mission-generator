@@ -54,6 +54,7 @@ const ICONS = {
   heading: 'M12 3l5 9-5-2.5L7 12zM12 3v18',
   info: 'M12 3.5a8.5 8.5 0 1 0 .01 0M12 11v5.5M12 7.5h.01',
   layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5',
+  life: 'M12 6L3 19h18zM12 6V3l4 1.5-4 1.5M9.5 19l2.5-5 2.5 5',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3M12 14v3',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',

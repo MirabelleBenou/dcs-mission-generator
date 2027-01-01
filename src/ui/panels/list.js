@@ -1,6 +1,7 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { isLife } from '../../core/life.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { standsFor } from '../../core/triggers/arrivals.js';
 import { clock, groups } from '../../core/views.js';
@@ -32,6 +33,7 @@ import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp, fuelTold } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
+import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
 import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
@@ -51,7 +53,8 @@ export const fromFile = group => !group.meta?.source;
  *   `search` and `unfolded`, the keys of the sets that show their pieces, are kept from one drawing to the next
  */
 export function missionList(app, { search, unfolded, generator, onClose }) {
-  const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
   const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
   return el('div', { class: 'mg-list' },
@@ -64,6 +67,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
+    lifePart(app, { unfolded, redraw: () => app.show('mission') }),
     ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
 }
 
@@ -84,7 +88,8 @@ const firstSteps = app => el('div', { class: 'mg-cards' }, ...FIRST.map(({ id, i
  *   are kept from one drawing to the next; `met`: see whereMet()
  */
 export function allGroups(app, { search, unfolded, met, generator }) {
-  const { state } = app.store, all = groups(state), ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);

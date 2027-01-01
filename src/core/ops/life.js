@@ -1,5 +1,5 @@
 /** The life of the bases, as a whole: what was put goes away, and the mission says what was asked for the next. */
-import { LIFE_ASKED, LIFE_COUNT, sortLife } from '../life.js';
+import { LIFE_ASKED, LIFE_COUNT, LIFE_TOLD, sortLife } from '../life.js';
 import { withMeta } from '../state.js';
 import { YES_NO, defineOp, fields, runChecked } from './define.js';
 import { deleteObjects } from './remove.js';
@@ -20,17 +20,18 @@ export const setLife = defineOp({
   input: fields({
     asked: { ...LIFE_ASKED, type: ['object', 'null'] },
     'count?': LIFE_COUNT,
+    'told?': LIFE_TOLD,
     'evenIfTouched?': YES_NO,
   }),
   returns: { removed: 'how many pieces went away', kept: 'the ids of those that stayed' },
-  run(ctx, { asked, count = { statics: 0, flights: 0, bases: 0, ships: 0 }, evenIfTouched = false }) {
+  run(ctx, { asked, count = { statics: 0, flights: 0, bases: 0, ships: 0 }, told = [], evenIfTouched = false }) {
     const { gone, held, touched } = sortLife(ctx.state),
       leaving = evenIfTouched ? [...gone, ...touched] : gone,
       kept = evenIfTouched ? held : [...held, ...touched];
     const refs = leaving.map(({ id }) => ({ kind: 'group', id })),
       bare = refs.length ? runChecked(deleteObjects, ctx, { refs, evenIfReferenced: true }).state : ctx.state;
     return {
-      state: withLife(bare, asked && { asked, count }),
+      state: withLife(bare, asked && { asked, count, ...(told.length && { told }) }),
       changed: [...refs, { kind: 'mission', id: 'life' }],
       removed: refs.length,
       kept: kept.map(({ id }) => id),
