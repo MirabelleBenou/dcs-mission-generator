@@ -2,12 +2,13 @@
 import { CALM_KMH, windOnDeck } from '../../core/deck-wind.js';
 import { neverStood, placesOnDeck } from '../../core/deck-places.js';
 import { hasDeck, shipInfo } from '../../core/hulls.js';
+import { modelYear } from '../../core/roles.js';
 import { rescueDoes, rescueChoicesFor, rescueOf, rescueTypesFor } from '../../core/rescue.js';
 import { RESCUE_LEAST_M } from '../../core/rescue-way.js';
 import { shipRadio, usualBeacons } from '../../core/ships.js';
 import { roomOnPad } from '../../core/starts.js';
 import { loadTables } from '../../core/tables.js';
-import { groupById } from '../../core/views.js';
+import { clock, groupById } from '../../core/views.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -97,10 +98,12 @@ function rescueFields(app, { id: unitId }) {
   if (!every.length && guard === null) return [note(t('ship.rescue.none'))];
   const type = guard === null ? usual[0] ?? every[0] : groupById(state, guard).units[0].type;
   const named = value => typeName(tables, 'helicopter', value);
-  const why = value => t('order.ship.why.since', { from: tables.ships.rescue[value] });
+  const why = value => t('order.ship.why.since', { from: modelYear(tables, value) });
+  const year = Number(clock(state).date.slice(0, 4));
   const since = value => t('order.ship.dated', { ship: named(value), why: why(value) });
   const some = (key, options) => options.length > 0 && { group: t(key), options };
   const later = every.filter(value => !usual.includes(value));
+  const isEarly = guard !== null && modelYear(tables, type) > year;
   const lists = [some('order.helicopters', usual.map(value => ({ value, label: named(value) }))),
     some('order.type.others', later.map(value => ({ value, label: since(value) })))].filter(Boolean);
   return [
@@ -109,6 +112,7 @@ function rescueFields(app, { id: unitId }) {
     guard !== null && every.length > 1 && select({ label: t('ship.rescue.type'), name: 'ship.rescue.type', value: type,
       options: [...(every.includes(type) ? [] : [{ value: type, label: named(type) }]), ...lists],
       onChange: value => tryTo(app, 'set_rescue', { unitId, on: true, type: value, name: groupById(state, guard).name }, 'op.rescue') }),
+    isEarly && note(t('aircraft.dated', { type: named(type), why: why(type), year: String(year) })),
     ...(guard === null ? [] : rescueTexts(rescueDoes({ state, tables: loadTables() }, unitId)).map(text => note(text))),
   ].filter(Boolean);
 }
