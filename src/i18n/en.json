@@ -1230,6 +1230,7 @@
  "check.NO_ROAD_PATH": "Ways by road",
  "check.POWER_LINES": "Power lines",
  "check.POWER_LINES.low": "{name}, from point {from} to point {to}, crosses a power line {height} above the ground: go at 60 m at least.",
+ "check.POWER_LINES.comesDown": "{name}, flown by the AI, crosses a power line {distance} from the objective: it comes down lower than its route there.",
  "check.POWER_LINES.near": "{name}: a power line passes {distance} away.",
  "check.POWER_LINES.starts": "{name} starts {distance} from a power line.",
  "check.POWER_LINES.lands": "{name} lands {distance} from a power line.",
@@ -2246,6 +2247,8 @@
 
  "display.symbols": "Symbols",
  "display.drawnSymbols": "Drawn symbols",
+ "display.powerLines": "Power lines",
+ "display.powerLines.tip": "Those that the map of DCS draws: others, smaller, may be there",
  "display.threats.tip": "Range of the weapons of both sides",
  "profile.tip": "The ground under the route of the chosen group, read in DCS",
  "profile.empty": "Choose a flight, or a group that drives.",

@@ -8,7 +8,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
-   drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
+   drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, dspState, dspToggle, dspSync, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
    profMeta, profNavSig, profRender, profSetH, profSync, profTile, SP, spFull,
    UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow, PUBLIC_TILES */
@@ -34,6 +34,8 @@ const OUR_TEXTS = {
   'th.GermanyCW': 'theatre.GermanyCW',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
+// a line that its menu did not have
+const LINES_TEXTS = { 'mg.lines': 'display.powerLines', 'mg.lines.tip': 'display.powerLines.tip', 'mg.lines.off': 'check.notLooked.noLines' };
 const THEATRE_TEXTS = ['theatre.locked', 'theatre.withGround', 'theatre.withoutGround'];
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
@@ -61,6 +63,7 @@ export function prepareMap({ theatres, bare, texts, pictogram }) {
   sortList(bare);
   for (const code of ['fr', 'en']) {
     for (const key of THEATRE_TEXTS) I18N[code][`mg.${key}`] = texts[code][key];
+    for (const [key, ours] of Object.entries(LINES_TEXTS)) I18N[code][key] = texts[code][ours];
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
@@ -82,12 +85,32 @@ export function prepareMap({ theatres, bare, texts, pictogram }) {
 function keepWhatWorks() {
   for (const useless of ['refs', 'cf']) DSP_ROWS.splice(DSP_ROWS.findIndex(({ k }) => k === useless), 1);
   DSP_ROWS.find(({ k }) => k === 'routes').n = () => String(countRoutes());
+  DSP_ROWS.splice(DSP_ROWS.findIndex(({ k }) => k === 'threats') + 1, 0, { g: '', k: POWER_LINES, l: 'mg.lines' });
+  const [innerState, innerToggle] = [dspState, dspToggle];
+  dspState = k => {
+    if (k !== POWER_LINES) return innerState(k);
+    const isKnown = knowsLines();
+    return { on: isKnown && linesShown(), off: !isKnown, tip: I18N[language()][isKnown ? 'mg.lines.tip' : 'mg.lines.off'] };
+  };
+  dspToggle = k => {
+    if (k !== POWER_LINES) return innerToggle(k);
+    if (!knowsLines()) return;
+    localStorage.setItem(LINES_KEY, linesShown() ? 'hidden' : 'shown');
+    dspSync();
+    tell('display');
+  };
   const innerLoad = loadDisplay;
   loadDisplay = () => {
     innerLoad();
     Object.assign(DISP, { refs: true, cf: true });          // or the menu would say for ever that something is not as usual
   };
 }
+
+const POWER_LINES = 'powerLines', LINES_KEY = 'power_lines_v1';
+const linesShown = () => localStorage.getItem(LINES_KEY) !== 'hidden';
+let knowsLines = () => false;
+/** Whether the lines of this map are known, for the menu. @param {() => boolean} fn */
+export const setKnowsLines = fn => { knowsLines = fn; };
 
 let countRoutes = () => 0;
 /** How many routes the menu says there are. @param {() => number} count */
@@ -420,8 +443,12 @@ export const mapCredits = () => map().attributionControl.getContainer().textCont
 
 // ---- the Display menu, symbols and layers
 
-/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil', profile: boolean }} */
-export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet, profile: DISP.profile });
+/**
+ * What the Display menu says.
+ * @returns {{ routes: 'all'|'active'|'none', threats: boolean, lines: boolean, symbols: 'nato'|'sil', profile: boolean }}
+ */
+export const display = () => ({ routes: DISP.routes, threats: DISP.threats, lines: linesShown(), symbols: DISP.symSet,
+  profile: DISP.profile });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
 /** Another drawing of the symbols, NATO or silhouettes: all that shows one is to be drawn again. @param {() => void} fn */

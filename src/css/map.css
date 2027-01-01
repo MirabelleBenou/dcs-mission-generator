@@ -149,6 +149,11 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   position: absolute; top: 24px; left: 50%; padding: 1px 7px; border: 1px solid #4b5563; border-radius: 9px; background: var(--mg-paper);
   color: #4b5563; font: 700 11px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateX(-50%); pointer-events: auto;
 }
+/* ---------- the power lines ---------- */
+.mg-pylon { border: 1px solid var(--mg-paper); background: #4a3b6b; pointer-events: none; }
+.mg-prof-wire { fill: none; stroke: #4a3b6b; stroke-width: 2; pointer-events: none; }
+.mg-prof-wire.mg-low { stroke: var(--mg-red); stroke-width: 3; }
+
 .mg-hint {
   position: absolute; top: 0; left: 0; z-index: 1000; padding: 4px 10px; border: 2px solid var(--mg-ink); border-radius: var(--mg-radius);
   background: var(--mg-paper); color: var(--mg-ink); font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;

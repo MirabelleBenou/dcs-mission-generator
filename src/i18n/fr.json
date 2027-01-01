@@ -1230,6 +1230,7 @@
  "check.NO_ROAD_PATH": "Chemins par la route",
  "check.POWER_LINES": "Lignes électriques",
  "check.POWER_LINES.low": "{name}, du point {from} au point {to}, croise une ligne électrique à {height} du sol : passez à 60 m au moins.",
+ "check.POWER_LINES.comesDown": "{name}, vol de l’IA, croise une ligne électrique à {distance} de l’objectif : il y descend plus bas que sa route.",
  "check.POWER_LINES.near": "{name} : une ligne électrique passe à {distance}.",
  "check.POWER_LINES.starts": "{name} part à {distance} d’une ligne électrique.",
  "check.POWER_LINES.lands": "{name} se pose à {distance} d’une ligne électrique.",
@@ -2246,6 +2247,8 @@
 
  "display.symbols": "Symboles",
  "display.drawnSymbols": "Symboles dessinés",
+ "display.powerLines": "Lignes électriques",
+ "display.powerLines.tip": "Celles que la carte de DCS dessine : d’autres, plus petites, peuvent y être",
  "display.threats.tip": "Portée des armes des deux camps",
  "profile.tip": "Le sol sous la route du groupe choisi, relevé dans DCS",
  "profile.empty": "Choisissez un vol ou un groupe qui roule.",

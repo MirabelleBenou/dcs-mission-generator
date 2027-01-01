@@ -15,6 +15,7 @@ import { display, isInSight, map, mode, onDisplay, onLanguage, onMode, onUnits, 
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { circleLayer, holdCircle, nudgeCircle } from './circle.js';
+import { powerLineLayer } from './power-lines.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { deckLayer } from './decks.js';
 import { changesOnMap, draftLayer, goneTitle } from './draft.js';
@@ -83,7 +84,7 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(), groupLayer(), unitLayer(),
+  layers.push(powerLineLayer(), threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(), groupLayer(), unitLayer(),
     labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
 
   const chosen = () => { chosenAnew = true; };

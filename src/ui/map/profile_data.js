@@ -9,6 +9,7 @@
  */
 import { lengthInCircle } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
+import { linesOf } from '../../core/power-lines.js';
 import { roadLegs } from '../../core/route.js';
 import { groups } from '../../core/views.js';
 import { systemsOf } from '../../export/systems.js';
@@ -44,7 +45,8 @@ const wayKey = (from, to) => [from, to].map(({ lat, lon }) => `${lat},${lon}`).j
 /**
  * @param {import('../../core/views.js').GroupView} group @param {Object | null} terrain
  * @param {(point: { x: number, y: number }) => Spot} toSpot
- * @returns {{ key: string, name: string, rolls: boolean, points: Object[], wayOf: (from: Spot, to: Spot) => Spot[] | undefined }}
+ * @returns {{ key: string, name: string, rolls: boolean, points: Object[], lines: { leg: number, share: number }[],
+ *   wayOf: (from: Spot, to: Spot) => Spot[] | undefined }}
  *   `rolls`: it stays on the ground; `wayOf`: the road between two of its points, when they are joined by one
  */
 export function routeOf(group, terrain, toSpot) {
@@ -55,7 +57,16 @@ export function routeOf(group, terrain, toSpot) {
   for (const { from, to, points: road } of rolls ? roadLegs(group.route, terrain) : []) {
     if (road) ways.set(wayKey(points[from], points[to]), [points[from], ...road.map(toSpot), points[to]]);
   }
-  return { key: `group ${group.id}`, name: groupTitle(group), rolls, points, wayOf: (from, to) => ways.get(wayKey(from, to)) };
+  const lines = rolls ? [] : linesUnder(group.route, terrain);
+  return { key: `group ${group.id}`, name: groupTitle(group), rolls, points, lines, wayOf: (from, to) => ways.get(wayKey(from, to)) };
+}
+
+/** Where a route passes a power line that we know: on which leg, as `heightAlong` counts them, and how much of it is behind. */
+function linesUnder(route, terrain) {
+  return route.slice(1).flatMap((to, i) => {
+    const lengthM = Math.hypot(to.x - route[i].x, to.y - route[i].y);
+    return (linesOf(terrain)?.crossings(route[i], to) ?? []).map(({ alongM }) => ({ leg: i + 1, share: alongM / lengthM }));
+  });
 }
 
 /**
