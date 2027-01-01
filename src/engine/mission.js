@@ -18,7 +18,7 @@ const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
  * @param {object} tables
  * @param {string} enemy the side that the players fight
  */
-export function readMission({ state, kept, last, fromSunk = [], heldSides, signals }, terrain, tables, enemy) {
+export function readMission({ state, kept, last, fromSunk = [], heldSides, signals, lifts = [] }, terrain, tables, enemy) {
   const all = groups(state);
   const owners = airbaseSides(state);
   const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]), isKnown: a.id in owners }));
@@ -48,6 +48,12 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
     groupBefore: (id) => fromSunk.find((g) => g.id === id) ?? all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
     last, heldSides, signals,
+    /** Whom a flight that keeps its way takes, and where: `{ troops, from, to }`, or null. */
+    liftOf: ({ group }) => {
+      const lift = group && lifts.find(({ flightId }) => flightId === group.id);
+      const troops = lift?.troops.filter((id) => all.some((g) => g.id === id)) ?? [];
+      return troops.length ? { ...lift, troops } : null;
+    },
 
     /** The slots that sites of the last draw still fill, when this draw strikes the same place. */
     filledAround: (objective) => new Set(last.objective && distance(last.objective, objective) < SAME_PLACE_M

@@ -253,7 +253,8 @@ const ROUTES = {
     const tracks = rotors.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor, hourOf(rotor))
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60, soonerS = scene.objective.pickup ? SOONER_S : 0;
-    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, tracks);
+    const isNear = nearTo(tracks);
+    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, isNear);
     const inSessionM = longestWayM(flight, sessionMin);
     const wantedIn = (longestOf) => [...free, ...last].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
@@ -378,16 +379,18 @@ function axesFor(place, { base }, { axisDeg, scene, done }) {
 
 /** Every place of a broken line flown at a pace, or at that of each of its legs, with its second from H. */
 function placesOn(points, startS, kmh) {
+  const places = [];
   let s = startS;
-  return points.slice(1).flatMap((p, i) => {
-    const from = points[i];
-    const metres = distance(from, p), metresPerS = (p.kmh ?? kmh) / 3.6;
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1], p = points[i], metres = distance(from, p), metresPerS = (p.kmh ?? kmh) / 3.6;
     const count = Math.max(1, Math.ceil(metres / NEAR.stepM));
-    const places = Array.from({ length: count }, (_, k) => (
-      { x: from.x + (p.x - from.x) * k / count, y: from.y + (p.y - from.y) * k / count, s: s + metres * k / count / metresPerS }));
+    for (let k = 0; k < count; k++) {
+      const [x, y] = [from.x + (p.x - from.x) * k / count, from.y + (p.y - from.y) * k / count];
+      places.push({ x, y, s: s + metres * k / count / metresPerS });
+    }
     s += metres / metresPerS + (p.waitS ?? 0);
-    return places;
-  });
+  }
+  return places;
 }
 
 /**
@@ -399,22 +402,51 @@ function trackOf({ route, kmh, afterS = 0, apartS = 0 }, overS = 0) {
 }
 
 /**
+ * Is one of these places that near, at that hour or so? They are sorted by squares once for a whole search: it asks thousands of times.
+ * @param {{ x: number, y: number, s: number }[]} places
+ * @returns {((p: { x: number, y: number, s: number }, seconds: number) => boolean) | null} null when there is no place at all
+ */
+function nearTo(places) {
+  if (!places.length) return null;
+  const squares = new Map(), squareOf = (value) => Math.floor(value / NEAR.metres), keyOf = (i, j) => i * 100003 + j;
+  for (const q of places) {
+    const key = keyOf(squareOf(q.x), squareOf(q.y));
+    if (squares.has(key)) squares.get(key).push(q);
+    else squares.set(key, [q]);
+  }
+  const isIn = (square, p, seconds) => {
+    for (const q of square) {
+      if (Math.abs(p.s - q.s) < seconds && Math.abs(p.x - q.x) < NEAR.metres && distance(p, q) < NEAR.metres) return true;
+    }
+    return false;
+  };
+  return (p, seconds) => {
+    const [i, j] = [squareOf(p.x), squareOf(p.y)];
+    for (let k = 0; k < 9; k++) {
+      const square = squares.get(keyOf(i - 1 + k % 3, j - 1 + Math.floor(k / 3)));
+      if (square && isIn(square, p, seconds)) return true;
+    }
+    return false;
+  };
+}
+
+/**
  * How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. It is over its target at
  * `overS` from H, or takes off at `leavesS` when it is not there in time. `soonerS`: somebody may be there so much before his hour.
  */
-function passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, places) {
-  if (!places.length) return 0;
+function passesClose({ wayIn, wayOut, kmh, overS, leavesS, soonerS }, isNear) {
+  if (!isNear) return 0;
   const target = wayOut[0], over = wayIn.length - 1;
   // it climbs first, as its route will say
   const { route } = withClimb({ category: 'plane', part: 'attack', kmh, route: { points: wayIn, key: over } });
   const flownS = flyingS({ route, kmh }, 0, over), startS = leavesS ?? overS - flownS;
-  const track = [...placesOn(route.points, startS, kmh), ...placesOn(wayOut, startS + flownS, kmh)];
-  return track.reduce((sum, p) => {
+  let passes = 0;
+  for (const p of placesOn(route.points, startS, kmh).concat(placesOn(wayOut, startS + flownS, kmh))) {
     const metres = distance(p, target);
-    if (metres > NEAR.divesWithinM) return sum;
-    const seconds = (metres < NEAR.targetM ? NEAR.onTargetSeconds : NEAR.seconds) + soonerS;
-    return sum + (places.some((q) => Math.abs(p.s - q.s) < seconds && distance(p, q) < NEAR.metres) ? 1 : 0);
-  }, 0);
+    if (metres > NEAR.divesWithinM) continue;
+    if (isNear(p, (metres < NEAR.targetM ? NEAR.onTargetSeconds : NEAR.seconds) + soonerS)) passes += 1;
+  }
+  return passes;
 }
 
 /** What a hunter of radars finds in a group: missiles before guns, guns before what only sees; 0 without any radar. */

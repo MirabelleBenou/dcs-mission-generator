@@ -20,6 +20,7 @@ import { flownWay, meetingPlace } from '../player-checks.js';
 import { teamOf } from '../team.js';
 import { freeName, usedNames } from '../edit.js';
 import { carriages } from '../carriage.js';
+import { arrivalM } from '../transport.js';
 import { groups } from '../views.js';
 import { awayFromWay, comesInS, firstPassed, hourToBeMet, isMet, meetsAtS, meetsFighters } from './hours.js';
 import { sentencesOf } from './ours.js';
@@ -305,7 +306,9 @@ const STARTS = {
   troopsArrived({ lifts, carried, all, side }) {
     const isOurs = ({ flightId, troops }) => all.find(({ id }) => id === flightId)?.side === side && !troops.some((id) => carried.has(id));
     const lift = lifts.find(isOurs);
-    return lift ? { troops: lift.troops, to: { x: lift.to.x, y: lift.to.y } } : 'lift';
+    if (!lift) return 'lift';
+    const { units } = all.find(({ id }) => id === lift.flightId);
+    return { troops: lift.troops, to: { x: lift.to.x, y: lift.to.y }, distanceM: arrivalM(units.length) };
   },
   fightWaits(scene) {
     const fights = (side) => scene.all.filter((group) => group.category === 'vehicle' && group.side === side && !group.lateActivation
@@ -345,7 +348,7 @@ const STARTS = {
 };
 
 /** The sentences that start from a thing of the map, and not from the list of the triggers: what one has to choose there. */
-export const FROM_THE_MAP = { troopsCarried: 'troops', loadDelivered: 'load' };
+export const FROM_THE_MAP = { troopsCarried: 'troops', loadDelivered: 'load', troopsTogether: 'team' };
 
 /** Two forces this near are there for each other. */
 const FACING_M = 15000;

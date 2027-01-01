@@ -7,7 +7,7 @@ import { groupById, groups } from '../../../core/views.js';
 import { isInfantry } from '../../../core/transport.js';
 import { fullName, recipeOf } from './words.js';
 
-const asides = ({ recipe }) => Object.entries(recipeOf(recipe).fields).filter(([, { aside }]) => aside);
+const asides = ({ recipe }) => Object.entries(recipeOf(recipe).fields).filter(([, { aside, hidden }]) => aside && !hidden);
 
 /**
  * @param {Object} sentence

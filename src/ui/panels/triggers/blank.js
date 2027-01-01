@@ -65,8 +65,9 @@ const FIELDS = {
   },
   percent: (app, { label, name, value, set, blank: { min, max } }) =>
     [slider({ label, name, value, min, max, says: percent => `${percent} %`, onChange: set })],
-  number(app, { label, name, sentence: { values: { troops } }, value = troops?.length, set, blank: { min, max, unit, counts } }) {
-    const bounds = counts ? { min, max: troops.length, step: 1 } : { min, max, step: 10 };
+  number(app, { label, name, sentence, value = sentence.values.troops?.length, set, blank: { min, max, unit, counts } }) {
+    const { troops, groups: all } = sentence.values;
+    const bounds = counts ? { min, max: troops?.length ?? all, step: 1 } : { min, max, step: 10 };
     return [numberField({ label, name, value, unit, ...bounds, onChange: set })];
   },
   text(app, { label, name, value = '', set, blank: { optional } }) {

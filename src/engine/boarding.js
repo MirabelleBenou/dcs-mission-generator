@@ -1,9 +1,10 @@
 /** What is written for men who are taken somewhere: the squads that wait, and who takes each of them, by the sentence or by the AI. */
 
 import { distance, headingTo, offset } from '../core/geo.js';
-import { carriedBy } from '../core/carriage.js';
 import { ARRIVED, LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } from '../core/ops/transport.js';
+import { arrivalM } from '../core/transport.js';
 import { recipeOf, startValues, thereValues } from '../core/triggers/recipes.js';
+import { tasksAt } from '../core/views.js';
 import { roundM } from './geometry.js';
 import { MARK_RADIUS_M } from './landing.js';
 import { enoughOf } from './lift.js';
@@ -12,6 +13,7 @@ import { whyMen } from './why.js';
 
 const placeOf = ({ x, y }) => ({ x: roundM(x), y: roundM(y) });
 const isCarrying = (flight) => Boolean(flight.lift);
+const TOGETHER = 'troopsTogether';
 
 /**
  * What the crews of each flight read on their map: one mark where their men wait, one where these get off, with a number from the second
@@ -59,33 +61,45 @@ export function writeMen({ world, scene, push, nameFor }, flights) {
 }
 
 /** The sentence « Carry troops » for a flight of players: what it says and what it does is written there, and nowhere else. */
-function bySentence({ world: { tables, order: { lang, side } }, scene, push }, { groupId, troops, words, pickup, drop }) {
+function bySentence({ world: { tables, order: { lang, side } }, scene, push }, { groupId, troops, words, pickup, drop }, team) {
   const recipe = recipeOf(tables, RECIPE), enough = enoughOf(troops.length);
-  const values = { ...words, flightId: groupId, troops, to: placeOf(drop), from: placeOf(pickup), side, radiusM: MARK_RADIUS_M,
-    beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
+  const { late, failed, ...itsWords } = words;
+  // in a team, its own sentence says when its men are down, and that of the team has the success, the hour and the points
+  const ends = team ? { ...itsWords, points: 0, countedIn: team.sentenceId }
+    : { ...words, beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
+  const values = { ...ends, flightId: groupId, troops, to: placeOf(drop), from: placeOf(pickup), side, radiusM: MARK_RADIUS_M };
   return `$${push('add_trigger', { recipe: RECIPE, name: recipe.title[lang], values })}.sentenceId`;
+}
+
+/**
+ * The sentence that counts the groups of all the flights of players together, or null when only one of them carries: an aircraft that is
+ * lost in one of two flights is no failure of the mission.
+ */
+function byTeam({ world: { tables, order: { lang, side } }, scene, push }, groups) {
+  if (groups.length < 2) return null;
+  const all = groups.reduce((sum, n) => sum + n, 0), enough = enoughOf(all);
+  const values = { ...startValues(tables, TOGETHER, lang), groups: all, enough, beforeS: scene.story.byS, side };
+  const at = push('add_trigger', { recipe: TOGETHER, name: recipeOf(tables, TOGETHER).title[lang], values });
+  return { sentenceId: `$${at}.sentenceId`, groups: all, enough };
 }
 
 /**
  * The sentence that counts those whom the AI puts down, and that puts the same mark on the map. `carriers`: how many flights take men; with
  * several, its message says which drop-off it is about.
  */
-function byArrival({ world: { tables, order: { lang, side } }, scene, push }, { troops, words: { toMark }, drop }, carriers) {
+function byArrival({ world: { tables, order: { lang, side } }, scene, push }, { troops, words: { toMark }, drop, aircraft }, carriers) {
   const enough = enoughOf(troops.length), there = carriers > 1 ? thereValues(tables, ARRIVED, lang, toMark) : {};
-  const values = { ...startValues(tables, ARRIVED, lang), ...there, toMark, troops, to: placeOf(drop), distanceM: MARK_RADIUS_M, side,
+  const values = { ...startValues(tables, ARRIVED, lang), ...there, toMark, troops, to: placeOf(drop), distanceM: arrivalM(aircraft), side,
     beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
   return `$${push('add_trigger', { recipe: ARRIVED, name: recipeOf(tables, ARRIVED).title[lang], values })}.sentenceId`;
 }
 
-/** What a flight that keeps its own route takes and where, by the orders that its author gave it: that is what can be counted. */
-function asOrdered({ world: { state, tables } }, { id }) {
-  const own = carriedBy(state, tables, id).find(({ how, to, troops }) => how === 'ai' && to && troops.length);
-  return own && { troops: own.troops, drop: own.to };
-}
-
-/** The orders of a flight of the AI, and those of the men who wait for it. */
-function byOrders({ push }, { groupId, troops, route, pickup, drop }) {
+/** The orders of a flight of the AI, and those of the men who wait for it: men who were there have another place to wait at. */
+function byOrders({ world: { state }, push }, { groupId, troops, route, pickup, drop }) {
   const stopAt = (name) => route.points.findIndex((p) => p.name === name);
+  troops.filter((men) => typeof men === 'number').forEach((men) => tasksAt(state, men, 0).map(({ task }, i) => [task, i])
+    .filter(([task]) => task === 'waitForTransport').toReversed()
+    .forEach(([, taskIndex]) => push('remove_task', { groupId: men, index: 0, taskIndex, touch: false })));
   troops.forEach((men) => push('add_task', { groupId: men, index: 0, task: 'waitForTransport',
     params: { pos: placeOf(pickup), radiusM: WAIT_M }, touch: false }));
   [['PICK', 'pickUp', pickup], ['OBJ', 'dropOff', drop]].forEach(([name, task, place]) => push('add_task', {
@@ -101,18 +115,24 @@ export function writeCarriages(context, flights, { written, men, words }) {
   const { scene, forFlight } = context, { objective, story } = scene;
   const at = (marks, slot) => marks.find((mark) => mark.slot === slot);
   const sentences = [], loads = [], carriers = flights.filter(isCarrying);
+  const byPlayers = carriers.filter(({ crew }) => crew !== 'ai'), team = byTeam(context, byPlayers.map(({ slot }) => men.get(slot).length));
+  if (team) sentences.push(team.sentenceId);
   carriers.forEach((flight) => forFlight(flight, () => {
-    const { slot, crew, group, lift, route } = flight, groupId = written[slot].ref ?? group.id, troops = men.get(slot);
+    const { slot, crew, group, lift, route, count } = flight, groupId = written[slot].ref ?? group.id, troops = men.get(slot);
     const marks = { pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
-    const all = { groupId, troops, route, words: words.get(slot), ...marks };
-    // the route of somebody else is his: he gives the orders on it
-    const isOurRoute = written[slot].ref !== undefined, told = crew !== 'ai' || isOurRoute ? {} : asOrdered(context, group);
-    if (crew !== 'ai') sentences.push(bySentence(context, all));
-    else if (isOurRoute) byOrders(context, all);
-    if (crew === 'ai' && told) sentences.push(byArrival(context, { ...all, ...told }, carriers.length));
-    loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length) });
+    // the route of somebody else is his: he goes where he went, for those whom he took
+    const isOurRoute = written[slot].ref !== undefined, own = isOurRoute ? null : context.world.mission.liftOf(flight);
+    const all = { groupId, troops, route, aircraft: count, words: words.get(slot), ...marks,
+      ...(own && { troops: own.troops, pickup: own.from, drop: own.to }) };
+    if (crew !== 'ai') sentences.push(bySentence(context, all, team));
+    else {
+      if (isOurRoute) byOrders(context, all);
+      if (isOurRoute || own) sentences.push(byArrival(context, all, carriers.length));
+    }
+    loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length),
+      ...(team && crew !== 'ai' && { isTeam: true }) });
   }));
   const { x, y } = objective.pickup, late = context.late?.comesS;
-  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads,
+  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads, ...(team && { team }),
     ...(late !== undefined && { lateS: late }) };
 }

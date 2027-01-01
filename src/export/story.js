@@ -13,6 +13,7 @@
  *   hour by which they have to, `lateS` that of the patrol that comes after it
  */
 import { distance } from '../core/geo.js';
+import { notesOf } from '../core/triggers/notes.js';
 
 const SAME_PLACE_M = 400;
 const SAME_HOUR_S = 60;
@@ -53,7 +54,7 @@ export function storyOf(state, all, side) {
   if (!GENRES.includes(summary?.genre) || !summary.success || !objective) return null;
   if (summary.success.groupId !== objective.group || summary.success.targetId !== objective.target) return null;
   const group = all.find((g) => g.id === objective.group) ?? null;
-  const told = TOLD[summary.genre](summary, group, all, side);
+  const told = TOLD[summary.genre](summary, group, all, side, state);
   return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side),
     ...(summary.genre === 'strike' && !isSomethingThere(state, all, side) && { nobody: true }) };
 }
@@ -77,12 +78,14 @@ const NOTHING = { place: null, friends: null, stance: null, atS: null, isUrgent:
 
 const TOLD = {
   strike: () => ({}),
-  transport({ lift }, group, all, side) {
+  transport({ lift }, group, all, side, state) {
     // it is told from the side that the men are of
     if (!group || group.side !== side || !isPlace(lift?.drop) || !Number.isFinite(lift.byS)) return null;
     if (distance(group, lift.drop) > HOLDS_WITHIN_M) return null;
     const isComing = all.some((g) => g.meta?.slot === 'late' && !g.dead && g.route.length > 1);
-    return { place: { x: lift.drop.x, y: lift.drop.y }, byS: lift.byS, lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
+    // somebody may have moved the drop-off since: what the first flight is told is where the men get off
+    const { x, y } = notesOf(state).find(({ id, values }) => lift.sentences?.includes(id) && isPlace(values?.to))?.values.to ?? lift.drop;
+    return { place: { x, y }, byS: lift.byS, lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
   },
   airDefence: () => ({}),
   support(summary, group, all, side) {

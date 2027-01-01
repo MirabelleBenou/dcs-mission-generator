@@ -5,7 +5,8 @@
  * @typedef {import('./picture.js').Place} Place
  * @typedef {{ key: string, flightId: number, flight: string, byPlayers: boolean, men: number, groups: number, each: number,
  *   aircraft: number, crews: number, trips: number, byS?: number | null, from: Place | null, to: Place | null, atS: number | null,
- *   toS: number | null, kg: number | null, enough: number | null, marks: { from?: string, to?: string },
+ *   toS: number | null, kg: number | null, enough: number | null,
+ *   team?: { groups: number, enough: number } | null, marks: { from?: string, to?: string },
  *   waitS: { from: number, to: number } | null }} Transport  `each`: how many an aircraft takes at most, and `kg` what they weigh;
  *   `crews`: how many of its aircraft go; `byS`: the hour by which the men have to be on the ground; `enough`: how many groups make a
  *   success, null for all of them; `atS` and `toS`: when the AI lands for them, and to put them down; what only a sentence of the triggers
@@ -13,22 +14,16 @@
  * @typedef {{ key: string, name: { fr: string, en: string }, massKg: number, from: Place, to: Place, radiusM: number,
  *   mark: string | null }} Load
  */
-import { AT_STOP_M, carriages } from '../core/carriage.js';
+import { carriages, crewsOf } from '../core/carriage.js';
 import { distance } from '../core/geo.js';
 import { typeInfo } from '../core/tables.js';
 import { sentencesOf } from '../core/triggers/ours.js';
 import { groupById } from '../core/views.js';
 
-/** The hour at which a route comes to a place, by the closest of its points, or null. */
-export function hourAt(route, place) {
-  const near = route.slice(1).filter((point) => distance(point, place) < AT_STOP_M);
-  return near.toSorted((a, b) => distance(a, place) - distance(b, place))[0]?.etaS || null;
-}
-
-/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, while it still takes as many groups. */
-function crewsOf({ meta }, { id, units }, groups) {
-  const load = [meta.generator?.summary?.lift?.loads ?? []].flat().find((one) => one?.groupId === id && one.groups === groups);
-  return Number.isInteger(load?.come) && load.come > 0 ? Math.min(load.come, units.length) : units.length;
+/** How many groups make a success, and of how many, when the flights of players are counted together; null for a flight that is alone. */
+function teamOf(sentences, { countedIn }) {
+  const values = sentences.get(countedIn)?.values;
+  return values ? { groups: values.groups, enough: values.enough } : null;
 }
 
 /** @param {(point: { x: number, y: number }) => Place} placeOf @returns {Transport[]} */
@@ -42,8 +37,9 @@ export function transportsOf({ state, tables }, side, placeOf) {
       each = Math.max(...sizes),
       crews = crewsOf(state, flight, sizes.length);
     const told = values && {
-      ...{ kg: made.men * values.manKg, enough: values.enough ?? null, waitS: { from: values.boardS, to: values.leaveS } },
-      byS: values.beforeS ?? null,
+      ...{ kg: made.men * values.manKg, enough: values.enough ?? null, team: teamOf(sentences, values) },
+      waitS: { from: values.boardS, to: values.leaveS },
+      byS: (sentences.get(values.countedIn)?.values ?? values).beforeS ?? null,
       marks: { from: values.fromMark, to: values.toMark },
     };
     return [

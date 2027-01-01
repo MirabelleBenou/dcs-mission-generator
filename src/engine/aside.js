@@ -6,6 +6,7 @@ import { columnOf, roadOf, roadPath, roadPoint, unitsOnPath } from './column.js'
 import { distanceToPath, startOfPath } from './geometry.js';
 import { NOBODY } from './ground.js';
 import { DEFENCES } from './kinds.js';
+import { stopsOf } from './lift.js';
 import { ACROSS_M } from './line.js';
 import { findSite } from './place.js';
 import { findTemplate, inUse } from './templates.js';
@@ -132,6 +133,13 @@ const SPARE_S = 10 * 60;
 /** An hour is given to the five minutes of the clock. */
 const ROUND_S = 5 * 60;
 
+/** The same for a flight that keeps its way: its stop, and its other trips, straight there and back. */
+function staysAtS(flight, lift) {
+  const { PICK, OBJ } = stopsOf(flight), { trips } = flight.lift;
+  const onwardS = lift ? distance(lift.from, lift.to) / 1000 / flight.kmh * 3600 : 0;
+  return OBJ + (trips - 1) * (PICK + OBJ + 2 * onwardS);
+}
+
 /**
  * The hour by which the men have to be on the ground, once the ways are known, and in a hard mission the patrol that is there after it.
  * Nothing of it changes what stands there already.
@@ -139,7 +147,8 @@ const ROUND_S = 5 * 60;
  */
 export function withHour(world, random, scene, forces, flights) {
   const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
-  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
+  const staysS = (f) => f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? staysAtS(f, world.mission.liftOf(f));
+  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + staysS(f);
   const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
   const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS;
   const told = { ...scene, story: { ...scene.story, byS } };

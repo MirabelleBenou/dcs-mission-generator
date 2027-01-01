@@ -298,6 +298,8 @@
     "success.men.one": "It is a success once the group is on the ground. An aircraft that is lost takes its men with it.",
     "success.men.all": "It is a success once the {n} groups are on the ground. An aircraft that is lost takes its men with it.",
     "success.men.first": "It is a success once one group of {n} is on the ground. An aircraft that is lost takes its men with it.",
+    "success.men.team": "It is a success once {enough} groups of {n} are on the ground, whichever player flight took them. An aircraft that is lost takes its men with it.",
+    "success.men.team.all": "It is a success once the {n} groups are on the ground, those of every player flight. An aircraft that is lost takes its men with it.",
     "success.men.some": "It is a success once {enough} groups of {n} are on the ground. An aircraft that is lost takes its men with it.",
     "objective.load": "Deliver a sling load{where}{at}: {what}, {kg} kg.",
     "objective.load.how": "Choose it in the radio menu of DCS, hook it while hovering above it, then put it down and unhook it within {radius} {ofMark}.",

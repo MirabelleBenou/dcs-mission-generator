@@ -4,7 +4,7 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
-import { liftsOfAi } from '../core/carriage.js';
+import { carriages } from '../core/carriage.js';
 import { hasLife } from '../core/life.js';
 import { tankerOf } from '../core/refuel-point.js';
 import { guardsOf } from '../core/rescue.js';
@@ -19,28 +19,40 @@ export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
 /**
  * The sites of earlier draws that stay: somebody touched one of their groups, locked it or named it. Two forces at grips are two sites,
  * and one mission: whoever holds one holds the other.
+ * @param {object} tables
  * @param {(group: object) => boolean} [isNamed]
  * @returns {Set<string>} their names, as `siteOf` gives them
  */
-export function heldSites(state, isNamed = () => false) {
+export function heldSites(state, tables, isNamed = () => false) {
   const drawn = groups(state).filter(isDrawn);
   const held = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
   const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
   const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
   if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
   // a flight that stays where it is keeps the pad that it stands on
-  const { routes } = notesOf(state);
-  const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
+  const isStaying = staysIn(state, held);
   const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
   drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
   // one whose way goes by a tanker keeps the tanker
   drawn.filter((g) => g.category === 'plane' && isStaying(g)).map((g) => tankerOf(state, g)).filter((g) => g && isDrawn(g))
     .forEach((g) => held.add(siteOf(g)));
-  // one of the AI goes by its own orders: the men whom it takes wait for it, and those who hold the place where it puts them down are there
-  const goesItsWay = ({ flightId }) => drawn.some((g) => g.id === flightId && isStaying(g));
-  const taken = liftsOfAi(state).filter(goesItsWay).flatMap(({ troops }) => troops);
+  // one that carries men goes its own way: they wait where it comes for them, and somebody holds the place where it puts them down
+  const taken = liftsStaying(state, tables, held).flatMap(({ troops }) => troops);
   if (taken.length) drawn.filter(({ id }) => taken.includes(id) || id === groupId).forEach((g) => held.add(siteOf(g)));
   return held;
+}
+
+/** Does a group stay where its author, or a padlock, has put its way? @param {Set<string>} held the sites that stay */
+function staysIn(state, held) {
+  const { routes } = notesOf(state);
+  return (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
+}
+
+/** What the flights that keep their way carry, from where and to where: of players or of the AI. */
+function liftsStaying(state, tables, held) {
+  const isStaying = staysIn(state, held);
+  const goesItsWay = ({ flightId }) => groups(state).some((g) => g.id === flightId && isDrawn(g) && isStaying(g));
+  return carriages(state, tables).filter((one) => one.from && one.to && one.troops.length && goesItsWay(one));
 }
 
 /**
@@ -50,11 +62,12 @@ export function heldSites(state, isNamed = () => false) {
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
  * @returns {{ state: object, removals: { op: string, input: object }[], kept: object[], objective: object, last: object,
- *             fromSunk: object[], heldSides: object[], signals: object[] }}
+ *             fromSunk: object[], heldSides: object[], signals: object[], lifts: import('../core/carriage.js').Carriage[] }}
  *   state: the mission without what goes away; removals: the operations that take it away; kept: the groups of earlier draws that stay;
  *   objective: that of the order, or the last one when its site stays; last: what the last draw noted, `waits` being the fights that
  *   waited for its flights; heldSides: of the airfields that it
- *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay
+ *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay;
+ *   lifts: whom the flights that keep their way take, and where
  */
 export function clearLastDraw(before, order, { terrain, tables }) {
   const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
@@ -65,7 +78,7 @@ export function clearLastDraw(before, order, { terrain, tables }) {
   const last = notesOf(state), signals = signalsIn(state, last, tables);
   const isNamed = ({ id }) => id === order.objective.groupId || order.players.flights.some((f) => f.groupId === id);
   const drawn = all.filter(isDrawn);
-  const keptSites = heldSites(state, isNamed);
+  const keptSites = heldSites(state, tables, isNamed), lifts = liftsStaying(state, tables, keptSites);
   const kept = drawn.filter((g) => keptSites.has(siteOf(g)));
   const objective = objectiveOf(state, order, kept);
 
@@ -95,7 +108,7 @@ export function clearLastDraw(before, order, { terrain, tables }) {
     removals: [...lively, ...removals], kept, objective, last: { ...last, waits },
     /** The flights whose ship goes away, as they were on it: only what they were says whose their route and their start are. */
     fromSunk: all.filter((g) => sunk.includes(g.route[0]?.padUnitId)),
-    signals: staying,
+    signals: staying, lifts,
     heldSides: last.airbases.filter((a) => sides[a.airbaseId] !== undefined && !lent.includes(a)),
   };
 }

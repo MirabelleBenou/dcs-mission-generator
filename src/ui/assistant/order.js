@@ -41,7 +41,8 @@ Hama); without them the draw chooses the road and the direction, and the answer 
 crew: players (the usual) or ai. role: strike, support, sead, cap, escort, and transport in a mission of transport. from: an airfield \
 (list_airbases with near and radiusM gives those at a distance, and their stands). ship: a flotilla that is put at sea, for who starts \
 from a deck. serves: the place in this list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves \
-another flight. An empty list: no flight, then give expected_players.
+another flight. An empty list: no flight, then give expected_players. In a \
+transport with flights, expected_players is how many of their aircraft have a crew: the others go back for the men who are left.
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
 - life: how lived in the bases of the players look, for the eye alone: none, light, normal, rich.
@@ -183,10 +184,17 @@ function formOf(state, asked, env, kept) {
   if (objective?.medium_range !== undefined) Object.assign(form, { mediumRange: objective.medium_range });
   if (!form.side) form.side = 'blue';
   if (!asked.flights && !last) return { form, told: [] };
-  if (!asked.flights) return { told: [], form: { ...form,
-    flights: ofTheirTime(form.flights, { side: last.side, year: before.year }, settingOf(state, form), env.tables) } };
+  if (!asked.flights) return { told: [], form: withCrews({ ...form,
+    flights: ofTheirTime(form.flights, { side: last.side, year: before.year }, settingOf(state, form), env.tables) }, asked) };
   const { cards, told } = cardsOf(asked.flights, { state, form, env });
-  return { form: { ...form, flights: cards }, told };
+  return { form: withCrews({ ...form, flights: cards }, asked), told };
+}
+
+/** In a transport, « we will be two » is how many of the aircraft have a crew: the others go back for the men who are left. */
+function withCrews(form, { expected_players: coming, flights }) {
+  if (form.genre !== 'transport' || (coming === undefined && !flights)) return form;
+  const seats = form.flights.filter(({ crew }) => crew !== 'ai').reduce((sum, { count }) => sum + count, 0);
+  return { ...form, crews: coming !== undefined && coming < seats ? coming : null };
 }
 
 /** The sort of objective of the last draw; one that was there before the draw has none for the generator. */

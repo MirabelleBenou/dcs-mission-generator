@@ -1,7 +1,7 @@
 /** The lines of the briefing about what our side carries: who waits and where, what the crews do, when it is a success. */
 import { distance, headingTo } from '../core/geo.js';
 import { atOf, whereOf } from './briefing_places.js';
-import { hourAt } from './carried.js';
+import { hourAt } from '../core/lift-hour.js';
 
 /** Our own places are told as they are, whatever is told of the enemy; without a town around, the square is said once. */
 function placed(picture, words, place) {
@@ -78,7 +78,8 @@ function menLines(picture, words, one) {
   ];
 }
 
-function successText(words, { groups, enough }) {
+function successText(words, { groups, enough, team }) {
+  if (team) return words.say(`success.men.team${team.enough === team.groups ? '.all' : ''}`, { n: team.groups, enough: team.enough });
   const key = groups === 1 ? 'one' : enough === null ? 'all' : enough === 1 ? 'first' : 'some';
   return words.say(`success.men.${key}`, { n: groups, enough });
 }

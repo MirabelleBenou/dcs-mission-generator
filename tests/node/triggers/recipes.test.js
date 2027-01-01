@@ -8,8 +8,8 @@ import { CONVOY, DEPOT, EXAMPLES, HAWK, HIP, RESERVE, TARGET, VIPER, withTroops 
 const { recipes, traps } = tables.triggerRecipes;
 const group = (id) => ({ kind: 'group', id });
 
-test('the assistant has sixteen sentences, whole in both languages', () => {
-  assert.equal(Object.keys(recipes).length, 16);
+test('the assistant has seventeen sentences, whole in both languages', () => {
+  assert.equal(Object.keys(recipes).length, 17);
   assert.deepEqual(Object.keys(EXAMPLES), Object.keys(recipes));
   for (const [name, recipe] of Object.entries(recipes)) {
     const asked = Object.keys(recipe.fields).filter((field) => field !== 'side' && !recipe.fields[field].in && !recipe.fields[field].aside);

@@ -67,6 +67,12 @@ export const liftsOfAi = memo((state) =>
     }),
 );
 
+/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, while it still takes as many groups. */
+export function crewsOf({ meta }, { id, units }, count) {
+  const load = [meta.generator?.summary?.lift?.loads ?? []].flat().find((one) => one?.groupId === id && one.groups === count);
+  return Number.isInteger(load?.come) && load.come > 0 ? Math.min(load.come, units.length) : units.length;
+}
+
 /** Everything that is carried in the mission. @returns {Carriage[]} */
 export const carriages = (state, tables) => [...bySentence(state, tables), ...liftsOfAi(state)];
 
