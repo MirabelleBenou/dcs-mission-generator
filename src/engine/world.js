@@ -5,6 +5,7 @@ import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/bud
 import { readFlights } from './flights.js';
 import { withLine } from './front.js';
 import { FAMILY_OF } from './kinds.js';
+import { withLift } from './lift.js';
 import { lineOf } from './line.js';
 import { longestWayM, paceKmh, startUpMinOf } from '../core/session.js';
 import { soonestTogetherMin } from './hours.js';
@@ -57,9 +58,13 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
   const { flights: read, refused } = readFlights(order, mission, tables);
   const team = readTeam(order, read, tables);
-  const leaders = team.flights.filter((f) => f.part === 'main');
+  // whoever is loaded too heavily to take a squad stays out of it, and that is said
+  const isCarrying = order.genre === 'transport', mayLead = team.flights.filter((f) => f.part === 'main');
+  const lifted = isCarrying ? withLift({ tables, state: cleared.state }, mayLead, order) : [];
+  const leaders = isCarrying ? lifted.filter((f) => f.lift) : mayLead;
+  const tooLoaded = lifted.filter((f) => !leaders.includes(f));
   // when nobody goes over the objective, the first one decides where the mission is
-  const first = leaders.length ? leaders : team.flights.slice(0, 1);
+  const first = leaders.length ? leaders : isCarrying ? [] : team.flights.slice(0, 1);
   const soonestMin = team.isTeam ? soonestTogetherMin(order.sessionMin) : 0;
   const waitsUntilMin = isRoomLeft(first, order.sessionMin, soonestMin) ? soonestMin : 0;
   const flights = first.map((f) => {
@@ -83,7 +88,9 @@ export function createWorld(order, cleared, { terrain, tables }) {
     },
     players: {
       flights, category, kmh: Math.min(...paces.map(paceKmh)), isTeam: team.isTeam,
-      others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
+      others: team.flights.filter((f) => !(isCarrying ? mayLead : first).includes(f)),
+      refused: [...refused, ...team.refused,
+        ...tooLoaded.map(({ type }) => ({ role: 'flight', code: 'TOO_LOADED_FOR_MEN', params: { type } }))],
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: withinFleet(order, reachOf(paces, leftMin, category, waitsUntilMin)),

@@ -1,0 +1,264 @@
+/** Where men are taken to, where they wait, and who holds the place: a mission of transport, from one piece of open ground to another. */
+
+import { centre, distance, headingTo, offset } from '../core/geo.js';
+import { FAR_FROM_ASKED_M } from '../core/limits.js';
+import { circleOf, covers } from '../core/threats.js';
+import { roundDeg, roundM, travel } from './geometry.js';
+import { DEFENCES, FAMILY_OF } from './kinds.js';
+import { STOP_S, inTrips } from './lift.js';
+import { JUST_AHEAD_M, isBetween } from './line.js';
+import { findSite } from './place.js';
+import { between } from './random.js';
+import { drawPoint, hasSide, isKnown, isPossible } from './search.js';
+import { typesForSquad } from './squads.js';
+import { findTemplate, inUse, resolverFor } from './templates.js';
+
+/** Each aircraft has so much open ground around it, and stands so far from the next one; the ground is nearly flat. */
+export const OPEN_GROUND_M = 60;
+const ROOM = { clearM: OPEN_GROUND_M, apartM: 60, slopeDeg: 7, roadM: 25 };
+const LOOK = { ringsM: [30, 60], deg: Array.from({ length: 8 }, (_, i) => i * 45) };
+/** Two flights do not land on the same mark: the circles around them do not touch. */
+const MARKS_APART_M = 330;
+/** Around the middle, where the mark of each flight is looked for. */
+const MARKS = [0, ...[200, 340, 500, 700, 900].flatMap((metres) => LOOK.deg.map((deg) => ({ metres, deg })))];
+/** What the sentence calls « there »: a circle of this radius around a mark. */
+export const MARK_RADIUS_M = 150;
+/** Men wait this far from the aircraft that come for them, in squads side by side: two rows, so far from one another. */
+const MEN = { behindM: 80, squadsM: 28, stepM: 5, turns: [180, 90, -90, 135, -135, 0] };
+
+const TRIES = { points: 6000, sites: 260, drops: 9, pickups: 260 };
+const NEAREST_DROP_M = 12000;
+/** Further than this, a helicopter flies for half an hour and sees nothing. */
+const FARTHEST_DROP_M = 65000;
+/** For each trip more, so much less far. */
+const SHORTER = 0.7;
+/** From where the players leave to where the men wait; in an easy mission, beside the airfield itself. */
+const PICKUP_M = { usual: [5000, 15000], beside: [700, 2800], fromShip: [5000, 60000] };
+const PICKUP_SPREAD_DEG = [60, 130];
+/** Between the men and where they go, there is a flight. */
+const ONWARD = { leastM: 8000, share: 0.35 };
+/** How far behind a front line men are taken, and where they wait. */
+const DROP_DEPTH_M = [-JUST_AHEAD_M, 9000];
+const PICKUP_DEPTH_M = 2500;
+const AT_LINE_M = 7000;
+/** Nobody of the enemy who is there already reaches the place, and so much more. */
+const QUIET_M = 1500;
+const NO_TROOPS_M = 4000;
+const TOWN_M = 700;
+/** Of the troops who hold the place: how far from it, and around which side. */
+const HOLDS = { minM: 260, maxM: 1300, spreadDeg: 150, offMarksM: 110 };
+/** Beyond the place, as far as the base is on this side of it and a little more: that is where the enemy comes from. */
+const FOE_FURTHER_M = 16000;
+/** A way in, or a way home, is this much longer than the straight line. */
+const DETOUR = 1.12;
+/** Troops that somebody asked to reinforce: the men get off so far from them at most. */
+const BESIDE_THEM_M = 1600;
+const SAME_PLACE_M = 1500;
+
+const marksOf = ({ count }, spot, axisDeg) => Array.from({ length: count }, (_, i) => (
+  offset(spot, axisDeg, 0, (i - (count - 1) / 2) * ROOM.apartM)));
+
+/** Can a helicopter come down here: open and nearly flat, no road, no house, no wood and nobody around? */
+function isOpenAround({ terrain, ground }, place) {
+  const isFree = (p) => terrain.ground(p) === 'free';
+  return isFree(place) && terrain.slopeDeg(place) <= ROOM.slopeDeg
+    && LOOK.ringsM.every((metres) => LOOK.deg.every((deg) => isFree(travel(place, deg, metres))))
+    && ground.isClear(place, ROOM.clearM) && !terrain.roads.nearest(place, ROOM.roadM);
+}
+
+/** Do all the aircraft of a flight have their place side by side around a mark? */
+const hasRoomFor = (world, flight, spot, axisDeg) => marksOf(flight, spot, axisDeg).every((place) => isOpenAround(world, place));
+
+/**
+ * A mark for each flight, the first one in the middle, the others beside it.
+ * @returns {{ slot: string, x: number, y: number }[]|null}
+ */
+function marksAround(world, flights, middle, axisDeg, isGood = () => true) {
+  const taken = [];
+  for (const flight of flights) {
+    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle)).map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
+    const spot = wanted.find((p) => taken.every((other) => distance(other, p) >= MARKS_APART_M) && isGood(p)
+      && hasRoomFor(world, flight, p, axisDeg));
+    if (!spot) return null;
+    taken.push({ slot: flight.slot, ...spot });
+  }
+  return taken;
+}
+
+/** Does nobody of the enemy who is there reach this place, nor stand near it? */
+const isQuiet = ({ mission, enemy }, p) => !mission.threats.some((t) => covers(circleOf(t), p, QUIET_M))
+  && !mission.groups.some((g) => g.side === enemy && g.category === 'vehicle' && !g.dead && distance(g, p) < NO_TROOPS_M);
+
+/** Is it ours, or just in front? */
+function isOurEnd(world, p) {
+  const { line, enemy, order: { side, objective: { near, behindM } }, mission } = world;
+  if (line) {
+    if (behindM) return isBetween(behindM, line.depthM(p, enemy));
+    const depthM = line.depthM(p, side), least = near ? Math.min(DROP_DEPTH_M[0], line.depthM(near, side)) : DROP_DEPTH_M[0];
+    return depthM >= least;
+  }
+  if (near || !hasSide(mission, enemy) || !hasSide(mission, side)) return true;
+  const nearestM = (of) => Math.min(...mission.airfields.filter((a) => a.side === of).map((a) => distance(a, p)));
+  return nearestM(side) <= nearestM(enemy) + JUST_AHEAD_M;
+}
+
+/** Near what was asked; else just behind the line, as long as some of it is within reach; else anywhere that the players reach. */
+function drawDrop(random, progress, world, base) {
+  const { line, order, players: { reach, flights } } = world;
+  if (order.objective.near) return drawPoint(random, progress, world, base);
+  // whoever has to go several times goes less far, as long as there is such a place
+  const trips = progress < 0.7 ? Math.max(...flights.map(({ lift }) => lift.trips)) : 1;
+  const mostM = Math.min(FARTHEST_DROP_M, reach.maxM) / (1 + (trips - 1) * SHORTER), leastM = Math.min(reach.minM * 0.7, mostM / 2);
+  const places = line && progress < 0.6 ? line.fightsFrom(base).filter(({ awayM }) => awayM <= mostM && awayM >= leastM) : [];
+  if (places.length) return travel(places[Math.floor(random() * places.length)], random() * 360, random() * AT_LINE_M);
+  return travel(base, random() * 360, between(random, leastM, world.isTooFar ? mostM * 2 : mostM));
+}
+
+/** Where the enemy comes from, seen from the drop-off: across the line, or away from the base. */
+function outwards({ line, order: { side } }, drop, base) {
+  if (!line) return headingTo(base, drop);
+  const nearest = line.nearestTo(drop);
+  return distance(nearest, drop) < 1 ? headingTo(base, drop)
+    : line.depthM(drop, side) >= 0 ? headingTo(drop, nearest) : headingTo(nearest, drop);
+}
+
+/** The most trips that the session leaves each flight between these places, one at least; 0 when it does not leave even one. */
+function tripsIn({ players: { flights, kmh } }, base, pickup, drop) {
+  const [there, onward, home] = [distance(base, pickup), DETOUR * distance(pickup, drop), DETOUR * distance(drop, base)];
+  const againM = 2 * onward + 2 * STOP_S * (kmh / 3.6);
+  return Math.min(...flights.map(({ longestM }) => (longestM < there + onward + home ? 0
+    : 1 + Math.floor((longestM - there - onward - home) / againM))));
+}
+
+/** The men of a flight, squad beside squad, off the places of its aircraft; null where the ground does not hold them. */
+function menBeside(world, flight, mark, axisDeg, type) {
+  const { lift: { men, groups } } = flight;
+  for (const turn of MEN.turns) {
+    const towards = axisDeg + turn, facing = roundDeg(towards + 180);
+    const squads = Array.from({ length: groups }, (_, g) => {
+      const middle = offset(mark, towards, MEN.behindM + (flight.count - 1) * (Math.abs(turn) === 90 ? ROOM.apartM / 2 : 0),
+        (g - (groups - 1) / 2) * MEN.squadsM);
+      return Array.from({ length: men }, (_, i) => {
+        const { x, y } = offset(middle, towards, Math.floor(i / 2) * MEN.stepM, (i % 2 - 0.5) * MEN.stepM);
+        return { type, category: 'vehicle', part: 'guard', x: roundM(x), y: roundM(y), headingDeg: facing };
+      });
+    });
+    if (squads.every((units) => world.ground.holds(units))) return squads.map((units) => ({ units }));
+  }
+  return null;
+}
+
+/** The men who were there stay: each flight takes its share of them, where one lands beside them. */
+function keptPickup(world, drop) {
+  const { mission: { keptMen }, players: { flights } } = world;
+  const middle = centre(keptMen.flatMap((g) => g.units)), axisDeg = headingTo(middle, drop);
+  // their own places count as taken: an aircraft comes down beside them
+  const marks = marksAround(world, flights, travel(middle, axisDeg, MEN.behindM), axisDeg);
+  if (!marks) return null;
+  const left = [...keptMen];
+  const zones = marks.map((mark, i) => ({ ...mark,
+    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups).map(({ id, units }) => ({ groupId: id, units })) }));
+  return { ...middle, isKept: true, zones, trips: Infinity };
+}
+
+/** Where the men wait: on our side, between the base and the drop-off, or beside the airfield in an easy mission. */
+function searchPickup(world, base, drop) {
+  const { mission, order, line, terrain, ground, players: { flights } } = world;
+  if (mission.keptMen.length) return keptPickup(world, drop);
+  const random = world.randomOf('pickup'), type = typesForSquad(world);
+  const isBeside = order.difficulty === 'easy' && !base.airfield?.isDeck, straight = distance(base, drop), axis = headingTo(base, drop);
+  const ranges = base.airfield?.isDeck ? [PICKUP_M.fromShip] : isBeside ? [PICKUP_M.beside, PICKUP_M.usual] : [PICKUP_M.usual];
+  for (const range of ranges) {
+    const nearOwn = range === PICKUP_M.beside;
+    for (let i = 0; i < TRIES.pickups; i++) {
+      const spread = nearOwn ? 180 : PICKUP_SPREAD_DEG[i < TRIES.pickups / 2 ? 0 : 1];
+      const p = travel(base, axis + between(random, -spread, spread), between(random, range[0], Math.min(range[1], Math.max(range[0], straight * 0.6))));
+      if (terrain.ground(p) !== 'free' || distance(p, drop) < Math.max(ONWARD.leastM, ONWARD.share * straight)) continue;
+      if (line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side)) : distance(p, base) > distance(p, drop)) continue;
+      const trips = tripsIn(world, base, p, drop);
+      if (!trips || !isQuiet(world, p) || ground.tooCloseToBase(p, order.side, { marginM: MARK_RADIUS_M, nearOwn })) continue;
+      const axisDeg = headingTo(p, drop), marks = marksAround(world, flights, p, axisDeg, (q) => ground.apart(q, MARK_RADIUS_M));
+      if (!marks) continue;
+      const going = flights.map((f) => inTrips(f, trips));
+      const zones = marks.map((mark, k) => ({ ...mark, squads: menBeside(world, going[k], mark, axisDeg, type) }));
+      if (zones.every(({ squads }) => squads)) return { x: marks[0].x, y: marks[0].y, zones, trips, isBeside: nearOwn };
+    }
+  }
+  return null;
+}
+
+/** A company of ours that holds the place, on the side of the enemy, off the marks where one lands. */
+function searchHolder(random, world, drop, marks, outDeg) {
+  const { means, order, tables } = world;
+  const id = DEFENCES[FAMILY_OF[order.side]].line.find((one) => inUse(findTemplate(one, tables), means.year));
+  if (!id) return null;
+  const owner = { year: means.year, side: order.side, country: world.mission.countryOf(order.side) };
+  const template = resolverFor(owner, tables)(id, 'easy');
+  const accept = (p) => marks.every((mark) => distance(p, mark) >= template.radiusM + HOLDS.offMarksM) && isQuiet(world, p);
+  const area = { centre: drop, minM: HOLDS.minM, maxM: HOLDS.maxM, headingDeg: outDeg, spreadDeg: HOLDS.spreadDeg };
+  const site = findSite(random, world, template, area, { side: order.side, face: travel(drop, outDeg, 5000), nearOwn: true, accept });
+  return site && { ...site, template };
+}
+
+/** All of it around a place where one could land: the marks, the men, and who holds it. @param {object} [given] troops that are there */
+function complete(random, world, base, middle, given = null) {
+  const { players: { flights } } = world, towards = headingTo(base, middle);
+  const marks = marksAround(world, flights, middle, towards, (p) => isQuiet(world, p));
+  const pickup = marks && searchPickup(world, base, marks[0]);
+  if (!pickup) return null;
+  const outDeg = outwards(world, middle, base);
+  const holder = given ? null : searchHolder(random, world, middle, marks, outDeg);
+  if (!given && !holder) return null;
+  const [{ x, y }] = marks, radiusM = Math.max(...marks.map((m) => distance(m, marks[0]))) + MARK_RADIUS_M;
+  const own = ({ units, radiusM: metres, ...at }) => ({ x: at.x, y: at.y, radiusM: metres, units, points: 0 });
+  return {
+    x, y, radiusM, units: [], outDeg, foe: travel({ x, y }, outDeg, distance(base, middle) + FOE_FURTHER_M),
+    marks, pickup, holder,
+    stands: [...(holder ? [own(holder)] : []),
+      ...pickup.zones.map((zone) => own({ ...zone, radiusM: MARK_RADIUS_M, units: zone.squads.flatMap(({ units }) => units) }))],
+  };
+}
+
+/** The search of the genre: a drop-off, with all that goes with it. */
+export function searchLanding(world, random, kind, base) {
+  const { terrain, order: { objective: { near } } } = world;
+  const found = [];
+  let tried = 0;
+  for (let i = 0; i < TRIES.points && tried < TRIES.sites && found.length < TRIES.drops; i++) {
+    const p = drawDrop(random, Math.max(i / TRIES.points, tried / TRIES.sites), world, base);
+    if (terrain.ground(p) !== 'free' || distance(p, base) < NEAREST_DROP_M || !isPossible(world, p, base)) continue;
+    if (!isKnown(world, p) || !isOurEnd(world, p)) continue;
+    tried++;
+    if (!isQuiet(world, p) || LOOK.deg.some((deg) => terrain.ground(travel(p, deg, TOWN_M)) === 'town')) continue;
+    if (!marksAround(world, world.players.flights, p, headingTo(base, p))) continue;
+    found.push({ p, score: near ? distance(p, near) / FAR_FROM_ASKED_M : random() });
+  }
+  for (const { p } of found.toSorted((a, b) => a.score - b.score)) {
+    const site = complete(random, world, base, p);
+    if (site) return site;
+  }
+  return { code: 'NO_PLACE' };
+}
+
+/** Men for troops of ours that are there: those that somebody chose, or those of the last draw that somebody holds. */
+export function landingBeside(world, random, objective, base) {
+  const { group, given } = objective, { last } = world.mission, { isKept } = world.order.objective;
+  const before = isKept && last.drop && distance(last.drop, group) < SAME_PLACE_M ? [last.drop] : [];
+  const around = [300, 500, 800, 1200, BESIDE_THEM_M].flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
+  const isOff = (p) => group.units.every((u) => distance(u, p) >= HOLDS.offMarksM);
+  for (const p of [...before, ...around]) {
+    if (!isOff(p) || !marksAround(world, world.players.flights, p, headingTo(base, p), isOff)) continue;
+    const site = complete(random, world, base, p, group);
+    if (site) return { ...site, given, group };
+  }
+  return { code: 'NO_PLACE' };
+}
+
+/** The flights with the trips that the places leave them. */
+export const settledIn = (flights, { pickup }) => flights.map((f) => {
+  const zone = pickup.zones.find(({ slot }) => slot === f.slot);
+  if (!zone || !f.lift) return f;
+  const going = inTrips(f, pickup.trips), groups = zone.squads.length;
+  return { ...going, lift: { ...going.lift, groups, trips: Math.max(1, Math.ceil(groups / going.lift.come)) } };
+});
+

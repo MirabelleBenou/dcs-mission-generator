@@ -107,6 +107,8 @@
 "fallen":{"type":"text","optional":true,"aside":true,"start":{"fr":"Un groupe a été détruit avant d’embarquer.","en":"A group was destroyed before it could climb aboard."}},
 "lost":{"type":"text","optional":true,"aside":true,"start":{"fr":"Un appareil est perdu avec ses hommes.","en":"An aircraft is lost with its men."}},
 "failed":{"type":"text","optional":true,"aside":true,"start":{"fr":"Trop d’hommes perdus : le transport ne peut plus réussir.","en":"Too many men lost: the transport can no longer succeed."}},
+"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true},
+"late":{"type":"text","optional":true,"aside":true,"withHour":{"fr":"L’heure est passée : le transport n’a pas réussi à temps.","en":"The hour has passed: the transport did not make it in time."}},
 "fromMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Prise","en":"Pick-up"}},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Dépose","en":"Drop-off"}},
 "side":{"type":"side"}}},

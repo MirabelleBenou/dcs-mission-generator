@@ -40,8 +40,8 @@ const COST_M = {
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
  *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from;
- *   home: where the way ends, when that is not where it began: a ship has gone on; whoever leaves from one comes over the sea, and may
- *   have his initial point there when the land has no room for it;
+ *   home: where the way ends, when that is not where it began: a ship has gone on, or the men were taken somewhere else than at the base;
+ *   isFromShip: whoever leaves from one comes over the sea, and may have his initial point there when the land has no room for it;
  *   tooDeepM: how much too far behind the front line a place is, where there is one
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
@@ -65,7 +65,7 @@ export function planRoute(random, need) {
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, home, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
+function drawLine(random, { base, objective, home, isFromShip, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -80,7 +80,7 @@ function drawLine(random, { base, objective, home, terrain, category, arrivalDeg
   const back = [closeTo ? travel(objective, axis + between(random, -LEAVES_BY_DEG, LEAVES_BY_DEG), between(random, ...LEAVES_M))
     : beside(objective, home ?? base, between(random, 0.2, 0.75), turn * random())];
   if ([ip, ...there, ...back].some((p) => terrain.ground(p) === 'outside')) return null;
-  return category === 'helicopter' && !home && !isOverWater && terrain.ground(ip) === 'water' ? null : { there, ip, back };
+  return category === 'helicopter' && !isFromShip && !isOverWater && terrain.ground(ip) === 'water' ? null : { there, ip, back };
 }
 
 const nearestIp = (category, leg) => Math.min(IP_NEAREST_M[category], leg * 0.35);
@@ -110,7 +110,7 @@ function measure(need, line, toBeat) {
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
     + (isSameWay ? COST_M.sameWay : 0)
-    + (need.dislikes ? need.dislikes(comesFrom) : 0) + (need.home && need.terrain.ground(ip) === 'water' ? COST_M.atSea : 0)
+    + (need.dislikes ? need.dislikes(comesFrom) : 0) + (need.isFromShip && need.terrain.ground(ip) === 'water' ? COST_M.atSea : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
   const fire = underFire(legsOf(need, line), circles, objective);
@@ -121,7 +121,7 @@ function measure(need, line, toBeat) {
   const isCrossed = crossFarFromBase(base, wayIn, wayOut);
   if (isCrossed) score += COST_M.crossing;
   // the landing on a ship is written where it is at the start: that last leg is on the map too
-  const shared = sharedWay(wayIn, need.home ? [...wayOut, base] : wayOut);
+  const shared = sharedWay(wayIn, need.isFromShip ? [...wayOut, base] : wayOut);
   score += Math.max(0, shared - SHARED_AT_MOST) * COST_M.sharedWay;
   if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;

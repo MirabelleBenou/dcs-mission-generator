@@ -16,7 +16,7 @@
  *   order in which they arrive
  */
 import { isAircraft } from './kinds.js';
-import { FLIGHT_ROLES } from './roles.js';
+import { TEAM_ROLES } from './roles.js';
 
 const SAME_HOUR_S = 60;
 /** What a flight can do for another one. */
@@ -73,7 +73,7 @@ const wantedOf = ({ wantedS, atS, onStationS }) => [wantedS, atS, onStationS].fi
 
 function memberOf(flight, ours, { slots, noted, atS: teamS }) {
   if (!HOURS.every((name, i) => Number.isFinite(flight?.[name]) && (i === 0 || flight[name] >= flight[HOURS[i - 1]]))) return null;
-  if (!FLIGHT_ROLES.includes(flight.role)) return null;
+  if (!TEAM_ROLES.includes(flight.role)) return null;
   const ids = [slots[flight.slot]].flat(),
     // by its slot when somebody gave it another name
     isIt = [

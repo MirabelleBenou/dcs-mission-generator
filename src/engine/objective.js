@@ -10,6 +10,7 @@ import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
 import { BEYOND_M, isBeyondLine, isFoughtOnLine, reachesBeyond } from './line.js';
+import { searchLanding } from './landing.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -235,7 +236,7 @@ export function runwayObjective({ means, budgetAt }, airfield, runway) {
 }
 
 const SEARCHES = { bridge: searchBridge, building: searchBuilding, runway: searchRunway };
-const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
+const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch, transport: searchLanding };
 
 /** On the side of the line where an objective may be; anywhere, on a map that has none. */
 const isAcross = (world, p, base) => !world.line || isBeyondLine(world, p, base);

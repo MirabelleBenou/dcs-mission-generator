@@ -1,0 +1,113 @@
+/** The enemy of a mission of transport: beside the way, where one can go round it, and never where the men wait or get off. */
+
+import { distance } from '../core/geo.js';
+import { BASE_MARGIN_M, COLUMN_EXTRA_M, HELD_SHARE } from '../core/limits.js';
+import { columnOf, roadOf, roadPath, roadPoint, unitsOnPath } from './column.js';
+import { distanceToPath, startOfPath } from './geometry.js';
+import { DEFENCES } from './kinds.js';
+import { findSite } from './place.js';
+import { findTemplate, inUse } from './templates.js';
+import { isFreeRoad } from './troops.js';
+
+/** A weapon stays so much further from a mark than it reaches. */
+export const OUT_OF_RANGE_M = 1500;
+/** Seen from the drop-off, on the side of the enemy and on both flanks of the way. */
+const SPREAD_DEG = 125;
+/** First as close as it may be, then further. */
+const FURTHER_M = [2500, 5500, 9000];
+const LEAST_M = { usual: 3500, earlyWarning: 12000 };
+/** Across a front line, by so much at least. */
+const ACROSS_M = 500;
+/** Its circle bites the straight way by this share of its reach at least, or it would be there for nothing. */
+const BITES = 0.9;
+const ROAD_WITHIN_M = 2500;
+
+/** Is this place on the side of the enemy: across the line, or further than the drop-off is from where the players come? */
+const isTheirs = ({ line, enemy }, { objective, bases: [base] }) => (line ? (p) => line.depthM(p, enemy) >= ACROSS_M
+  : (p) => distance(p, objective) < distance(p, objective.pickup) && distance(p, objective) < distance(p, base));
+
+/** Every mark, those of the drop-off and those of the men. */
+const marksOf = ({ marks, pickup }) => [...marks, ...pickup.zones];
+
+/**
+ * One group that fires on the way, or that watches it. The first places looked at are those from where it reaches the straight way: the
+ * players then go round it.
+ * @returns {object|null} a plan without its reasons
+ */
+export function placeAside(random, world, scene, group) {
+  const { objective, bases, approach } = scene, isEnemys = isTheirs(world, scene), marks = marksOf(objective);
+  const way = [objective.pickup, objective], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
+  const leastM = LEAST_M[group.slot] ?? LEAST_M.usual;
+  for (const isOnTheWay of [true, false]) for (const furtherM of FURTHER_M) for (const layout of layouts) {
+    const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
+    if (template.moving || (isOnTheWay && !template.rangeM)) continue;
+    const accept = (p) => isEnemys(p) && marks.every((mark) => distance(p, mark) >= reachM + OUT_OF_RANGE_M)
+      && bases.every((base) => distance(p, base) >= reachM + BASE_MARGIN_M)
+      && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES);
+    const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);
+    const area = { centre: objective, minM, maxM: minM + furtherM, headingDeg: objective.outDeg, spreadDeg: SPREAD_DEG };
+    const rules = { side: world.enemy, face: approach.ip, roadWithinM: ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
+    const site = findSite(random, world, template, area, rules);
+    if (site) return { ...site, template };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- the patrol that comes too late for the men
+
+const TRIES = 240;
+const FROM_M = [9000, 34000];
+const LATE_SPREAD_DEG = [70, 110];
+/** From here on it fires at who is at the drop-off. */
+export const FIRES_WITHIN_M = 4000;
+/** It starts this far from every mark at least. */
+const STARTS_OFF_M = 7000;
+const MOST_DETOUR = 2;
+/** After the hour by which the men have to be there; then, no longer than that. */
+const AFTER_S = [3 * 60, 15 * 60];
+const KMH = { least: 12, most: 40 };
+const SAFE_KMH = 1;
+
+/**
+ * In a hard mission, a patrol drives to the drop-off by the road, and is in range of it a few minutes after the hour that the men had.
+ * @param {number} byS that hour, from the start of the mission
+ * @returns {object|null} a plan, with `comesS`, when it is there
+ */
+export function placeLate(random, world, scene, group, byS) {
+  const { terrain, means, enemy, ground, mission } = world, { objective, bases } = scene;
+  const template = means.resolve(group.templateId, group.level, 'B'), { lengthM: columnM } = columnOf(template);
+  const isEnemys = isTheirs(world, scene), marks = marksOf(objective), goal = roadOf(terrain, objective);
+  if (!goal) return null;
+  const isNear = (p) => marks.some((mark) => distance(p, mark) < FIRES_WITHIN_M);
+  for (let i = 0; i < TRIES; i++) {
+    const spreadDeg = LATE_SPREAD_DEG[i < TRIES / 2 ? 0 : 1];
+    const from = roadPoint(random, terrain, objective, FROM_M, { headingDeg: objective.outDeg, spreadDeg });
+    if (!from || !isEnemys(from) || marks.some((mark) => distance(from, mark) < STARTS_OFF_M)) continue;
+    if (bases.some((base) => distance(base, from) < STARTS_OFF_M)) continue;
+    const path = roadPath(terrain, from, goal, distance(from, goal) * MOST_DETOUR);
+    if (!path) continue;
+    const { milestones, points, lengthM } = path, stepM = lengthM / (milestones.length - 1);
+    const reached = milestones.findIndex(isNear);
+    if (reached < 0) continue;
+    const drivenM = reached * stepM - columnM;
+    // the fastest that keeps it away until then, and no slower than what still looks like a patrol
+    const speedKmh = Math.min(KMH.most, Math.floor(drivenM / 1000 / (byS + AFTER_S[0]) * 3600 / HELD_SHARE.road) - SAFE_KMH);
+    const comesS = drivenM / 1000 / (speedKmh * HELD_SHARE.road) * 3600;
+    if (speedKmh < KMH.least || comesS > byS + AFTER_S[1]) continue;
+    if (milestones.some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    if (!isFreeRoad(points, mission.standing) || !isFreeRoad(points, scene.placed ?? [])) continue;
+    const units = unitsOnPath(world, template, points, columnM);
+    if (!units) continue;
+    const [head] = units, end = points.at(-1);
+    return { ...group, x: head.x, y: head.y, headingDeg: head.headingDeg, units, radiusM: columnM / 2, template, lengthM,
+      route: [{ x: end.x, y: end.y, speedKmh }], road: startOfPath(points, lengthM), comesS: Math.round(comesS) };
+  }
+  return null;
+}
+
+/** What comes too late: the patrol of the enemy, as light as it can be; null when it had none that year. */
+export function lateGroup({ means }) {
+  const templateId = DEFENCES[means.family].patrol.find((id) => inUse(findTemplate(id, means.tables), means.year));
+  return templateId ? { slot: 'late', templateId, level: 'easy' } : null;
+}
+

@@ -13,7 +13,7 @@ export const CONTACT_M = [200, 2200];
 /** Below 10 km, 30, 80, or beyond: what a training keeps of how far behind the line the real objective is. */
 const DEPTHS_M = [10000, 30000, BEYOND_M.most, Infinity];
 /** How much ground of the enemy a mission of each genre wants within reach of its base: a column needs a road that comes closer. */
-const NEEDS_M = { strike: 5000, support: 0, interdiction: 15000, airDefence: 5000 };
+const NEEDS_M = { strike: 5000, support: 0, interdiction: 15000, airDefence: 5000, transport: 0 };
 /** A base from which the furthest place would only just do is not a likely one. */
 const SHARE_OF_REACH = 0.85;
 const SAMPLE_M = 2000;
@@ -226,7 +226,7 @@ export const homeGround = (world, side) => (isFoughtOnLine(world) ? (p) => world
 
 /** Can a mission from this base go beyond the line in the session, be it a little? */
 export const reachesBeyond = (world, base) => !world.line || Boolean(world.order.objective.near)
-  || behindM(world, base) + (world.order.genre === 'support' ? 0 : BEYOND_M.least) <= world.players.reach.mostM;
+  || behindM(world, base) + (['support', 'transport'].includes(world.order.genre) ? 0 : BEYOND_M.least) <= world.players.reach.mostM;
 
 /** Our own ground, whatever was asked. */
 export const ourGround = ({ line, order }) => (line ? (p) => line.depthM(p, order.side) >= 0 : () => true);
@@ -236,6 +236,9 @@ export function placeOnWay({ line }, from, to) {
   const detourM = (p) => distance(from, p) + distance(p, to);
   return line.places.reduce((best, p) => (detourM(p) < detourM(best) ? p : best));
 }
+
+/** Men may be taken this far beyond the line: « just in front ». */
+export const JUST_AHEAD_M = 1500;
 
 /** More names than this say nothing. */
 const NAMES = 6;
@@ -247,6 +250,8 @@ const NAMES = 6;
 export function acrossLine({ line, order, enemy, mission }, { bases, objective }) {
   if (!line) return [];
   const isAcross = (p, side) => line.depthM(p, side) < 0;
+  // men are taken to our own side: what is said then is a drop-off on the other one
+  const isHome = order.genre === 'transport';
   const homes = [...new Set(bases.filter((b) => isAcross(b, order.side)).map((b) => (b.airfield ?? b.pad)?.name).filter(Boolean))];
   const others = mission.airfields.filter((a) => a.side && !a.isByLine && isAcross(a, a.side) && !homes.includes(a.name)
     && a.id !== objective.airfield?.id).sort((a, b) => distance(a, objective) - distance(b, objective)).map(({ name }) => name);
@@ -258,7 +263,8 @@ export function acrossLine({ line, order, enemy, mission }, { bases, objective }
   const like = order.objective.behindM && { what: 'training' };
   const across = (code, distanceM) => (distanceM > 0 ? [{ role: 'objective', code, params: { distanceM, ...like } }] : []);
   return [
-    ...across('OBJECTIVE_ON_OUR_SIDE', objectiveM), ...across('FRIENDS_ACROSS_THE_LINE', troopsM),
+    ...(isHome ? across('DROP_ACROSS_THE_LINE', -objectiveM - JUST_AHEAD_M) : across('OBJECTIVE_ON_OUR_SIDE', objectiveM)),
+    ...across('FRIENDS_ACROSS_THE_LINE', troopsM),
     ...homes.map((base) => ({ role: 'flight', code: 'BASE_ACROSS_THE_LINE', params: { base } })),
     ...(others.length ? [{ role: 'objective', code: 'AIRFIELDS_ACROSS_THE_LINE', params: { names } }] : []),
   ];

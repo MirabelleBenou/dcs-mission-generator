@@ -1,13 +1,16 @@
 /** The defences and the way in, which answer each other: the players turn away from what fires, and what fires waits on their way. */
 
 import { headingTo } from '../core/geo.js';
-import { isLongArm } from '../core/threats.js';
+import { BRUSH_M } from '../core/limits.js';
+import { circleOf, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
 import { kindOfSlot } from './names.js';
 
 /** From the way in, seen from the objective: further round, a site is on the flank or behind. */
 const IN_FRONT_DEG = 90;
 const TURNS_TO_TRY = 3;
+/** Of what fires on the way of men who are taken somewhere, so many at most are left out, one after the other. */
+const MOST_LEFT_OUT = 4;
 /** A site of missiles was turned to the initial point of before: this much off the one that is flown, it looks elsewhere. */
 const LOOKS_ELSEWHERE_DEG = 60;
 
@@ -17,9 +20,20 @@ export const firstOnItsWay = (flights) => flights.find((f) => f.part === 'main' 
 /** The slots of the short range that the way in leaves on its flank, or behind the objective: a missile there guards nothing. */
 function leftAside(objective, groups, way) {
   // before friends who face the enemy, it stands behind the line of contact, wherever the players come from
-  if (objective.friends || !way) return [];
+  // nor beside the way of men who are taken somewhere: there, it is on a flank on purpose
+  if (objective.friends || objective.pickup || !way) return [];
   const awayDeg = ({ units }) => angleBetween(headingTo(objective, units[0]), way.arrivalDeg);
   return groups.filter((plan) => kindOfSlot(plan.slot) === 'short' && awayDeg(plan) > IN_FRONT_DEG).map(({ slot }) => slot);
+}
+
+/** What no way goes round: the men are not taken through it, it is not there. The worst one alone, for the others may do without it. */
+function onTheirWay({ objective }, groups, flights) {
+  if (!objective.pickup) return [];
+  const legs = flights.filter((f) => f.lift && !f.fixed).flatMap(({ route: { points } }) => points.slice(1).map((to, i) => ({ from: points[i], to })));
+  const metres = ({ x, y, radiusM, template }) => underFire(legs, [circleOf({ x, y, radiusM, rangeM: template.rangeM })], null).underFireM;
+  const met = groups.filter(({ template, slot }) => template?.rangeM && slot !== 'friendly').map((plan) => ({ slot: plan.slot, m: metres(plan) }))
+    .filter(({ m }) => m > BRUSH_M).sort((a, b) => b.m - a.m);
+  return met.slice(0, 1).map(({ slot }) => slot);
 }
 
 /** Does a site of missiles look elsewhere than to where the players come from? */
@@ -44,5 +58,11 @@ export function onTheWayIn(goal, defended) {
     drawn = defended({ ...goal, approach }, []);
   }
   const leftOut = aside();
-  return leftOut.length ? defended(goal, leftOut) : drawn;
+  if (leftOut.length) return defended(goal, leftOut);
+  for (let out = onTheirWay(goal, drawn.forces.groups, drawn.routed.flights); out.length && leftOut.length < MOST_LEFT_OUT;
+    out = onTheirWay(goal, drawn.forces.groups, drawn.routed.flights)) {
+    leftOut.push(...out);
+    drawn = defended({ ...goal, approach }, leftOut);
+  }
+  return drawn;
 }

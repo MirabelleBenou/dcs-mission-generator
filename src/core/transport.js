@@ -28,6 +28,12 @@ export const hasCabin = (tables, type) => known(tables, type).cabin ?? null;
 /** Can this type sling a load? True, false, or null when nobody knows. */
 export const hasHook = (tables, type) => known(tables, type).hook ?? null;
 
+/** The men with their arms that the real aircraft takes; 0 when a squad has no room in it, null when nobody said. */
+export const seatsOf = (tables, type) => known(tables, type).seats ?? null;
+
+/** Is it one that takes a squad somewhere? What the generator offers « Transport » to. */
+export const takesSquad = (tables, type) => hasCabin(tables, type) === true || seatsOf(tables, type) > 0;
+
 /** How many men of this mass the cabin of a type takes, or null when nobody knows. */
 export function menRoom(tables, type, manKg = tables.transports.manKg) {
   const { roomKg } = known(tables, type);

@@ -28,6 +28,8 @@ const [AXES_TO_TRY, TARGETS_TO_TRY] = [8, 2];
 /** What opens the way: it can reach the helicopters, and stands near the objective. */
 const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
+/** Beside the way of those who carry men, what fires is never that close to where they land. */
+const ON_THE_WAY_M = 30000;
 /** Two ways that end closer than this to one another are one. */
 const SAME_WAY_M = 500;
 /** A radar this far from the objective still counts for those who go there. */
@@ -125,7 +127,7 @@ function aside(flight, rank, { circles, terrain }, taken) {
   const { route, category, kmh } = flight, { points } = route;
   const key = points.findIndex((p) => p.name === 'OBJ');
   const metres = Math.ceil(rank / 2) * NEXT.asideM * (rank % 2 ? 1 : -1);
-  const isMoved = (i) => i > 0 && i < points.length - 1 && i !== key;
+  const isMoved = (i) => i > 0 && i < points.length - 1 && !points[i].waitS && i !== key;
   const isGood = (moved) => moved.every((p) => terrain.ground(p) !== 'outside')
     && (category === 'plane' || isBackToShip(flight) || terrain.ground(moved[key - 1]) !== 'water');
   const costOf = ({ ipSafe, exitSafe, avoidableM }) => (ipSafe ? 0 : 1) + (exitSafe ? 0 : 1) + avoidableM / CONCERNS_M;
@@ -134,7 +136,8 @@ function aside(flight, rank, { circles, terrain }, taken) {
   // where the other side is the sea, further out on the same one rather than on top of somebody
   const ways = [metres, -metres, 3 * metres, -3 * metres].map((right) => ({ right, moved: movedBy(right) }))
     .filter(({ moved }) => isGood(moved)).map(({ right, moved }) => {
-      const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60, { x, y } = moved[key - 1];
+      const waitedS = (some) => some.reduce((sum, p) => sum + (p.waitS ?? 0), 0);
+      const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60 + waitedS(some.slice(0, -1)) / 60, { x, y } = moved[key - 1];
       const measured = { lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)) };
       return { right, route: { ...route, points: moved, ip: { x, y }, arrivalDeg: headingTo(moved[key], moved[key - 1]), ...measured,
         ...safetyOf({ points: moved, key }, circles) } };
@@ -226,12 +229,18 @@ const ROUTES = {
     const { sessionMin } = world.order;
     const taken = done.map((f) => f.target?.slot);
     const free = targets.opening.filter(({ slot }) => !taken.includes(slot)).slice(0, TARGETS_TO_TRY);
+    // where our men get off, nobody strikes: two flights on the same guns, then, or nobody to strike
+    const last = scene.objective.pickup ? targets.opening.slice(0, 1) : [targets.objective];
+    if (!free.length && !last.length) {
+      const waiting = { ...flight, part: 'cap', teamRole: 'cap', role: 'cap', rank: done.filter((f) => f.part === 'cap').length };
+      return { ...ROUTES.cap(random, waiting, context), code: 'NOTHING_TO_OPEN', params: {} };
+    }
     const tracks = main.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor)
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60;
     const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS }, tracks);
     const inSessionM = longestWayM(flight, sessionMin);
-    const wantedIn = (longestOf) => [...free, targets.objective].map((target) => {
+    const wantedIn = (longestOf) => [...free, ...last].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
       const need = { ...needOf(world, place, circles, { base, category, kmh, longestM: longestOf(place) }), closeTo };
       return { target, need, axes: axesFor(place, flight, context) };
@@ -359,7 +368,7 @@ function placesOn(points, startS, kmh) {
     const count = Math.max(1, Math.ceil(metres / NEAR.stepM));
     const places = Array.from({ length: count }, (_, k) => (
       { x: from.x + (p.x - from.x) * k / count, y: from.y + (p.y - from.y) * k / count, s: s + metres * k / count / metresPerS }));
-    s += metres / metresPerS;
+    s += metres / metresPerS + (p.waitS ?? 0);
     return places;
   });
 }
@@ -419,7 +428,7 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   return {
     objective: place, radars,
     opening: drawn.filter(({ slot }) => OPENS_THE_WAY.has(slot) && !hunted.includes(slot))
-      .filter((plan) => distance(plan, objective) < NEAR_OBJECTIVE_M).sort((a, b) => fromAxis(a) - fromAxis(b))
+      .filter((plan) => distance(plan, objective) < (objective.pickup ? ON_THE_WAY_M : NEAR_OBJECTIVE_M)).sort((a, b) => fromAxis(a) - fromAxis(b))
       .map(({ x, y, slot, units }) => ({ x, y, slot, units, isObjective: false })),
   };
 }

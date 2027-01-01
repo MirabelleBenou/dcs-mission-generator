@@ -65,7 +65,9 @@ export function clearLastDraw(state, order, { terrain, tables }) {
     ...state.meta.targets.filter((t) => t.source === 'generated' && t.id !== objective.targetId).map(({ id }) => ({ kind: 'target', id })),
   ];
   const signals = signalsIn(state, last, tables);
+  // what carries the men is written again around them: it brings back those who would appear, whatever stays
   const removals = [
+    ...sentencesIn(state, last.carried, tables).map((sentenceId) => ({ op: 'delete_trigger', input: { sentenceId } })),
     ...signals.filter((s) => !keptSites.has(s.site)).map(({ sentenceId }) => ({ op: 'delete_trigger', input: { sentenceId } })),
     ...(refs.length ? [{ op: 'delete_objects', input: { refs, evenIfReferenced: true } }] : []),
   ];
@@ -93,7 +95,8 @@ function objectiveOf(state, { genre, objective, side }, kept) {
   const isNamed = objective.groupId !== undefined || objective.targetId !== undefined;
   if (!held || isNamed || (generator?.order?.genre ?? 'strike') !== genre) return objective;
   if (!isSameWish(objective, generator?.order?.objective)) return objective;
-  const stays = kept.filter((g) => g.meta.slot === 'objective' && g.side !== side);
+  // men are taken to troops of ours; any other genre goes for the enemy
+  const stays = kept.filter((g) => g.meta.slot === 'objective' && (genre === 'transport' ? g.side === side : g.side !== side));
   if (stays.some((g) => g.id === held.group)) return { ...objective, groupId: held.group, isKept: true };
   const isOurs = targets.some((t) => t.id === held.target && t.source === 'generated');
   return isOurs && stays.length ? { ...objective, targetId: held.target, isKept: true } : objective;
@@ -109,11 +112,18 @@ function signalsIn(state, last, tables) {
   return last.signals.filter(({ sentenceId }) => sentences.some((s) => s.id === sentenceId));
 }
 
+/** Those of these sentences that the mission still has. */
+function sentencesIn(state, ids, tables) {
+  if (!ids.length) return [];
+  const { sentences } = runOperation({ state, terrain: null, tables }, 'list_triggers', {});
+  return ids.filter((id) => sentences.some((s) => s.id === id));
+}
+
 /** The notes of the last draw. They come from the file, so anything may be in them. */
 function notesOf(state) {
   const { summary } = state.meta.generator || {};
   const listOf = (name, isGood) => (summary && Array.isArray(summary[name]) ? summary[name].filter((v) => v && isGood(v)) : []);
-  const { base, objective, meeting } = summary || {};
+  const { base, objective, meeting, lift } = summary || {};
   const isPlace = (p) => Boolean(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
   return {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
@@ -125,6 +135,9 @@ function notesOf(state) {
       const targetId = partIn(state.meta.generator, group)?.targetId;
       return Number.isInteger(targetId) ? targetId : null;
     },
+    /** The sentences that carried the men, and where these got off. */
+    carried: [lift?.sentences ?? []].flat().filter(Number.isInteger),
+    drop: isPlace(lift?.drop) ? { x: lift.drop.x, y: lift.drop.y } : null,
     objective: isPlace(objective) ? { x: objective.x, y: objective.y } : null,
     meeting: isPlace(meeting) && Number.isFinite(meeting.atS) ? { x: meeting.x, y: meeting.y, atS: meeting.atS } : null,
   };

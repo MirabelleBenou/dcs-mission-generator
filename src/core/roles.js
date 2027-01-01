@@ -2,7 +2,7 @@
  * What a flight does in a mission of several, and whether its type can do it in that year. The generator reads the role from the order;
  * without one, it gives the one that suits the type best.
  *
- * @typedef {'strike' | 'support' | 'sead' | 'cap' | 'escort'} FlightRole
+ * @typedef {'strike' | 'support' | 'sead' | 'cap' | 'escort'} FlightRole  a team of a mission of transport has one more: `CARRIES`
  * @typedef {{ role: FlightRole, why: { code: 'NO_TASK' | 'NO_WEAPON' | 'NOT_YET', params: { year?: number } } | null }} RoleOption  `why`:
  *   what keeps the type from it, or null when it can: DCS has no such task for it, nothing to arm it with, or not before that year
  */
@@ -18,6 +18,10 @@ const KNOWN_AS = {
   escort: { role: 'escort', armedFor: ['cap'] },
 };
 export const FLIGHT_ROLES = Object.keys(KNOWN_AS);
+/** The role of whoever takes men somewhere: it only makes sense in a mission of transport, and it is the cabin that decides. */
+export const CARRIES = 'transport';
+/** Every role that a flight of a team may have, in the kind of mission or in another one. */
+export const TEAM_ROLES = [...FLIGHT_ROLES, CARRIES];
 
 /** @param {string} type @param {number} year @param {Object} tables @returns {RoleOption[]} every role, those it cannot have too */
 export const roleOptions = (type, year, tables) => FLIGHT_ROLES.map(role => ({ role, why: whyNot(KNOWN_AS[role], type, year, tables) }));

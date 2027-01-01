@@ -41,8 +41,9 @@ export function roleOfAi(tables, { type, category, part, role, target }) {
 const NONE = { job: null };
 const isAttack = ({ part }) => part === 'main' || part === 'attack';
 
-/** The jobs that would do, the best first, each with what its target is. */
-function wantedOf(tables, { part, category, target }) {
+/** The jobs that would do, the best first, each with what its target is. Who carries men is told where he takes them, and nothing of a target. */
+function wantedOf(tables, { part, category, target, lift }) {
+  if (lift) return [{ job: 'pickUp' }];
   const isGuided = target?.units?.some((u) => hasRadar(tables, u.type));
   const kind = isGuided ? 'radar' : 'ground';
   const isPlane = category === 'plane';
@@ -70,7 +71,7 @@ export function deedOf({ tables, state, mission, order }, flight) {
   const nothing = { job: null, task: null, code: null };
   const wanted = wantedOf(tables, flight);
   // that it carries nothing has been said
-  if (!wanted.length || (isAttack(flight) && isUnarmed(tables, type))) return nothing;
+  if (!wanted.length || (isAttack(flight) && !flight.lift && isUnarmed(tables, type))) return nothing;
   const role = roleOfAi(tables, flight);
   const drawn = group ? null : {
     category, type, country: mission.countryOf(order.side),

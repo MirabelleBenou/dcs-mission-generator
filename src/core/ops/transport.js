@@ -21,15 +21,17 @@ import { addTrigger, deleteTrigger, setTrigger } from './triggers.js';
 import { addWaypoint, deleteWaypoint } from './waypoints.js';
 import { ID, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
-const SQUAD = 8,
+export const SQUAD = 8,
+  /** The sentence that takes men somewhere. */
   RECIPE = 'troopsCarried';
-/** How close to the men a flight of the AI may land, and from how far they come to it. */
-const CLEAR_M = 30,
-  WAIT_M = 200;
+/** How close to the men a flight of the AI may land. */
+const CLEAR_M = 30;
+/** From how far the men come to a flight of the AI. */
+export const WAIT_M = 200;
 /** A flight of the AI comes low and slow, its point short of the place: as in the mission where DCS was seen to do it. */
-const LOW = { altM: 80, altRef: 'AGL', speedKmh: 160 },
-  SHORT_M = 700,
-  COMES_FROM_M = 6000;
+export const LOW = { altM: 80, altRef: 'AGL', speedKmh: 160 },
+  SHORT_M = 700;
+const COMES_FROM_M = 6000;
 const groupRef = (id) => ({ kind: 'group', id });
 
 // ---------------------------------------------------------------- the squads
@@ -194,14 +196,21 @@ function unasked(ctx, state, ids) {
 const SAME_PICKUP_M = 500;
 const LANGUAGES = ['fr', 'en'];
 
+/** The names that the transports of a mission have on the map of the crews. */
+export const marksIn = ({ tables, state }) =>
+  new Set(
+    sentencesOf(state, tables)
+      .filter(({ recipe }) => recipe === RECIPE)
+      .flatMap(({ values }) => [values.fromMark, values.toMark]),
+  );
+
 /**
  * The marks of one more transport have a number, and its messages say which drop-off they are about. `toMark`: the name of a drop-off that
  * is marked already.
+ * @param {Set<string>} marks  those that are taken
  */
-function wordsOf({ tables, state }, language, toMark) {
-  const start = startValues(tables, RECIPE, language),
-    there = sentencesOf(state, tables).filter(({ recipe }) => recipe === RECIPE),
-    marks = new Set(there.flatMap(({ values }) => [values.fromMark, values.toMark]));
+export function wordsOf(tables, marks, language, toMark) {
+  const start = startValues(tables, RECIPE, language);
   const named = (mark, n) => (n > 1 ? `${start[mark]} ${n}` : start[mark]),
     isTaken = (n) => ['fromMark', 'toMark'].some((mark) => marks.has(named(mark, n)));
   let n = 1;
@@ -238,7 +247,7 @@ function bySentence(ctx, state, { flightId, squads, to, manKg, language }) {
     return setTrigger.run({ ...ctx, state }, { sentenceId: same.id, values: { troops, ...weight } });
   }
   const [there] = going,
-    words = wordsOf({ tables, state }, language, there?.values.toMark),
+    words = wordsOf(tables, marksIn({ tables, state }), language, there?.values.toMark),
     values = { ...words, flightId, troops: squads, to: there?.values.to ?? to, ...weight },
     written = addTrigger.run({ ...ctx, state }, { recipe: RECIPE, name: recipeOf(tables, RECIPE).title[language], values });
   let now = written.state;

@@ -127,6 +127,8 @@ const SETTLE = {
     const start = advance && startOf(advance.by === 'friends' ? timed.friends : timed);
     return { objective: timed, story: { meeting, contact, start, signal: signalOf(contact) } };
   },
+  // the place and the men wait: only the hour by which they have to be there is to be set, once the ways are known
+  transport: (_, { objective }) => ({ objective, story: {} }),
   interdiction(world, { objective, base }, arrivalS) {
     const started = objective.way ? startMarch(world, objective, arrivalS, base) : objective;
     return started && { objective: started, story: { ...started.march, start: startOf(started) } };
@@ -145,7 +147,8 @@ export function timeFlights(world, { story }, flights) {
   const naturalS = (flight) => Math.round((flight.opensS ?? 0) + (startUpMinOf(flight) + flight.route.minutesToObjective) * 60);
   const hunters = flights.filter((f) => f.role === 'sead');
   const isFirst = (f) => !hunters.length || hunters.includes(f);
-  const homeS = ({ overS, category, route }) => overS + (route.minutes - route.minutesToObjective + SESSION[category].overMin) * 60;
+  const homeS = ({ overS, category, route, lift }) => overS
+    + (route.minutes - route.minutesToObjective + (lift ? 0 : SESSION[category].overMin)) * 60;
   return waitForOwnHours(flights, (isCounted, isAlone) => {
     const meetsS = story.meeting && !isAlone ? story.meeting.atS : 0;
     const firstS = Math.max(meetsS, ...flights.filter((f) => isFirst(f) && isCounted(f)).map(naturalS));

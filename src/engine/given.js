@@ -6,6 +6,7 @@ import { candidateBases, isInSession } from './bases.js';
 import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
 import { driveOf, firstHour } from './drive.js';
+import { landingBeside } from './landing.js';
 import { SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { runwayObjective } from './objective.js';
@@ -22,7 +23,7 @@ const LOOK_EVERY_S = 20;
 const STOPPABLE_S = 5 * 60;
 
 /** What a genre asks of a group that was there: `(world, random, objective, base) => objective`, with a `base` of its own; or a refusal. */
-const OF_GENRE = { support: givenContact, interdiction: givenMarch, airDefence: givenDefence };
+const OF_GENRE = { support: givenContact, interdiction: givenMarch, airDefence: givenDefence, transport: landingBeside };
 
 /** @returns {import('./objective.js').Scene|{ code: string, params?: object }} */
 export function givenScene(world, random) {
@@ -41,7 +42,11 @@ export function givenScene(world, random) {
 function givenGroup({ mission, order }, id) {
   const group = mission.group(id);
   if (!group) return { code: 'NOT_FOUND', params: { groupId: id } };
-  if (group.side === order.side) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
+  const isOurs = group.side === order.side;
+  // men are taken to troops of ours; everything else goes for the enemy
+  if (order.genre === 'transport') {
+    if (!isOurs || group.category !== 'vehicle') return { code: 'NOT_FOR_GENRE', params: { groupId: id } };
+  } else if (isOurs) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
   if (FLIES.includes(group.category)) return { code: 'OBJECTIVE_FLIES', params: { groupId: id } };
   const radiusM = Math.max(POINT_RADIUS_M, ...group.units.map((u) => distance(u, group)));
   return { x: group.x, y: group.y, radiusM, given: { groupId: id }, group, isNeutral: group.side !== 'blue' && group.side !== 'red' };

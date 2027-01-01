@@ -12,7 +12,8 @@ const MESSAGE_S = 15,
 /** DCS takes the number of a mark from 1 to 100. */
 const MARKS = 100;
 
-const after = (seconds) => ({ predicate: 'c_time_after', seconds });
+const after = (seconds) => ({ predicate: 'c_time_after', seconds }),
+  inTime = (seconds) => ({ predicate: 'c_time_before', seconds });
 const isUp = (flag) => ({ predicate: 'c_flag_is_true', flag }),
   isDown = (flag) => ({ predicate: 'c_flag_is_false', flag }),
   under = (flag, value) => ({ predicate: 'c_flag_less', flag, value }),
@@ -93,13 +94,13 @@ const passedOver = ({ troops, side }, { keys }, flags) =>
 /**
  * The rules of the sentence, in the order in which DCS has to read them: three for each group, one of them before the aircraft, five for
  * each aircraft, and the ends. With the men of two groups of different sizes, an aircraft weighs the larger one: nothing tells which group
- * it takes.
+ * it takes. With an hour (`beforeS`), only what is on the ground before it is a success.
  * @param {object} values  `{ flightId, troops, enough, points, side, manKg, boardS, leaveS, … }`
  * @param {import('./sentences.js').Made} made
  * @param {{ id: number, own: string, points: string }} named  the number of the sentence, its flag, and the one that counts the points
  */
 export function carryingRules(values, made, { id, own, points: pointsFlag }) {
-  const { troops, enough = troops.length, points, side } = values,
+  const { troops, enough = troops.length, points, side, beforeS } = values,
     { zoneId, fromZoneId, unitIds, groupIds, keys } = made;
   const flags = { own, taken: `${own}_TAKEN`, delivered: `${own}_DELIVERED`, lost: `${own}_LOST` };
   const isLast = (j) => j === troops.length - 1,
@@ -115,7 +116,8 @@ export function carryingRules(values, made, { id, own, points: pointsFlag }) {
       once([over(flags.taken, j)], [{ predicate: 'a_deactivate_group', group }, ...(isLast(j) ? toSide(side, keys.nobodyLeft) : [])]),
     ),
     ...groupIds.map((group, j) => once([over(flags.delivered, j)], [{ predicate: 'a_activate_group', group }])),
-    ...(wins.length ? [once([over(flags.delivered, enough - 1)], wins)] : []),
+    ...(wins.length ? [once([over(flags.delivered, enough - 1), ...(beforeS ? [inTime(beforeS)] : [])], wins)] : []),
+    ...(beforeS && keys.late ? [once([after(beforeS), under(flags.delivered, enough)], toSide(side, keys.late))] : []),
     ...(keys.failed ? [once([over(flags.lost, troops.length - enough)], toSide(side, keys.failed))] : []),
   ];
 }
