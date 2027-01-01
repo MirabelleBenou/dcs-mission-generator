@@ -103,6 +103,21 @@ yet**: how many objects, and where they stand, is still to be confirmed in the g
 - The order of « Generate… » has it too, and the assistant: « put some life on the base ».
 - By hand, the same equipment is in the list of the buildings, and any static can stand on a parking stand.
 
+**The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
+parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
+tied to the ship: they move and turn with it. Never seen in DCS yet.
+
+- **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
+  come back, more for a big one, nor on a lift, a catapult or the landing area.
+- Open today: every ship with a known deck that no flight uses; with helicopters aboard, the Tarawa and the Invincible. The Nimitz class,
+  the Forrestal, the two Kuznetsov and the others wait for a trial in DCS as soon as a flight uses them, and the page says so. Where
+  players may appear during the game, nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- A flight that is added afterwards, a ship that is changed or taken away: what was in the way leaves the deck, and it is said.
+- **By hand**: « Put on the deck », on the sheet of a ship, opens the plan of its deck. Choose an aircraft, a tractor or a man: a touch on
+  a free place puts it; the others say whose way it would be in, or what it touches, and take it all the same if you insist. A new check
+  says it too. The plan of the deck of a flight shows what stands there.
+- In 3D, a ship whose deck is known has its true outline, with its island and its lifts.
+
 ## MG-V0.11.1 — 2027-01-01
 
 - **"Generate…" works again on a `.miz` made elsewhere that has a flight of players.** The draw broke there and placed nothing.
