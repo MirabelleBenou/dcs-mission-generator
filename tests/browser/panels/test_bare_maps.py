@@ -5,7 +5,7 @@ from common import ROOT
 from test_open_and_keep import contents, give
 from user import ANY_ORIGIN
 
-BARE = {'Normandy': 'Normandie', 'TheChannel': 'Manche', 'Nevada': 'Nevada', 'MarianaIslands': 'Mariannes',
+BARE = {'TheChannel': 'Manche', 'MarianaIslands': 'Mariannes',
         'MarianaIslandsWWII': 'Mariannes 1944', 'Kola': 'Kola', 'SinaiMap': 'Sinaï', 'Iraq': 'Irak',
         'Afghanistan': 'Afghanistan', 'Falklands': 'Atlantique Sud'}
 LIST = '[aria-controls=tbm-list-theatre]'
@@ -37,7 +37,7 @@ def fly_from(mission, base):
 def test_the_list_has_every_map_of_dcs_in_families(online):
     mission = online(terrain=any_terrain).with_terrain()
     assert mission.page.evaluate(FAMILIES) == [
-        [mission.text('theatre.withGround'), ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf'], False],
+        [mission.text('theatre.withGround'), ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'Nevada'], False],
         [mission.text('theatre.withoutGround'), list(BARE), False]]
 
 

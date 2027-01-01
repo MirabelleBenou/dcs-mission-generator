@@ -21,8 +21,9 @@ function orderOf(i) {
   return orderWith({ genre: GENRES[Math.floor(i / WISHES.length) % GENRES.length], seed: `sea${i}`, sessionMin: [60, 90, 120][i % 3],
     ...setting, players: { flights: [{ type, count, ship }] } });
 }
-/** How many of them a map has no sea for: Germany has little of it near its front line, and none for its helicopters in support. */
-const MOST_ASHORE = { GermanyCW: DRAWS / 2 };
+/** How many of them a map has no sea for: Germany has little of it near its front line, and none for its helicopters in support;
+ * Nevada has none at all. */
+const MOST_ASHORE = { GermanyCW: DRAWS / 2, Nevada: DRAWS };
 
 test(`${DRAWS} ships are 15 km off every coast on their whole way, escorts too, and what is said of the land is true`, () => {
   let ashore = 0;

@@ -33,6 +33,18 @@ T-72 by T-55 and make it rain », « further from the town ».
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 
+**Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
+Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
+once (4 and 5 MB), and each has its offline page.
+
+- Their relief is read on the contour lines of the F10 map, to about twenty metres: a slope or a line of sight may be wrong. The page says
+  it once under the name of the map; a close support says that the two forces may not see each other at the start.
+- Their roads are those of the F10 map, without tracks nor one-way roads; their names are those of OpenStreetMap. No runway is known at Echo
+  Bay, Lincoln County and Mina, nor the second one of Tonopah, nor at 22 airfields of grass of Normandy. Nothing was seen in DCS yet.
+- Eight airfields came to Normandy after the map tiles that were read, the Channel Islands among them: the generator sends nobody from
+  there, and says so.
+- A mission dated before 1961 says that the generator has no units so early, and offers that year. Placing by hand does not change.
+
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.
 

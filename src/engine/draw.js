@@ -543,6 +543,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
+    ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
     ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
     ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),

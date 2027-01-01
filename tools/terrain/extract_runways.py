@@ -1,8 +1,9 @@
 """The airfields that pydcs knows, with their runways measured on the F10 map tiles.
 
 pydcs has the names of the runways and the stands, but not where a runway lies. On the tiles it goes from one white block, the stripes of
-its threshold, to another, over concrete all the way and along white dashes; its name gives the heading to ten degrees. A runway that the
-tiles do not show, or that is not found, is left out: nothing is made up.
+its threshold, to another, over concrete all the way and along white dashes; its name gives the heading to ten degrees, by the compass of
+the place. Where nothing is drawn on the concrete, a runway is the longest straight strip with that heading, wider than a taxiway. A runway
+that the tiles do not show, or that is not found, is left out: nothing is made up.
 
 The result has the shape of the airfields read in the game (dcs-airfields-v1), for ground.py and airfields.py.
 
@@ -25,7 +26,9 @@ from tiles import TILE, Frame, Tiles
 SOURCE = 'Airfields, runways and parking stands: pydcs {} (LGPL-3.0-or-later)'
 REACH_M = 3600              # from the reference point of the airfield to the end of a runway
 LEAST_M = 600
-ASKEW = 9                   # degrees: a name is a magnetic heading, rounded
+ASKEW = 9                   # degrees: a name is a heading by the compass, rounded
+EAST = {'Nevada': 12}       # degrees from the north to that of the compass, where it is much
+ASKEW_THEN = 16             # the same, for a strip: in 1944 the compass was ten degrees off in England, and some names forget it
 WHITE, BLOCK_LEAST = 165, 6     # least of red, green and blue; pixels
 STRIPES_M = 30              # length of the stripes: a runway goes from the far side of one block to that of the other
 PAVED = 0.85                # share of the way that is concrete: a name is written across some
@@ -34,6 +37,11 @@ ALIGNED_M = 30              # between the line of a runway and another block of 
 PARALLEL = 0.4              # degrees between two runways of the same number
 WIDTH_M, WIDEST_M = 60, 80  # the usual width, for a runway that has aprons or taxiways against it all along; the most that is one
 APART_M = 90                # between the middles of two parallel runways
+STRIP, NARROWEST_M = 5, 24  # pixels across, metres: a taxiway is narrower
+SMALL, SMALL_M = 3, 14      # the same where small airfields have white marks that are too thin for the tiles
+OWN_M = 2400                # from the reference point: further, a strip is that of another airfield
+TURN_BY, HOLE = 0.25, 4     # degrees between two headings that are tried; pixels that may be missing along a strip, under a number
+SMALL_TOO = {'Nevada'}
 SIDES = {'L': -1, 'C': 0, 'R': 1}
 
 
@@ -105,6 +113,48 @@ def between(ground, name, turn, wanted):
     return kept[:wanted]
 
 
+def strips(ground, name, turn, wanted, at, across=STRIP, narrowest_m=NARROWEST_M, widest_m=math.inf, kept=()):
+    """The same where nothing is drawn on the concrete: the longest straight strips, from end to end along their middle. `at`: where the
+    airfield is; `across`, in pixels; `kept`, the runways that are known."""
+    paved, _, _, _, metres = ground
+    places = np.argwhere(paved)[:, ::-1].astype(float)
+    places = places[np.hypot(*(places - at).T) * metres <= OWN_M]
+    headings = np.radians(10 * name + turn + np.arange(-ASKEW_THEN, ASKEW_THEN + TURN_BY, TURN_BY))
+    kept = list(kept)
+    for one in kept:
+        places = places[[off(p, one) * metres > APART_M for p in places]]
+    while len(kept) < wanted:
+        found = max((longest(places, heading, across) for heading in headings), key=lambda one: one[0])
+        if found[0] * metres < LEAST_M or not narrowest_m <= width_of(paved, *found[1]) * metres <= widest_m:
+            break
+        kept.append(found[1])
+        places = places[[off(p, found[1]) * metres > APART_M for p in places]]
+    return kept
+
+
+def longest(places, heading, count):
+    """The longest strip with a heading: how long it is, in pixels, on average over `count` lines side by side, and its two ends."""
+    if not len(places):
+        return 0, None
+    way, side = np.array([math.sin(heading), -math.cos(heading)]), np.array([math.cos(heading), math.sin(heading)])
+    along, across = np.round(places @ way).astype(int), np.round(places @ side).astype(int)
+    low, left = along.min(), across.min()
+    there = np.zeros((across.max() - left + 1, along.max() - low + 1), np.uint8)
+    there[across - left, along - low] = 1
+    there = cv2.morphologyEx(there, cv2.MORPH_CLOSE, np.ones((1, HOLE + 1), np.uint8))
+    runs = np.zeros(there.shape, np.int32)
+    runs[:, 0] = there[:, 0]
+    for k in range(1, there.shape[1]):
+        runs[:, k] = (runs[:, k - 1] + 1) * there[:, k]
+    best = cv2.boxFilter(runs.max(1).astype(np.float32)[:, None], -1, (1, count), normalize=True, borderType=cv2.BORDER_CONSTANT)[:, 0]
+    line = int(best.argmax())
+    beside = range(max(0, line - count // 2), min(len(runs), line + count // 2 + 1))
+    one = max(beside, key=lambda row: runs[row].max())
+    last = int(runs[one].argmax())
+    middle = side * (line + left)
+    return float(best[line]), (middle + way * (last - runs[one, last] + 1 + low), middle + way * (last + low))
+
+
 def off(point, line):
     """How far a point is from a line."""
     way = line[1] - line[0]
@@ -138,14 +188,18 @@ def measured(airfield, tiles, theatre):
     column, row = (float(v) for v in to_pixels(theatre, airfield['x'], airfield['z'], frame.zoom))
     at = np.array([column - frame.left * TILE, row - frame.top * TILE])
     low, high = frame.to_metres(theatre, np.stack([at, at - [0, 100]]))
-    turn = -math.degrees(math.atan2(high[1] - low[1], high[0] - low[0]))
+    turn = EAST.get(theatre, 0) - math.degrees(math.atan2(high[1] - low[1], high[0] - low[0]))
     by_way, pairs = {}, []
+    marked = tiles.flat.marks is not flat_map.GREEN.marks
     for runway in airfield['runways']:
         by_way.setdefault(number(runway) % 18, []).append(runway)
     for way, runways in by_way.items():
-        found = [(frame.to_metres(theatre, np.stack([start, end])), width_of(paved, start, end) * metres)
-                 for start, end in between(ground, way, turn, len(runways))]
-        shapes = [shape(ends, width, way) for ends, width in found]
+        lines = between(ground, way, turn, len(runways)) if marked else strips(ground, way, turn, len(runways), at)
+        shapes = [shape(frame.to_metres(theatre, np.stack([start, end])), width_of(paved, start, end) * metres, way, STRIPES_M * marked)
+                  for start, end in lines]
+        if theatre in SMALL_TOO:
+            shapes += [shape(frame.to_metres(theatre, np.stack([start, end])), width_of(paved, start, end) * metres, way, 0)
+                       for start, end in strips(ground, way, turn, len(runways), at, SMALL, SMALL_M, WIDEST_M, lines)[len(lines):]]
         # from left to right for who looks that way; a runway named the other way round has its right on the other side
         shapes.sort(key=lambda g: g['z'] * math.cos(g['course']) + g['x'] * math.sin(g['course']))
         ranks = sorted(runways, key=lambda r: SIDES.get(r['start'][-1], 0) * (1 if number(r) < 18 else -1))
@@ -160,13 +214,13 @@ def number(runway):
     return int(runway['start'].strip('LCR')) % 36
 
 
-def shape(ends, width, way):
-    """A runway as the game gives it, headed as the number `way` says."""
+def shape(ends, width, way, more_m=STRIPES_M):
+    """A runway as the game gives it, headed as the number `way` says; `more_m`, what it has beyond its two ends."""
     (x0, z0), (x1, z1) = ends
     heading = math.degrees(math.atan2(z1 - z0, x1 - x0)) % 360
     heading = heading if abs((heading - 10 * way + 180) % 360 - 180) < 90 else heading - 180
     return {'x': (x0 + x1) / 2, 'z': (z0 + z1) / 2, 'course': -math.radians(heading % 360),
-            'length': math.hypot(x1 - x0, z1 - z0) + STRIPES_M, 'width': width if width <= WIDEST_M else WIDTH_M}
+            'length': math.hypot(x1 - x0, z1 - z0) + more_m, 'width': width if width <= WIDEST_M else WIDTH_M}
 
 
 def main():

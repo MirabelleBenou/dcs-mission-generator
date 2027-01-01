@@ -12,9 +12,9 @@ import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
 import { roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
-/** The first year in which both sides have an aircraft for the draw to take: an order starts no earlier. */
-export const FIRST_YEAR = 1944;
-export const isTooEarly = date => Number(date.slice(0, 4)) < FIRST_YEAR;
+/** The first year in which both sides have an aircraft in our tables: an order takes no date before. The engine has its own, later. */
+export const OLDEST_YEAR = 1944;
+export const isTooEarly = date => Number(date.slice(0, 4)) < OLDEST_YEAR;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const SESSIONS = [60, 90, 120];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };

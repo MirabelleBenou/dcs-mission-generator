@@ -5,11 +5,12 @@ import { groups } from '../../../src/core/views.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { deckId } from '../../../src/engine/decks.js';
 import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
-import { largeBases, terrain } from './theatre.js';
+import { largeBases, seaTest, terrain } from './theatre.js';
 
-/** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic, the Black Sea, the Gulf of Oman. */
+/** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic, the Black Sea, the Gulf of Oman, the Channel.
+ * Nobody looks at that of a map without a sea. */
 const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 },
-  PersianGulf: { x: -107000, y: 66000 } }[THEATRE];
+  PersianGulf: { x: -107000, y: 66000 }, Normandy: { x: 45000, y: -20000 } }[THEATRE] ?? largeBases[0];
 const carrier = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], route: [{ pos: { x: SEA.x + 40000, y: SEA.y } }] };
 const atSea = () => {
   const { state, unitIds: [ship] } = runOperation({ state: blank(), terrain, tables }, 'add_ships', carrier);
@@ -18,7 +19,7 @@ const atSea = () => {
 const flightsOf = (state) => groups(state).filter(({ players }) => players > 0);
 const orderFor = (type, seed, more = {}) => orderWith({ genre: 'strike', seed, players: { flights: [{ type, count: 2, ...more }] } });
 
-test('a Hornet leaves from the carrier and comes back to it, at the next draw too', () => {
+seaTest('a Hornet leaves from the carrier and comes back to it, at the next draw too', () => {
   const { state, ship } = atSea();
   const { after, result } = play(orderFor('FA-18C_hornet', 'deck1'), terrain, state);
   assert.ok(result.summary, JSON.stringify(result.refused));
@@ -29,7 +30,7 @@ test('a Hornet leaves from the carrier and comes back to it, at the next draw to
   assert.deepEqual(flightsOf(again.after).map(({ route }) => route[0].padUnitId), [ship]);
 });
 
-test('a carrier that is chosen for a flight is its base; one that its type cannot use is not one', () => {
+seaTest('a carrier that is chosen for a flight is its base; one that its type cannot use is not one', () => {
   const { state, ship } = atSea();
   const chosen = play(orderFor('FA-18C_hornet', 'deck3', { airfieldId: deckId(ship) }), terrain, state);
   assert.equal(flightsOf(chosen.after)[0].route[0].padUnitId, ship);
@@ -67,7 +68,7 @@ const HINDS = { type: 'Mi-24P', count: 4 };
 const orderBy = (flights, seed, more = {}) => orderWith({ genre: 'strike', seed, sessionMin: 120, players: { flights }, ...more });
 const awayM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-test('four helicopters leave from the ship that is chosen for them, to the land, and find it again where it has gone', () => {
+seaTest('four helicopters leave from the ship that is chosen for them, to the land, and find it again where it has gone', () => {
   const { state, ship } = shipOf('LHA_Tarawa', 40000);
   for (const [i, genre] of ['strike', 'interdiction', 'airDefence', 'support'].entries()) {
     const flights = [{ ...HINDS, airfieldId: deckId(ship) }];
@@ -88,7 +89,7 @@ test('four helicopters leave from the ship that is chosen for them, to the land,
   }
 });
 
-test('a deck with one place takes one helicopter: two of them go elsewhere, and it is said', () => {
+seaTest('a deck with one place takes one helicopter: two of them go elsewhere, and it is said', () => {
   const { state, ship } = shipOf('PERRY');
   const from = (count) => play(orderBy([{ type: 'UH-1H', count, airfieldId: deckId(ship) }], `perry${count}`), terrain, state);
   const [alone, two] = [from(1), from(2)];
@@ -99,7 +100,7 @@ test('a deck with one place takes one helicopter: two of them go elsewhere, and 
   assert.ok(said.some((code) => ['BASE_FULL', 'NO_STAND', 'NO_BASE', 'NO_PLACE'].includes(code)), `${said}`);
 });
 
-test('by itself, the draw sends helicopters from a ship that is made for them, to what is near, and from no other', () => {
+seaTest('by itself, the draw sends helicopters from a ship that is made for them, to what is near, and from no other', () => {
   const [tarawa, perry, stennis] = ['LHA_Tarawa', 'PERRY', 'Stennis'].map((type) => shipOf(type));
   let from = 0;
   for (let i = 0; i < 8; i++) {

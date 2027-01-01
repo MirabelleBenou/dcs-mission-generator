@@ -43,17 +43,22 @@ class Grid:
 
 # The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
 # On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known. On the Persian Gulf it holds every
-# airfield, and the sea as far as the Gulf of Oman.
+# airfield, and the sea as far as the Gulf of Oman. On Nevada and Normandy it is the land within 120 km of an
+# airfield.
 GRIDS = {
     'Caucasus': Grid(north=270400, west=-140800, rows=8400, columns=11568),
     'GermanyCW': Grid(north=212000, west=-1049600, rows=8544, columns=7984),
+    'Nevada': Grid(north=-40000, west=-403200, rows=5952, columns=5952),
+    'Normandy': Grid(north=268800, west=-190400, rows=4064, columns=4688),
     'PersianGulf': Grid(north=520000, west=-490000, rows=8512, columns=8320),
     'Syria': Grid(north=470000, west=-580000, rows=9504, columns=11984),
 }
 
 
 # Whose F10 tiles are drawn as flat_map.py says, and not as the shaded map of the game.
-DRAWN_FLAT = {'Caucasus', 'PersianGulf'}
+# the airfields that a map got after its tiles were made, by their DCS ids: the tiles show fields and houses there
+UNSEEN = {'Normandy': range(83, 91)}
+DRAWN_FLAT = {'Caucasus', 'Nevada', 'Normandy', 'PersianGulf'}
 
 
 def section_parser(description):

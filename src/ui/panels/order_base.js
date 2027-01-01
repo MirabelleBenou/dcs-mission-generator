@@ -68,8 +68,12 @@ const valueOf = ({ airfieldId, padId, ship }) => (ship ? [FLEET, ship.template, 
   : padId ? `${PAD} ${padId}` : String(airfieldId ?? ''));
 const kindOf = value => (value.startsWith(FLEET) || Number(value) < 0 ? 'deck' : value.startsWith(PAD) ? 'pad' : 'field');
 
-/** The name of an airfield, and its runway when that is short for this type: the user may still have it. */
+/**
+ * The name of an airfield, and its runway when that is short for this type: the user may still have it. One that is not on the map that was
+ * read cannot be chosen: nobody knows what is around its stands.
+ */
 function fieldOption(airfield, type) {
+  if (airfield.isUnseen) return { value: String(airfield.id), label: t('base.unseen', { base: airfield.name }), disabled: true };
   const lengthM = type && shortRunwayM(airfield, { type, category: categoryOf(type) }, loadTables());
   const { label, ...rest } = baseOption(String(airfield.id), airfield.name);
   return { ...rest, label: lengthM ? t('base.runway', { base: label, length: distanceText(lengthM), type: anyTypeName(type) }) : label };

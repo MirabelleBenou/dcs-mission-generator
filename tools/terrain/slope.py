@@ -2,10 +2,11 @@
 
 The slope is measured over 200 m, from the cells on either side. A class is named by its upper limit, so that the terrain never
 says that the ground is flatter than it is. Where the relief is not known, the slope is in the steepest class; with --cover, so it is
-where the ground was not seen, and nothing is placed there. With --sea, the sea is flat, with or without relief.
+where the ground was not seen, and nothing is placed there. With --sea, the sea is flat, with or without relief. With --at-least, the
+ground is never flatter than another measure says, that of drawn_relief.py.
 
     python3 slope.py --elevation elevation.npy --source <where the tiles come from> [--cover <cover.npz>] [--sea <cover.npz>] \
-        --out <sections>
+        [--at-least <steepness.npy>] --out <sections>
 """
 import numpy as np
 
@@ -38,18 +39,21 @@ def unseen(path, grid):
 def main():
     p = section_parser(__doc__)
     p.add_argument('--elevation', required=True, help='the altitudes, from elevation.py')
-    p.add_argument('--source', required=True, help='the name of the relief, for the header')
+    p.add_argument('--source', required=True, nargs='+', help='the name of the relief, for the header')
     p.add_argument('--cover', nargs='*', help='what was read on the tiles of the map, from extract_cover.py')
     p.add_argument('--sea', help='the cover of zoom 11, whole: a cell that it says wholly under water has no slope')
+    p.add_argument('--at-least', help='the slopes in degrees by another measure, for the whole theatre')
     a = p.parse_args()
     grid = grid_of(a)
     slopes = grid.part_of(GRIDS[a.theatre], slope_deg(np.load(a.elevation)))
+    if a.at_least:
+        slopes = np.maximum(slopes, grid.part_of(GRIDS[a.theatre], np.load(a.at_least)))
     if a.cover:
         slopes = np.where(np.logical_and.reduce([unseen(path, grid) for path in a.cover]), np.nan, slopes)
     if a.sea:
         slopes = np.where(sea_cells(read_cover(a.sea)[0], grid), 0, slopes)
     data, meta = pack_grid(np.digitize(slopes, STEPS_DEG).astype(np.uint8), grid)
-    write_section(a.out, 'slope', data, {**meta, 'stepsDeg': STEPS_DEG}, [a.source])
+    write_section(a.out, 'slope', data, {**meta, 'stepsDeg': STEPS_DEG}, a.source)
 
 
 if __name__ == '__main__':

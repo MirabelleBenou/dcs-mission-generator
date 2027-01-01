@@ -56,6 +56,8 @@ class Terrain {
     this.#ground = new BlockGrid(file.section('ground'));
     this.#slope = new BlockGrid(file.section('slope'));
     this.#altitude = altitude;
+    /** Metres, on a map whose relief was read on the F10 map of the game: a slope or a line of sight may be wrong. Null elsewhere. */
+    this.heightsWithinM = altitude.withinM;
     this.groundClasses = freeze(file.section('ground').meta.classes);
     this.slopeStepsDeg = freeze(file.section('slope').meta.stepsDeg);
     this.#free = this.groundClasses.indexOf('free');
