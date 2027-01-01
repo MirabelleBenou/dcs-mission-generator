@@ -1,4 +1,5 @@
 /** The names of the groups above the table: each on its own, or not at all when there is no room. */
+import { isLife } from '../../core/life.js';
 import { el } from '../dom.js';
 import { SIDE_COLOURS } from '../map/look.js';
 import { groupTitle } from '../titles.js';
@@ -103,7 +104,7 @@ function roomFor(wide, [x, y], width, taken, heights) {
 export function namedGroups(units) {
   const byGroup = new Map();
   for (const unit of units) byGroup.set(unit.group, [...(byGroup.get(unit.group) ?? []), unit]);
-  return [...byGroup].filter(([group]) => !group.meta?.set).map(([group, mates]) => {
+  return [...byGroup].filter(([group]) => !group.meta?.set && !isLife(group)).map(([group, mates]) => {
     const mean = axis => mates.reduce((sum, unit) => sum + unit[axis], 0) / mates.length, [x, z] = [mean('x'), mean('z')];
     const far = unit => Math.hypot(unit.x - x, unit.z - z);
     return { id: group.id, title: groupTitle(group), colour: SIDE_COLOURS[group.side], rank: group.category === 'static' ? 1 : 0,

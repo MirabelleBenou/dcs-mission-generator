@@ -13,8 +13,9 @@ import { Refusal } from './refusal.js';
  * @param {Record<string, object>} notes  `state.meta.groups`
  */
 export function siteKey(notes, id) {
-  const { site, set, template } = notes[id] ?? {};
-  if (site) return `site ${site}`;
+  const { site, set, template, source } = notes[id] ?? {};
+  // the life of a base has one name, and is no site: what goes together there is a scene, an aircraft with what stands around it
+  if (site && source !== 'life') return `site ${site}`;
   // once the main group is gone, its id may be given to another
   if (set) return `${notes[set]?.template === template ? 'group' : 'rest'} ${set}`;
   return `group ${id}`;

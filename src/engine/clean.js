@@ -4,6 +4,7 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
+import { sortLife } from '../core/life.js';
 import { tankerOf } from '../core/refuel-point.js';
 import { guardsOf } from '../core/rescue.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
@@ -40,7 +41,7 @@ export function heldSites(state, isNamed = () => false) {
 /**
  * A group of an earlier draw goes away unless somebody touched it, locked it, or names it in the order; its whole site stays with it.
  *
- * @param {object} state
+ * @param {object} before
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
  * @returns {{ state: object, removals: { op: string, input: object }[], kept: object[], objective: object, last: object,
@@ -49,7 +50,11 @@ export function heldSites(state, isNamed = () => false) {
  *   objective: that of the order, or the last one when its site stays; last: what the last draw noted; heldSides: of the airfields that it
  *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay
  */
-export function clearLastDraw(state, order, { terrain, tables }) {
+export function clearLastDraw(before, order, { terrain, tables }) {
+  const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
+  // the life of the bases goes first: nothing is drawn around it, and it comes back around what is drawn
+  const lively = sortLife(before).gone.length || before.meta.life ? [{ op: 'set_life', input: { asked: null } }] : [];
+  const state = lively.reduce((from, { op, input }) => run(from, op, input), before);
   const all = groups(state);
   const last = notesOf(state);
   const isNamed = ({ id }) => id === order.objective.groupId || order.players.flights.some((f) => f.groupId === id);
@@ -69,7 +74,6 @@ export function clearLastDraw(state, order, { terrain, tables }) {
     ...signals.filter((s) => !keptSites.has(s.site)).map(({ sentenceId }) => ({ op: 'delete_trigger', input: { sentenceId } })),
     ...(refs.length ? [{ op: 'delete_objects', input: { refs, evenIfReferenced: true } }] : []),
   ];
-  const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
   const without = removals.reduce((from, { op, input }) => run(from, op, input), state);
   const sides = airbaseSides(state);
   // a flight that the draw may move holds no airfield: it would keep one that was only lent, wherever the new objective is
@@ -79,7 +83,7 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   const lent = last.airbases.filter(({ airbaseId, side }) => sides[airbaseId] === side && !bases.has(airbaseId));
   return {
     state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), without),
-    removals, kept, objective, last,
+    removals: [...lively, ...removals], kept, objective, last,
     /** The flights whose ship goes away, as they were on it: only what they were says whose their route and their start are. */
     fromSunk: all.filter((g) => sunk.includes(g.route[0]?.padUnitId)),
     signals: signals.filter((s) => keptSites.has(s.site)),

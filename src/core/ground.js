@@ -2,7 +2,7 @@
  * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
  * On a map that has none (src/terrain/bare.js), only the open sea is known, and what is surely land.
  */
-import { along } from './geo.js';
+import { along, distance } from './geo.js';
 import { Refusal } from './refusal.js';
 
 const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
@@ -19,11 +19,17 @@ export const hasGround = (terrain) => Boolean(terrain) && !terrain.isBare;
  * @param {object | null} terrain
  * @param {string} category  of the group
  * @param {{ x: number, y: number }} point
- * @param {{ road?: boolean, aircraft?: boolean, ship?: boolean }} [how]  the unit starts on a road; a static is an aircraft, or a ship
+ * @param {{ road?: boolean, aircraft?: boolean, ship?: boolean, onStand?: boolean, onDeck?: boolean }} [how]  the unit starts on a road;
+ *   a static is an aircraft, or a ship; it may be put on a parking stand, whatever the ground around is called; it is tied to a deck
  * @returns {'outside' | 'water' | 'forest' | 'town' | 'airfield' | 'slope' | 'land' | null}
  */
-export function groundProblem(terrain, category, point, { road = false, aircraft = false, ship = false } = {}) {
-  if (!terrain) return null;
+export function groundProblem(terrain, category, point, { onStand = false, onDeck = false, ...how } = {}) {
+  if (!terrain || onDeck) return null;
+  const why = problemOfGround(terrain, category, point, how);
+  return why && why !== 'outside' && onStand && isInStand(terrain, point) ? null : why;
+}
+
+function problemOfGround(terrain, category, point, { road = false, aircraft = false, ship = false }) {
   const ground = terrain.ground(point);
   if (ground === 'outside') return ground;
   if (terrain.isBare) return bareProblem(ground, category, ship);
@@ -33,6 +39,13 @@ export function groundProblem(terrain, category, point, { road = false, aircraft
   if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
   return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
 }
+
+/** An airfield has nothing further than this from its middle. */
+const FIELD_M = 8000;
+
+/** Is this point in the box of a stand of an airfield, whichever way that box is turned? The cells of the ground are wider than a stand. */
+export const isInStand = ({ airfields = [] }, point) => airfields.some((field) => distance(field, point) < FIELD_M
+  && field.stands.some((stand) => distance(stand, point) <= Math.hypot(stand.lengthM || 0, stand.widthM || 0) / 2));
 
 /** Where the ground is not known: a ship on the land, or the rest on the open sea; near the coast nobody can tell. */
 function bareProblem(ground, category, ship) {

@@ -2,6 +2,7 @@
  * The mission on the map. It is drawn again when the state, the choice, the tool, the view or the Display menu changes; each layer touches
  * only what is not the same as before.
  */
+import { isLife } from '../../core/life.js';
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { heldBy, heldName, wholeRef } from '../held.js';
@@ -29,6 +30,7 @@ import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { lettersIn } from '../letters.js';
 import { labelLayer } from './labels.js';
+import { isLifeGrip, lifeLayer, openLifeSign } from './life.js';
 import { liftAboveBar } from './lift.js';
 import { offerLayer } from './offer.js';
 import { orbitsOf } from './orbits.js';
@@ -80,8 +82,8 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), groupLayer(), unitLayer(), labelLayer(),
-    handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
+  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(), groupLayer(), unitLayer(),
+    labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -144,6 +146,7 @@ export function drawMission(app, tapGround) {
         : app.draft.session.selection.set(kind === 'group' ? wholeRef(scene.state, chosen) : { kind, id: chosen })) });
   }
   const touchThing = (grip, shift) => {
+    if (isLifeGrip(grip)) return openLifeSign(scene.state, grip);
     if (!app.draft) return touchMission(grip, shift);
     if (grip.startsWith('gone ')) return touchCross(Number(grip.slice(5)));
     closeGone();
@@ -157,7 +160,7 @@ export function drawMission(app, tapGround) {
     hold(grip, from) {
       if (isGhost(grip)) return holdEnsemble(app, grip, from, hint);
       if (isCircle(grip)) return holdCircle(app.session, grip, from, hint);
-      if (!choosing() || grip === 'offer') return null;
+      if (!choosing() || grip === 'offer' || isLifeGrip(grip)) return null;
       const things = foldedUnder(scene, grip), gestures = createGestures(app, hint);
       const several = createSeveralGestures(app.session, gestures.stay, hint);
       if (grip.startsWith('several') || isTaken(grip)) return several.hold(grip, from);
@@ -206,7 +209,9 @@ const NO_WORK = { side: null };
 /** All that the layers need to know, once for all of them. Nothing of a proposal is there to be taken: a touch only says what it is. */
 function sceneOf(app) {
   const { store, session } = app, { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
-  const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get();
+  const key = keyOf(state, selection), tool = session.tool.get(), inHand = new Set(session.many.get());
+  // what gives life to a base has its own layer, and is a thing like another once it is in hand
+  const things = thingsOf(state, tables).filter(thing => thing.key === key || inHand.has(thing.id) || !isLife(thing.view));
   const isDraft = Boolean(app.draft), editing = mode() === 'edit' && !isDraft, reading = mode() === 'read' && !isDraft;
   const selected = things.find(thing => thing.key === key) ?? null;
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));

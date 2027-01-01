@@ -4,6 +4,7 @@ import { airbaseSides, typeOfPoint } from './views.js';
 import { indexOf, memo } from './walk.js';
 import { get, list, setIn } from './lua.js';
 import { withRoot } from './state.js';
+import { makesWay } from './life.js';
 import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -40,11 +41,14 @@ const parkedIn = memo(({ category, all }) => {
     .flatMap(({ id, table }) => list(get(table, 'units')).map((unit) => ({ x: get(unit, 'x'), y: get(unit, 'y'), groupId: id })));
 });
 
-/** The aircraft that stand on the ground at the start, but for those of the group `movingId`, which is leaving. */
+/**
+ * The aircraft that stand on the ground at the start, but for those of the group `movingId`, which is leaving, and for what only gives life
+ * to the base: it makes way for whoever comes (src/core/life.js).
+ */
 function parkedBut(state, movingId) {
   return indexOf(state.docs.mission.root)
     .pieces.flatMap(parkedIn)
-    .filter(({ groupId }) => groupId !== movingId);
+    .filter(({ groupId }) => groupId !== movingId && !makesWay(state, groupId));
 }
 
 const isOn = (stand) => (aircraft) => distance(aircraft, stand) < TAKEN_M;

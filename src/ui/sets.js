@@ -30,7 +30,7 @@ export function setsOf(state) {
 }
 
 function keyOf(state, { id, meta }) {
-  if (meta?.site) return `site ${meta.site}`;
+  if (meta?.site && meta.source !== 'life') return `site ${meta.site}`;
   if (meta?.set) {
     // once the main group is gone, DCS and the core may give its id to another
     const isMain = groupById(state, meta.set)?.meta?.template === meta.template;
