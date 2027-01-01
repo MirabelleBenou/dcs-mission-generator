@@ -117,9 +117,9 @@ export function roomOnPad(ctx, padId, flight) {
 
 /**
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
- * are left out. On a deck DCS reads no number and fills the places in the order of the file (deck-order.js); the free numbers are written as
- * the DCS editor does, those that come after the last one have none. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE for
- * `stands`, since no place is chosen there, and for a runway on a pad.
+ * are left out. On a deck DCS reads no number and fills the places in the order of the file (deck-order.js); the free numbers are written
+ * as the DCS editor does, those that come after the last one have none. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE
+ * for `stands`, since no place is chosen there, and for a runway on a pad.
  */
 function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   const unit = requirePad(ctx, padId, flight),

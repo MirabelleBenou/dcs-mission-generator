@@ -50,8 +50,9 @@ function legend(category, isDeck, seen) {
   };
   const of = (kind, n = null, sheltered = false) => ({ stand: { sheltered }, kind, n });
   const has = kind => seen.some(one => one.kind === kind);
-  return [has('own') && item(of('own'), t(isDeck ? 'deckPlan.key.own' : 'standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
-    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t(isDeck ? 'deckPlan.key.taken' : 'standPlan.key.taken')),
+  const word = name => t(isDeck ? `deckPlan.key.${name}` : `standPlan.key.${name}`);
+  return [has('own') && item(of('own'), word('own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
+    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), word('taken')),
     has('next') && item(of('next'), t('deckPlan.empty')),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
@@ -153,8 +154,10 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   let unsubscribe = () => {}, shut = () => {};
   const { element, close } = openWindow({ title: place.title, wide: true,
     body: [el('div', { class: 'mg-standsheet' }, el('div', { class: 'mg-standbar' }, aircraft, tools), map.element,
-      el('div', { class: 'mg-standbelow' }, status, key, more, credit, el('p', { class: 'mg-note mg-standkeys' }, t(isDeck ? 'deckPlan.keys' : 'standPlan.keys'))))],
-    actions: [...(beside ? [beside] : []), button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
+      el('div', { class: 'mg-standbelow' }, status, key, more, credit,
+        el('p', { class: 'mg-note mg-standkeys' }, t(isDeck ? 'deckPlan.keys' : 'standPlan.keys'))))],
+    actions: [...(beside ? [beside] : []),
+      button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
       unsubscribe();
       onClose();

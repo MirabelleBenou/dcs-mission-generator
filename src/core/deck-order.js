@@ -1,7 +1,7 @@
 /**
  * Where DCS is expected to put the aircraft that start from a ship. It reads no number of the file (`parking`, `parking_id`): the aircraft
- * of a sort, helicopters or planes, take its first places of the plan, in the order of the mission file, group after group. Seen in DCS with
- * one country, starts at the start of the mission and no player on a network: `unseen` says what of a deck goes beyond.
+ * of a sort, helicopters or planes, take its first places of the plan, in the order of the mission file, group after group. Seen in DCS
+ * with one country, starts at the start of the mission and no player on a network: `unseen` says what of a deck goes beyond.
  */
 import { planOfDeck } from './deck-places.js';
 import { offset } from './geo.js';

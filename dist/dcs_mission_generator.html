@@ -32951,9 +32951,9 @@ function roomOnPad(ctx, padId, flight) {
 
 /**
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
- * are left out. On a deck DCS reads no number and fills the places in the order of the file (deck-order.js); the free numbers are written as
- * the DCS editor does, those that come after the last one have none. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE for
- * `stands`, since no place is chosen there, and for a runway on a pad.
+ * are left out. On a deck DCS reads no number and fills the places in the order of the file (deck-order.js); the free numbers are written
+ * as the DCS editor does, those that come after the last one have none. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE
+ * for `stands`, since no place is chosen there, and for a runway on a pad.
  */
 function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   const unit = requirePad(ctx, padId, flight),
@@ -65841,8 +65841,8 @@ const { shipInfo } = $src_core_hulls;
 const { isAircraft } = $src_core_kinds;
 /**
  * Where DCS is expected to put the aircraft that start from a ship. It reads no number of the file (`parking`, `parking_id`): the aircraft
- * of a sort, helicopters or planes, take its first places of the plan, in the order of the mission file, group after group. Seen in DCS with
- * one country, starts at the start of the mission and no player on a network: `unseen` says what of a deck goes beyond.
+ * of a sort, helicopters or planes, take its first places of the plan, in the order of the mission file, group after group. Seen in DCS
+ * with one country, starts at the start of the mission and no player on a network: `unseen` says what of a deck goes beyond.
  */
 
 
@@ -90667,8 +90667,9 @@ const { deckOrder, unseen } = $src_core_deck_order;
 const { planOfDeck } = $src_core_deck_places;
 const { groupOfUnit, groups } = $src_core_views;
 /**
- * What the plan of a deck shows: where DCS is expected to put each aircraft that starts from the ship. Nothing is chosen there. The bow is
- * up: a place is `x` metres ahead of the point of the ship and `y` to starboard, as an airfield has its stands north and east. No page here.
+ * What the plan of a deck shows: where DCS is expected to put each aircraft that starts from the ship. Nothing is chosen there. The bow
+ * is up: a place is `x` metres ahead of the point of the ship and `y` to starboard, as an airfield has its stands north and east. No page
+ * here.
  */
 
 
@@ -90886,7 +90887,8 @@ const { standsBeside, standsSeen, standsToTake } = $src_ui_stand_plan_model;
  * What a flight can be parked on, as the window of the plan takes it: an airfield, or the deck of a ship that has a plan.
  * @typedef {{ title: string, input: Object, words: string, map: Object, isStill: (flight: Object) => boolean,
  *   seen: (ctx: Object, flight: Object, index: number) => import('./model.js').Seen[], take?: Function, beside?: Function,
- *   standsOf: (ctx: Object, flight: Object) => (string | null)[], plan: () => Promise<Object | null>, credit: (plan: Object | null) => string,
+ *   standsOf: (ctx: Object, flight: Object) => (string | null)[], plan: () => Promise<Object | null>,
+ *   credit: (plan: Object | null) => string,
  *   more?: (ctx: Object, flight: Object) => string }} Place
  *   `input`: what `set_start` is told of it; `words`: `airfield` or `deck`, for the sentences; `map`: options of the picture; `isStill`: is
  *   the flight still there; `take`, `beside`: the stands to ask for, or null, left out where nothing is chosen; `standsOf`: the name of
@@ -91398,8 +91400,9 @@ function legend(category, isDeck, seen) {
   };
   const of = (kind, n = null, sheltered = false) => ({ stand: { sheltered }, kind, n });
   const has = kind => seen.some(one => one.kind === kind);
-  return [has('own') && item(of('own'), t(isDeck ? 'deckPlan.key.own' : 'standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
-    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t(isDeck ? 'deckPlan.key.taken' : 'standPlan.key.taken')),
+  const word = name => t(isDeck ? `deckPlan.key.${name}` : `standPlan.key.${name}`);
+  return [has('own') && item(of('own'), word('own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
+    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), word('taken')),
     has('next') && item(of('next'), t('deckPlan.empty')),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
@@ -91501,8 +91504,10 @@ function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   let unsubscribe = () => {}, shut = () => {};
   const { element, close } = openWindow({ title: place.title, wide: true,
     body: [el('div', { class: 'mg-standsheet' }, el('div', { class: 'mg-standbar' }, aircraft, tools), map.element,
-      el('div', { class: 'mg-standbelow' }, status, key, more, credit, el('p', { class: 'mg-note mg-standkeys' }, t(isDeck ? 'deckPlan.keys' : 'standPlan.keys'))))],
-    actions: [...(beside ? [beside] : []), button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
+      el('div', { class: 'mg-standbelow' }, status, key, more, credit,
+        el('p', { class: 'mg-note mg-standkeys' }, t(isDeck ? 'deckPlan.keys' : 'standPlan.keys'))))],
+    actions: [...(beside ? [beside] : []),
+      button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
       unsubscribe();
       onClose();

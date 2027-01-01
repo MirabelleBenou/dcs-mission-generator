@@ -1,6 +1,7 @@
 /**
- * What the plan of a deck shows: where DCS is expected to put each aircraft that starts from the ship. Nothing is chosen there. The bow is
- * up: a place is `x` metres ahead of the point of the ship and `y` to starboard, as an airfield has its stands north and east. No page here.
+ * What the plan of a deck shows: where DCS is expected to put each aircraft that starts from the ship. Nothing is chosen there. The bow
+ * is up: a place is `x` metres ahead of the point of the ship and `y` to starboard, as an airfield has its stands north and east. No page
+ * here.
  */
 import { deckOrder, unseen } from '../../core/deck-order.js';
 import { planOfDeck } from '../../core/deck-places.js';

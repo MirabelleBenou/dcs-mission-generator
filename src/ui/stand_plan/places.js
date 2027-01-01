@@ -2,7 +2,8 @@
  * What a flight can be parked on, as the window of the plan takes it: an airfield, or the deck of a ship that has a plan.
  * @typedef {{ title: string, input: Object, words: string, map: Object, isStill: (flight: Object) => boolean,
  *   seen: (ctx: Object, flight: Object, index: number) => import('./model.js').Seen[], take?: Function, beside?: Function,
- *   standsOf: (ctx: Object, flight: Object) => (string | null)[], plan: () => Promise<Object | null>, credit: (plan: Object | null) => string,
+ *   standsOf: (ctx: Object, flight: Object) => (string | null)[], plan: () => Promise<Object | null>,
+ *   credit: (plan: Object | null) => string,
  *   more?: (ctx: Object, flight: Object) => string }} Place
  *   `input`: what `set_start` is told of it; `words`: `airfield` or `deck`, for the sentences; `map`: options of the picture; `isStill`: is
  *   the flight still there; `take`, `beside`: the stands to ask for, or null, left out where nothing is chosen; `standsOf`: the name of
