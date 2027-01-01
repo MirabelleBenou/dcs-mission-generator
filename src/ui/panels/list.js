@@ -6,6 +6,7 @@ import { clock, groups } from '../../core/views.js';
 import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
+import { baseTitle } from '../names.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section, showField } from '../kit.js';
 import { letterOf, lettersIn } from '../letters.js';
@@ -217,7 +218,7 @@ function unposedFlights(state) {
 function unposedText(app, { flights, index, card }) {
   const { state } = app.store, refused = state.meta.generator.refused?.find(one => one.role === 'flight' && one.params?.type === card.type);
   const { airports = {} } = loadTables().theatres.theatres[state.theatre] ?? {};
-  const base = baseNameOf(app, card) ?? airports[card.airfieldId];
+  const base = baseNameOf(app, card) ?? (airports[card.airfieldId] && baseTitle(airports[card.airfieldId]));
   const why = refused?.code === 'NO_STAND' || !refused
     ? t(base ? 'list.unposed.full' : 'list.unposed.fullAll', base ? { atBase: spoken().at(base) } : {}) : drawnText(refused);
   return t('list.unposed.text', { flight: flightTitle(flights, index), what: whatOf(card) ?? '', why });

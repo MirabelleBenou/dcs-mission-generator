@@ -1,9 +1,13 @@
-/** The reach of the weapons: circles hatched in the colour of their side (K4). On one canvas, which nothing can touch. */
+/**
+ * The reach of the weapons: circles in the colour of their side, on one canvas, which nothing can touch. A short reach is lightly
+ * hatched; a long one is a line only, for it would lie over half of the map and hide it.
+ */
 import { leaflet, map, overlay } from '../rp.js';
 import { SIDE_COLOURS } from './look.js';
 import { pixelsPerMetre, scale, sight, touches, where } from './where.js';
 
-const HATCH_PX = 9;
+const HATCH_PX = 14;
+const FILLED_UP_TO_M = 60000;
 const SMALLEST_PX = 8;
 const FROM_INSIDE = 0.3;         // when the whole view is under the threat, the lines are everywhere: they must not hide the rest
 
@@ -28,7 +32,7 @@ export function threatLayer() {
         const known = circles.get(key)?.circle;
         if (!known) {
           const circle = lib.circle(where(view).at, { renderer, radius: rangeM, interactive: false, color: SIDE_COLOURS[side], weight: 2,
-            fillColor: hatches[side], fillOpacity });
+            fill: rangeM <= FILLED_UP_TO_M, fillColor: hatches[side], fillOpacity });
           circles.set(key, { thing, circle: circle.addTo(layer) });
         } else if (known.options.fillOpacity !== fillOpacity) known.setStyle({ fillOpacity });
       }
@@ -55,7 +59,7 @@ function hatch(colour) {
   const tile = document.createElement('canvas'), side = Math.round(HATCH_PX * Math.SQRT2);
   tile.width = tile.height = side;
   const pen = tile.getContext('2d');
-  Object.assign(pen, { strokeStyle: colour, lineWidth: 1.8, globalAlpha: 0.5 });
+  Object.assign(pen, { strokeStyle: colour, lineWidth: 1.4, globalAlpha: 0.35 });
   for (const shift of [-side, 0, side]) {
     pen.moveTo(shift - 1, side + 1);
     pen.lineTo(shift + side + 1, -1);

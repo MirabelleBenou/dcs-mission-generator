@@ -1,16 +1,18 @@
 /** Having troops taken somewhere by a flight, and what a crate weighs. */
 import { assign, get, list, relist, setIn } from '../lua.js';
-import { carriageOf } from '../carriage.js';
+import { carriageOf, carriedBy } from '../carriage.js';
 import { findGroup, freeName, insertGroup, nextIds, saveGroup, usedNames } from '../edit.js';
 import { centre, distance, headingTo, offset } from '../geo.js';
-import { groundProblem, requireGround } from '../ground.js';
+import { requireGround } from '../ground.js';
+import { fitsAt, placesBeside } from '../landing.js';
 import { LANDS, pointsOf } from '../route.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { roleFor } from '../job-roles.js';
 import { isInfantry, squadSizes } from '../transport.js';
 import { groupById, tasksAt } from '../views.js';
-import { recipeOf, startValues } from '../triggers/recipes.js';
+import { sentencesOf } from '../triggers/ours.js';
+import { fromZoneOfValues, recipeOf, startValues, thereValues } from '../triggers/recipes.js';
 import { massOf } from './add.js';
 import { addFlight } from './flight.js';
 import { addTask, changeTask, removeTask } from './jobs.js';
@@ -21,9 +23,8 @@ import { ID, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js
 
 const SQUAD = 8,
   RECIPE = 'troopsCarried';
-/** How far from the men an aircraft lands to take them: they come to it. */
-const BESIDE_M = [60, 80, 100, 130, 160],
-  TURNS_DEG = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180],
+/** How close to the men a flight of the AI may land, and from how far they come to it. */
+const CLEAR_M = 30,
   WAIT_M = 200;
 /** A flight of the AI comes low and slow, its point short of the place: as in the mission where DCS was seen to do it. */
 const LOW = { altM: 80, altRef: 'AGL', speedKmh: 160 },
@@ -74,16 +75,12 @@ function requireMen({ state, tables }, ids) {
 
 /** A place near the men where some aircraft can land side by side, the closest to the way that they will take. Refused: BAD_GROUND. */
 function landingNear({ terrain }, men, to, count = 1) {
-  const middle = centre(men),
-    way = headingTo(middle, to);
-  const isFree = (place) => !groundProblem(terrain, 'static', place, { aircraft: true }) && men.every((man) => distance(man, place) > 30);
-  for (const far of BESIDE_M)
-    for (const turn of TURNS_DEG) {
-      const first = offset(middle, way + turn, far);
-      if (Array.from({ length: count }, (_, i) => offset(first, way, 0, i * 30)).every(isFree)) return first;
-    }
-  requireGround(terrain, 'static', offset(middle, way, BESIDE_M[0]), { aircraft: true }, { field: 'groupIds' });
-  return offset(middle, way, BESIDE_M[0]);
+  const way = headingTo(centre(men), to),
+    places = placesBeside(men, to),
+    abreast = (first) => Array.from({ length: count }, (_, i) => offset(first, way, 0, i * 30));
+  const found = places.find((first) => abreast(first).every((place) => fitsAt({ terrain }, place, men, CLEAR_M)));
+  if (!found) requireGround(terrain, 'static', places[0], { aircraft: true }, { field: 'groupIds' });
+  return found ?? places[0];
 }
 
 /** A new flight: that of players waits beside the men, that of the AI comes from a few kilometres away. */
@@ -191,6 +188,67 @@ function unasked(ctx, state, ids) {
   return { state: now, flights: [...flights] };
 }
 
+// ---------------------------------------------------------------- by the sentence
+
+/** Men who wait this close to a pick-up are taken from there: further away, the sentence says itself that they are far. */
+const SAME_PICKUP_M = 500;
+const LANGUAGES = ['fr', 'en'];
+
+/**
+ * The marks of one more transport have a number, and its messages say which drop-off they are about. `toMark`: the name of a drop-off that
+ * is marked already.
+ */
+function wordsOf({ tables, state }, language, toMark) {
+  const start = startValues(tables, RECIPE, language),
+    there = sentencesOf(state, tables).filter(({ recipe }) => recipe === RECIPE),
+    marks = new Set(there.flatMap(({ values }) => [values.fromMark, values.toMark]));
+  const named = (mark, n) => (n > 1 ? `${start[mark]} ${n}` : start[mark]),
+    isTaken = (n) => ['fromMark', 'toMark'].some((mark) => marks.has(named(mark, n)));
+  let n = 1;
+  while (isTaken(n)) n += 1;
+  if (n === 1) return start;
+  const own = { fromMark: named('fromMark', n), toMark: toMark ?? named('toMark', n) };
+  return { ...start, ...own, ...thereValues(tables, RECIPE, language, own.toMark) };
+}
+
+/** What the other transports of a flight have to say from now on: which drop-off they mean, if nobody had changed their words. */
+function saidAgain(tables, { values }) {
+  if (!values.toMark) return null;
+  const changed = LANGUAGES.flatMap((language) => {
+    const start = startValues(tables, RECIPE, language);
+    return Object.entries(thereValues(tables, RECIPE, language, values.toMark)).filter(([name]) => values[name] === start[name]);
+  });
+  return changed.length ? Object.fromEntries(changed) : null;
+}
+
+/**
+ * The state where the sentence of a flight takes these groups. A flight that already goes there from here takes them with the same one, and
+ * counts its success once; one that goes elsewhere, or comes from elsewhere, gets another, which knows whether the aircraft is full.
+ */
+function bySentence(ctx, state, { flightId, squads, to, manKg, language }) {
+  const { tables } = ctx,
+    weight = manKg !== undefined && { manKg },
+    men = centre(squads.flatMap((id) => groupById(state, id).units)),
+    its = sentencesOf(state, tables).filter(({ recipe, values }) => recipe === RECIPE && values.flightId === flightId);
+  const isWhole = ({ values: { troops } }) => troops.every((id) => groupById(state, id)),
+    going = its.filter((one) => distance(one.values.to, to) <= one.values.radiusM && isWhole(one)),
+    same = going.find(({ values, made }) => distance(fromZoneOfValues(state, values, made), men) <= SAME_PICKUP_M);
+  if (same) {
+    const troops = [...same.values.troops, ...squads];
+    return setTrigger.run({ ...ctx, state }, { sentenceId: same.id, values: { troops, ...weight } });
+  }
+  const [there] = going,
+    words = wordsOf({ tables, state }, language, there?.values.toMark),
+    values = { ...words, flightId, troops: squads, to: there?.values.to ?? to, ...weight },
+    written = addTrigger.run({ ...ctx, state }, { recipe: RECIPE, name: recipeOf(tables, RECIPE).title[language], values });
+  let now = written.state;
+  for (const other of its) {
+    const again = saidAgain(tables, other);
+    if (again) ({ state: now } = setTrigger.run({ ...ctx, state: now }, { sentenceId: other.id, values: again }));
+  }
+  return { ...written, state: now, changed: [...written.changed, ...its.map(({ id }) => ({ kind: 'sentence', id }))] };
+}
+
 const NEW_FLIGHT = fields({ type: NAME, count: { type: 'integer', minimum: 1, maximum: 4 }, player: YES_NO, 'country?': NAME });
 const IDS = { type: 'array', minItems: 1, items: ID };
 
@@ -199,12 +257,13 @@ export const carryTroops = defineOp({
   touches: true,
   summary:
     'Has infantry taken somewhere by helicopters. A flight of the AI gets its orders and two points, the men wait for it; for one of ' +
-    'players, the sentence « Carry troops » does it with triggers. A group that is carried already changes flight, or place.',
+    'players, the sentence « Carry troops » does it with triggers: the one that it has, if it already goes there from here. A group that ' +
+    'is carried already changes flight, or place.',
   input: fields({
     groupIds: IDS,
     'flightId?': ID,
     'flight?': NEW_FLIGHT,
-    to: POINT,
+    'to?': { ...POINT, description: 'where the flight already takes others, if it is not said' },
     'menEach?': { type: 'integer', minimum: 1, maximum: 99 },
     'manKg?': { type: 'number', minimum: 50, maximum: 200 },
     'language?': { enum: ['fr', 'en'] },
@@ -216,7 +275,7 @@ export const carryTroops = defineOp({
     { code: 'NOT_ON_FOOT', when: 'one of them is no infantry; `type` says which' },
     { code: 'WRONG_TARGET', when: 'the men and the flight are not of one side' },
     { code: 'NOT_FOR_CATEGORY', when: 'the flight is no helicopter' },
-    { code: 'MISSING_FIELD', when: 'neither `flightId` nor `flight`, or both' },
+    { code: 'MISSING_FIELD', when: 'neither `flightId` nor `flight`, or both; no `to` for a flight that takes nobody anywhere yet' },
     { code: 'TASK_NOT_FOR_ROLE', when: 'DCS lets no flight of this type take troops' },
     { code: 'NEVER_REACHED', when: 'the flight, or the men, do something that never ends before that' },
     REFUSALS.unknownType,
@@ -229,9 +288,11 @@ export const carryTroops = defineOp({
     squads: 'the groups that it takes: one that has more than `menEach` men, eight if it is not said, is made into several',
     sentenceId: 'the sentence, or null',
   },
-  run(ctx, { groupIds, flightId: known, flight: wanted, to, menEach = SQUAD, manKg, language = 'en' }) {
+  run(ctx, { groupIds, flightId: known, flight: wanted, to: given, menEach = SQUAD, manKg, language = 'en' }) {
     if ((known === undefined) === (wanted === undefined)) throw new Refusal('MISSING_FIELD', { field: 'flightId' });
-    const ids = [...new Set(groupIds)];
+    const ids = [...new Set(groupIds)],
+      to = given ?? (known && carriedBy(ctx.state, ctx.tables, known).find((one) => one.to)?.to);
+    if (!to) throw new Refusal('MISSING_FIELD', { field: 'to' });
     requireMen(ctx, ids);
     let { state, flights } = unasked(ctx, ctx.state, ids);
     const squads = [];
@@ -247,18 +308,16 @@ export const carryTroops = defineOp({
       flight = groupById(state, flightId);
     if (flight.category !== 'helicopter') throw new Refusal('NOT_FOR_CATEGORY', { field: 'flightId', category: flight.category });
     if (flight.side !== men[0].side) throw new Refusal('WRONG_TARGET', { field: 'flightId', why: 'enemy', id: flightId });
-    const start = startValues(ctx.tables, RECIPE, language),
-      refs = [...new Set([...squads, flightId, ...flights])].filter((id) => groupById(state, id)).map(groupRef);
+    const refs = [...new Set([...squads, flightId, ...flights])].filter((id) => groupById(state, id)).map(groupRef);
     const said = { flightId, squads, warnings: made?.warnings ?? [] };
     if (!flight.players) {
-      const words = { from: start.fromMark.toUpperCase(), to: start.toMark.toUpperCase() },
+      const start = startValues(ctx.tables, RECIPE, language),
+        words = { from: start.fromMark.toUpperCase(), to: start.toMark.toUpperCase() },
         done = byAi(ctx, state, { flightId, squads, to, words, at: made ? 0 : lastInTheAir(flight) });
       return { ...said, state: done.state, how: 'ai', sentenceId: null, changed: refs, warnings: [...said.warnings, ...done.warnings] };
     }
-    const values = { ...start, flightId, troops: squads, to, ...(manKg !== undefined && { manKg }) },
-      name = recipeOf(ctx.tables, RECIPE).title[language],
-      written = addTrigger.run({ ...ctx, state }, { recipe: RECIPE, name, values });
-    const { sentenceId } = written;
+    const written = bySentence(ctx, state, { flightId, squads, to, manKg, language }),
+      { sentenceId } = written;
     return {
       ...said,
       state: written.state,

@@ -8,13 +8,14 @@ import { t } from '../i18n.js';
 import { button, note, notice, numberField, section, segmented, tick } from '../kit.js';
 import { isOpen, keepOpen } from '../rp.js';
 import { composition } from '../words.js';
-import { basedRotors, flightsThere, heldCards, settingOf, wantsPad, withPad } from './asked.js';
+import { basedRotors, flightsThere, heldCards, settingOf, wantsPad, withPad, yearFor } from './asked.js';
 import { isPiloted, placesOf, supportOf, withoutFlight } from './cards.js';
 import { castFor, firstYear, lacksAttack, supportsFor, withAi } from './cast.js';
 import { coversIn, withCast, withFoes } from './cover.js';
 import { heldFields, heldNote } from './held_card.js';
 import { baseNameOf } from './order_base.js';
 import { aiText, flightFields, flightTitle, pilotedText } from './order_card.js';
+import { orderTrucks } from './trucks.js';
 
 const MOST_FLIGHTS = 6;
 const ANY = { type: null, count: 2, airfieldId: null };
@@ -161,5 +162,6 @@ function forwardPad(app, order, set) {
   const lineOf = ({ index }) => [flightTitle(order.flights, index), baseNameOf(app, order.flights[index])].filter(Boolean).join(', ');
   const list = based.map(lineOf).join(' · ');
   return [tick({ label: t('order.farp'), name: 'order.farp', value: isOn, onChange: on => set(on ? withPad(order) : { farp: false }) }),
-    isOn ? note(t('order.farp.on')) : based.length > 0 && note(t('order.farp.based', { list }))];
+    isOn ? note(t('order.farp.on')) : based.length > 0 && note(t('order.farp.based', { list })),
+    isOn && orderTrucks(app.store?.state, order, yearFor(app.store?.state, order.period), set)].filter(Boolean);
 }

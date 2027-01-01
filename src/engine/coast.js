@@ -1,9 +1,6 @@
 /**
- * How far the land is from the way of a ship, read on the ground of the map itself, square by square: an island of one square counts.
- *
- * What does not count: a speck, that is a patch of six squares of 100 m at most, at the level of the sea, with nothing else than specks
- * within 3 km. The ground of Germany has a line of them between Bornholm and Ustka, where DCS has the open Baltic. A real rock may be
- * as small: a ship keeps 2 km from them all the same.
+ * How far the land is from the way of a ship, read on the ground of the map itself, square by square: an island of one square counts. A
+ * patch that is that small may be all that the ground caught of a long sandbank or of a man-made island, and DCS draws those.
  */
 import { distance } from '../core/geo.js';
 
@@ -11,8 +8,6 @@ const CELL_M = 100;
 /** Squares are looked at by tiles of this many, once for each map. */
 const TILE = 20;
 const TILE_M = CELL_M * TILE;
-const SPECK = { cells: 6, aloneCells: 30 };
-const FROM_SPECK_M = 2000;
 /** A square is read at one place: its nearest corner may be this much nearer. */
 const CORNER_M = 150;
 
@@ -39,7 +34,6 @@ const fromWay = (p, way) => way.slice(1).reduce((least, b, i) => Math.min(least,
 class Coast {
   #terrain;
   #tiles = new Map();
-  #specks = new Map();
 
   constructor(terrain) {
     this.#terrain = terrain;
@@ -61,37 +55,6 @@ class Coast {
     return this.#tiles.get(key);
   }
 
-  /** The patch that a square belongs to, or null as soon as it is too large for a speck. */
-  #patchOf(i, j) {
-    const patch = [[i, j]], known = new Set([keyOf(i, j)]);
-    for (let n = 0; n < patch.length; n++) {
-      if (patch.length > SPECK.cells) return null;
-      const [r, c] = patch[n];
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-        const key = keyOf(r + di, c + dj);
-        if (known.has(key) || !this.#isLand(r + di, c + dj)) continue;
-        known.add(key);
-        patch.push([r + di, c + dj]);
-      }
-    }
-    return patch;
-  }
-
-  #isSpeck(i, j) {
-    const key = keyOf(i, j);
-    if (!this.#specks.has(key)) this.#specks.set(key, this.#isAlone(i, j));
-    return this.#specks.get(key);
-  }
-
-  #isAlone(i, j) {
-    if (!this.#patchOf(i, j) || this.#terrain.altitudeM?.(centreOf(i, j)) > 0) return false;
-    const reach = SPECK.aloneCells;
-    for (let r = i - reach; r <= i + reach; r++) for (let c = j - reach; c <= j + reach; c++) {
-      if (this.#isLand(r, c) && !this.#patchOf(r, c)) return false;
-    }
-    return true;
-  }
-
   /** The tiles that a box of the map holds. */
   #tilesIn([minX, maxX], [minY, maxY]) {
     const [a, b] = [Math.floor(minX / TILE_M), Math.floor(minY / TILE_M)];
@@ -105,14 +68,11 @@ class Coast {
     const box = (all) => [Math.min(...all) - metres, Math.max(...all) + metres];
     return this.#tilesIn(box(xs), box(ys)).every(([a, b]) => {
       if (fromWay({ x: (a + 0.5) * TILE_M, y: (b + 0.5) * TILE_M }, way) > metres + TILE_M) return true;
-      return this.#landIn(a, b).every(([i, j]) => {
-        const far = fromWay(centreOf(i, j), way) - CORNER_M;
-        return far > metres || (far > FROM_SPECK_M && this.#isSpeck(i, j));
-      });
+      return this.#landIn(a, b).every(([i, j]) => fromWay(centreOf(i, j), way) - CORNER_M > metres);
     });
   }
 
-  /** The land nearest to a place, specks aside: how far, and where; null when there is none within reach. */
+  /** The land nearest to a place: how far, and where; null when there is none within reach. */
   nearest(point, mostM) {
     let best = null;
     const [a, b] = [Math.floor(point.x / TILE_M), Math.floor(point.y / TILE_M)];
@@ -122,7 +82,7 @@ class Coast {
         const step = Math.abs(r - a) === ring ? 1 : 2 * ring;
         for (let c = b - ring; c <= b + ring; c += step || 1) for (const [i, j] of this.#landIn(r, c)) {
           const metres = distance(point, centreOf(i, j));
-          if (metres <= mostM && metres < (best?.metres ?? Infinity) && !this.#isSpeck(i, j)) best = { ...centreOf(i, j), metres };
+          if (metres <= mostM && metres < (best?.metres ?? Infinity)) best = { ...centreOf(i, j), metres };
         }
       }
     }

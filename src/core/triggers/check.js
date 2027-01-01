@@ -10,7 +10,7 @@ import { jobOf } from '../jobs.js';
 import { mentions } from '../mentions.js';
 import { pointsOf } from '../route.js';
 import { loadTables } from '../tables.js';
-import { toShed } from '../transport.js';
+import { isInfantry, toShed } from '../transport.js';
 import { groupById, groups, zones } from '../views.js';
 import { indexOf } from '../walk.js';
 import { arrivalsInStep } from './arrivals.js';
@@ -37,8 +37,9 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
  * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own
- * groups are no longer those that get off, and writing it again puts that right; TOO_HEAVY_WITH_MEN, what must come off, `fuelPct` being
- * the fuel with which it would do. The others: what DCS does, or what nobody has measured in it.
+ * groups are no longer those that get off, and writing it again puts that right; CARRIED_TWICE, another sentence takes the same men;
+ * TOO_HEAVY_WITH_MEN, what must come off, `fuelPct` being the fuel with which it would do. The others: what DCS does, or what nobody has
+ * measured in it.
  * @param {object} state
  * @param {import('./sentences.js').Sentence} sentence
  * @param {Untold | null} [untold]
@@ -85,7 +86,7 @@ function outOfStep(state, sentence) {
   else if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
     found.push(apart(zone, wanted));
   const from = made.fromZoneId && zones(state).find(({ id }) => id === made.fromZoneId),
-    waits = from && fromZoneOfValues(state, values);
+    waits = from && fromZoneOfValues(state, values, made);
   if (from && distance(from, waits) > NEAR_ENOUGH_M) found.push(apart(from, waits));
   return found;
 }
@@ -146,13 +147,14 @@ function ofGroups(state, { recipe, values }) {
   if (spawnId && !groupById(state, spawnId).lateActivation) found.push(say('THERE_AT_ONCE', spawnId));
   if (spawnId && groupById(state, spawnId).players) found.push(say('PLAYERS_APPEAR_LATER', spawnId));
   if (isLeftLater(state, values)) found.push(say('ROLLS_LATER', middleOf(values).id));
-  if (watched && isCarried(state, watched)) found.push(say('CARRIED_COUNTS_AS_DEAD', watched));
+  if (watched && carriersOf(state, watched)) found.push(say('CARRIED_COUNTS_AS_DEAD', watched));
   if (recipe === 'convoyLeaves' && groupById(state, groupId).route.length < 2) found.push(say('NO_ROUTE', groupId));
   return found;
 }
 
-/** Is it a group that a sentence takes away as it climbs aboard? */
-const isCarried = (state, id) => notesOf(state).some((note) => note?.recipe === 'troopsCarried' && note.values?.troops?.includes(id));
+/** How many sentences take this group away as it climbs aboard? */
+const carriersOf = (state, id) =>
+  notesOf(state).filter((note) => note?.recipe === 'troopsCarried' && note.values?.troops?.includes(id)).length;
 
 const FAR_FROM_PICKUP_M = 500;
 const startsDown = (table) => String(get(pointsOf(table)[0], 'type')).startsWith('TakeOff');
@@ -167,20 +169,26 @@ function waitsForAi(state, id) {
 function ofTroops(state, { recipe, values, made }, tables) {
   if (recipe !== 'troopsCarried') return [];
   const { troops, to, radiusM, manKg, flightId } = values,
-    from = fromZoneOfValues(state, values),
+    from = fromZoneOfValues(state, values, made),
     flight = groupById(state, flightId),
     all = troops.map((id) => groupById(state, id)),
     found = [];
   const say = (code, refs, params = {}) => found.push({ code, params, refs: refs.map(refOf) });
   const far = all.filter((group) => distance(group, from) > FAR_FROM_PICKUP_M + radiusM),
     strangers = all.filter(({ side }) => side !== flight.side),
-    told = all.filter(({ id }) => waitsForAi(state, id));
+    told = all.filter(({ id }) => waitsForAi(state, id)),
+    twice = all.filter(({ id }) => carriersOf(state, id) > 1),
+    late = all.filter(({ lateActivation }) => lateActivation),
+    riders = all.filter((group) => !isInfantry(tables, group));
   const apartM = distance(from, to),
     men = Math.max(...all.map(({ units }) => units.length));
   if (apartM < 2 * radiusM) say('ZONES_TOUCH', [], { distanceM: apartM });
   if (strangers.length) say('TROOPS_OF_OTHER_SIDE', strangers);
   if (far.length) say('TROOPS_FAR', far, { distanceM: Math.max(...far.map((group) => distance(group, from))) });
   if (told.length) say('WAITS_FOR_AI', told);
+  if (twice.length) say('CARRIED_TWICE', twice);
+  if (late.length) say('TROOPS_LATER', late);
+  if (riders.length) say('NOT_ALL_ON_FOOT', riders);
   if (new Set(all.map(({ units }) => units.length)).size > 1) say('SQUADS_DIFFER', [], { men });
   if (startsDown(tableOf(state, flightId)) && distance(flight, from) < radiusM) say('PARKED_IN_PICKUP', [flight]);
   const heavy = toShed(tables, flight.category, tableOf(state, flightId), men * manKg);

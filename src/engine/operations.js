@@ -1,10 +1,12 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { distance } from '../core/geo.js';
+import { PAD_SERVICES } from '../core/pad-trucks.js';
 import { supportInput } from '../core/support-place.js';
 import { SESSION } from '../core/limits.js';
 import { hasChannelFor } from '../core/radios.js';
 import { SHIP_POINT, startUpMinOf } from '../core/session.js';
+import { countryHas } from '../core/tables.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { altitudeOf } from './climb.js';
@@ -129,8 +131,13 @@ function writeFarp({ world, push, nameFor }, scene) {
   const { side } = world.order;
   const { pad } = scene.base;
   const name = nameFor('farp');
+  const country = world.mission.countryOf(side);
+  // a truck that was chosen for another side is not one of this country: the usual one comes
+  const trucks = Object.fromEntries(Object.entries(world.order.players.farpTrucks ?? {})
+    .filter(([role, type]) => PAD_SERVICES[role]?.includes(type) && countryHas(world.tables, country, 'vehicle', type)));
   const index = push('add_farp', {
-    side, country: world.mission.countryOf(side), pos: placeOf(pad), kind: 'farp', headingDeg: roundDeg(pad.headingDeg), name,
+    side, country, pos: placeOf(pad), kind: 'farp', headingDeg: roundDeg(pad.headingDeg), name,
+    ...(Object.keys(trucks).length && { trucks }),
     meta: { source: 'generated', role: 'friendly', slot: 'farp', site: name, why: whyPad(world, scene) },
   });
   return `$${index}.unitId`;

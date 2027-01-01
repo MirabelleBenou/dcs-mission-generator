@@ -35,7 +35,8 @@ export function searchBy({ rank, textOf, noOption }) {
       offerElsewhere(list, '', 0);
       return result;
     }
-    const options = [...list.sel.options].map(({ label, value }, i) => ({ label, value, group: list.grp[i] }));
+    const options = [...list.sel.options].map((option, i) => (
+      { label: option.label, note: option.getAttribute('data-right'), value: option.value, group: list.grp[i] }));
     const isKept = i => list.lis[i].hasAttribute('data-keep');
     const all = rank(query, options.map(textOf)).map((one, i) => (
       isKept(i) || options[i].value === '' || (list.cat && options[i].group && options[i].group !== list.cat) ? Infinity : one));

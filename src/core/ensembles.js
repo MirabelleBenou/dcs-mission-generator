@@ -9,7 +9,8 @@
  *   look?: import('./looks.js').Look }} EnsembleUnit
  * @typedef {{ category: 'vehicle'|'static'|'ship', name: string, site: number, of: 'own'|'foe'|'neutrals', units: EnsembleUnit[],
  *   route?: (Spot & { name?: string, speedKmh: number, formation?: string })[], orders?: object, late?: boolean, settings?: object,
- *   radio?: { callsignId: number, mhz: number }, template?: { id: string, level: string, points: number } }} EnsembleGroup
+ *   radio?: { callsignId: number, mhz: number }, template?: { id: string, level: string, points: number },
+ *   told?: import('./ensemble-told.js').Told }} EnsembleGroup
  *   `site`: those that have the same number stay together; `settings`: by the names of `set_group`; `of`: of the side that the ensemble is
  *   given to, or of the other one
  * @typedef {Spot & { name: string, radiusM: number, corners?: Spot[], color?: string, hidden?: boolean,
@@ -22,7 +23,7 @@ import { get, list } from './lua.js';
 import { findGroup, findUnit, findZone } from './edit.js';
 import { distance, normalDeg, offset } from './geo.js';
 import { AI_SKILLS, ORDERS, TITLE } from './ops/define.js';
-import { isServiceTruck } from './ops/farp.js';
+import { isServiceTruck } from './pad-trucks.js';
 import { GROUP_KEYS, setGroup } from './ops/groups.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { LOOK } from './looks.js';
@@ -33,7 +34,8 @@ import { Refusal } from './refusal.js';
 import { MARCH_FORMATIONS, USUAL } from './route.js';
 import { problemWith } from './schema.js';
 import { typeInfo } from './tables.js';
-import { ownZones } from './triggers/ours.js';
+import { TOLD, isTellable, toldAt } from './ensemble-told.js';
+import { ownZones, ownerOf, waitsForSentence } from './triggers/ours.js';
 import { groups as allGroups, tasksAt, zones as allZones } from './views.js';
 
 export const KIND = 'ensemble';
@@ -41,6 +43,7 @@ export const KIND = 'ensemble';
 export const FURTHEST_M = 10000;
 const FURTHEST_POINT_M = 2000000;                // a route may cross the map that it comes from
 export const MOST_UNITS = 400;
+const MOST_THREAT = 10000;                       // ours have less than a hundredth of it
 const MOST_ZONES = 200, MOST_LAYERS = 50, MOST_ITEMS = 2000, MOST_POINTS = 200;
 const ON_PAD_M = 30, TRUCKS_M = 150;           // what stands on a pad goes with it, and so do the trucks without which it gives nothing
 const KEPT = ['vehicle', 'static', 'ship'];
@@ -66,7 +69,7 @@ const GROUP = shape(['category', 'name', 'site', 'of', 'units'], { category: { e
   settings: GROUP_SETTINGS,
   radio: shape(['callsignId', 'mhz'], { callsignId: { type: 'integer', minimum: 1 }, mhz: { type: 'number', minimum: 1, maximum: 1000 } }),
   template: shape(['id', 'level', 'points'], { id: WORD, level: { enum: ['easy', 'normal', 'hard'] },
-    points: { type: 'number', minimum: 0 } }) });
+    points: { type: 'number', minimum: 0, maximum: MOST_THREAT } }), told: TOLD });
 const ZONE = shape(['ahead', 'right', 'name', 'radiusM'], { ahead: FAR, right: FAR, name: WORD, radiusM: { type: 'number', minimum: 0 },
   corners: { type: 'array', minItems: 4, maxItems: 4, items: shape(['ahead', 'right'], { ahead: FAR, right: FAR }) },
   color: { type: 'string', pattern: '^#[0-9a-f]{8}$' }, hidden: YES,
@@ -89,10 +92,11 @@ export const problemOfEnsemble = ensemble => problemWith(ENSEMBLE, ensemble);
 export function requireEnsemble(ensemble, tables) {
   const problem = problemOfEnsemble(ensemble);
   if (problem) throw new Refusal('BAD_TEMPLATE', { field: problem.params.field });
-  for (const { category, units } of ensemble.groups) {
+  for (const { category, units, told } of ensemble.groups) {
     const strange = units.find(unit => !isKnown(tables, category, unit));
     if (strange) throw new Refusal(category === 'static' ? 'UNKNOWN_SHAPE' : 'UNKNOWN_TYPE', { type: strange.type });
     if (category === 'static' && units.length > 1) throw new Refusal('BAD_TEMPLATE', { field: 'units' });
+    if (told && (category === 'static' || !isTellable(told, category))) throw new Refusal('BAD_TEMPLATE', { field: 'told' });
   }
   const { groups, zones, drawings } = ensemble;
   if (unitsIn(ensemble) > MOST_UNITS) throw new Refusal('ENSEMBLE_FULL', { n: MOST_UNITS });
@@ -117,27 +121,34 @@ export const countsOf = ensemble => ({ groups: ensemble.groups.length, units: un
  * Who would go in an ensemble, among these groups, and why the others do not.
  * @param {import('./state.js').State} state @param {number[]} groupIds
  * @returns {{ groups: import('./views.js').GroupView[], flights: number, linked: number, unknown: string[], tasks: number,
- *   stocks: number }}
+ *   starts: number, arrivals: number, stocks: number }}
  *   `flights`: aircraft that fly; `linked`: what stands on a ship; `unknown`: types that DCS would not take from us; `tasks`: the groups
- *   that go in without what they were told on their way; `stocks`: the pads and the depots whose stock was counted, and will be full
+ *   that go in without what they were told on their way; `starts`: those that go in without a part of what they were told at their start;
+ *   `arrivals`: those that a sentence makes appear where men get off; `stocks`: the pads and the depots whose stock was counted, and will
+ *   be full
  */
 export function goesIn(state, tables, groupIds) {
-  const wanted = new Set(groupIds), taken = [], unknown = new Set(), left = { flights: 0, linked: 0, tasks: 0, stocks: 0 };
+  const wanted = new Set(groupIds), taken = [], unknown = new Set();
+  const left = { flights: 0, linked: 0, tasks: 0, starts: 0, arrivals: 0, stocks: 0 };
   for (const group of allGroups(state)) {
     if (!wanted.has(group.id)) continue;
     const { category, units, route } = group;
     const stranger = KEPT.includes(category) && units.find(unit => !isKnown(tables, category, unit));
     if (isAircraft(category)) left.flights += 1;
     else if (units.some(unit => unit.linkedTo !== null)) left.linked += 1;
+    else if (ownerOf(state, tables, group.id)) left.arrivals += 1;
     else if (stranger || !KEPT.includes(category) || !units.length) unknown.add(stranger?.type ?? category);
     else {
       taken.push(group);
       if (route.some((point, i) => i > 0 && tasksAt(state, group.id, i).length)) left.tasks += 1;
+      if (category !== 'static' && !toldAt(state, group, fromHere(group)).isWhole) left.starts += 1;
       if (category === 'static' && isCounted(state, units[0].id)) left.stocks += 1;
     }
   }
   return { groups: taken, ...left, unknown: [...unknown] };
 }
+
+const fromHere = here => ({ x, y }) => ({ ahead: x - here.x, right: y - here.y });
 
 /** Has this pad, or this depot, a stock with limits? */
 const isCounted = (state, unitId) => stockView(get(state.docs.warehouses?.root, 'warehouses', unitId))?.unlimited === false;
@@ -203,15 +214,21 @@ function keptGroup(state, tables, group, { site, of, from }) {
   const route = isStatic ? [] : group.route.slice(1).map(point => keptPoint(point, category, from));
   const radio = isStatic && units[0].kind === 'Heliports' && radioOfPad(state, units[0].id);
   const settings = settingsOf(findGroup(state, group.id).table, isStatic ? HIDES : SETTINGS);
-  const isOurs = meta?.template && LEVEL_NAMES.includes(meta.level);
+  const isOurs = meta?.template && LEVEL_NAMES.includes(meta.level), told = isStatic ? {} : toldAt(state, group, from).told;
+  // the sentence that calls it stays behind: it is there from the start, as a copy of it would be
+  const isLate = lateActivation && !waitsForSentence({ tables }, state, group.id);
   return { category, name, site, of,
     units: units.map(({ type, headingDeg, skill, livery, look, ...unit }) => ({ type, ...from(unit),
       headingDeg: round(normalDeg(headingDeg)) % 360, ...(!isStatic && AI_SKILLS.includes(skill) && { skill }), ...(livery && { livery }),
-      ...(isStatic && group.dead && { dead: true }), ...(isStatic && look && !isKnown(tables, category, { type }) && { look }) })),
-    ...(route.length && { route }), ...(Object.keys(orders).length && { orders: { ...orders } }), ...(lateActivation && { late: true }),
+      ...(isStatic && group.dead && { dead: true }), ...(isStatic && look && isOwnLook(tables, type) && { look }) })),
+    ...(route.length && { route }), ...(Object.keys(orders).length && { orders: { ...orders } }), ...(isLate && { late: true }),
     ...(Object.keys(settings).length && { settings }), ...(radio && { radio }),
+    ...(Object.keys(told).length && { told }),
     ...(isOurs && { template: { id: meta.template, level: meta.level, points: meta.threatPoints ?? 0 } }) };
 }
+
+/** Is there more in the look of a static than our tables say? Of a type that they do not know, all of it; of a crate, what it weighs. */
+const isOwnLook = (tables, type) => !isKnown(tables, 'static', { type }) || typeInfo(tables, 'static', type)?.massKg !== undefined;
 
 /** The settings that somebody chose, by their name in `set_group`: what DCS does by itself is not said. */
 function settingsOf(table, names) {

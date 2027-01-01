@@ -186,7 +186,32 @@ def test_a_work_in_progress_is_asked_about(wing, choice):
         assert mission.text('ready.map.other', name='Allemagne', ours='Syrie').split('\u202f')[0][:20] in line(mission)
 
 
-@pytest.mark.parametrize('status, key', [(401, 'auth'), (403, 'denied'), (404, 'gone'), (500, 'net'), (200, 'read')])
+def test_the_map_is_not_said_to_come_from_an_event_that_has_none(wing):
+    run, room = wing
+    room.context = context(theatre=None, map_name=None)
+    mission = run()
+    said = line(mission)
+    ours = mission.text('ready.filled', map='\0', minutes=150).split('\0')[0]
+    assert mission.text('ready.filled.noMap', minutes=150) in said and ours not in said
+
+
+def test_a_date_before_the_first_year_is_refused_by_the_order_and_said_when_the_mission_has_it(wing):
+    run, _ = wing
+    mission = run(PAGE)
+    mission.start('generate', None)
+    mission.unfold()
+    mission.fill('order.date', '1942-06-01')
+    assert mission.text('order.date.early', year='1944') in mission.page.locator('.mg-panel').inner_text()
+    mission = run(PAGE, width=1440, height=1000)
+    mission.start('blank')
+    mission.run('set_date_time', {'date': '1942-06-01'})
+    mission.page.locator('.mg-panel button, .mg-foot button').filter(has_text='Générer').locator('visible=true').first.click()
+    mission.unfold()
+    assert mission.field('order.date').input_value() == '1986-05-12'
+    assert mission.text('order.firstYear', year='1944', date='').split(':')[0] in mission.page.locator('.mg-panel').inner_text()
+
+
+@pytest.mark.parametrize('status, key', [(401, 'auth'), (403, 'denied'), (404, 'gone'), (422, 'refused'), (500, 'net'), (200, 'read')])
 def test_each_refusal_has_its_sentence_and_the_work_stays(wing, status, key):
     run, room = wing
     room.status = status

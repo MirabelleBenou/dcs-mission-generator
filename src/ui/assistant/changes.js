@@ -30,7 +30,7 @@ const NEXT_TO_M = 1000;
 
 /** The name of each operation in the list of « Undo »; one that depends on what is given says which field goes with which. */
 const LABELS = {
-  add_group: 'addGroup', add_ships: 'addGroup', add_flight: 'addFlight', add_static: 'addStatic', add_farp: 'addPad',
+  add_group: 'addGroup', add_ships: 'addGroup', add_flight: 'addFlight', add_static: 'addStatic', add_farp: 'addPad', set_pad_trucks: 'trucks',
   place_template: 'placeTemplate', duplicate_objects: 'duplicate', move_objects: 'move', rotate_objects: 'turn', arrange_units: 'arrange',
   delete_objects: 'delete', change_side: 'side', change_sides: 'side', copy_settings: 'copySettings', restore_group: 'restore',
   add_unit: 'addUnit', set_flight_type: 'type', set_payload: 'load', set_task: 'role', add_task: 'addTask', change_task: 'task',

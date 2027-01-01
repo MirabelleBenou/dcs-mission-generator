@@ -36,6 +36,8 @@ export const EQUIPMENT_WORKS = {
   set_aircraft_options: { unitIds: [111], options: { HelmetMountedDevice: 2, LAU3ROF: 1 } },
   set_start: { groupId: 11, start: 'parkingHot', stands: ['12', '15'] },
   add_farp: { ...farp, kind: 'farp', callsign: 'Berlin', frequencyMhz: 131, name: 'Forward' },
+  // the pad of the small mission has no trucks yet
+  set_pad_trucks: { groupId: 8, trucks: { fuel: 'ATZ-10', command: 'UAZ-469' } },
 };
 
 export const EQUIPMENT_REFUSED = [
@@ -171,6 +173,13 @@ export const EQUIPMENT_REFUSED = [
   ['set_aircraft_options', 'UNKNOWN_OPTION', { unitIds: [111], options: { ExhaustScreen: true } }],
   ['set_aircraft_options', 'BAD_VALUE', { unitIds: [111], options: { HelmetMountedDevice: true } }],
   ['list_equipment', 'UNKNOWN_TYPE', { type: 'T-1000', what: 'liveries' }],
+
+  ['set_pad_trucks', 'NOT_FOUND', { groupId: 999, trucks: {} }],
+  ['set_pad_trucks', 'NOT_A_PAD', { groupId: 6, trucks: { fuel: 'ATZ-10' } }],
+  ['set_pad_trucks', 'BAD_VALUE', { groupId: 8, trucks: { fuel: 'Ural-375' } }],
+  ['set_pad_trucks', 'TYPE_NOT_IN_COUNTRY', { groupId: 8, trucks: { fuel: 'M978 HEMTT Tanker' } }],
+  ['set_pad_trucks', 'BAD_GROUND', { groupId: 15, trucks: { fuel: 'ATZ-10' } },
+    [['add_static', { side: 'red', country: 'USSR', type: 'Invisible FARP', pos: at(-25500, 63000) }]]],
 
   ['add_farp', 'UNKNOWN_COUNTRY', { ...farp, country: 'Atlantis' }],
   ['add_farp', 'COUNTRY_ON_OTHER_SIDE', { ...farp, side: 'blue' }],
