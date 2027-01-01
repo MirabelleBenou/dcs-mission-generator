@@ -38,13 +38,16 @@ yet**: how many objects, and where they stand, is still to be confirmed in the g
 
 **The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
 parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
-tied to the ship: they move and turn with it. Never seen in DCS yet.
+tied to the ship: they move and turn with it. Seen in DCS on nine decks: every flight left and came back, and nothing slid.
 
 - **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
   come back, more for a big one, nor on a lift, a catapult or the landing area.
-- Open today: every ship with a known deck that no flight uses; with helicopters aboard, the Tarawa and the Invincible. The Nimitz class,
-  the Forrestal, the two Kuznetsov and the others wait for a trial in DCS as soon as a flight uses them, and the page says so. Where
-  players may appear during the game, nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- Open today: every ship with a known deck that no flight uses; with helicopters alone aboard, the Tarawa and the Invincible; with planes,
+  the Nimitz class, the Forrestal and the Kuznetsov, which then have aircraft alone, on the very places where DCS was seen to go around
+  them. The others, and helicopters alone on those three, wait for a trial, and the page says so. Where players may appear during the game,
+  nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- **No more than a hundred things in one place**, those that the mission had included: in DCS, 100 in one view cost 12 % of the pictures
+  a second, 200 cost 44 %, and nothing once they are behind one's back. The page says how many it leaves out.
 - A flight that is added afterwards, a ship that is changed or taken away: what was in the way leaves the deck, and it is said.
 - **By hand**: « Put on the deck », on the sheet of a ship, opens the plan of its deck. Choose an aircraft, a tractor or a man: a touch on
   a free place puts it; the others say whose way it would be in, or what it touches, and take it all the same if you insist. A new check
