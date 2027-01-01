@@ -27,24 +27,63 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 ---
 
+## ⏱️ What saves you time
+
+### Templates
+
+No more setting out a SAM site, a column or a depot unit by unit: 38 templates come with three levels and several layouts, and twelve whole bases are ready. Keep what stands in a circle of your own map, with its zones, drawings and routes, and place it again elsewhere, turned as you like.
+
+<img src="docs/screenshots/templates.jpg" alt="The Templates and sets window with the defended forward helicopter base chosen: the list of ready bases, its plan from above with each kind of unit named, and 20 groups and 41 units to place" width="80%">
+
+### 3D view
+
+No need to guess the slope from a flat map, or to start DCS to see how a site sits on it. Drag, turn and place units on the relief, with undo and redo.
+
+<img src="docs/screenshots/view3d.jpg" alt="Two views in 3D: a helicopter base on hills with woods, roads and a river, and a section of infantry and armoured carriers selected, with the ring and the handle that turn it" width="99%">
+
+### Triggers in sentences
+
+No conditions and actions to build one line at a time: pick an ambush, a reaction to losses or the end of the mission, then touch an underlined word to change it. Some are suggested for the mission at hand, a zone shows on the map, and each one opens in the DCS editor.
+
+<img src="docs/screenshots/triggers.jpg" alt="The Triggers tab with an ambush written as a sentence, its distance of 3 km open to be changed, and its zone drawn on the map around the artillery battery" width="85%">
+
+### Packages
+
+Players and AI, strikes, air cover, escort and radar hunters (SEAD) share one timeline, so you do not work out each start and take-off time yourself. When a flight cannot make the planned hour, one button sets the others by it.
+
+<img src="docs/screenshots/packages.jpg" alt="The timeline of a mission with five flights, players and AI, strikes, air cover and a radar hunt, around the same hour H, beside their routes on the map" width="90%">
+
+### Missions
+
+Ask for a strike, a close support, an interdiction, an air defence hunt or a transport of troops, and the generator places the enemy and traces the routes. In a close support you choose the size of both forces and when they start to fight (not all of it seen in DCS yet).
+
+<img src="docs/screenshots/missions.jpg" alt="The order of a mission: the five kinds of mission, with close support chosen, and the settings of the fight with the size of the enemy, the size of our troops and the start of the fight" width="70%">
+
+### Life
+
+One touch puts parked aircraft, trucks, tents and men on the bases and on the decks of ships, away from the flights; another takes it all away. You choose how much and see the number of objects first (DCS has played the bases with the AI, not with players yet).
+
+<img src="docs/screenshots/life.jpg" alt="The Give life panel, set to rich with 73 objects to put at Incirlik, and a view in 3D of aircraft and helicopters parked in a row with their ground equipment" width="99%">
+
+### Rescue helicopter
+
+No route to draw for it: tick a box on the ship and the helicopter follows at the speed of the ship, turns included. It stays beside the carrier or astern, and the sheet of the ship says how far from the hull.
+
+<img src="docs/screenshots/rescue.jpg" alt="The sheet of a ship with the rescue helicopter ticked, a UH-60A, and a view in 3D of the carrier Forrestal with the helicopter, named Plane guard, flying beside it" width="85%">
+
+---
+
 ## ✈️ What it does
 
 - **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
-- **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
-- **Keep a whole base and place it again**: what stands in a circle of the map, with its zones, its drawings and its routes, shows before it is placed elsewhere, turned as you like. Twelve are ready: helicopter bases, fire bases, depots, headquarters, checkpoints, camps.
-- **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
-- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. Seen in DCS with the AI, not with a player yet.
+- **Carry troops**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. Seen in DCS with the AI, not with a player yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
-- **Give life to the bases** in one touch: parked aircraft, trucks, tents and men of the year and of the country, away from the flights; aircraft, gear and men on the decks of the ships; another touch takes it all away. DCS has played the bases with the AI, not with players yet.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
-- **Generate** a strike, close support, an interdiction, an air defence hunt or a transport of troops, cold war or modern, three difficulty levels. In a close support, you may choose the size of both forces and when they begin to fight.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
-- **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, what you put on that deck by hand, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, what you put on that deck by hand, and its beacons. The generator can put the ship at sea itself.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
-- **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
 - **Tasks in sentences** ("Escort …", "Attack …") shown on the map; the screen says which have not been seen in a real mission.
 - **Your own `.lua` scripts**, and marks on map targets such as a bridge, a building or a runway.
 - **Date, hour, weather** (simple, DCS preset or dynamic, with the wind on the base) and the side of each country.
@@ -72,10 +111,6 @@ Developed with the help of Claude AI (I'm not a dev!)
 <img src="docs/screenshots/order.jpg" alt="The order of a mission: one card for each flight of players, with its aircraft, number and role, and the boxes for its AI support" width="49%"> <img src="docs/screenshots/loadout.jpg" alt="The loadout window of a flight of jets: front view of the aircraft with its pylons, the list of what hangs under each one and the mass at take-off" width="49%">
 
 The order, one card for each flight, and the loadout window. The front views of the aircraft are drawings by **Goldwolf**.
-
-<img src="docs/screenshots/triggers.jpg" alt="The Triggers tab: an ambush and the end of the mission written as sentences, the distance of the ambush open to be changed, and its zone drawn on the map around the objective" width="49%"> <img src="docs/screenshots/templates.jpg" alt="The templates window on a long-range SAM battery: the choice of level and layout, and a view in 3D of its launchers, radars and trucks with their names" width="49%">
-
-Triggers as sentences, and a template seen in 3D before it goes on the map.
 
 <img src="docs/screenshots/stand_plan.jpg" alt="The plan of an airfield with its runway, taxiways and shelters, and the four aircraft of a flight numbered on their parking stands" width="99%">
 
