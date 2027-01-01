@@ -1,6 +1,7 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { isLife } from '../../core/life.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { standsFor } from '../../core/triggers/arrivals.js';
 import { clock, groups } from '../../core/views.js';
@@ -32,6 +33,7 @@ import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp, fuelTold } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
+import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
 import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
@@ -51,8 +53,10 @@ export const fromFile = group => !group.meta?.source;
  *   `search` and `unfolded`, the keys of the sets that show their pieces, are kept from one drawing to the next
  */
 export function missionList(app, { search, unfolded, generator, onClose }) {
-  const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
+  const life = lifePart(app, { unfolded, redraw: () => app.show('mission') });
   const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
   return el('div', { class: 'mg-list' },
     heading(app, { all, theirs, objective, onClose }),
@@ -60,11 +64,13 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     isEmpty && firstSteps(app),
+    !state.meta.generator && life,
     timelineSection(app),
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
+    // what the draw says of itself comes before: the life is then under the head of the list, which stays high
+    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator, life: state.meta.generator && life })));
 }
 
 /** An empty map: three things to put on it, each with its tool in hand. */
@@ -81,15 +87,16 @@ const firstSteps = app => el('div', { class: 'mg-cards' }, ...FIRST.map(({ id, i
  * a touch on a line adds its groups or takes them out.
  * @param {import('../app.js').App} app
  * @param {{ search: { text: string }, unfolded: Set<string>, met?: Object | null, generator?: Object }} options  `search` and `unfolded`
- *   are kept from one drawing to the next; `met`: see whereMet()
+ *   are kept from one drawing to the next; `met`: see whereMet(); `life`: what goes under the head
  */
-export function allGroups(app, { search, unfolded, met, generator }) {
-  const { state } = app.store, all = groups(state), ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
+export function allGroups(app, { search, unfolded, met, generator, life }) {
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);
   const unposed = generator ? unposedRows(app, generator) : [];
-  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
+  return [all.length > 1 && listHead(app, all), life, flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
     role, ours, context)),
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }

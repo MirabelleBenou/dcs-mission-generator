@@ -1,6 +1,8 @@
 /** Reads the order: every field has a value to start from, and what makes no sense is named. */
 
 import { FLIGHT_ROLES, TEAM_ROLES } from '../core/roles.js';
+import { problemWith } from '../core/schema.js';
+import { LIFE_ORDER } from '../core/life.js';
 import { GENRES } from './genres.js';
 import { LEVELS } from './templates.js';
 
@@ -51,6 +53,7 @@ export function readOrder(order, clock) {
   if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
   if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
+  if (order.life && problemWith(LIFE_ORDER, order.life)) return bad('life');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {

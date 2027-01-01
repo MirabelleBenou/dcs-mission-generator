@@ -39,6 +39,12 @@ export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lat
   };
 }
 
+/** How the DCS editor writes a truck or a man put as a static: without a shape, for it knows them by their type. Read in real missions. */
+const LOOK_OF_VEHICLES = Object.freeze({
+  truck: Object.freeze({ category: 'Unarmed', rate: 5 }),
+  infantry: Object.freeze({ category: 'Infantry', rate: 1 }),
+});
+
 /**
  * What DCS must know of a static to draw it, or UNKNOWN_SHAPE: without its shape the mission does not load.
  * @param {import('./looks.js').Look} [look]  what the mission that it comes from says of it, for a type that our tables do not know
@@ -52,6 +58,8 @@ export function staticLook(tables, type, look) {
   }
   if (typeInfo(tables, 'plane', type)) return { category: 'Planes', rate: 100 };
   if (typeInfo(tables, 'helicopter', type)) return { category: 'Helicopters', rate: 100 };
+  const drives = LOOK_OF_VEHICLES[typeInfo(tables, 'vehicle', type)?.family];
+  if (drives && !look) return drives;
   if (look) return { ...look, ...padFields(look.category) };
   throw new Refusal('UNKNOWN_SHAPE', { type });
 }

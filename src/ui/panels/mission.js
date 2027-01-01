@@ -3,6 +3,7 @@ import { homePage } from '../home.js';
 import { mode } from '../rp.js';
 import { groupOfRef } from '../titles.js';
 import { groupPanel } from './group.js';
+import { isLifeOpen, lifeFoot, lifePanel } from './life.js';
 import { isSeveral } from '../several.js';
 import { missionList } from './list.js';
 import { severalPanel } from './several.js';
@@ -23,6 +24,7 @@ export function missionPanel({ keeper, generator }) {
     if (generator.isOpen) return 'order';
     const chosen = app.session?.selection.get();
     if (!app.store) return 'home';
+    if (isLifeOpen(app)) return 'life';
     if (isSeveral(app.session)) return 'several';
     if (!chosen || besideCard()) return 'list';
     if (groupOfRef(app.store.state, chosen)) return 'group';
@@ -31,6 +33,7 @@ export function missionPanel({ keeper, generator }) {
   const views = {
     home: (app, page) => homePage(app, page, keeper),
     order: app => generator.render(app),
+    life: app => lifePanel(app),
     list: app => missionList(app, { search, unfolded, generator, onClose: () => leave(app) }),
     several: app => severalPanel(app, { search, unfolded }),
     group: app => groupPanel(app, generator),
@@ -42,6 +45,6 @@ export function missionPanel({ keeper, generator }) {
     shows: app => `${shown(app)} ${app.work?.id ?? ''} ${generator.draws} ${shown(app) === 'group'
       ? groupOfRef(app.store.state, app.session.selection.get()).id : ''}`,
     render: (app, page) => views[shown(app)](app, page),
-    foot: app => (generator.isOpen ? generator.foot(app) : null),
+    foot: app => (generator.isOpen ? generator.foot(app) : isLifeOpen(app) ? lifeFoot(app) : null),
   };
 }

@@ -46,6 +46,7 @@
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
 import { carriageOf } from '../core/carriage.js';
+import { isLife } from '../core/life.js';
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset, headingTo } from '../core/geo.js';
@@ -115,7 +116,7 @@ export function isTown({ name }) {
 export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
   const tables = loadTables(),
-    all = groups(state).filter((g) => g.units.length),
+    all = groups(state).filter((g) => g.units.length && !isLife(g)),
     found = wanted ?? sideOfPlayers(state, all),
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);

@@ -6,6 +6,7 @@
 import { blankMission } from '../core/blank.js';
 import { entriesOf, withEntries } from '../core/entries.js';
 import { distance } from '../core/geo.js';
+import { hasLife } from '../core/life.js';
 import { assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from '../core/lua.js';
 import { siteKey } from '../core/locks.js';
 import { mentions } from '../core/mentions.js';
@@ -69,7 +70,7 @@ export const pick = (object, names) => Object.fromEntries(names.filter((name) =>
  * @property {string} category
  * @property {number} startS the hour that somebody gave it, or 0
  *
- * @param {import('../core/state.js').State} state a mission that was drawn
+ * @param {import('../core/state.js').State} given a mission that was drawn
  * @param {{ terrain: object, tables: object, around: 'same'|'twin' }} context elsewhere, what somebody made the objective does not go: it
  *   is the answer
  * @returns {{ state: object, flights: Flight[], restore: (state: object) => object, isKnown: (place: { x: number, y: number }) => boolean,
@@ -78,7 +79,9 @@ export const pick = (object, names) => Object.fromEntries(names.filter((name) =>
  *   the draw was at this very place, or a flight went there; aimId: the number of the group that somebody made the objective, when it
  *   stays; stays, left: what to say, see `trainingFrom`
  */
-export function carried(state, { terrain, tables, around }) {
+export function carried(given, { terrain, tables, around }) {
+  // the life of the bases is no work of anybody, and comes back around what is drawn
+  const state = hasLife(given) ? runOperation({ state: given, terrain, tables }, 'set_life', { asked: null }).state : given;
   const { order, summary } = state.meta.generator, tuning = tuningIn(state, tables);
   const all = groups(state), aim = aimOf(state, all), isAimLeft = around === 'twin' && aim !== null;
   const ours = all.filter((g) => isAircraft(g) && g.side === order.side

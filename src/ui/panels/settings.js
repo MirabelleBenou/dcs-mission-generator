@@ -10,6 +10,7 @@ import { sideLabel, sideMark } from '../side.js';
 import { sideOfPlayers } from '../titles.js';
 import { hourText, sideName, spoken } from '../words.js';
 import { noMission } from './empty.js';
+import { lifeButton } from './life.js';
 import { stockFields } from './equipment/stock.js';
 import { scriptsSection } from './scripts/section.js';
 import { weatherSection } from './weather/section.js';
@@ -80,7 +81,8 @@ function basesSection(app) {
       ...mover({ name: 'bases', label: t('bases.base'),
         choices: bases.map(({ id, name, side }) => ({ ...baseOption(String(id), name), side })),
         move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides'),
-        more: id => [el('p', { class: 'mg-label' }, t('stock.title')), ...stockFields(app, { airbaseId: Number(id) })] })] });
+        more: id => [el('div', { class: 'mg-row' }, lifeButton(app, { airbaseId: Number(id) })),
+          el('p', { class: 'mg-label' }, t('stock.title')), ...stockFields(app, { airbaseId: Number(id) })] })] });
 }
 
 const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side), ' ', el('b', {}, sideName(side)),

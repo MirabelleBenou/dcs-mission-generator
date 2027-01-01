@@ -70,6 +70,23 @@
 "trunks_small_cargo":{"category":"Cargos","shape":"trunks_small_cargo","rate":100,"role":"crate","name":{"fr":"Troncs courts","en":"Short logs"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":5000,"rangeKg":[5000,5000],"massSeen":false},
 "trunks_long_cargo":{"category":"Cargos","shape":"trunks_long_cargo","rate":100,"role":"crate","name":{"fr":"Troncs longs","en":"Long logs"},"sizeM":[12,2],"sizeKnown":false,"life":null,"massKg":4747,"rangeKg":[4747,4747],"massSeen":false},
 "l118":{"category":"Cargos","shape":"l118_cargo","rate":100,"role":"crate","name":{"fr":"Obusier L118","en":"L118 howitzer"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":1860,"rangeKg":[100,8100],"massSeen":false},
-"gbu_43b_airdrop":{"category":"Cargos","shape":"gbu_43_full","rate":100,"role":"crate","name":{"fr":"Bombe GBU-43","en":"GBU-43 bomb"},"sizeM":[9,1],"sizeKnown":false,"life":null,"massKg":10000,"rangeKg":[10000,10000],"massSeen":false}
+"gbu_43b_airdrop":{"category":"Cargos","shape":"gbu_43_full","rate":100,"role":"crate","name":{"fr":"Bombe GBU-43","en":"GBU-43 bomb"},"sizeM":[9,1],"sizeKnown":false,"life":null,"massKg":10000,"rangeKg":[10000,10000],"massSeen":false},
+"FireExtinguisher01":{"category":"Fortifications","shape":"M92_FireExtinguisher01","rate":1,"role":"ramp","name":{"fr":"Extincteur","en":"Fire extinguisher"},"sizeM":[0.8,0.5],"sizeKnown":false,"life":null},
+"FireExtinguisher02":{"category":"Fortifications","shape":"M92_FireExtinguisher02","rate":1,"role":"ramp","name":{"fr":"Extincteur sur roues","en":"Wheeled extinguisher"},"sizeM":[1.2,0.7],"sizeKnown":false,"life":null},
+"FireExtinguisher03":{"category":"Fortifications","shape":"M92_FireExtinguisher03","rate":1,"role":"ramp","name":{"fr":"Extincteur de piste","en":"Flight line extinguisher"},"sizeM":[1.2,0.7],"sizeKnown":false,"life":null},
+"Ladder":{"category":"Fortifications","shape":"M92_Ladder","rate":1,"role":"ramp","name":{"fr":"Échelle d’accès","en":"Boarding ladder"},"sizeM":[1.5,0.6],"sizeKnown":false,"life":null},
+"TugHarlan":{"category":"Fortifications","shape":"M92_TugHarlan","rate":1,"role":"ramp","name":{"fr":"Tracteur de piste","en":"Aircraft tug"},"sizeM":[3.7,1.4],"sizeKnown":false,"life":null},
+"NF-2_LightOff01":{"category":"Fortifications","shape":"M92_NF-2_LightOff01","rate":1,"role":"ramp","name":{"fr":"Chariot d’éclairage","en":"Light cart"},"sizeM":[3.2,1.6],"sizeKnown":false,"life":null},
+"NF-2_LightOff02":{"category":"Fortifications","shape":"M92_NF-2_LightOff02","rate":1,"role":"ramp","name":{"fr":"Chariot d’éclairage replié","en":"Folded light cart"},"sizeM":[3.2,1.6],"sizeKnown":false,"life":null},
+"Cone01":{"category":"Fortifications","shape":"M92_Cone01","rate":1,"role":"ramp","name":{"fr":"Cône","en":"Cone"},"sizeM":[0.4,0.4],"sizeKnown":false,"life":null},
+"Cone02":{"category":"Fortifications","shape":"M92_Cone02","rate":1,"role":"ramp","name":{"fr":"Cône rayé","en":"Striped cone"},"sizeM":[0.4,0.4],"sizeKnown":false,"life":null},
+"Toolbox01":{"category":"Fortifications","shape":"M92_Toolbox01","rate":1,"role":"ramp","name":{"fr":"Caisse à outils","en":"Toolbox"},"sizeM":[0.9,0.5],"sizeKnown":false,"life":null},
+"Toolbox02":{"category":"Fortifications","shape":"M92_Toolbox02","rate":1,"role":"ramp","name":{"fr":"Servante d’atelier","en":"Tool cabinet"},"sizeM":[0.9,0.5],"sizeKnown":false,"life":null},
+"Oil Barrel":{"category":"Fortifications","shape":"M92_Oilbarrel","rate":1,"role":"ramp","name":{"fr":"Fût","en":"Drum"},"sizeM":[0.6,0.6],"sizeKnown":false,"life":null},
+"Cargo01":{"category":"Fortifications","shape":"M92_Cargo01","rate":1,"role":"ramp","name":{"fr":"Palette de vivres","en":"Pallet of rations"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null},
+"Cargo03":{"category":"Fortifications","shape":"M92_Cargo03","rate":1,"role":"ramp","name":{"fr":"Palette de caisses","en":"Pallet of boxes"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null},
+"Container_10ft":{"category":"Fortifications","shape":"M92_Container_10ft","rate":1,"role":"ramp","name":{"fr":"Petit conteneur de camp","en":"Small camp container"},"sizeM":[3,2.4],"sizeKnown":false,"life":null},
+"Container_20ft":{"category":"Fortifications","shape":"M92_Container_20ft","rate":1,"role":"ramp","name":{"fr":"Conteneur de camp","en":"Camp container"},"sizeM":[6.1,2.4],"sizeKnown":false,"life":null},
+"Windsock":{"category":"Fortifications","shape":"H-Windsock_RW","rate":3,"role":"ramp","name":{"fr":"Manche à air","en":"Windsock"},"sizeM":[2,2],"sizeKnown":false,"life":null}
 }
 }

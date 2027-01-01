@@ -12,18 +12,17 @@ import { lateGroup, placeAside, withHour } from './aside.js';
 import { forwardPad } from './farp.js';
 import { placeFighters } from './fighters.js';
 import { beginnings } from './fleet.js';
-import { chooseApproach, flownM, isOverFriends, routeFlights, settleFlights } from './flights.js';
+import { chooseApproach, flownM, routeFlights, settleFlights } from './flights.js';
 import { chooseForce, fighterPoints, fightersFor, leastEscort } from './force.js';
 import { placeFriends } from './friends.js';
 import { drawFront, withFront } from './front.js';
 import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY } from '../core/limits.js';
+import { FUEL_ON_THE_WAY } from '../core/limits.js';
 import { longestWayM, neededMin, startUpMinOf } from '../core/session.js';
 import { laneOf } from './contact.js';
 import { settledIn } from './landing.js';
-import { acrossLine } from './line.js';
 import { isKept, withOwnWay } from './kept.js';
 import { LATE_HOME_MIN, withRealRoom } from './hours.js';
 import { caught } from './net.js';
@@ -33,25 +32,24 @@ import { chooseScene } from './objective.js';
 import { ofItsYear, whyNoObjective } from './nothing.js';
 import { noteDraw, writeOperations } from './operations.js';
 import { placePosts } from './posts.js';
-import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
+import { SESSION_MIN, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
+import { withLife } from './life/after_draw.js';
 import { expectedS, firstOver, meetFurther, meetSooner, settleStory, timeFlights, waitForFlights } from './story.js';
 import { filledAtM } from '../core/refuel-point.js';
 import { servedIn, strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
-import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
 import { firstOnItsWay, onTheWayIn } from './way-in.js';
+import { warnings } from './warnings.js';
 import { createWorld } from './world.js';
 
 /** The stage that places each sort of group; every other one is a defence. */
 const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, friendly: placeFriends, second: placeSecond };
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
-/** At its usual pace, a column is then further than one looks around a waypoint. */
-const COLUMN_PASSED_MIN = 4;
 /** Nobody of the enemy stands on the road of his own column. */
 const ROAD_SIDE_M = 40;
 /** Each time the players meet a column further on, their way is a little longer again. */
@@ -61,8 +59,6 @@ const FIGHTERS_AROUND_S = 10 * 60;
 /** A session is given to the next five minutes. */
 const SESSION_STEP_MIN = 5;
 const SESSIONS_TO_TRY = 8;
-/** Below, a helicopter has nothing that reaches a site without flying over it: see `weight` in threat_weights.json. */
-const ATTACK_HELICOPTER = 2;
 
 /**
  * Draws a mission: the operations that place it, and why. Same input, same output.
@@ -74,7 +70,7 @@ const ATTACK_HELICOPTER = 2;
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
-export const draw = (order, context) => compose(order, context, true);
+export const draw = (order, context) => withLife(compose(order, context, true), order, context);
 
 /** @param {boolean} isAdvising is the session that it takes looked for, when this one is too short? */
 function compose(order, context, isAdvising) {
@@ -529,47 +525,6 @@ function tooShort({ order: { sessionMin } }, flights) {
   const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;
   return [{ role: 'flight', code: 'TOO_SHORT_TOGETHER', params: { type: last.type, sessionMin, neededMin: needed } }];
-}
-
-/** How close the road of a column comes to the troops of a side, in metres; infinite when it stays well clear. */
-const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
-  ...placesNear(road, armedPlaces(mission, side, tables), ARMED_CLEARANCE_M).map(({ metres }) => metres));
-
-/** What the players should know: said once per cause, whatever the number of flights. */
-function warnings(world, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
-  const { mission, order, means, tables } = world;
-  const { near } = order.objective;
-  const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
-  const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
-  // with men aboard, all of the way counts, the last leg too
-  const avoidableM = Math.round(Math.max(0, ...flights.map((f) => (f.lift && !f.fixed ? f.route.underFireM : f.route.avoidableM))));
-  const isAny = (test) => flights.some(({ route }) => test(route)), isPastIt = (r) => Boolean(objective.pickup) && r.underFireM <= BRUSH_M;
-  const { atS = Infinity } = contact || meeting || {};
-  const lateMin = flights.length ? Math.round((firstOver(flights) - atS) / 60) : 0;
-  const isHunted = flights.some((f) => f.role === 'sead' || (f.category === 'helicopter'
-    && aircraftFacts(f.type, tables, f.category).weight >= ATTACK_HELICOPTER));
-  const friendsM = objective.given && objective.road ? nearestToRoad(mission, order.side, objective.road, tables) : Infinity;
-  const said = (isTrue, role, code, params) => (isTrue ? [{ role, code, ...(params && { params }) }] : []);
-  return [
-    ...said(!isInPeriod(order.date, order.period), 'order', 'DATE_OUT_OF_PERIOD', { year: means.year }),
-    ...said(objective.isNeutral, 'objective', 'OBJECTIVE_NEUTRAL'),
-    ...said(farM > FAR_FROM_ASKED_M, 'objective', 'FAR_FROM_ASKED', { distanceM: farM }),
-    ...said(isAnywhere, 'objective', 'ENEMY_BASES_TOO_FAR'),
-    ...acrossLine(world, { bases, objective }),
-    ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
-    ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
-    ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
-    ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
-    ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
-    ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
-    ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),
-    ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
-    // the men are taken by where nothing fires: that a range is close to their way is no news
-    ...said(isAny((r) => !r.ipSafe && !isPastIt(r)), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
-    ...said(isAny((r) => !r.exitSafe && !isPastIt(r)), 'flight', 'WAY_OUT_UNDER_FIRE'),
-    ...said(avoidableM > BRUSH_M, 'flight', 'WAY_UNDER_FIRE', { distanceM: avoidableM }),
-    ...flights.filter((f) => f.group && !f.routable).flatMap((f) => said(true, 'flight', 'ROUTE_KEPT', { groupId: f.group.id })),
-  ];
 }
 
 const leastStartUp = (flights) => Math.min(...flights.map(startUpMinOf));

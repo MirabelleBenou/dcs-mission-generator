@@ -1,7 +1,8 @@
 /**
  * What DCS has no place for: how a group came here, the targets that are already on the map, the objective, the order given to the
  * generator, what is drawn on the map of the page, what of it was written on the F10 map (`f10`), and what the players were told of the
- * enemy when somebody wrote a line of the briefing (`briefingLevels`), and the event that the mission was prepared for (`event`).
+ * enemy when somebody wrote a line of the briefing (`briefingLevels`), the event that the mission was prepared for (`event`), and what was
+ * asked of the life of its bases (`life`).
  * Saved in the .miz as mission_generator.json, so it is read back with the same care as any file from outside.
  */
 import { problemWith } from './schema.js';
@@ -13,7 +14,7 @@ const FORMAT = 'dcs-mission-generator-v1';
 export const GROUP_META = {
   type: 'object',
   properties: {
-    source: { enum: ['generated', 'placed'] },
+    source: { enum: ['generated', 'placed', 'life'] }, // `life`: for the eye alone (src/core/life.js); no draw counts it
     role: { type: 'string' },
     template: { type: ['string', 'null'] },
     level: { type: ['string', 'null'] },
@@ -117,6 +118,7 @@ const META = {
     drawings: DRAWINGS,
     briefingLevels: { type: 'object' },
     f10: { type: 'array', items: { type: 'object' } },
+    life: { type: ['object', 'null'] }, // read by `lifeOf` of life.js, which gives none for one that does not hold
   },
   required: ['format', 'groups', 'targets'],
 };

@@ -1,6 +1,7 @@
 /** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
 import { GENRES } from '../../engine/genres.js';
 import { FIRST_YEAR } from '../../engine/order.js';
+import { LIFE_LEVELS } from '../../core/life.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -34,7 +35,7 @@ const FAMILIES = {
  *   for nothing else, and `asked` is null as long as the order is for a mission
  */
 export function orderForm(app, order, set, why, training) {
-  const parts = [missionPart, playersPart, othersPart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, playersPart, othersPart, lifePart, objectivePart, enemyPart, seedPart];
   const body = training.asked ? [trainingPart(app, order, set, training)]
     : [app.store && keptPart(app.store.state), ...parts.map(part => part(app, order, set, training))];
   return el('div', {},
@@ -151,6 +152,14 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
         } }),
       note(t(isDrop ? 'order.drop.help' : 'order.objective.help')),
     ].filter(Boolean) });
+}
+
+/** The bases of the players look lived in, or not: the rest is set once the mission is there. */
+function lifePart(app, { life }, set) {
+  const value = life?.level ?? 'none', options = ['none', ...LIFE_LEVELS].map(level => ({ value: level, label: t(`life.level.${level}`) }));
+  return section({ id: 'order.life', title: t('life.title'), open: false, summary: t(`life.level.${value}`).toLowerCase(), body: [
+    segmented({ label: t('life.level'), name: 'order.life', value, options,
+      onChange: level => set({ life: level === 'none' ? null : { ...life, level } }) }), note(t('life.order')), note(t('life.unseen'))] });
 }
 
 function enemyPart(app, order, set) {

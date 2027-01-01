@@ -58,6 +58,7 @@ PARTS = ['''
     map/test_air_support.py map/test_folded.py
     map/test_in_the_way.py
     panels/test_about.py
+    panels/test_life.py
     panels/test_briefing.py
     panels/test_drawing_and_list.py
     panels/test_dress.py

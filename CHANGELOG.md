@@ -125,6 +125,27 @@ DCS with helicopters of the AI: they work. Nobody has tried them with a player y
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.
 
+**Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
+aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been seen in DCS
+yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
+
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or under
+  a shelter. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the rest is
+  taken. Everything is a static: nothing shoots, nothing sees, nothing moves, and the draw, the threat and the briefing stay the same.
+- **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
+  clusters with gaps, and the trucks of its side.
+- **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
+  (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.
+- **A pad in the field** gets helicopters in the grass, tents, stores and a windsock around it, never on it. On an empty map, the page
+  offers a helicopter base to put.
+- On the map, one sign for each base from afar, each thing from close; an eye hides them. In the list, one line. A parked aircraft and what
+  stands around it move together. On the F10 map of DCS, nothing of it shows.
+- A new draw takes the life away, draws the same mission as without it, and puts it back. A flight that you put on one of its stands takes
+  the stand, and the page says it. What you moved or locked stays when it is drawn again.
+- The order of « Generate… » has it too, and the assistant: « put some life on the base ».
+- By hand, the same equipment is in the list of the buildings, and any static can stand on a parking stand.
+
 ## MG-V0.11.1 — 2027-01-01
 
 - **"Generate…" works again on a `.miz` made elsewhere that has a flight of players.** The draw broke there and placed nothing.

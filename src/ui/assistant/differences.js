@@ -14,9 +14,11 @@
 import { translated } from '../../core/dictionary.js';
 import { get, isTable, keys, list, toJS } from '../../core/lua.js';
 import { CATEGORIES, SIDES } from '../../core/state.js';
+import { isLife } from '../../core/life.js';
 import { loadTables } from '../../core/tables.js';
 import { NOTES_FILE } from '../../core/triggers/notes.js';
 import { sentencesOf } from '../../core/triggers/ours.js';
+import { groupById, groups } from '../../core/views.js';
 import { indexOf, zoneTables } from '../../core/walk.js';
 
 /** Counters of the DCS editor, and what it last showed: nothing that anybody put there. */
@@ -25,14 +27,15 @@ const COUNTERS = ['currentKey', 'maxDictId'];
 const ON_THE_CARD = { sortie: 'briefing', descriptionText: 'briefing', descriptionBlueTask: 'briefing', descriptionRedTask: 'briefing',
   descriptionNeutralsTask: 'briefing', date: 'date', start_time: 'date', weather: 'weather', coalitions: 'countries' };
 /** What the page notes of a group, where it comes from and whether a hand touched it, is neither for DCS nor for the user. */
-const META_APART = ['groups', 'targets', 'objective', 'generator', 'briefing', 'format'];
+const META_APART = ['life', 'groups', 'targets', 'objective', 'generator', 'briefing', 'format'];
 
 /** @param {object} before @param {object} after @returns {Thing[]} */
 export function differences(before, after) {
   if (before === after) return [];
   const texts = textsOf(before, after), leaves = (a, b, path = []) => leavesOf(a, b, path, texts, []);
   const roots = [before, after].map((state) => state.docs.mission.root);
-  return [...groupsBetween(before, after, leaves), ...zonesBetween(roots, leaves), ...sentencesBetween(before, after, leaves, texts),
+  return [...withoutLife(before, after, groupsBetween(before, after, leaves)), ...zonesBetween(roots, leaves),
+    ...sentencesBetween(before, after, leaves, texts),
     ...rootBetween(roots, leaves), ...warehousesBetween(before, after, leaves), ...otherDocs(before, after, leaves, texts),
     ...metaBetween(before, after), ...filesBetween(before, after)];
 }
@@ -78,6 +81,15 @@ function pairs(was, is, idOf) {
 }
 
 // ---- the groups
+
+/** The life of the bases is one thing, whatever the number of its pieces; one that somebody changed is a group like another. */
+function withoutLife(before, after, things) {
+  const isPiece = ({ id, was, is }) => (!was || !is) && isLife(groupById(was ? before : after, id));
+  const pieces = things.filter(isPiece), countOf = (state) => groups(state).filter(isLife).length;
+  if (!pieces.length) return things;
+  return [...things.filter((one) => !pieces.includes(one)), thing('life', undefined,
+    [{ path: ['life'], from: countOf(before), to: countOf(after) }], { was: countOf(before), is: countOf(after) })];
+}
 
 function groupsBetween(before, after, leaves) {
   const [was, is] = [before, after].map((state) => indexOf(state.docs.mission.root).all);

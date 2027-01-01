@@ -345,6 +345,27 @@ CRATES = [
     ['gbu_43b_airdrop', 'gbu_43_full', 100, {'fr': 'Bombe GBU-43', 'en': 'GBU-43 bomb'}, [9, 1], 10000, False, [10000, 10000]],
 ]
 
+# What gives life to a stand or a camp, by hand or by the page: type, shape, rate, names, assumed size. Shapes and rates are those of pydcs.
+RAMP = [
+    ['FireExtinguisher01', 'M92_FireExtinguisher01', 1, {'fr': 'Extincteur', 'en': 'Fire extinguisher'}, [0.8, 0.5]],
+    ['FireExtinguisher02', 'M92_FireExtinguisher02', 1, {'fr': 'Extincteur sur roues', 'en': 'Wheeled extinguisher'}, [1.2, 0.7]],
+    ['FireExtinguisher03', 'M92_FireExtinguisher03', 1, {'fr': 'Extincteur de piste', 'en': 'Flight line extinguisher'}, [1.2, 0.7]],
+    ['Ladder', 'M92_Ladder', 1, {'fr': 'Échelle d’accès', 'en': 'Boarding ladder'}, [1.5, 0.6]],
+    ['TugHarlan', 'M92_TugHarlan', 1, {'fr': 'Tracteur de piste', 'en': 'Aircraft tug'}, [3.7, 1.4]],
+    ['NF-2_LightOff01', 'M92_NF-2_LightOff01', 1, {'fr': 'Chariot d’éclairage', 'en': 'Light cart'}, [3.2, 1.6]],
+    ['NF-2_LightOff02', 'M92_NF-2_LightOff02', 1, {'fr': 'Chariot d’éclairage replié', 'en': 'Folded light cart'}, [3.2, 1.6]],
+    ['Cone01', 'M92_Cone01', 1, {'fr': 'Cône', 'en': 'Cone'}, [0.4, 0.4]],
+    ['Cone02', 'M92_Cone02', 1, {'fr': 'Cône rayé', 'en': 'Striped cone'}, [0.4, 0.4]],
+    ['Toolbox01', 'M92_Toolbox01', 1, {'fr': 'Caisse à outils', 'en': 'Toolbox'}, [0.9, 0.5]],
+    ['Toolbox02', 'M92_Toolbox02', 1, {'fr': 'Servante d’atelier', 'en': 'Tool cabinet'}, [0.9, 0.5]],
+    ['Oil Barrel', 'M92_Oilbarrel', 1, {'fr': 'Fût', 'en': 'Drum'}, [0.6, 0.6]],
+    ['Cargo01', 'M92_Cargo01', 1, {'fr': 'Palette de vivres', 'en': 'Pallet of rations'}, [1.5, 1.5]],
+    ['Cargo03', 'M92_Cargo03', 1, {'fr': 'Palette de caisses', 'en': 'Pallet of boxes'}, [1.5, 1.5]],
+    ['Container_10ft', 'M92_Container_10ft', 1, {'fr': 'Petit conteneur de camp', 'en': 'Small camp container'}, [3, 2.4]],
+    ['Container_20ft', 'M92_Container_20ft', 1, {'fr': 'Conteneur de camp', 'en': 'Camp container'}, [6.1, 2.4]],
+    ['Windsock', 'H-Windsock_RW', 3, {'fr': 'Manche à air', 'en': 'Windsock'}, [2, 2]],
+]
+
 # The inner German border of 1985 and, beyond it, that of Bavaria with Czechoslovakia, for the draw: the two sides are parted by it. In DCS
 # metres (x, y), from one edge of the map to the other; where each part comes from is said in data/terrain/README.md.
 FRONT_GERMANY = [

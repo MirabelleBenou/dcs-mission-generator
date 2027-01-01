@@ -14,6 +14,7 @@ import { SESSION_MIN } from '../../engine/order.js';
 import { isColumn, withColumn, withoutColumn } from './column.js';
 import { attempt, draftOn, withBatch } from './draft.js';
 import { cardsOf, flightSchema, ofTheirTime } from './flights.js';
+import { LEVEL, lifeInOrder } from './life.js';
 import { PLACE_HELP, SAID_PLACE, pointOf } from './places.js';
 
 export const ORDER_HELP = `Draws a whole mission with the generator of the page: an objective with its defences, the flights with \
@@ -43,6 +44,7 @@ from a deck. serves: the place in this list, from 0, of the flight that it cover
 another flight. An empty list: no flight, then give expected_players.
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
+- life: how lived in the bases of the players look, for the eye alone: none, light, normal, rich.
 - same_dice: true keeps the numbers of the last draw, so that what you do not change stays as alike as it can, for instance with \
 another difficulty.`;
 
@@ -68,6 +70,7 @@ export const orderSchema = (tables) => fields({
   'awacs?': YES_NO,
   'tanker?': YES_NO,
   'forward_pad?': YES_NO,
+  'life?': LEVEL,
   'same_dice?': YES_NO,
 });
 
@@ -167,6 +170,7 @@ function formOf(state, asked, env, kept) {
   const start = withUsual({ ...freshOrder(), seed: env.newSeed() }), { objective } = asked, base = orderFor(state, start);
   const own = Object.entries(PLAIN).filter(([name]) => asked[name] !== undefined).map(([name, field]) => [field, asked[name]]);
   const form = { ...base, ...last, period: asked.date ? base.period : asked.period ?? base.period, ...Object.fromEntries(own),
+    ...lifeInOrder(asked.life, base),
     ...((!last || !asked.same_dice) && { seed: start.seed }) };
   // a column whose ends are said is stopped on its way
   if (isColumn(objective) && !asked.genre) Object.assign(form, { genre: 'interdiction' });

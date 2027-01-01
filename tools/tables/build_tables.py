@@ -239,6 +239,9 @@ def statics(study):
             'rangeKg': bounds,
             'massSeen': seen,
         }
+    for name, shape, rate, words, size in our.RAMP:
+        table[name] = {'category': 'Fortifications', 'shape': shape, 'rate': rate, 'role': 'ramp', 'name': words, 'sizeM': size,
+                       'sizeKnown': False, 'life': None}
     return {
         'note': 'type, shape_name, category and rate as DCS writes them (read in pydcs and in missions). sizeM: length and width, '
         'assumed unless sizeKnown. '

@@ -145,6 +145,10 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tag.mg-left > span { right: 24px; }
 .mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
 .mg-tag.mg-corner > span { left: 2px; padding: 0 2px; line-height: 1.15; transform: translateY(20%); }
+.mg-life-sign {
+  position: absolute; top: 24px; left: 50%; padding: 1px 7px; border: 1px solid #4b5563; border-radius: 9px; background: var(--mg-paper);
+  color: #4b5563; font: 700 11px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateX(-50%); pointer-events: auto;
+}
 .mg-hint {
   position: absolute; top: 0; left: 0; z-index: 1000; padding: 4px 10px; border: 2px solid var(--mg-ink); border-radius: var(--mg-radius);
   background: var(--mg-paper); color: var(--mg-ink); font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;
