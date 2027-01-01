@@ -95,6 +95,17 @@ test('who leaves too soon takes nobody, and waits again when he comes back', { s
   ]);
 });
 
+test('an aircraft that is parked at the pick-up as the mission starts takes its men too', { skip: noLua }, async () => {
+  const kit = await carrying({ troops: [FIRST] }),
+    { one, PICK } = kit;
+  const log = playTold(kit, { until: 60, seats: seat([one, [onGround(0, PICK)]]) });
+  assert.deepEqual(log, [
+    [22, 'inc_flag', `${MG}_TAKEN`, 1],
+    [22, 'set_internal_cargo_unit', one, 800],
+    [22, 'deactivate_group', FIRST],
+  ]);
+});
+
 test('an aircraft is lost with its men; the one that comes back in its seat carries no ghost', { skip: noLua }, async () => {
   const kit = await carrying({ enough: 1, lost: 'Lost.', failed: 'Failed.' }),
     { one, two, PICK, DROP, made } = kit;

@@ -9,6 +9,7 @@ const MESSAGE_S = 15,
 /** DCS takes the number of a mark from 1 to 100. */
 const MARKS = 100;
 
+const after = (seconds) => ({ predicate: 'c_time_after', seconds });
 const isUp = (flag) => ({ predicate: 'c_flag_is_true', flag }),
   isDown = (flag) => ({ predicate: 'c_flag_is_false', flag }),
   under = (flag, value) => ({ predicate: 'c_flag_less', flag, value }),
@@ -42,7 +43,7 @@ export function marking(id, side, marks) {
       // the editor gives the comment a key too, and Lua would stop on one that is not in the dictionary
       ...{ zone, coalitionlist: side, readonly: true, comment: key, KeyDict_comment: key },
     });
-  return shown.length ? [once([{ predicate: 'c_time_after', seconds: 1 }], shown.map(markOf))] : [];
+  return shown.length ? [once([after(1)], shown.map(markOf))] : [];
 }
 
 /** One aircraft: men climb aboard, are aboard, get off, are on the ground, or are lost with it. */
@@ -50,9 +51,10 @@ function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneI
   const [landed, aboard, arrived] = ['LANDED', 'ABOARD', 'ARRIVED'].map((name) => `${flags.own}_${name}_${i + 1}`),
     boards = [...landedIn(unit, fromZoneId), isDown(aboard), under(flags.taken, troops.length)],
     leaves = [isUp(aboard), ...landedIn(unit, zoneId)];
-  // a flag that is up already may keep the hour at which it went up: it goes down first
+  // a flag that is up already may keep the hour at which it went up: it goes down first. « Each time » waits for what was false to become
+  // true: for an aircraft that is parked there from the start, the first second makes it false
   return [
-    eachTime(boards, [lower(landed), raise(landed), ...toCrew(unit, keys.boarding)]),
+    eachTime([after(1), ...boards], [lower(landed), raise(landed), ...toCrew(unit, keys.boarding)]),
     eachTime(
       [upFor(landed, boardS), ...boards],
       [lower(landed), raise(aboard), count(flags.taken), load(unit, men * manKg), ...toCrew(unit, keys.aboard)],
