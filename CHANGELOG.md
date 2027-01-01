@@ -28,7 +28,7 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
   with one reason.
 - The date of the mission is at the top of the order, and changes the one of the settings. An order starts in 1944: the field refuses an
   earlier date, and when the mission already has one, the order says so and dates the mission of the usual day of its period.
-- **A carrier that the draw puts stays near the objective**: 250 km at most. When no objective can be that near, it takes the nearest sea,
+- **A carrier that the draw puts stays near the objective**: 250 km at most. When none is found that near, it takes the nearest sea,
   and the true distance is said. When no session holds the way of a flight, the draw says so as the checks do, whoever flies it.
 - The flight of a full base no longer goes to one next door to the objective.
 - A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
