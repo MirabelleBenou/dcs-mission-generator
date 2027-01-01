@@ -109,3 +109,38 @@ def test_at_each_size_everything_is_under_the_finger(online, size):
         box = button(mission, name).bounding_box()
         assert box['height'] >= 40 and box['x'] >= 0 and box['x'] + box['width'] <= SIZES[size][0] + 1, name
     assert mission.page.evaluate('document.documentElement.scrollWidth') <= SIZES[size][0]
+
+
+def test_traffic_and_fights_are_asked_for_and_say_what_they_lack(parked):
+    button(parked, 'life.settings').click()
+    for kind in ('traffic', 'battles'):
+        assert not button(parked, f'life.kind.{kind}').is_checked()
+        button(parked, f'life.kind.{kind}').click()
+    plan = parked.page.locator('.mg-life-plan')
+    before = plan.inner_text()
+    # nobody is on the other side: the page asks who, and there is no fight until it knows
+    assert parked.page.locator('.mg-panel').get_by_text(parked.text('life.foe')).is_visible()
+    parked.choose('life.foe', 'USSR')
+    assert plan.inner_text() != before
+    button(parked, 'life.level=rich').click()
+    button(parked, 'life.put').click()
+    count = parked.page.evaluate('missionGenerator.store.state.meta.life.count')
+    assert count['statics'] > 20 and count['flights'] > 0
+    what = f"{parked.text('life.pieces.other', n=count['statics'])}, {parked.text('life.flights.other', n=count['flights'])}"
+    button(parked, 'life.back').click()
+    line = button(parked, 'life.line')
+    assert what in line.inner_text() and parked.text('life.fight') in line.inner_text()
+    button(parked, 'life.remove').click()
+    assert life(parked) == 0 and parked.page.evaluate(LAST) is None
+
+
+def test_in_the_list_the_traffic_goes_with_its_base(parked):
+    button(parked, 'life.settings').click()
+    button(parked, 'life.kind.traffic').click()
+    button(parked, 'life.put').click()
+    button(parked, 'life.back').click()
+    button(parked, 'life.line').click()
+    flights = parked.page.evaluate('missionGenerator.store.state.meta.life.count.flights')
+    [base] = parked.page.locator('.mg-life .mg-set-pieces button').all()
+    assert 'Incirlik' in base.inner_text()
+    assert flights == 0 or parked.text(f'life.flights.{"one" if flights == 1 else "other"}', n=flights) in base.inner_text()
