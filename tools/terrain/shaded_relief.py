@@ -35,7 +35,8 @@ TURNS, ROUNDS, ENOUGH_M = 5, 120, 0.05      # times that the other direction is 
 SMOOTH = 2.0                # pixels, for the other direction
 LAYER, ALTITUDE = 'courbes', 'alt'
 # the airfields that stand on a plateau above the cliffs, whose height no shade can say: x, y, metres, as the charts of the FAA give them
-KNOWN = {theatre: ((-24, -78, 91), (10575, 14549, 187), (180035, 101856, 65), (166860, 89957, 83), (75885, 48590, 185))
+KNOWN = {theatre: ((-24, -78, 91), (10575, 14549, 187), (180035, 101856, 65), (166860, 89957, 83), (75885, 48590, 185),
+                   (15471, 6727, 160))
          for theatre in ('MarianaIslands', 'MarianaIslandsWWII')}
 RUNWAY = 15                 # pixels around the middle of an airfield that are as high
 
