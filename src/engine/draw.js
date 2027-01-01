@@ -144,8 +144,7 @@ function compose(order, context, isAdvising) {
   const written = writeOperations(world, flown, {
     ...forces, posts, front, removals: begun.cleared.removals, fleet: begun, before: state, namesFrom: context.namesFrom,
   }, flights);
-  const far = tooFar(empty, scene, main);
-  const late = far.length ? far : tooShort(world, flights);
+  const late = whyLong(empty, world, { scene, main, flights });
   // the session that is advised is only looked at: nobody will write that one
   const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables }, servedIn(written.notes))
     : { operations: written.operations, refused: [], moved: (value) => value, noted: (value) => value };
@@ -184,12 +183,20 @@ function firstThatHolds(order, { state, terrain, tables, random }) {
     tried = { bare, empty, begun, chosen: sceneOf(empty, random('objective')) };
     if (!tried.chosen.code) break;
   }
-  // no place at sea held: the ship goes as near as the sea goes to the objective that was found without it
-  const { begun, chosen } = tried, nearer = !chosen.code && begun.shipNear?.(chosen.objective);
+  const { begun, chosen } = tried;
+  if (chosen.code || !begun.shipNear) return tried;
+  // no place at sea held: the objective is one that the sea comes close to, if any holds, and the ship goes as near to it as the sea does
+  const { near, groupId, targetId } = begun.order.objective;
+  // a target that was given stays, and no objective near a place that the sea does not come to is any closer to it
+  const isOpen = groupId === undefined && targetId === undefined && !begun.shipReaches(chosen.objective)
+    && (!near || begun.shipReaches(near));
+  const close = isOpen ? sceneOf({ ...tried.empty, shipReaches: begun.shipReaches }, random('objective')) : chosen;
+  const nearer = begun.shipNear((close.code ? chosen : close).objective);
   if (!nearer) return tried;
   const bare = worldOf(nearer.order, nearer.cleared), empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
   const again = sceneOf(empty, random('objective'));
-  return again.code ? tried : { bare, empty, begun: nearer, chosen: again };
+  // how far the ship stands is told from the objective that is kept
+  return again.code ? tried : { bare, empty, begun: { ...nearer, refused: nearer.toldFrom(again.objective) }, chosen: again };
 }
 
 /** The name of the flight that each support is there for. */
@@ -421,6 +428,19 @@ function withSession(said, order, context) {
  * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
  * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
  */
+/**
+ * What is said of ways that the session does not hold. One that no session holds goes first, whoever flies it: the checks say so of every
+ * flight.
+ */
+function whyLong(empty, world, { scene, main, flights }) {
+  const isEndless = ([first]) => first?.params.neededMin === null;
+  const far = tooFar(empty, scene, main);
+  if (isEndless(far)) return far;
+  const any = tooFar(empty, scene, flights);
+  if (isEndless(any)) return any;
+  return far.length ? far : tooShort(world, flights);
+}
+
 function tooFar(world, { objective }, flights) {
   const { sessionMin } = world.order;
   const late = flights.map((flight) => ({ flight, lengthM: flownM(flight) }))
@@ -491,9 +511,6 @@ const keptElsewhere = (flights) => flights.filter((f) => f.fixed && !f.fixed.isO
 function tooShort({ order: { sessionMin } }, flights) {
   const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin));
   if (!ours.length) return [];
-  // a way that is longer than anybody flies is told as the checks tell it: no session holds it, and none is advised
-  const endless = ours.find((f) => neededMin(f, flownM(f)) === null);
-  if (endless) return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params: { lengthM: flownM(endless), sessionMin, neededMin: null } }];
   const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;
   return [{ role: 'flight', code: 'TOO_SHORT_TOGETHER', params: { type: last.type, sessionMin, neededMin: needed } }];

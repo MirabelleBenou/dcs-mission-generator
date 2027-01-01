@@ -12,6 +12,9 @@ import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
 import { roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
+/** The first year in which both sides have an aircraft for the draw to take: an order starts no earlier. */
+export const FIRST_YEAR = 1944;
+export const isTooEarly = date => Number(date.slice(0, 4)) < FIRST_YEAR;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const SESSIONS = [60, 90, 120];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
@@ -180,12 +183,12 @@ export const periodOfDate = date => (Number(date.slice(0, 4)) >= MODERN_FROM ? '
 const periodOf = state => periodOfDate(clock(state).date);
 
 /**
- * The day of the mission, unless another period is asked for: the year chooses the equipment. Before there is a mission, `wanted` is the
- * day that the order gives.
+ * The day of the mission, unless another period is asked for or the order cannot start that early: the year chooses the equipment. Before
+ * there is a mission, `wanted` is the day that the order gives.
  */
 export const dateFor = (state, period, wanted) => {
   const own = state ? clock(state).date : wanted;
-  return own && periodOfDate(own) === period ? own : USUAL_DATES[period];
+  return own && periodOfDate(own) === period && !isTooEarly(own) ? own : USUAL_DATES[period];
 };
 
 /** The year of the mission to come: it chooses the equipment, and what a flight can be asked for. @param {Object} [state] */

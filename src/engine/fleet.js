@@ -48,6 +48,7 @@ const TRIES = 6000;
 const NEAREST = { stepM: 10000, mostM: 900000, ways: 72 };
 /** So many places are given to the draw, one after the other, until one of them has an objective. */
 const PLACES = 4;
+const CELL_M = 20000;
 const GUARD_NAME = { fr: 'Secours en mer', en: 'Plane guard' };
 
 /**
@@ -195,13 +196,38 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const shipNear = (goal) => {
     const place = nearestPlace(world, goal, sort, around);
     if (!place) return null;
-    const metres = Math.round(distance(place, goal));
-    return berth(place, [least, Math.max(most, metres + MARGIN_M)],
-      [...refused, ...(metres > most ? saying('SHIP_FAR', { distanceM: metres, mostM: most }) : [])]);
+    const put = berth(place, [least, Math.max(most, Math.round(distance(place, goal)) + MARGIN_M)], refused);
+    // told from the ship that leads, which is not quite the middle of its group
+    const metresTo = (point) => Math.round(distance(put.operations[0].input.groups[0].units[0].pos, point));
+    const toldFrom = (objective) => [...refused,
+      ...(metresTo(objective) > most ? saying('SHIP_FAR', { distanceM: metresTo(objective), mostM: most }) : [])];
+    return put && { ...put, toldFrom };
   };
+  const shipReaches = seaWithin(world, sort, around, reachM);
   // helicopters are no use from far out: they start from land, as the planes do when no sea at all will hold the ship
   yield { ...plain, refused: [...refused, ...saying('NO_SEA_NEAR', { leastM: least, mostM: most })],
-    ...(sort === 'plane' && { shipNear }) };
+    ...(sort === 'plane' && { shipNear, shipReaches }) };
+}
+
+/**
+ * Does the sea hold a ship near enough to a point? Told from one place in each cell of a grid, looked at once: it is asked of every point
+ * that an objective could be.
+ */
+function seaWithin(world, sort, around, [leastM, mostM]) {
+  const { line, order } = world, cells = new Map(), span = Math.ceil(mostM / CELL_M);
+  const steps = Array.from({ length: 2 * span + 1 }, (_, i) => i - span);
+  const ring = steps.flatMap((i) => steps.map((j) => [i, j, Math.hypot(i, j) * CELL_M]))
+    .filter(([, , metres]) => metres >= leastM && metres <= mostM - CELL_M).toSorted((a, b) => a[2] - b[2]);
+  const holds = (i, j) => {
+    const key = `${i} ${j}`;
+    if (!cells.has(key)) {
+      const at = { x: i * CELL_M, y: j * CELL_M };
+      cells.set(key, Boolean(isOurs(line, at, order.side) && isOutOfFire(world, at) && looksOpen(world.terrain, at)
+        && berthAt(world, at, { sort, around })));
+    }
+    return cells.get(key);
+  };
+  return ({ x, y }) => ring.some(([i, j]) => holds(Math.round(x / CELL_M) + i, Math.round(y / CELL_M) + j));
 }
 
 /** The place at sea that is the nearest to an objective, out of fire, with room for the way of the ship; or null. */

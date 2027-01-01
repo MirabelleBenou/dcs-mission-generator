@@ -13,23 +13,6 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
-**Known defects put right.**
-
-- The trucks of a FARP can be chosen, on a placed pad and in the order: the usual types of the year first, then the others with why.
-- A weapon reach of more than 60 km is drawn as a line only; a shorter one is hatched lightly and leaves the map readable.
-- On a short landscape screen, the templates show the filters, a long list and the chosen one side by side.
-- « Go by the tanker » is beside the check that says the fuel is short, and at the head of the route.
-- Airfields that DCS names by a code read as « Hospital 01 » or « Helipad 01 », with the name of DCS beside.
-- One length for the way of a flight, one family of units on the card of a tanker, and « Undo » says which setting of a circuit it takes back.
-- The 3D view of a flotilla opens close on its ships and can be recentred.
-- On a phone: the steppers of a circuit are no longer cut, the name of the map has more room, and small buttons are 44 px high.
-- The ship of a draw keeps its distance from every patch of land, however small: the two that were left out are land in DCS.
-
-**Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
-name, the map and the length, and gives one flight of players for each aircraft type that those present have ticked. Nothing is drawn by
-itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
-the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
-asked of the network for it.
 **Keep a whole base, and place it again elsewhere.**
 
 - Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with
@@ -47,17 +30,8 @@ asked of the network for it.
   file that holds a set has a new format, which older pages do not read.
 - Vehicles and ships keep their livery when a set is placed.
 
-The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
-Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
+**Transport, by hand.**
 
-- **One year for each aircraft**, that of the very model, in the lists, on the cards and in the checks, which now name every aircraft that
-  is not of the year. In every list of an order, players and AI alike, the aircraft of the year come first, then the other ones by year, each
-  with one reason.
-- The date of the mission is at the top of the order, and changes the one of the settings.
-- **A carrier that the draw puts stays near the objective**: 250 km at most. When no objective can be that near, it takes the nearest sea,
-  and the true distance is said. A way that no session holds is now told the same by the draw and by the checks.
-- The flight of a full base no longer goes to one next door to the objective.
-- A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
 - **Transport.** In the settings of a group of infantry, "Transport" has it taken somewhere: choose a flight of players, one of the AI or a
   new one, then touch the drop-off on the map. A flight of the AI gets its points and its orders; for players, a sentence of the triggers does
   it, with no script and no menu: one lands at the pick-up, waits twenty seconds, and the same men appear at the drop-off. Any aircraft of
@@ -70,6 +44,39 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
 - Only infantry can be told to wait for a helicopter: the DCS editor takes that away from a tank. For an aircraft in which nobody saw men
   climb aboard, "Pick some troops up" says so.
 - In a new mission, the stocks let their goods out as crates, as the DCS editor sets them. A mission that you open keeps its own.
+
+**Known defects put right.**
+
+- The trucks of a FARP can be chosen, on a placed pad and in the order: the usual types of the year first, then the others with why.
+- A weapon reach of more than 60 km is drawn as a line only; a shorter one is hatched lightly and leaves the map readable.
+- On a short landscape screen, the templates show the filters, a long list and the chosen one side by side.
+- « Go by the tanker » is beside the check that says the fuel is short, and at the head of the route.
+- Airfields that DCS names by a code read as « Hospital 01 » or « Helipad 01 », with the name of DCS beside.
+- One length for the way of a flight, one family of units on the card of a tanker, and « Undo » says which setting of a circuit it takes back.
+- The 3D view of a flotilla opens close on its ships and can be recentred.
+- On a phone: the steppers of a circuit are no longer cut, the name of the map has more room, and small buttons are 44 px high.
+- The ship of a draw keeps its distance from every patch of land, however small: the two that were left out are land in DCS.
+
+## MG-V0.10.0 — 2027-01-01
+
+**Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
+name, the map and the length, and gives the players their flights, by aircraft type, four places to a flight and six flights at most, from
+what those present have ticked. Nothing is drawn by itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
+the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
+asked of the network for it.
+
+The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
+Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
+
+- **One year for each aircraft**, that of the very model, in the lists, on the cards and in the checks, which now name every aircraft that
+  is not of the year. In every list of an order, players and AI alike, the aircraft of the year come first, then the other ones by year, each
+  with one reason.
+- The date of the mission is at the top of the order, and changes the one of the settings. An order starts in 1944: the field refuses an
+  earlier date, and when the mission already has one, the order says so and dates the mission of the usual day of its period.
+- **A carrier that the draw puts stays near the objective**: 250 km at most. When none is found that near, it takes the nearest sea,
+  and the true distance is said. When no session holds the way of a flight, the draw says so as the checks do, whoever flies it.
+- The flight of a full base no longer goes to one next door to the objective.
+- A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
 - The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
   and so can a later fighter escort or rescue helicopter. A ship's rescue helicopter is now of its own camp first.
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
