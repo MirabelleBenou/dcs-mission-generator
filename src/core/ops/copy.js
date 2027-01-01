@@ -14,6 +14,7 @@ import { hasDeck } from '../hulls.js';
 import { rescueOf } from '../rescue.js';
 import { setRescue } from './ships.js';
 import { groupById, groups } from '../views.js';
+import { withoutLandingStands } from '../landing-stands.js';
 import { chooseStands, onStand } from '../stands.js';
 import { withGroupMeta, withRoot } from '../state.js';
 import { isAircraft, placeOf } from '../kinds.js';
@@ -58,14 +59,15 @@ function besideParked(ctx, state, { table, category }, copied) {
 
 /** One copy of a group. `unitIds`: the ids of its units, the old and the new, so that the copies cite each other and not the originals. */
 function copyGroup(ctx, state, id, by, nearbyM, copied) {
-  const placement = findGroup(state, id),
-    { side, country, category } = placement,
+  const original = findGroup(state, id),
+    { side, country, category } = original,
     view = groupById(state, id);
   if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
     throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
-  const [cramped] = withoutRoom(ctx.tables, placement);
+  const [cramped] = withoutRoom(ctx.tables, original);
   if (cramped) throw new Refusal('NO_CABIN', { type: cramped.type, task: cramped.task });
-  const parked = isParked(placement.table),
+  const placement = { ...original, table: withoutLandingStands(original.table) }, // two do not park on one stand
+    parked = isParked(placement.table),
     next = nextIds(state, view.units.length),
     used = usedNames(state),
     name = category === 'ship' ? numbered(view.name, used.group) : freeName(view.name, used.group);

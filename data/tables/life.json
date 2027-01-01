@@ -2,16 +2,29 @@
  "note": [
   "What gives life to a base. Kept by hand.",
   "levels: by level, the ceiling of the mission (statics) and the number of bases; then, by base, how many aircraft, how many things around them, how many camps beside it, and how many helicopters in the grass around a pad. They wait for a measure in DCS.",
+  "levels, in the air: flying: how many aircraft are up at one time, at most; flights: how many in ninety minutes; landings: how many flights come down on one airfield; fight: columns of smoke, then the guns, the tanks and the fighters of each side.",
   "hosts: by map, then by side, the countries whose base it is when nobody of a real country flies from there, the first that the mission has on that side; from, until: in which years. joint: the task forces, that fly everything.",
   "families: what a country was equipped with; the others, in the west.",
   "aircraft: by country, then `west` and `east` for the others: type, sort, first and last year in which it was common there (null: still in 2020). From public histories of the air forces; a type stands for its family.",
+  "kmh: how fast each flies there, by type, else by sort. arms: what fights far away, by family: type, first and last year.",
   "gear: what stands beside an aircraft, by sort: types, of which side (`west`, `east`, or any), first year, how far it goes around its middle in metres. trucks and men: the same, by what they are for.",
   "camps in the open, `yards` that hold on a stand, and around a pad `posts`: pieces as [sort, ahead, right, heading], in metres from the middle; the heading in degrees, from that of the camp."
  ],
  "levels": {
-  "light": {"statics": 40, "bases": 1, "aircraft": 4, "objects": 8, "camps": 0, "helicopters": 2},
-  "normal": {"statics": 100, "bases": 2, "aircraft": 8, "objects": 20, "camps": 1, "helicopters": 4},
-  "rich": {"statics": 200, "bases": 4, "aircraft": 16, "objects": 45, "camps": 2, "helicopters": 6}
+  "light": {"statics": 40, "bases": 1, "aircraft": 4, "objects": 8, "camps": 0, "helicopters": 2,
+   "flying": 2, "flights": 5, "landings": 2, "fight": {"smokes": 3, "guns": 0, "tanks": 0, "fighters": 0}},
+  "normal": {"statics": 100, "bases": 2, "aircraft": 8, "objects": 20, "camps": 1, "helicopters": 4,
+   "flying": 4, "flights": 10, "landings": 4, "fight": {"smokes": 3, "guns": 4, "tanks": 0, "fighters": 0}},
+  "rich": {"statics": 200, "bases": 4, "aircraft": 16, "objects": 45, "camps": 2, "helicopters": 6,
+   "flying": 7, "flights": 18, "landings": 6, "fight": {"smokes": 4, "guns": 4, "tanks": 4, "fighters": 1}}
+ },
+ "kmh": {
+  "sorts": {"transport": 480, "fighter": 720, "attack": 560, "trainer": 430, "helicopter": 190},
+  "types": {"C-47": 260, "C-130": 500, "An-26B": 410, "IL-76MD": 680, "C-17A": 700, "P-51D": 420, "P-47D-30": 420, "SpitfireLFMkIX": 400, "MosquitoFBMkVI": 400, "La-7": 400, "A-10A": 480, "A-10C": 480, "Mi-26": 220}
+ },
+ "arms": {
+  "guns": {"west": [["M-109", 1963, null], ["L118_Unit", 1976, null]], "east": [["SAU Gvozdika", 1972, null], ["SAU Akatsia", 1971, null], ["Grad-URAL", 1963, null]], "axis": []},
+  "tanks": {"west": [["M4_Sherman", 1942, 1956], ["M-60", 1961, 1997], ["Leopard1A3", 1973, 2003], ["Chieftain_mk3", 1967, 1996], ["M-1 Abrams", 1985, null], ["Challenger2", 1998, null]], "east": [["T-34-85", 1944, 1962], ["T-55", 1958, null], ["T-72B", 1985, null]], "axis": [["Pz_IV_H", 1942, 1945]]}
  },
  "joint": ["CJTF Blue", "CJTF Red"],
  "hosts": {

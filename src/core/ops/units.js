@@ -9,6 +9,7 @@ import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
 import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
+import { LANDS_ANYWHERE } from '../landing-stands.js';
 import { chooseStands, onStand, standOf } from '../stands.js';
 import { groupById, groups } from '../views.js';
 import { newPayload } from '../loadouts.js';
@@ -243,6 +244,7 @@ export const setFlightType = defineOp({
     const next = mapUnits(table, (unit) => ({
       type,
       livery_id: usualLivery(ctx, placement, unit, type),
+      ...LANDS_ANYWHERE, // it may not fit on the stand of the other type
       ...fieldsOfType(ctx, placement, unit, given(unit)),
     }));
     const { table: made, warnings } = likeItsType(ctx, placement, next, places, { from, to: type }),
@@ -348,6 +350,7 @@ function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, nam
     onboard_num: String(id).padStart(3, '0').slice(-3),
     callsign: nextCallsign(ctx.state, units),
     datalinks: undefined,
+    ...LANDS_ANYWHERE,
   });
 }
 

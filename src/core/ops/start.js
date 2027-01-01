@@ -3,7 +3,8 @@ import { assign, get, relist, setIn } from '../lua.js';
 import { findGroup, mapUnits, saveGroup } from '../edit.js';
 import { isAircraft, placeOf } from '../kinds.js';
 import { NO_BASE, pointsOf, putRoute, withHeading } from '../route.js';
-import { befriend } from '../stands.js';
+import { LANDS_ANYWHERE, endsAt, keptForLanding, landsOn } from '../landing-stands.js';
+import { befriend, chooseStands } from '../stands.js';
 import {
   NOT_ON_STAND, STARTS, START_REFUSALS, deckWarnings, isShip, lateWarnings, levelAtStart, placesOf, requireStart, tieOf,
 } from '../starts.js';
@@ -95,6 +96,43 @@ export const setStart = defineOp({
       ...late,
       ...deckWarnings(ctx, flight, { kind: 'group', id: groupId }),
     ]);
+  },
+});
+
+export const setLandingStands = defineOp({
+  name: 'set_landing_stands',
+  touches: true,
+  summary:
+    'Says where each aircraft of a flight parks once it has landed, on the airfield where its route ends; null leaves it to DCS. Another ' +
+    'airfield at the end of the route, or another type, takes it away.',
+  input: fields({ groupId: ID, stands: { type: ['array', 'null'], minItems: 1, items: NAME } }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.notForCategory,
+    REFUSALS.wrongStand,
+    { code: 'NEED_AIRBASE', when: 'the route does not end on an airfield' },
+    { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows where the stands are' },
+    { code: 'STAND_TAKEN', when: 'an aircraft is on this stand as the mission starts, or another flight lands there' },
+    { code: 'BAD_VALUE', when: 'not one stand for each aircraft' },
+  ],
+  returns: { stands: 'the names of the stands, or null' },
+  run(ctx, { groupId, stands }) {
+    const placement = findGroup(ctx.state, groupId),
+      { table, category } = placement,
+      view = groupById(ctx.state, groupId);
+    if (!isAircraft(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'stands', category });
+    const done = (fieldsOf) => ({ state: saveGroup(ctx.state, placement, mapUnits(table, fieldsOf)), changed: [{ kind: 'group', id: groupId }] });
+    if (!stands) return { ...done(() => LANDS_ANYWHERE), stands: null };
+    const airbaseId = endsAt(view),
+      { type } = view.units[0],
+      count = view.units.length;
+    if (airbaseId === null) throw new Refusal('NEED_AIRBASE', { type: 'land' });
+    if (stands.length !== count) throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
+    const chosen = chooseStands(ctx, airbaseId, category, type, count, { names: stands, movingId: groupId }),
+      kept = keptForLanding(ctx.state, airbaseId, groupId),
+      taken = chosen.find(({ id }) => kept.has(String(id)));
+    if (taken) throw new Refusal('STAND_TAKEN', { stand: taken.name, groupId: kept.get(String(taken.id)) });
+    return { ...done((unit, i) => landsOn(chosen[i])), stands: chosen.map(({ name }) => name) };
   },
 });
 

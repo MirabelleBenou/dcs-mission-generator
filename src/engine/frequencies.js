@@ -57,6 +57,26 @@ export function tuneTeam(flights, { tables, taken, sharedMhz = null,
   return { commonMhz, bySlot: Object.fromEntries(own.filter(([, mhz]) => mhz !== null)) };
 }
 
+/**
+ * A frequency that no one of the mission has, for those who are there for the eye alone: one for all that hear it, and another for those
+ * who do not. @param {{ category: string, type: string }[]} flights the types that come first choose first
+ * @returns {(flight: { category: string, type: string }) => number|null}
+ */
+export function quietFrequencies(flights, { tables, taken, random }) {
+  const used = [...taken], given = new Map(), hears = (flight, mhz) => bandsOf(flight, tables).some(([low, high]) => mhz >= low && mhz <= high);
+  for (const flight of flights) {
+    if (given.has(flight.type)) continue;
+    const shared = [...given.values()].find((mhz) => mhz !== null && hears(flight, mhz));
+    const free = shared ? [shared] : [...POOLS, ...ownSteps(flight, tables)].map(stepsIn)
+      .map((steps) => steps.filter((mhz) => hears(flight, mhz) && used.every((other) => Math.abs(other - mhz) >= APART_MHZ)))
+      .find((steps) => steps.length) ?? [];
+    const mhz = free.length ? pickOne(random, free) : null;
+    if (mhz !== null) used.push(mhz);
+    given.set(flight.type, mhz);
+  }
+  return ({ type }) => given.get(type) ?? null;
+}
+
 /** Is it one of those that a draw may give to a flight of this type, or put in one of its channels for everybody? */
 export function mayBeDrawn(mhz, flight, tables, { isShared = false } = {}) {
   const heard = POOLS.filter(({ from, to }) => bandsOf(flight, tables).some(([low, high]) => high >= from && low <= to));

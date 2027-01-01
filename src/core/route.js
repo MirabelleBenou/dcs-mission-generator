@@ -9,6 +9,7 @@ import { landOnLeg, requireGround, requireInside, waterOnLeg } from './ground.js
 import { mapUnits } from './edit.js';
 import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
+import { landsAt, withoutLandingStands } from './landing-stands.js';
 import { Refusal } from './refusal.js';
 import { isWait } from './session.js';
 
@@ -312,6 +313,7 @@ export function putRoute(ctx, { table, category }, points) {
   const [moved, turned] = [0, 1].map((i) => !timed[i] !== !before[i] || (timed[i] && !sameLook(timed[i], before[i], ['x', 'y'])));
   if (moved) next = assign(next, placeOf(timed[0]));
   if (get(timed[0], 'ETA') !== get(before[0], 'ETA')) next = assign(next, { start_time: get(timed[0], 'ETA') });
+  if (isAircraft(category) && landsAt(before) !== landsAt(timed)) next = withoutLandingStands(next); // those of another airfield
   return { table: moved || turned ? aimed(next, category) : next, legs };
 }
 

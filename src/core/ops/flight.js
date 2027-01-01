@@ -1,5 +1,6 @@
 /** Putting a flight in the mission: on its stands, on a runway, on the ground or in the air. */
 import { fromJS } from '../lua.js';
+import { option } from '../entries.js';
 import { insertGroup, nextIds } from '../edit.js';
 import { aircraftUnit, flightGroup } from '../build.js';
 import { callsignsOfFlight } from '../callsigns.js';
@@ -26,6 +27,10 @@ export function aircraftCategory(tables, type) {
   if (!category) throw new Refusal('UNKNOWN_TYPE', { type });
   return category;
 }
+
+/** What DCS calls a flight that has nothing to do but go its way, and what it is told then: no shot, no swerve, no radar. */
+const NOTHING_TO_DO = { role: null, task: 'Nothing', loadout: null, warnings: [] },
+  PEACEFUL = [option(0, 4), option(1, 0), option(3, 0)].map((one, i) => ({ number: i + 1, auto: false, enabled: true, ...one }));
 
 const given = (from, names) => Object.fromEntries(names.filter((name) => from?.[name] !== undefined).map((name) => [name, from[name]]));
 
@@ -55,10 +60,12 @@ function buildFlight(ctx, flight, places) {
       loadout,
       livery,
     };
-    return aircraftUnit(tables, { ...own, x: place.x, y: place.y, place: { ...place, ...level } });
+    const unit = aircraftUnit(tables, { ...own, x: place.x, y: place.y, place: { ...place, ...level } });
+    return flight.peaceful ? { ...unit, payload: { ...unit.payload, gun: 0 } } : unit;
   });
   const { x, y } = places[0],
-    orders = { id: 'ComboTask', params: { tasks: automaticActions(ctx, { category, type, country, task }) } };
+    actions = flight.peaceful ? PEACEFUL : automaticActions(ctx, { category, type, country, task }),
+    orders = { id: 'ComboTask', params: { tasks: actions } };
   return {
     name: names.name,
     units,
@@ -103,6 +110,7 @@ export const addFlight = defineOp({
     'route?': { type: 'array', items: WAYPOINT },
     'role?': { enum: ROLES },
     'anyYear?': YES_NO, // the role stands although its weapons are of a later year
+    'peaceful?': YES_NO, // it goes its way: no weapon, no task, no radar, and it does not swerve
     'name?': NAME,
     'callsign?': NAME,
     'livery?': TEXT,
@@ -142,13 +150,15 @@ export const addFlight = defineOp({
       flight = { ...input, category, route, legs: route.length, skills };
     if (input.startS && lateActivation) throw new Refusal('BAD_VALUE', { field: 'startS', with: 'lateActivation' });
     if (input.seat && !player) throw new Refusal('BAD_VALUE', { field: 'seat', player });
+    if (input.peaceful && (player || input.role)) throw new Refusal('BAD_VALUE', { field: 'peaceful', with: player ? 'player' : 'role' });
     requireStart(flight);
     requireAircraft(ctx, { ...flight, skill: skills[0] });
     requireSeat(ctx, skills[0]);
     const base = airbaseId === undefined ? { state, joined: false } : befriend(state, airbaseId, side);
     const ref = { kind: 'group', id: nextIds(state).group },
       usual = player ? 'strike' : undefined,
-      { role, task, loadout, warnings } = missionOf(ctx, { category, type, role: input.role, usual, anyYear: input.anyYear }, ref);
+      { role, task, loadout, warnings } = input.peaceful ? NOTHING_TO_DO
+        : missionOf(ctx, { category, type, role: input.role, usual, anyYear: input.anyYear }, ref);
     const headingDeg = input.headingDeg ?? (route.length && pos ? headingTo(pos, route[0].pos) : 0),
       ready = { ...flight, headingDeg, task, loadout },
       { name, units, start: first } = buildFlight(ctx, ready, placesOf(ctx, ready)),
