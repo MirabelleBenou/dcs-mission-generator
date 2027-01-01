@@ -109,6 +109,7 @@ async function aBase(at) {
   run('add_group', { side: 'red', country: 'USSR', pos: { x: at.x - 420, y: at.y }, units: [{ type: 'BTR-80', count: 3 }], name: 'Ronde',
     route: [{ pos: { x: at.x - 420, y: at.y + 700 }, speedKmh: 25 }, { pos: { x: at.x - 420, y: at.y }, speedKmh: 25 }],
     orders: { roe: 3, alarm: 2 } });
+  run('set_group', { groupId: groups(store.state).find(({ name }) => name === 'Ronde').id, spawnChancePct: 40, hiddenOnMfd: true });
   run('add_group', { side: 'blue', country: 'USA', pos: { x: at.x + 700, y: at.y + 100 }, units: [{ type: 'M-113' }], name: 'En face' });
   run('add_static', { side: 'red', country: 'USSR', type: 'Warehouse', pos: { x: at.x + 300, y: at.y + 320 }, headingDeg: 77, dead: true });
   run('add_zone', { name: 'Ronde', shape: 'circle', pos: { x: at.x, y: at.y + 10 }, radiusM: 500, color: '#ff000040',
@@ -134,6 +135,7 @@ test('what stands in a circle is kept whole, and what does not go in is counted'
   assert.equal(named('Nid').site, kept.groups.find(({ units }) => units.some(({ type }) => type === 'ATMZ-5' || type === 'ATZ-10')
     && units.length === 4)?.site, 'the trucks stay with their pad');
   assert.deepEqual([named('Ronde').route.length, named('Ronde').orders], [2, { roe: 3, alarm: 2 }]);
+  assert.deepEqual(named('Ronde').settings, { hiddenOnMfd: true, spawnChancePct: 40 });
   assert.equal(named('En face').of, 'foe');
   assert.ok(kept.groups.some(({ units }) => units[0].dead));
   assert.deepEqual(kept.zones.map(({ name, color }) => [name, color]), [['Ronde', '#ff000040'], ['Carré', '#ffffff26']]);
@@ -203,6 +205,18 @@ test('the other side stays the other side, and a road is found with its way', ()
   assert.ok(isAlong && isAsked, 'on the road, the way that was asked');
 });
 
+test('an enemy so close to a pad that he would take it is said, whether he is there already or comes with it', () => {
+  const made = (id, side) => makeEnsemble(findEnsemble(id, tables), { year: 1985, side, country: 'USSR' }, tables);
+  const at = { x: clear.x + 9000, y: clear.y, headingDeg: 0 }, on = (state) => ({ state, terrain: null, tables });
+  const camp = made('east-base-camp', 'red'), pads = made('east-base-helicopters', 'red');
+  assert.equal(layOut(pads, at, given, on(blank())).foeM, null);
+  assert.equal(layOut(camp, { ...clear, headingDeg: 0 }, given, on(base)).foeM, null, 'no pad, nothing to take');
+  const state = put(blank(), layOut(camp, { ...at, x: at.x + 1500 }, { ...given, side: 'blue', country: 'USA' }, on(blank())), null).state;
+  const { foeM } = layOut(pads, at, given, on(state));
+  assert.ok(foeM > 1000 && foeM < 2000, `${foeM}`);
+  assert.ok(layOut(kept, at, given, on(blank())).foeM > 0, 'the one in front goes with it');
+});
+
 // ---- at random
 
 /** The same numbers every time. */
@@ -242,4 +256,12 @@ test(`200 places at random on ${THEATRE}: nothing stands in the water or in a bu
   }
   assert.ok(seen.aside > 20 && seen.said > 0, JSON.stringify(seen));
   console.log(`# ${THEATRE}: ${JSON.stringify(seen)}`);
+});
+
+test('a pad whose stock was counted goes in, and it is said that it will be full', () => {
+  const store = createStore(blank(), { terrain: null, tables });
+  const { groupId, unitId } = store.run('add_farp', { side: 'red', country: 'USSR', kind: 'farp', pos: clear }, 'op');
+  assert.equal(goesIn(store.state, tables, [groupId]).stocks, 0);
+  assert.ok(store.run('set_airbase', { padId: unitId, amounts: { otherAircraft: 0, aircraft: { 'Mi-24P': 4 } } }, 'op').ok);
+  assert.deepEqual([goesIn(store.state, tables, [groupId]).stocks, goesIn(store.state, tables, [groupId]).groups.length], [1, 1]);
 });

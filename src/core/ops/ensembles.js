@@ -1,6 +1,7 @@
 /** Putting an ensemble on the map in one go: its groups, its pads, its zones and its drawings (src/core/ensembles.js). */
 import { setIn } from '../lua.js';
 import { findGroup, freeName, usedNames } from '../edit.js';
+import { GROUP_SETTINGS } from '../ensembles.js';
 import { takesAnything } from '../ground.js';
 import { LOOK } from '../looks.js';
 import { DRAWINGS, VIEWERS_OF_LAYER } from '../meta.js';
@@ -8,6 +9,7 @@ import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { addOneStatic, addSeaGroup, addVehicles } from './add.js';
 import { AI_SKILLS, DEGREES, ID, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
+import { GROUP_KEYS } from './groups.js';
 import { addZone } from './zones.js';
 
 const UNIT = fields({
@@ -30,7 +32,7 @@ const GROUP = fields({
   'speedKmh?': { type: 'number', minimum: 0, maximum: 80 },
   'orders?': ORDERS,
   'lateActivation?': YES_NO,
-  'hidden?': YES_NO,
+  'settings?': GROUP_SETTINGS,
   'radio?': fields({ callsignId: ID, mhz: { type: 'number', minimum: 1, maximum: 1000 } }),
   'template?': fields({ id: NAME, level: { enum: ['easy', 'normal', 'hard'] }, points: { type: 'number', minimum: 0 } }),
   'evenIfBadGround?': YES_NO,
@@ -55,7 +57,8 @@ function requireFields(group) {
 /** One group of it. `mains`: the first group of each site, by the number of the site and its template. */
 function putGroup(asked, state, group, mains) {
   requireFields(group);
-  const { category, side, country, units, site, route, speedKmh, orders, lateActivation, hidden, radio, template, evenIfBadGround } = group;
+  const { category, side, country, units, site, route, speedKmh, orders, lateActivation } = group,
+    { settings = {}, radio, template, evenIfBadGround } = group;
   const ctx = evenIfBadGround ? { ...asked, terrain: takesAnything(asked.terrain, category) } : asked,
     key = `${site} ${template?.id}`,
     main = site === undefined ? undefined : mains.get(key),
@@ -74,7 +77,7 @@ function putGroup(asked, state, group, mains) {
         : addVehicles(ctx, state, { ...where, ...led, orders });
   if (main === undefined) mains.set(key, made.groupId);
   const said = [
-    ...(hidden ? [[['hidden'], true]] : []),
+    ...Object.entries(settings).map(([setting, value]) => [[GROUP_KEYS[setting].key], value]),
     ...(radio ? [[['units', 1, 'heliport_callsign_id'], radio.callsignId], [['units', 1, 'heliport_frequency'], String(radio.mhz)]] : []),
   ];
   return said.length ? { ...made, state: withFields(made.state, made.groupId, said) } : made;

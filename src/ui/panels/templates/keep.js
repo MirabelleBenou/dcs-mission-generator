@@ -11,10 +11,10 @@ import { areKept, keepOwn, newOwn } from './shelf.js';
 import { ensembleUnits } from './units.js';
 
 /** What does not go in, a few words for each reason; the last one is always true. */
-function leftOut({ flights, linked, unknown, tasks }) {
+function leftOut({ flights, linked, unknown, tasks, stocks }) {
   return [flights && t('ensemble.left.flights', { n: flights }), linked && t('ensemble.left.linked', { n: linked }),
     unknown.length && t('ensemble.left.unknown', { n: unknown.length, types: listText(unknown.slice(0, 4)) }),
-    tasks && t('ensemble.left.tasks', { n: tasks }), t('ensemble.left.triggers')].filter(Boolean);
+    tasks && t('ensemble.left.tasks', { n: tasks }), stocks && t('ensemble.left.stocks'), t('ensemble.left.triggers')].filter(Boolean);
 }
 
 /**

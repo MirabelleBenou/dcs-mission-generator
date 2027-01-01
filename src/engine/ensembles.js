@@ -7,17 +7,18 @@
  * @typedef {{ type: string, category: string, side: string, x: number, y: number, headingDeg: number, group: number, why: string | null,
  *   fromM: number }} LaidUnit  `why`: what is wrong with its place; `fromM`: how far it stands from the one that it has in the ensemble
  * @typedef {{ input: Object, units: LaidUnit[], zones: Object[], aside: number[], asideM: number, bad: Map<string, Set<number>>,
- *   halted: number, elsewhere: Map<string, number>, isOff: boolean }} Laid
+ *   halted: number, elsewhere: Map<string, number>, foeM: number | null, isOff: boolean }} Laid
  *   `input`: what `place_ensemble` takes; `aside`: the groups that stand a little aside, by their place in the list, and `asideM` the
  *   furthest; `bad`: those that the ground does not take, by what is wrong; `halted`: how many left their route, which does not go there;
- *   `elsewhere`: the groups that go to another country than the one that was asked for, by its name; `isOff`: a part of it is off the map
+ *   `elsewhere`: the groups that go to another country than the one that was asked for, by its name; `foeM`: how far from one of its pads
+ *   the enemy is, when he is so close that he would take it; `isOff`: a part of it is off the map
  */
 import { headingAt, isOnRoad, placeAt, sideFor } from '../core/ensembles.js';
 import { distance, offset } from '../core/geo.js';
 import { groundProblem, hasGround, landOnLeg, waterOnLeg } from '../core/ground.js';
 import { ON_ROAD, isAircraft } from '../core/kinds.js';
 import { staysLike } from '../core/fitness.js';
-import { trucksIn } from '../core/ops/farp.js';
+import { foeBeside, trucksIn } from '../core/ops/farp.js';
 import { NEAR_ROAD_M } from '../core/route.js';
 import { typeInfo } from '../core/tables.js';
 import { groups as allGroups } from '../core/views.js';
@@ -195,7 +196,7 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
   let halted = 0, isOff = [...bad.keys()].includes('outside');
   const groups = laid.map((group, i) => {
     const { by = { x: 0, y: 0 }, farM = 0 } = moved.get(group.site) ?? {};
-    const { category, name, site, of, orders, late, hidden, radio } = group;
+    const { category, name, site, of, orders, late, settings, radio } = group;
     if (farM) aside.push(i);
     const route = group.route && routeAt(ctx.terrain, group, at, by), own = sideFor(of, side);
     if (group.route && !route) halted += 1;
@@ -204,7 +205,7 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
     if (own === side && country && given !== country) elsewhere.set(given, (elsewhere.get(given) ?? 0) + 1);
     const isWrong = group.units.some(({ why }) => why && !['taken', 'building'].includes(why));
     return { category, side: own, country: given, name, site, units: group.units.map((unit) => unitInput(unit, by, Boolean(route))),
-      ...(route && { route }), ...(orders && { orders }), ...(late && { lateActivation: true }), ...(hidden && { hidden: true }),
+      ...(route && { route }), ...(orders && { orders }), ...(late && { lateActivation: true }), ...(settings && { settings }),
       ...(radio && { radio }), ...(group.template && { template: group.template }), ...(isWrong && { evenIfBadGround: true }) };
   });
   const zones = ensemble.zones.map(({ name, radiusM, corners, color, hidden, properties, ...spot }) => ({ name,
@@ -218,7 +219,17 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
     return { type, category, side: sideFor(group.of, side), x, y, headingDeg, group: i, why, fromM: farM };
   }));
   return { input: { groups, ...(zones.length && { zones }), ...(drawings.length && { drawings }) }, units, zones, aside,
-    asideM: Math.max(0, ...[...moved.values()].map(({ farM }) => farM)), bad, halted, elsewhere, isOff };
+    asideM: Math.max(0, ...[...moved.values()].map(({ farM }) => farM)), bad, halted, elsewhere, isOff,
+    foeM: foeOfPads(ctx, groups, laid) };
+}
+
+/** How far the closest enemy of a pad stands, in the mission or in the ensemble itself. */
+function foeOfPads({ state, tables }, groups, laid) {
+  const places = groups.map(({ category, side, units }) => ({ category, side, units: units.map(({ pos }) => pos) }));
+  const pads = places.filter((_, i) => laid[i].category === 'static' && kindOf(tables, laid[i].units[0]) === 'Heliports');
+  if (!pads.length) return null;
+  const all = [...allGroups(state), ...places], near = pads.map(({ side, units: [pos] }) => foeBeside(all, side, pos)?.distanceM);
+  return near.filter((metres) => metres !== undefined).sort((a, b) => a - b)[0] ?? null;
 }
 
 /** A group that was let stand in a village because it starts on a road, and that has none here. */

@@ -18,7 +18,7 @@ import { t } from './i18n.js';
 import { localName } from './names.js';
 import { coveredPx, isInSight, map, showOnMap, toDcs } from './rp.js';
 import { chooseSeveral, withSites } from './several.js';
-import { heightText } from './units.js';
+import { distanceText, heightText } from './units.js';
 import { listText } from './words.js';
 
 // ---- a circle of the map
@@ -138,12 +138,12 @@ const WHY_ORDER = ['water', 'land', 'building', 'town', 'forest', 'slope', 'airf
 
 /** What the user must know before he puts it there: a list of sentences, the worst first. */
 export function laidTexts({ terrain }, laid, { country }) {
-  const wrong = new Set([...laid.bad.values()].flatMap(groups => [...groups]));
   const reasons = WHY_ORDER.filter(why => laid.bad.has(why)).map(why => t(`ensemble.why.${why}`, { n: laid.bad.get(why).size }));
   const others = [...laid.elsewhere].map(([name, n]) => t('ensemble.elsewhere', { n, other: name, country }));
   return [laid.isOff && t('ensemble.off'),
-    wrong.size > 0 && t('ensemble.bad', { n: wrong.size, why: listText(reasons) }),
+    reasons.length > 0 && t('ensemble.bad', { why: listText(reasons) }),
     laid.aside.length > 0 && t('ensemble.aside', { n: laid.aside.length, distance: heightText(laid.asideM) }),
+    laid.foeM !== null && t('ensemble.foe', { distance: distanceText(laid.foeM) }),
     laid.halted > 0 && t('ensemble.halted', { n: laid.halted }), ...others,
     !hasGround(terrain) && t('ensemble.noGround')].filter(Boolean);
 }

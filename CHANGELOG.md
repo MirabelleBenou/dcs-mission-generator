@@ -13,6 +13,22 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+**Keep a whole base, and place it again elsewhere.**
+
+- Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with
+  their trucks and their radio, zones, drawings, and the routes of what moves. The page says what does not go in: flights, triggers and their
+  zones, what stands on a ship, and the tasks on a route.
+- A set shows on the map, or in 3D, **before it is placed**: each unit, the line around it, and what is wrong. Drag it, turn it by its handle
+  or by a number, choose its side and its country. Each thing keeps its place beside the others; the other side stays the other side.
+- What would fall in the water, in a wood, in a village, on a building, on a steep slope or on what is there already goes a little aside, 150 m
+  at most, with its whole site. What finds no room is marked, and you choose: the closest place where it all fits, or as it is.
+- It is one step of undo. Names that are taken get a number. A route that does not go through there is left out, and that is said.
+- **Six sets for each side are ready to place**, beside the templates: a defended helicopter base, a fire base, a supply depot, a field
+  headquarters, a checkpoint on a road, a camp. They are made of our templates, so that the year, the country and the level change them too.
+- Your sets are kept on the device with your templates, and go out and come in by the same file. Files of templates from before still open; a
+  file that holds a set has a new format, which older pages do not read.
+- Vehicles and ships keep their livery when a set is placed.
+
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 

@@ -31,6 +31,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 - **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
 - **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
+- **Keep a whole base and place it again**: what stands in a circle of the map, with its zones, its drawings and its routes, shows before it is placed elsewhere, turned as you like. Twelve are ready: helicopter bases, fire bases, depots, headquarters, checkpoints, camps.
 - **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.

@@ -12,7 +12,13 @@ const withGroup = (given) => ({ groups: [{ ...guards, ...given }] });
 export const CAMP = {
   groups: [
     { ...guards, name: 'Camp', category: 'static', site: 0, units: [{ type: 'FARP', pos: FREE }], radio: { callsignId: 3, mhz: 131.5 } },
-    { ...guards, name: 'Camp', site: 0, units: [{ type: 'ATZ-10', pos: at(1000, 2080), headingDeg: 270, skill: 'High' }], hidden: true },
+    {
+      ...guards,
+      name: 'Camp',
+      site: 0,
+      units: [{ type: 'ATZ-10', pos: at(1000, 2080), headingDeg: 270, skill: 'High' }],
+      settings: { hiddenOnMap: true, spawnChancePct: 60 },
+    },
     {
       ...guards,
       site: 1,

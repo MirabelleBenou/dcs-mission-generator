@@ -8,9 +8,10 @@
  * @typedef {Spot & { type: string, headingDeg: number, skill?: string, livery?: string, dead?: boolean,
  *   look?: import('./looks.js').Look }} EnsembleUnit
  * @typedef {{ category: 'vehicle'|'static'|'ship', name: string, site: number, of: 'own'|'foe'|'neutrals', units: EnsembleUnit[],
- *   route?: (Spot & { name?: string, speedKmh: number, formation?: string })[], orders?: object, late?: boolean, hidden?: boolean,
+ *   route?: (Spot & { name?: string, speedKmh: number, formation?: string })[], orders?: object, late?: boolean, settings?: object,
  *   radio?: { callsignId: number, mhz: number }, template?: { id: string, level: string, points: number } }} EnsembleGroup
- *   `site`: those that have the same number stay together; `of`: of the side that the ensemble is given to, or of the other one
+ *   `site`: those that have the same number stay together; `settings`: by the names of `set_group`; `of`: of the side that the ensemble is
+ *   given to, or of the other one
  * @typedef {Spot & { name: string, radiusM: number, corners?: Spot[], color?: string, hidden?: boolean,
  *   properties?: Object<string, string> }} EnsembleZone
  * @typedef {{ name: string, to: 'own'|'foe'|'all'|'nobody'|null, items: object[] }} EnsembleLayer  drawings: src/export/drawn_kept.js
@@ -18,14 +19,16 @@
  *   drawings: EnsembleLayer[] }} Ensemble  `side`: that of most of its groups, when it was kept
  */
 import { get, list } from './lua.js';
-import { findUnit, findZone } from './edit.js';
+import { findGroup, findUnit, findZone } from './edit.js';
 import { distance, normalDeg, offset } from './geo.js';
 import { AI_SKILLS, ORDERS, TITLE } from './ops/define.js';
 import { isServiceTruck } from './ops/farp.js';
+import { GROUP_KEYS, setGroup } from './ops/groups.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { LOOK } from './looks.js';
 import { MAX_VEHICLES } from './layout.js';
 import { siteKey } from './locks.js';
+import { stockView } from './stocks.js';
 import { Refusal } from './refusal.js';
 import { MARCH_FORMATIONS, USUAL } from './route.js';
 import { problemWith } from './schema.js';
@@ -41,10 +44,14 @@ export const MOST_UNITS = 400;
 const MOST_ZONES = 200, MOST_LAYERS = 50, MOST_ITEMS = 2000, MOST_POINTS = 200;
 const ON_PAD_M = 30, TRUCKS_M = 150;           // what stands on a pad goes with it, and so do the trucks without which it gives nothing
 const KEPT = ['vehicle', 'static', 'ship'];
+/** What a group is besides its units, its orders and its route: a static takes those that hide it. */
+const HIDES = ['hiddenOnMap', 'hiddenOnMfd', 'hiddenOnPlanner'], SETTINGS = [...HIDES, 'visibleBefore', 'spawnChancePct'];
 
 // ---- the form, for what comes from a file
 
 const shape = (required, properties) => ({ type: 'object', properties, required, additionalProperties: false });
+/** As `set_group` takes them. */
+export const GROUP_SETTINGS = shape([], Object.fromEntries(SETTINGS.map(name => [name, setGroup.input.properties[name]])));
 const METRES = { type: 'number', minimum: -FURTHEST_M, maximum: FURTHEST_M };
 const FAR = { type: 'number', minimum: -FURTHEST_POINT_M, maximum: FURTHEST_POINT_M };
 const WORD = { ...TITLE, minLength: 1 }, YES = { type: 'boolean' };
@@ -55,7 +62,8 @@ const POINT = shape(['ahead', 'right', 'speedKmh'], { ahead: FAR, right: FAR, na
   formation: { enum: MARCH_FORMATIONS } });
 const GROUP = shape(['category', 'name', 'site', 'of', 'units'], { category: { enum: KEPT }, name: WORD, site: { type: 'integer' },
   of: { enum: ['own', 'foe', 'neutrals'] }, units: { type: 'array', minItems: 1, maxItems: MAX_VEHICLES, items: UNIT },
-  route: { type: 'array', minItems: 1, maxItems: MOST_POINTS, items: POINT }, orders: ORDERS, late: YES, hidden: YES,
+  route: { type: 'array', minItems: 1, maxItems: MOST_POINTS, items: POINT }, orders: ORDERS, late: YES,
+  settings: GROUP_SETTINGS,
   radio: shape(['callsignId', 'mhz'], { callsignId: { type: 'integer', minimum: 1 }, mhz: { type: 'number', minimum: 1, maximum: 1000 } }),
   template: shape(['id', 'level', 'points'], { id: WORD, level: { enum: ['easy', 'normal', 'hard'] },
     points: { type: 'number', minimum: 0 } }) });
@@ -108,12 +116,13 @@ export const countsOf = ensemble => ({ groups: ensemble.groups.length, units: un
 /**
  * Who would go in an ensemble, among these groups, and why the others do not.
  * @param {import('./state.js').State} state @param {number[]} groupIds
- * @returns {{ groups: import('./views.js').GroupView[], flights: number, linked: number, unknown: string[], tasks: number }}
+ * @returns {{ groups: import('./views.js').GroupView[], flights: number, linked: number, unknown: string[], tasks: number,
+ *   stocks: number }}
  *   `flights`: aircraft that fly; `linked`: what stands on a ship; `unknown`: types that DCS would not take from us; `tasks`: the groups
- *   that go in without what they were told on their way
+ *   that go in without what they were told on their way; `stocks`: the pads and the depots whose stock was counted, and will be full
  */
 export function goesIn(state, tables, groupIds) {
-  const wanted = new Set(groupIds), taken = [], unknown = new Set(), left = { flights: 0, linked: 0, tasks: 0 };
+  const wanted = new Set(groupIds), taken = [], unknown = new Set(), left = { flights: 0, linked: 0, tasks: 0, stocks: 0 };
   for (const group of allGroups(state)) {
     if (!wanted.has(group.id)) continue;
     const { category, units, route } = group;
@@ -124,10 +133,14 @@ export function goesIn(state, tables, groupIds) {
     else {
       taken.push(group);
       if (route.some((point, i) => i > 0 && tasksAt(state, group.id, i).length)) left.tasks += 1;
+      if (category === 'static' && isCounted(state, units[0].id)) left.stocks += 1;
     }
   }
   return { groups: taken, ...left, unknown: [...unknown] };
 }
+
+/** Has this pad, or this depot, a stock with limits? */
+const isCounted = (state, unitId) => stockView(get(state.docs.warehouses?.root, 'warehouses', unitId))?.unlimited === false;
 
 /** What a circle of the map holds: the groups whose place is in it, and the zones that are whole in it, but for those of the triggers. */
 export function within(state, tables, { x, y, radiusM }) {
@@ -176,24 +189,32 @@ export function ensembleOf(state, tables, { id, name, groups, zoneIds = [], midd
   // who sees a layer turns with the side, as the groups do; where nobody takes one, it waits to be said again
   const whose = to => (to !== 'blue' && to !== 'red' ? to : side === 'neutrals' ? null : ofSide(to, side));
   return requireEnsemble({ id, kind: KIND, name, side,
-    groups: groups.map((group, i) => keptGroup(state, group, { site: sites[i], of: ofSide(group.side, side), from })),
+    groups: groups.map((group, i) => keptGroup(state, tables, group, { site: sites[i], of: ofSide(group.side, side), from })),
     zones: zones.map(zone => keptZone(state, zone, from)), drawings: drawings.map(layer => ({ ...layer, to: whose(layer.to) })) }, tables);
 }
 
 const round = metres => Math.round(metres * 10) / 10;
 
-function keptGroup(state, group, { site, of, from }) {
-  const { category, name, units, orders, lateActivation, hidden, meta } = group, isStatic = category === 'static';
+function keptGroup(state, tables, group, { site, of, from }) {
+  const { category, name, units, orders, lateActivation, meta } = group, isStatic = category === 'static';
   const route = isStatic ? [] : group.route.slice(1).map(point => keptPoint(point, category, from));
   const radio = isStatic && units[0].kind === 'Heliports' && radioOfPad(state, units[0].id);
+  const settings = settingsOf(findGroup(state, group.id).table, isStatic ? HIDES : SETTINGS);
   const isOurs = meta?.template && LEVEL_NAMES.includes(meta.level);
   return { category, name, site, of,
     units: units.map(({ type, headingDeg, skill, livery, look, ...unit }) => ({ type, ...from(unit),
       headingDeg: round(normalDeg(headingDeg)) % 360, ...(!isStatic && AI_SKILLS.includes(skill) && { skill }), ...(livery && { livery }),
-      ...(isStatic && group.dead && { dead: true }), ...(isStatic && look && { look }) })),
+      ...(isStatic && group.dead && { dead: true }), ...(isStatic && look && !isKnown(tables, category, { type }) && { look }) })),
     ...(route.length && { route }), ...(Object.keys(orders).length && { orders: { ...orders } }), ...(lateActivation && { late: true }),
-    ...(hidden && { hidden: true }), ...(radio && { radio }),
+    ...(Object.keys(settings).length && { settings }), ...(radio && { radio }),
     ...(isOurs && { template: { id: meta.template, level: meta.level, points: meta.threatPoints ?? 0 } }) };
+}
+
+/** The settings that somebody chose, by their name in `set_group`: what DCS does by itself is not said. */
+function settingsOf(table, names) {
+  const said = names.map(name => [name, get(table, GROUP_KEYS[name].key)]).filter(([name, value]) => value !== undefined && value !== false
+    && !(name === 'spawnChancePct' && value === 100) && !problemWith(GROUP_SETTINGS.properties[name], value));
+  return Object.fromEntries(said);
 }
 const LEVEL_NAMES = ['easy', 'normal', 'hard'];
 

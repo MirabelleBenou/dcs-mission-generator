@@ -63,12 +63,12 @@ const circleButton = session => {
 };
 
 /** « Garder en ensemble… » */
-export function keepButton(app, name) {
+export function keepButton(app, name, primary = false) {
   const takeIt = ({ id, side }) => {
     chooseSeveral(app.session, false);
     app.session.tool.set('template', { template: id, side: side === 'red' ? 'red' : 'blue', spot: null, isTurned: false });
   };
-  return button({ label: t('ensemble.keep'), icon: 'template', name, onClick: () => openKeep(app, takeIt) });
+  return button({ label: t('ensemble.keep'), icon: 'template', name, primary, onClick: () => openKeep(app, takeIt) });
 }
 
 function circleOptions(app, circle) {
@@ -78,7 +78,7 @@ function circleOptions(app, circle) {
     severalButton(session), circleButton(session),
     numberField({ label: t('ensemble.radius'), name: 'ensemble.radius', value: circle.radiusM, min: LEAST_RADIUS_M, max: MOST_RADIUS_M,
       step: 50, unit: 'm', onChange: radiusM => setCircle(session, { ...circleOf(session), radiusM }) }),
-    tapText(t('ensemble.circle.text')), details(app), keepButton(app, 'choose-keep'),
+    tapText(t('ensemble.circle.text')), details(app), keepButton(app, 'choose-keep', true),
   ];
 }
 

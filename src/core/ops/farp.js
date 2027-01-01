@@ -55,13 +55,18 @@ function besidePad(ctx, { pos, headingDeg, country }, types) {
   return free;
 }
 
-/** The nearest group on the ground of another side, if it is too close: DCS gives a pad to who is beside it. */
+/**
+ * The nearest of these groups that is on the ground, of another side and too close to a pad: DCS gives a pad to who is beside it.
+ * @param {{ id?: number, category: string, side: string, units: { x: number, y: number }[] }[]} all
+ */
+export const foeBeside = (all, side, pos) => all
+  .filter((group) => group.category === 'vehicle' && group.side !== side && group.side !== 'neutrals')
+  .map((group) => ({ groupId: group.id, distanceM: Math.round(Math.min(...group.units.map((unit) => distance(unit, pos)))) }))
+  .filter(({ distanceM }) => distanceM < ENEMY_M)
+  .sort((a, b) => a.distanceM - b.distanceM)[0];
+
 function requireAlone(state, side, pos) {
-  const near = groups(state)
-    .filter((group) => group.category === 'vehicle' && group.side !== side && group.side !== 'neutrals')
-    .map((group) => ({ groupId: group.id, distanceM: Math.round(Math.min(...group.units.map((unit) => distance(unit, pos)))) }))
-    .filter(({ distanceM }) => distanceM < ENEMY_M)
-    .sort((a, b) => a.distanceM - b.distanceM)[0];
+  const near = foeBeside(groups(state), side, pos);
   if (near) throw new Refusal('ENEMY_TOO_CLOSE', { ...near, minimumM: ENEMY_M });
 }
 

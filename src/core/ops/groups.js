@@ -14,7 +14,7 @@ import { Refusal } from '../refusal.js';
 import { ID, NAME, ORDERS, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
 /** The fields of a group in the Lua table, by their name here, and the categories they mean something for. */
-const GROUP_KEYS = {
+export const GROUP_KEYS = {
   lateActivation: { key: 'lateActivation', for: ['vehicle', 'plane', 'helicopter', 'ship'] },
   visibleBefore: { key: 'visible', for: ['vehicle', 'ship'] },
   uncontrolled: { key: 'uncontrolled', for: ['plane', 'helicopter'] },
