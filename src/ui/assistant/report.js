@@ -11,7 +11,7 @@ import { sortOf } from './order.js';
 import { awayFrom, whereabouts } from './places.js';
 import { checkSaid, inEnglish, warningSaid, withSentences } from './said.js';
 import { sinceLast } from './since.js';
-import { dayOf, groupLine, makeUp, newFindings } from './summary.js';
+import { dayOf, groupLine, makeUp, newFindings, roleInDraw } from './summary.js';
 
 const LEFT_OUT = ['route', 'roadLegs', 'stock', 'summary', 'values', 'unit', 'weather'];
 
@@ -54,9 +54,9 @@ function flightLine({ state, ...env }, summary, group) {
   const overS = hours.atS ?? summary.flights.find((one) => one.slot === slot)?.overS;
   const { where, ...line } = groupLine({ state, ...env }, group);
   const at = (name, seconds) => (Number.isFinite(seconds) ? { [name]: hourOf(startS + seconds) } : {});
-  const { minutes: flownMinutes } = summary.flights.find((one) => one.slot === slot) ?? {};
+  const role = roleInDraw(state, group), { minutes: flownMinutes } = summary.flights.find((one) => one.slot === slot) ?? {};
   return { place: Number(/\d+$/.exec(slot)[0]) - 1, ...line, crew: group.players ? 'players' : 'ai', ...(!line.base && { where }),
-    ...(hours.role && { role: hours.role }), ...at('startsAt', hours.startS), ...at('takesOffAt', hours.takeOffS),
+    ...(role && { role }), ...at('startsAt', hours.startS), ...at('takesOffAt', hours.takeOffS),
     ...at('overObjectiveAt', overS),
     ...(flownMinutes && { flownMinutes }), ...(overS === undefined && at('onStationFrom', hours.onStationS)),
     ...(overS === undefined && at('onStationUntil', hours.untilS)) };

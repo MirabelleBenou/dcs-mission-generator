@@ -2,13 +2,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { get, serialize, setIn } from '../../../../src/core/lua.js';
-import { runOperation } from '../../../../src/core/ops/registry.js';
+import { listOperations, runOperation } from '../../../../src/core/ops/registry.js';
+import { textOfScript } from '../../../../src/core/scripts.js';
 import { withRoot } from '../../../../src/core/state.js';
 import { indexOf } from '../../../../src/core/walk.js';
 import { groupById, groups, tasksAt, triggers } from '../../../../src/core/views.js';
 import { proposalOf } from '../../../../src/ui/assistant/changes.js';
 import { draftOn, withBatch } from '../../../../src/ui/assistant/draft.js';
+import { textToPaste } from '../../../../src/ui/assistant/prompt.js';
 import { hisOperations } from '../../../../src/ui/assistant/put.js';
+import { missionSummary } from '../../../../src/ui/assistant/summary.js';
 import { BEFORE, WORKS } from '../../core/cases.js';
 import { handMadeTerrain, smallMission } from '../../core/helpers.js';
 import { TANKS, blankDraft, change, env, run, tables } from './kit.js';
@@ -132,4 +135,67 @@ test('a script of the file that reads the same text as the briefing is not writt
   assert.deepEqual([after === draft, answer.refused, answer.params.why], [true, 'NOT_FOR_ASSISTANT', 'ofMission']);
   assert.match(answer.says, /scripts of the mission/);
   assert.equal(tries(draftOn(state), writes).isError, false, 'a briefing of its own is written as one wants');
+});
+
+/**
+ * A mission with a word of its own in every place where DCS runs a text: `{ state, marks }`. The places that the page writes itself are
+ * filled by the page.
+ */
+async function markedEverywhere() {
+  const marks = [], mark = (name) => { marks.push(name); return `return ${name}()`; };
+  const controlled = (id, params) => ({ id: 'ControlledTask', number: 1, enabled: true, auto: false,
+    params: { task: { id, params: {} }, ...params } });
+  const written = { Orbit: { condition: { condition: mark('IF_MARK') }, stopCondition: { condition: mark('UNTIL_MARK'), duration: 60 } } };
+  let state = await smallMission();
+  const put = (path, value) => { state = withRoot(state, 'mission', setIn(state.docs.mission.root, path, value)); };
+  const op = (name, input) => { state = runOperation({ state, ...ctx }, name, input).state; };
+  op('add_task', { groupId: 4, index: 0, task: 'runScript', params: { lua: mark('TASK_MARK') } });
+  op('add_file', { name: 'mine.lua', text: mark('FILE_MARK') });
+  for (const [id, params] of Object.entries(written)) for (const groupId of [3, 11]) {
+    const { path } = indexOf(state.docs.mission.root).groups.get(groupId);
+    put([...path, 'route', 'points', 1, 'task', 'params', 'tasks', 1], controlled(id, params));
+    put([...path, 'route', 'points', 1, 'task', 'params', 'tasks', 2], { id: 'DanceInTheSky', number: 2, enabled: true,
+      params: { code: mark('STRANGE_MARK') } });
+  }
+  put(['trigrules', 2, 'rules', 2], { predicate: 'c_lua_predicate', text: mark('RULE_MARK'), KeyDict_text: mark('KEY_MARK') });
+  put(['trigrules', 2, 'actions', 1, 'text'], mark('ACTION_MARK'));
+  put(['trig', 'actions', 1], mark('COMPILED_MARK'));
+  put(['trig', 'custom', 1], mark('CUSTOM_MARK'));
+  put(['trig', 'customStartup', 1], mark('STARTUP_MARK'));
+  put(['goals', 1], { comment: 'A goal', score: 100, side: 'OFFLINE', predicate: 'score', rules: { 1: { predicate: 'c_lua_predicate',
+    text: mark('GOAL_MARK') } } });
+  put(['initScript'], mark('START_MARK'));
+  // a file may have its briefing read the text of a script
+  put(['descriptionText'], `Before. ${mark('SHARED_MARK')} After.`);
+  put(['trigrules', 1, 'actions', 2], { predicate: 'a_do_script', text: 'return SHARED_MARK()' });
+  return { state, marks: [...new Set(marks)] };
+}
+
+test('no word of any script goes out, wherever DCS may run one, whatever is asked or changed', async () => {
+  const { state, marks } = await markedEverywhere(), draft = draftOn(state), out = [], its = { ...env, ...ctx };
+  const held = [written(state), ...state.files.map((file) => textOfScript(file) ?? '')].join('\n');
+  for (const mark of marks) assert.ok(held.includes(mark), `${mark} is in the mission`);
+  const ask = (name, input) => {
+    const { answer } = run(draft, name, input, its);
+    out.push(JSON.stringify([name, input, answer]));
+    return answer;
+  };
+  const read = (question, input) => ask('read_mission', { question, input });
+  const questions = listOperations().filter(({ kind }) => kind === 'read');
+  for (const { name, input } of questions) {
+    read(name, {});
+    for (const [field, schema] of Object.entries(input.properties)) for (const value of schema.enum ?? []) read(name, { [field]: value });
+  }
+  for (const kind of ['group', 'unit', 'zone', 'target', 'trigger', 'drawing', 'file'])
+    for (const { id, name } of read('list_objects', { kind }).items ?? []) for (const ref of [{ kind, id }, { kind, name }]) {
+      for (const question of ['get_object', 'find_references']) read(question, { ref });
+    }
+  for (const { id } of groups(state)) for (const [op, input] of [['set_group', { groupId: id, lateActivation: true }],
+    ['remove_task', { groupId: id, index: 0, taskIndex: 0 }], ['change_task', { groupId: id, index: 0, taskIndex: 0, params: {} }],
+    ['duplicate_objects', { refs: [{ kind: 'group', id }], to: { x: 1000, y: 2000 } }],
+    ['delete_objects', { refs: [{ kind: 'group', id }], evenIfReferenced: true }]]) ask('change_mission', { operations: [{ op, input }] });
+  const summary = missionSummary({ state, ...its });
+  out.push(JSON.stringify(summary), textToPaste('x', summary, its, {}));
+  assert.ok(out.length > 100 && out.join().includes('that is not shown'));
+  for (const mark of marks) assert.equal(out.find((text) => text.includes(mark))?.slice(0, 300), undefined, mark);
 });

@@ -72,7 +72,9 @@ function wrongIn(now, last) {
   const { request, content } = last, { messages: before } = request;
   if (plain([now.model, now.system, now.tools]) !== plain([request.model, request.system, request.tools])) return 'model, system or tools';
   if (plain(messages.slice(0, before.length)) !== plain(before)) return 'the beginning of the messages';
-  return messages.length === before.length + 2 && JSON.stringify(messages[before.length].content) === JSON.stringify(content) ? null
+  // a text without a word is all that may be missing: one that comes back is refused above
+  const said = content.filter(({ type, text }) => type !== 'text' || text.trim());
+  return messages.length === before.length + 2 && JSON.stringify(messages[before.length].content) === JSON.stringify(said) ? null
     : 'what came back is not what was said';
 }
 

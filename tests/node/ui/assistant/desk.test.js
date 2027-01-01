@@ -93,6 +93,24 @@ test('a proposal that was undone is taken again on what the mission is now, or s
   assert.deepEqual([status, Boolean(why), desk.isWaiting], ['lost', true, false]);
 });
 
+test('a redo while it waits again, or once it was dropped, is the proposal applied, and there is nothing left to answer', async () => {
+  const { app, desk } = deskOn(proposes(TANKS)), entry = () => desk.thread.at(-1);
+  await desk.ask('Des chars.');
+  desk.apply();
+  const after = app.store.state;
+  for (const then of [() => {}, () => desk.drop()]) {
+    app.store.undo();
+    desk.takeAgain(entry());
+    then();
+    app.store.redo();
+    const { status, why } = entry();
+    assert.deepEqual([status, why, desk.isWaiting, app.draft, app.store.state === after], ['applied', undefined, false, null, true]);
+  }
+  assert.equal(groups(app.store.state).length, 2, 'once, and not twice');
+  app.store.undo();
+  assert.deepEqual([entry().status, desk.canTake(entry())], ['undone', true]);
+});
+
 test('once its mission is closed, what was undone cannot be taken again', async () => {
   const { app, desk } = deskOn(proposes(RAIN));
   await desk.ask('La pluie.');

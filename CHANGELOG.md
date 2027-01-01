@@ -36,8 +36,8 @@ T-72 by T-55 and make it rain », « further from the town ».
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
   api.anthropic.com. Erasing it erases it in every window of the page. You choose the model and the limit of a request, which is not passed;
   each answer says what it cost at most. Each limit says what it is enough for with that model, and one that is too low is refused before
-  anything goes out. **Without a key**, the page
-  prepares a text for the assistant that you have already, and reads its answer.
+  anything goes out. A key of a whole organization needs a workspace: the page says so. **Without a key**, the page prepares a text for the
+  assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
@@ -57,6 +57,8 @@ once (4 and 5 MB), and each has its offline page.
 - A mission dated before 1961 says once that the generator is made for that year and later (before, the enemy is scarce or from another
   time), and offers it, the day and the month kept. The form no longer
   moves an early mission to 1986 by itself. Placing by hand does not change.
+
+**A base without room is named.** « Not enough free stands at the chosen airfield » gives its name: it showed a key of the program.
 
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.

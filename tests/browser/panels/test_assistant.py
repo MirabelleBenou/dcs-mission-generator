@@ -39,6 +39,7 @@ class Service:
 
     def __init__(self, context):
         self.answers, self.asked, self.last = [], [], None
+        self.error = 'what is wrong with'
         context.route(SERVICE, self.answer)
 
     def answer(self, route):
@@ -49,7 +50,7 @@ class Service:
         now = json.loads(request.post_data)
         answer = self.answers.pop(0) if self.takes(now) else 400
         if isinstance(answer, int):
-            body = {'error': {'type': 'error', 'message': f'what is wrong with {KEY}'}}
+            body = {'error': {'type': 'error', 'message': f'{self.error} {KEY}'}}
             return route.fulfill(status=answer, headers=ANY_ORIGIN, json=body)
         answer = {**answer, 'content': thoughts(len(self.asked)) + answer['content']}
         self.last = now, answer['content']
@@ -187,6 +188,20 @@ def test_a_proposal_that_is_undone_says_so_and_can_be_taken_again(assisted):
     assert page.evaluate('missionGenerator.store.state.meta.generator') is None
     page.click('[name="assistant.apply"]')
     assert page.evaluate('!!missionGenerator.store.state.meta.generator')
+
+
+def test_an_answer_without_a_word_and_a_key_without_a_workspace_say_what_to_do(assisted):
+    mission = assisted({'content': [], 'stop_reason': 'end_turn'}, words('Me voici.'), 400, allow='status of 400')
+    page = mission.page
+    ask(mission)
+    page.locator('.mg-a-answer').get_by_text('Il n’a rien répondu').wait_for()
+    page.click('[name="assistant.again"]')
+    page.get_by_text('Me voici.').wait_for()
+    mission.service.error = 'This request must include the anthropic-workspace-id header'
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    assert 'espace de travail' in error.inner_text() and 'crédit' not in error.inner_text()
+    assert error.locator('[name="assistant.setup"]').is_visible()
 
 
 def test_a_proposal_on_a_mission_is_answered_dropped_and_followed(assisted):
