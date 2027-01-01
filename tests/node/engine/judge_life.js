@@ -1,14 +1,21 @@
 /** What the life of the bases must never do, looked at in the mission itself: nothing here comes from the code that puts it. */
 import { distance, normalDeg } from '../../../src/core/geo.js';
-import { groups } from '../../../src/core/views.js';
+import { groups, rawGroup } from '../../../src/core/views.js';
 
 const isFlight = ({ category }) => category === 'plane' || category === 'helicopter';
 const FLIES = ['Planes', 'Helicopters'];
 const FROM_DEPARTURE_M = 25;
 const MOST = { light: 40, normal: 100, rich: 200 };
+/** The aircraft of a base, half of them where the AI lands. */
+const AIRCRAFT = { light: 4, normal: 8, rich: 16 };
+const LANDINGS = ['Landing', 'LandingReFuAr'];
 const SLACK_M = 0.02;
 
 export const lifeOfMission = (state) => groups(state).filter(({ meta }) => meta?.source === 'life');
+
+/** The flights that come down on an airfield, as the file itself says it: the words of our views are those of the code that is judged. */
+export const landingOn = (state, airbaseId) => groups(state).filter(isFlight).filter(({ id }) => rawGroup(state, id).route.points.slice(1)
+  .some((point) => LANDINGS.includes(point.action) && point.airdromeId === airbaseId));
 
 /** Where a point is from another one that looks along a heading. */
 function seenFrom({ x, y, headingDeg }, p) {
@@ -43,6 +50,7 @@ export function judgeLife({ plain, lived, terrain, asked, tables }) {
     if (near) say(piece, `is ${distance(near, unit).toFixed(1)} m from an aircraft that leaves`);
     if (fields.some(({ runways }) => runways.some((runway) => runway.lengthM && onRunway(runway, unit)))) say(piece, 'is on a runway');
     if (piece.meta.role !== 'stands') continue;
+    if (terrain.buildings.near(unit, 0).length) say(piece, 'is in a building');
     const [stand] = flies ? standsOf(unit) : main && FLIES.includes(main.units[0].kind) ? standsOf(main.units[0]) : [];
     if (flies) {
       if (!stand) say(piece, 'is on no stand');
@@ -62,16 +70,25 @@ export function judgeLife({ plain, lived, terrain, asked, tables }) {
   for (const id of new Set(taken.values())) wrong.push(...wrongReserve(id));
   return wrong;
 
-  /** A stand for each aircraft that lands, those kept free, and half of the rest at most. */
   function wrongReserve(id) {
-    const { stands, name } = fields.find((field) => field.id === id), isHeld = (stand) => leaving.some((one) => distance(one, stand) < 10)
-      || all.some((g) => g.category === 'static' && FLIES.includes(g.units[0].kind) && distance(g.units[0], stand) < 10);
-    const free = stands.filter((stand) => !isHeld(stand)).length, count = [...taken.values()].filter((one) => one === id).length;
-    const landing = all.filter(isFlight).filter(({ route }) => route.slice(1).some((p) => p.type === 'landing' && p.airbaseId === id))
-      .reduce((sum, { units }) => sum + units.length, 0);
-    const players = all.some((g) => g.players > 0 && g.route[0]?.airbaseId === id), kept = asked.keepFree ?? (players ? 4 : 0);
-    return count > Math.max(0, (free - landing - kept) / 2) ? [`${name}: ${count} taken of ${free}, ${landing} land there`] : [];
+    const field = fields.find((one) => one.id === id), count = [...taken.values()].filter((one) => one === id).length;
+    const { most, said, isMet } = mayTake(plain, field, asked.keepFree);
+    const isOn = (unit) => field.stands.some((stand) => distance(stand, unit) < 1);
+    const parked = pieces.filter(({ units: [unit] }) => FLIES.includes(unit.kind) && isOn(unit));
+    const limit = AIRCRAFT[asked.level] / (isMet ? 2 : 1);
+    return [...(count > most ? [`${field.name}: ${count} taken of ${said}`] : []),
+      ...(parked.length > limit ? [`${field.name}: ${parked.length} aircraft, ${isMet ? 'where the AI lands' : 'at most'} ${limit}`] : [])];
   }
+}
+
+/** How many stands life may have: one is kept for each aircraft that lands, then those kept free, and half of the rest at most. */
+export function mayTake(plain, { id, stands }, keepFree) {
+  const all = groups(plain), flights = landingOn(plain, id), landing = flights.reduce((sum, { units }) => sum + units.length, 0);
+  const isParked = (g) => (isFlight(g) ? g.route[0]?.type !== 'turningPoint' : g.category === 'static' && FLIES.includes(g.units[0].kind));
+  const held = all.filter(isParked).flatMap(({ units }) => units), isHeld = (stand) => held.some((unit) => distance(unit, stand) < 10);
+  const free = stands.filter((stand) => !isHeld(stand)).length, players = all.some((g) => g.players > 0 && g.route[0]?.airbaseId === id);
+  return { most: Math.max(0, (free - landing - (keepFree ?? (players ? 4 : 0))) / 2), said: `${free}, ${landing} land there`,
+    isMet: flights.some((flight) => !flight.players) };
 }
 
 /** What has no business in that year: a type of ours that the tables date later, but for those that somebody flies there. */

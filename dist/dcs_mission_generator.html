@@ -78324,10 +78324,12 @@ const { distance, offset } = $src_core_geo;
 const { hasGround } = $src_core_ground;
 const { isAircraft } = $src_core_kinds;
 const { isNearRail } = $src_core_rails;
+const { LANDS } = $src_core_route;
 const { typeInfo } = $src_core_tables;
 const { groups } = $src_core_views;
 const { distanceToPath } = $src_engine_geometry;
 /** Where life may stand: away from whatever leaves or passes, from what is there already, from the runways, the roads and the houses. */
+
 
 
 
@@ -78366,7 +78368,7 @@ function roomAround({ state, terrain, tables }, base) {
     : units.filter((unit) => isNear(unit)).map((unit) => ({ x: unit.x, y: unit.y, radiusM: radiusOf(tables, category, unit.type),
       leaves: isAircraft(category) }))));
   // where somebody lands outside of an airfield or comes to take men, and the ways of the columns
-  const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (point.type === 'landing' || point.tasks > 0);
+  const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (LANDS.includes(point.type) || point.tasks > 0);
   const landings = all.filter(({ category }) => isAircraft(category))
     .flatMap(({ route }) => route.slice(1).filter((point) => isNear(point) && isOutside(point)));
   const ways = all.filter(({ category, route }) => category === 'vehicle' && route.length > 1 && route.some(isNear))
@@ -78377,8 +78379,8 @@ function roomAround({ state, terrain, tables }, base) {
   const isClear = (p, radiusM) => standing.every((one) => distance(p, one) >= (one.leaves ? FROM_DEPARTURE_M + radiusM
     : one.radiusM + radiusM + FROM_OTHERS_M)) && taken.every((one) => distance(p, one) >= one.radiusM + radiusM + FROM_OTHERS_M);
   return {
-    /** Neither beside an aircraft that leaves, nor on a runway that runs by. */
-    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM)
+    /** Neither beside an aircraft that leaves, nor on a runway that runs by, nor in a building that the map knows. */
+    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM) && !terrain?.buildings.near(p, radiusM).length
       && standing.every((one) => !one.leaves || distance(p, one) >= FROM_DEPARTURE_M + radiusM),
     /** Nothing leaves from near there, and nothing stands there. */
     isClear,
@@ -78676,6 +78678,7 @@ const $src_engine_life_stands = (() => {
 const { distance, headingTo } = $src_core_geo;
 const { isAircraft } = $src_core_kinds;
 const { get } = $src_core_lua;
+const { LANDS } = $src_core_route;
 const { hasRunwayFor } = $src_core_runways;
 const { fits, holdersOf } = $src_core_stands;
 const { stockView } = $src_core_stocks;
@@ -78701,6 +78704,7 @@ const { FIGHTS, aircraftOf, flownAs } = $src_engine_life_things;
 
 
 
+
 /** Aircraft are put where the players see them: not under their nose, and not at the other end of the airfield. */
 const SEEN_M = [60, 400];
 /** Kept free, besides one stand for each aircraft that lands, where players come. */
@@ -78710,6 +78714,8 @@ const CLUSTER = [2, 3, 3, 4];
 const ROW_M = 90;
 /** A stand as wide as that is for the big ones. */
 const WIDE_M = 36, BIG_M = 28;
+/** An airfield with a building that close to one of its stands is one whose buildings the map knows. */
+const BUILT_M = 150;
 const SORTS = 3;
 /** The aircraft are chosen for the stands that come first: so many for each that is wanted. */
 const NEARLY = 2;
@@ -78779,7 +78785,7 @@ function eyeOf({ flights }) {
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
   const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
-  const free = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && room.isClear(stand, 0)
+  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && room.isClear(stand, 0)
     && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
   const params = { base: base.name };
@@ -78801,10 +78807,21 @@ function parkOn(asked, world, random, base, room, left) {
     params: { ...params, placed: aircraft.length, wanted } } };
 }
 
+/**
+ * The stands that no roof covers, as far as our data go. A stand for planes alone may be in a hangar: one in four is on a building in
+ * Germany and in Normandy. Where the map knows no building beside the stands, they are left alone, unless the airfield has no other.
+ */
+function underTheSky({ buildings }, { stands }) {
+  const open = stands.filter(({ sheltered }) => !sheltered);
+  if (stands.some((stand) => buildings.near(stand, BUILT_M).length)) return open;
+  const sure = open.filter(({ helicopter }) => helicopter);
+  return sure.length ? sure : open;
+}
+
 /** Each aircraft that comes down on an airfield, its own after its flight and the others. */
 function landingOn(state, airbaseId) {
   return groups(state).filter(({ category, route }) => isAircraft(category) && route.length > 1
-    && route.slice(1).some((point) => point.type === 'landing' && point.airbaseId === airbaseId))
+    && route.slice(1).some((point) => LANDS.includes(point.type) && point.airbaseId === airbaseId))
     .flatMap((flight) => flight.units.map(({ type }) => ({ type, category: flight.category, ai: !flight.players })));
 }
 
@@ -78966,7 +78983,7 @@ function towardsRunway({ runways }, place) {
   const across = [90, 270].map((way) => nearest.headingDeg + way), to = headingTo(place, nearest);
   return angleBetween(across[0], to) < angleBetween(across[1], to) ? across[0] : across[1];
 }
-return { KEPT_FREE, standsLife, reserveOf, headingOn };
+return { KEPT_FREE, standsLife, underTheSky, reserveOf, headingOn };
 })();
 
 /* src/engine/life/index.js */
