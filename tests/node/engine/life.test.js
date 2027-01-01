@@ -12,6 +12,7 @@ import { groups } from '../../../src/core/views.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { draw } from '../../../src/engine/draw.js';
 import { KINDS_READY, lifeFor } from '../../../src/engine/life/index.js';
+import { trainingFrom } from '../../../src/engine/training.js';
 import { headingOn, reserveOf } from '../../../src/engine/life/stands.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { angleBetween } from '../../../src/engine/geometry.js';
@@ -190,4 +191,13 @@ test('on a map without its ground the stands are filled, and nothing is put wher
   assert.equal(groups(again).filter(isLife).length, pieces.length);
   assert.deepEqual(lifeOf(again), lifeOf(state));
   assert.deepEqual(textsOf(runOperation({ state: again, terrain: bare, tables }, 'set_life', { asked: null }).state), textsOf(made));
+});
+
+test('a training has the life of the mission that it is drawn from, around its own draw, and names none of it', () => {
+  const order = orderWith({ seed: 'T1', players: { flights: [{ type: 'Mi-24P', count: 2 }] }, life: { level: 'light' } });
+  const mission = apply(blank(), draw(order, { terrain, state: blank(), tables }).operations, terrain);
+  const made = trainingFrom(mission, { terrain, tables, random: createRandom('training'), around: 'twin' });
+  assert.ok(made.state, JSON.stringify(made.problem));
+  assert.ok(lifeOfMission(made.state).length > 0 && lifeOf(made.state).asked.level === 'light');
+  assert.deepEqual(made.stays.groups.filter((name) => /AMB-/.test(name)), []);
 });

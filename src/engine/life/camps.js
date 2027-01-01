@@ -9,6 +9,7 @@ import { gearOf } from './things.js';
 /** How far from those who see it a camp of an airfield goes, the nearest first. */
 const AWAY_M = [240, 280, 330, 390, 450, 520, 600, 700];
 const AROUND = 16;
+const LOOSE_M = 0.25, LOOSE_DEG = 4;
 
 /**
  * The pieces of a layout of life.json with what the year and the country have for each. What the year had nothing for is left out.
@@ -21,7 +22,9 @@ export function piecesOf({ tables, year }, random, { pieces }, country) {
     const types = had.get(sort);
     // tents and boxes of one camp are of one sort; its trucks are not
     const kind = types.length && (['tent', 'box'].includes(sort) ? types[0] : pick(random, types));
-    return kind ? [{ ...kind, x, y, headingDeg }] : [];
+    // nobody parks with a ruler
+    const off = (most) => (random() - 0.5) * 2 * most;
+    return kind ? [{ ...kind, x: x + off(LOOSE_M), y: y + off(LOOSE_M), headingDeg: headingDeg + off(LOOSE_DEG) }] : [];
   });
 }
 

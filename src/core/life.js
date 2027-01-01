@@ -76,6 +76,9 @@ export const lifeSite = (n) => `AMB-${String(n).padStart(2, '0')}`;
 /** @param {import('./views.js').GroupView} group */
 export const isLife = ({ name, meta }) => meta?.source === 'life' || (meta?.source === undefined && NAMED.test(name));
 
+/** Is there anything of it in a mission, or anything asked? */
+export const hasLife = (state) => Boolean(state.meta.life) || groups(state).some(isLife);
+
 /** The code of the base that a piece belongs to. */
 export const siteOfLife = ({ name, meta }) => meta?.site ?? NAMED.exec(name)?.[1] ?? name;
 

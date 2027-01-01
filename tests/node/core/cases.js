@@ -147,8 +147,7 @@ export const WORKS = {
   apply_batch: {
     label: 'Both',
     operations: [
-      { op: 'add_group', input: tanks },
-      { op: 'delete_objects', input: { refs: [group('$0.groupId')] } },
+      { op: 'add_group', input: tanks }, { op: 'delete_objects', input: { refs: [group('$0.groupId')] } },
       { op: 'add_static', input: depot },
     ],
   },
@@ -189,6 +188,7 @@ export const REFUSED = [
   ['new_mission', 'UNKNOWN_THEATRE', { theatre: 'Atlantis' }],
   ['new_mission', 'BAD_VALUE', { theatre: 'Syria', date: '1985-02-29' }],
 
+  ['set_life', 'OPERATION_FAILED', { asked: null, operations: [{ op: 'add_static', input: {} }] }],
   ['add_group', 'UNKNOWN_TYPE', { ...tanks, units: [{ type: 'T-1000' }] }],
   ['add_group', 'UNKNOWN_COUNTRY', { ...tanks, country: 'Atlantis' }],
   ['add_group', 'TYPE_NOT_IN_COUNTRY', { ...tanks, units: [{ type: 'M-1 Abrams' }] }],
