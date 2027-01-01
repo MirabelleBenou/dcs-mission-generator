@@ -62993,13 +62993,14 @@ function aircraftChoices({ side, year }, { role, isAi }) {
 }
 
 /**
- * Those that a player can fly, by sort, the last ones that were used on the device first.
+ * Everything that a player can fly, by sort, the last ones that were used on the device first.
  * @param {(type: string) => boolean} [isGood]
- * @param {{ year?: number }} [also]  `year`: all of these are in service then, and the names of the sorts say it
+ * @param {{ all?: boolean, year?: number }} [also]  `all`: the types that only the AI flies too; `year`: all of these are in service then,
+ *   and the names of the sorts say it
  */
-function typeChoices(isGood = () => true, { year } = {}) {
+function typeChoices(isGood = () => true, { all = false, year } = {}) {
   const { types } = loadTables().aircraft;
-  const canBe = name => Boolean(types[name]?.task) && isGood(name);
+  const canBe = name => Boolean(all || types[name]?.task) && isGood(name);
   const flown = Object.keys(types).filter(canBe), recent = recentTypes().filter(canBe);
   const optionsOf = names => names.map(name => ({ value: name, label: anyTypeName(name) }));
   const sorts = [['order.planes', false], ['order.helicopters', true]].map(([key, helicopter]) => ({

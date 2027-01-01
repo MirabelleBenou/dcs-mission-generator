@@ -16,6 +16,14 @@ Between two releases, the page shows its build number at the foot of the panel â
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 
+- **One year for each aircraft**, that of the very model, in the lists, on the cards and in the checks, which now name every aircraft that
+  is not of the year. In every list of an order, players and AI alike, the aircraft of the year come first, then the other ones by year, each
+  with one reason.
+- The date of the mission is at the top of the order, and changes the one of the settings.
+- **A carrier that the draw puts stays near the objective**: 250 km at most. When no objective can be that near, it takes the nearest sea,
+  and the true distance is said. A way that no session holds is now told the same by the draw and by the checks.
+- The flight of a full base no longer goes to one next door to the objective.
+- A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
 - The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
   and so can a later fighter escort or rescue helicopter. A ship's rescue helicopter is now of its own camp first.
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
