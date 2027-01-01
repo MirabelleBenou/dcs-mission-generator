@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { standsFor } from '../../../src/core/stands.js';
+import { GENRES } from '../../../src/engine/genres.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { THEATRE, blank, tables } from './mission_kit.js';
 
@@ -24,6 +25,9 @@ export const { far, theirs, ours } = {
   MarianaIslandsWWII: { far: { x: 7000, y: -2000 }, theirs: 'Kobler', ours: 'Ushi' },
   Caucasus: { far: { x: 60000, y: 900000 }, theirs: 'Sukhumi-Babushara', ours: 'Senaki-Kolkhi' },
 }[THEATRE];
+
+/** The genres that find a place on this map wherever they look: on islands, the others want more open ground, or a longer road. */
+export const genresAnywhere = terrain.islands ? ['strike', 'airDefence'] : Object.keys(GENRES);
 
 /** What has to have a sea cannot be asked of a map that has none: the test says so, and is skipped. */
 export const seaTest = (name, run) => test(name, { skip: THEATRE === 'Nevada' && `${THEATRE} has no sea` }, run);

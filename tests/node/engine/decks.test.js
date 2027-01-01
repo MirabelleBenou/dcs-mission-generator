@@ -5,12 +5,13 @@ import { groups } from '../../../src/core/views.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { deckId } from '../../../src/engine/decks.js';
 import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
-import { largeBases, seaTest, terrain } from './theatre.js';
+import { genresAnywhere, largeBases, seaTest, terrain } from './theatre.js';
 
 /** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic, the Black Sea, the Gulf of Oman, the Channel.
  * Nobody looks at that of a map without a sea. */
 const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 },
-  PersianGulf: { x: -107000, y: 66000 }, Normandy: { x: 45000, y: -20000 } }[THEATRE] ?? largeBases[0];
+  PersianGulf: { x: -107000, y: 66000 }, Normandy: { x: 45000, y: -20000 },
+  MarianaIslands: { x: 190000, y: 60000 }, MarianaIslandsWWII: { x: 190000, y: 60000 } }[THEATRE] ?? largeBases[0];
 const carrier = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], route: [{ pos: { x: SEA.x + 40000, y: SEA.y } }] };
 const atSea = () => {
   const { state, unitIds: [ship] } = runOperation({ state: blank(), terrain, tables }, 'add_ships', carrier);
@@ -71,6 +72,7 @@ const awayM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 seaTest('four helicopters leave from the ship that is chosen for them, to the land, and find it again where it has gone', () => {
   const { state, ship } = shipOf('LHA_Tarawa', 40000);
   for (const [i, genre] of ['strike', 'interdiction', 'airDefence', 'support'].entries()) {
+    if (!genresAnywhere.includes(genre)) continue;
     const flights = [{ ...HINDS, airfieldId: deckId(ship) }];
     const { after, result } = play(orderBy(flights, `helo${i}`, { genre }), terrain, state);
     assert.ok(result.summary, JSON.stringify(result.refused));
