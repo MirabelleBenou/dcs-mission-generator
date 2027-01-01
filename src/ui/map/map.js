@@ -274,10 +274,13 @@ function goTo(app, { kind, id, point = null, way = false }) {
 const extentOf = (state, things) => things
   .flatMap(thing => (thing.route ? [thing, ...thing.route, ...orbitsOf(state, thing).flat()] : [thing]));
 
-/** Shows all these places on the map. @param {import('../app.js').App} app @param {{ x: number, y: number }[]} places */
-export function showPlaces(app, places) {
+/**
+ * Shows all these places on the map, which a narrow screen goes to.
+ * @param {import('../app.js').App} app @param {{ x: number, y: number }[]} places @param {number} [maxZoom]  as for `showOnMap`
+ */
+export function showPlaces(app, places, maxZoom) {
   if (!app.onMap && narrow.matches) app.show('map');
-  queueMicrotask(() => showOnMap(places));               // once the map has its size
+  queueMicrotask(() => showOnMap(places, maxZoom));      // once the map has its size
 }
 
 /** What a proposal changes, when it is not in sight: where things are, where they were, and where they go. */

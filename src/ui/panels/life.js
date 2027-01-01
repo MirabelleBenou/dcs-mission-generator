@@ -11,9 +11,10 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, message, note, numberField, section, segmented, select, tick } from '../kit.js';
 import { basesText, isLifeShown, lifeByBase, lifeIn, lifeTold, showLife, toldTexts } from '../life.js';
+import { showPlaces } from '../map/map.js';
 import { baseOption } from '../names.js';
 import { refusalText } from '../refusals.js';
-import { setMode, showOnMap } from '../rp.js';
+import { setMode } from '../rp.js';
 import { sideLabel } from '../side.js';
 import { groupTitle, sideOfPlayers } from '../titles.js';
 import { newSeed } from './asked.js';
@@ -71,7 +72,7 @@ function put(app, asked) {
   const result = app.store.run('apply_batch', { label: 'op.life', operations: life.operations }, 'op.life');
   if (!result.ok) return void message(refusalText(result.error), { kind: 'error' });
   const text = t('life.done', { n: life.count.statics, bases: basesText(given(life)) }), [first] = lifeByBase(app.store);
-  message(text, { kind: 'done', action: isLifeOpen(app) ? { label: t('life.see'), run: () => showOnMap(first.list, CLOSE_ZOOM) }
+  message(text, { kind: 'done', action: isLifeOpen(app) ? { label: t('life.see'), run: () => showPlaces(app, first.list, CLOSE_ZOOM) }
     : { label: t('life.settings'), run: () => openLife(app) } });
   return true;
 }
@@ -108,15 +109,15 @@ export function lifePart(app, { unfolded, redraw }) {
     } });
   const told = lifeTold(app.store.state);
   return el('section', { class: 'mg-life', 'aria-label': t('life.title') }, el('div', { class: 'mg-set-line' }, line, eye),
-    isOpen && el('div', { class: 'mg-set-pieces' }, ...lifeByBase(app.store).map(base => baseRow(base)),
+    isOpen && el('div', { class: 'mg-set-pieces' }, ...lifeByBase(app.store).map(base => baseRow(app, base)),
       told.length > 0 && el('ul', { class: 'mg-warnings' }, ...told.map(text => el('li', {}, text)))),
     el('div', { class: 'mg-row' }, button({ label: t('life.remove'), icon: 'trash', name: 'life.remove', onClick: () => takeAway(app) }),
       settings));
 }
 
-const baseRow = ({ site, name, list }) => el('button', { type: 'button', class: 'mg-item', name: `life.${site}`,
-  onclick: () => showOnMap(list, CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
-  { n: list.length }))));
+const baseRow = (app, { site, name, list }) => el('button', { type: 'button', class: 'mg-item', name: `life.${site}`,
+  onclick: () => showPlaces(app, list, CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name),
+  el('small', {}, t('life.pieces', { n: list.length }))));
 
 // ---- the panel
 
@@ -260,7 +261,7 @@ export function lifeFoot(app) {
         onClick: () => put(app, asked) })];
 }
 
-/** « Peupler cette base », on the card of one. @param {{ airbaseId?: number, padId?: number, shipId?: number }} base */
+/** « Donner vie à cette base », on the card of one. @param {{ airbaseId?: number, padId?: number, shipId?: number }} base */
 export const lifeButton = (app, base) => button({
   label: t(base.shipId ? 'life.hereDeck' : 'life.here'), icon: 'life', name: 'life.here', onClick: () => openLife(app, base) });
 
