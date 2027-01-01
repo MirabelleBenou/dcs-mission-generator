@@ -75,13 +75,18 @@ function usersOf(state, ship, tables) {
   return { leaving, returning, flights, isOpen, sort: isOpen || has('plane') ? 'plane' : has('helicopter') ? 'helicopter' : 'none' };
 }
 
+const nearestTo = (places, [x, y]) => places.reduce((best, one) => (Math.hypot(one[1] - x, one[2] - y)
+  < Math.hypot(best[1] - x, best[2] - y) ? one : best))[0];
+
 /** The places of a deck where somebody is expected, or may be. @returns {Reached[]} */
 function reachedOn({ leaving, returning, isOpen }, plan, ship, tables) {
   const { marginM, besideM } = tables.lifeDecks;
   const reachOf = (units) => Math.max(marginM, ...units.map(({ type }) => sizeOf(tables, type)).map(({ category, sizeM }) => (
     (category ? sizeM : UNKNOWN_M)[0] / 2 + besideM)));
-  const at = (category, spot, why, units, some) => {
-    const [, x, y] = plan[category].find(([name]) => name === spot);
+  const at = (category, asked, why, units, some) => {
+    // DCS puts some of those that come back beside its own places: they are then called after the nearest one
+    const [spot, x, y] = Array.isArray(asked) ? [nearestTo(plan[category], asked), ...asked]
+      : plan[category].find(([name]) => name === asked);
     return { spot, x, y, reachM: reachOf(units), why, groupIds: [...new Set(some.map(({ id }) => id))] };
   };
   return ['helicopter', 'plane'].flatMap((category) => {
@@ -128,8 +133,10 @@ export function requireOnDeck(state, tables, { shipId, x, y }) {
  * The room on the deck of a ship, or null for one without a plan.
  * @param {import('./state.js').State} state @param {import('./views.js').UnitView} ship @param {object} tables
  * @returns {{ plan: object, sort: 'none' | 'helicopter' | 'plane', isOpen: boolean, flights: import('./views.js').GroupView[],
- *   reached: Reached[], statics: ({ group: object } & Piece)[], problemsOf: (piece: Piece, standing?: Piece[]) => Problem[] } | null}
- *   `problemsOf`: why a thing would not stand well there, the worst first; `standing`: what is there already, `statics` without it
+ *   back: number, reached: Reached[], statics: ({ group: object } & Piece)[], problemsOf: (piece: Piece, standing?: Piece[]) => Problem[]
+ * } | null}
+ *   `back`: how many planes come back to it; `problemsOf`: why a thing would not stand well there, the worst first; `standing`: what is
+ * there already, `statics` without it
  */
 export function deckRoom(state, ship, tables) {
   const plan = planOfDeck(tables, ship.type);
@@ -151,18 +158,21 @@ export function deckRoom(state, ship, tables) {
       ...(beside.length ? [{ code: 'static', groupIds: beside.flatMap(({ group }) => (group ? [group.id] : [])) }] : []),
     ];
   }
-  return { plan, sort: users.sort, isOpen: users.isOpen, flights: users.flights, reached, statics, problemsOf };
+  const back = users.returning.filter(({ category }) => category === 'plane').reduce((sum, { units }) => sum + units.length, 0);
+  return { plan, sort: users.sort, isOpen: users.isOpen, flights: users.flights, back, reached, statics, problemsOf };
 }
 
 /**
  * The places of a deck that life takes, in order, as it is used.
- * @returns {{ spot: string, x: number, y: number, headingDeg: number, tried: string | null }[]}  `tried`: the type that DCS was given there
+ * @returns {{ spot: string, x: number, y: number, headingDeg: number, tried: string | null, mostBack: number }[]}  `tried`: the type that
+ *   DCS was given there; `mostBack`: with more planes that come back, nobody knows where they go
  */
 export function lifePlaces(tables, shipType, sort) {
   const plan = planOfDeck(tables, shipType), known = plan ? [...plan.plane, ...plan.helicopter] : [];
   return (lifeDeckOf(tables, shipType)?.places[sort].at ?? []).map((entry) => {
-    const [spot, turnedDeg, tried = null] = [entry].flat(), [, x, y, , headingDeg = INBOARD_DEG] = known.find(([name]) => name === spot);
-    return { spot, x, y, headingDeg: turnedDeg ?? headingDeg, tried };
+    const [spot, turnedDeg, tried = null, mostBack = Infinity] = [entry].flat();
+    const [, x, y, , headingDeg = INBOARD_DEG] = known.find(([name]) => name === spot);
+    return { spot, x, y, headingDeg: turnedDeg ?? headingDeg, tried, mostBack };
   });
 }
 

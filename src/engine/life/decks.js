@@ -31,17 +31,19 @@ function furnish({ state, tables, year }, random, { base, level, left }) {
   if (!deck || !room) return { pieces: [], said: say('DECK_UNKNOWN') };
   if (room.isOpen && !isDeckOpen(tables, ship.type, room.sort)) return { pieces: [], said: say('DECK_OPEN') };
   if (!isDeckOpen(tables, ship.type, room.sort)) return { pieces: [], said: say('DECK_UNSEEN') };
-  const { share, gear, men } = tables.lifeDecks.levels[level], places = lifePlaces(tables, ship.type, room.sort);
+  const { share, gear, men } = tables.lifeDecks.levels[level], places = lifePlaces(tables, ship.type, room.sort)
+    .filter(({ mostBack }) => room.back <= mostBack);
   const { cast, few } = castOf({ tables, year: yearAboard(tables, ship.type, year) }, random, { base, deck, flights: room.flights });
   const pieces = [], wanted = Math.min(Math.ceil(places.length * share), left);
   const isClear = (piece, tried) => room.problemsOf(piece, [...room.statics, ...pieces])
     .every(({ code }) => tried === piece.type && code !== 'flight' && code !== 'static');
-  for (const { spot, tried, ...at } of places) {
+  for (const { tried, x, y, headingDeg } of places) {
     if (pieces.length >= wanted) break;
     // the first sort on the first places, then another: a row of one type, as on a real deck
     const first = Math.floor(pieces.length * cast.length / wanted), isLast = wanted >= ENOUGH && pieces.length === wanted - 1;
     const order = [...(isLast ? few : []), ...cast.map((_, i) => cast[(first + i) % cast.length])];
-    const one = order.map(({ type, country, livery }) => ({ type, country, livery, ...at })).find((piece) => isClear(piece, tried));
+    const one = order.map(({ type, country, livery }) => ({ type, country, livery, x, y, headingDeg })).find((piece) => isClear(piece,
+      tried));
     if (one) pieces.push(one);
   }
   const placed = pieces.length, said = placed < wanted ? say(placed ? 'DECK_FEWER' : 'DECK_FULL', { placed, wanted }) : undefined;
@@ -53,6 +55,7 @@ function furnish({ state, tables, year }, random, { base, level, left }) {
       n++;
     }
   };
+  if (deck.places[room.sort].bare) return { pieces, said };
   put(gearOf({ tables, year }, deck), gear);
   put(menOf({ tables, year }, random, deck), men);
   return { pieces, said };

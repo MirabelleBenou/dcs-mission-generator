@@ -78,6 +78,50 @@ test('on the decks that are open, nothing is within 12 m of a place where a heli
   assert.ok(pieces > 200, String(pieces));
 });
 
+const planOf = (type) => tables.decks.plans.find(({ types }) => types.includes(type));
+/** What DCS showed on 1 January 2027: who flew, the statics that stood there, and where those that came back went, in metres. */
+const TRIALS = [
+  { types: ['CVN_71', 'CVN_72', 'CVN_73', 'CVN_75', 'Stennis'], flies: 'FA-18C_hornet', count: 4, stood: ['A8', 'A9', 'A21', 'A15'],
+    back: [[-141, 24], [-129, 26], [-118, 28], [-106, -8]] },
+  { types: ['Forrestal'], flies: 'F-14A-135-GR', count: 4, stood: ['A6'], back: [[-70, 28], [-60, 28], [-50, 28], [-39, 28]] },
+  { types: ['CV_1143_5'], flies: 'Su-33', count: 3, stood: ['A12', 'A11'], back: [[-103, 14], [-88, 16], [-74, 16]] },
+];
+
+test('with planes aboard, a deck has what stood there when DCS was tried, and nothing else, clear of those that leave and come back',
+  async () => {
+  for (const { types, flies, count, stood, back } of TRIALS) for (const type of types) {
+    const { store, ship, fly, live, pieces } = await atSea(type), plan = planOf(type);
+    fly(flies, count);
+    const { told } = live('rich'), at = ship(), where = back.map(([x, y]) => offset(at, at.headingDeg, x, y));
+    const places = stood.map((spot) => plan.plane.find(([name]) => name === spot)).map(([, x, y]) => offset(at, at.headingDeg, x, y));
+    assert.ok(pieces().length > 0, `${type}: ${JSON.stringify(told)}`);
+    for (const { units: [unit] } of pieces()) {
+      assert.ok(places.some((place) => Math.hypot(place.x - unit.x, place.y - unit.y) < 0.5), `${type}: a ${unit.type} where none stood`);
+    }
+    const leaving = deckOrder(groups(store.state), at, tables).map(({ place }) => offset(at, at.headingDeg, place.x, place.y));
+    for (const piece of pieces()) for (const place of [...leaving, ...where]) {
+      assert.ok(gap(piece, place) >= MARGIN_M, `${type}: ${piece.units[0].type}, ${gap(piece, place).toFixed(1)} m`);
+    }
+  }
+});
+
+test('with planes that come back, A4 of the Kuznetsov is free; A15 of a Nimitz is, past four of them', async () => {
+  const stands = async (type, flies, count) => {
+    const { fly, live, pieces, ship } = await atSea(type), plan = planOf(type);
+    for (let left = count; left > 0; left -= 4) fly(flies, Math.min(4, left));
+    live('rich');
+    const at = ship();
+    return plan.plane.filter(([, x, y]) => pieces().some(({ units: [unit] }) => {
+      const place = offset(at, at.headingDeg, x, y);
+      return Math.hypot(place.x - unit.x, place.y - unit.y) < 0.5;
+    })).map(([name]) => name);
+  };
+  assert.deepEqual([(await stands('CV_1143_5', 'Su-33', 1)).includes('A4'), (await stands('CV_1143_5', 'Su-33', 1)).length > 0],
+    [false, true]);
+  assert.ok((await stands('Stennis', 'FA-18C_hornet', 4)).includes('A15'));
+  assert.ok(!(await stands('Stennis', 'FA-18C_hornet', 5)).includes('A15'));
+});
+
 test('two things of a deck do not touch, and each level puts at least as many as the one before', async () => {
   for (const { types: [type] } of tables.lifeDecks.decks) {
     const { live, pieces } = await atSea(type), counts = [];
@@ -96,8 +140,9 @@ test('two things of a deck do not touch, and each level puts at least as many as
 });
 
 test('a deck that flights use waits for DCS to have shown that nobody is hindered: nothing is put there, and it is said', async () => {
-  for (const [type, flies] of [['Stennis', 'FA-18C_hornet'], ['CVN_73', 'Mi-24P'], ['Forrestal', 'F-14A-135-GR'], ['CV_1143_5', 'Su-33'],
-    ['KUZNECOW', 'Mi-24P'], ['LHA_Tarawa', 'AV8BNA'], ['hms_invincible', 'AV8BNA'], ['ara_vdm', 'UH-1H'], ['atconveyor', 'Mi-24P']]) {
+  for (const [type, flies] of [['Stennis', 'UH-1H'], ['CVN_73', 'Mi-24P'], ['Forrestal', 'UH-1H'], ['CV_1143_5', 'Ka-27'],
+    ['KUZNECOW', 'Mi-24P'], ['KUZNECOW', 'Su-33'], ['LHA_Tarawa', 'AV8BNA'], ['hms_invincible', 'AV8BNA'], ['ara_vdm', 'UH-1H'],
+      ['atconveyor', 'Mi-24P']]) {
     const { fly, live } = await atSea(type);
     fly(flies, 1);
     const { count, told } = live();
@@ -114,8 +159,15 @@ test('the life of a deck gives way: to a flight that leaves, to one that comes b
   const said = ({ warnings }) => warnings.filter(({ code }) => code === 'LIFE_LEFT_DECK').map(({ params: { n } }) => n);
   const nimitz = await atSea('Stennis');
   const put = nimitz.live().count.statics;
-  assert.deepEqual(said(nimitz.fly('FA-18C_hornet', 2)), [put], 'its deck is closed from then on');
+  assert.deepEqual(said(nimitz.fly('UH-1H', 2)), [put], 'its deck is closed from then on');
   assert.equal(nimitz.pieces().length, 0);
+  nimitz.store.undo();
+  const [gone] = said(nimitz.fly('FA-18C_hornet', 2)), at = nimitz.ship(), { plane } = planOf('Stennis');
+  const placesLeft = nimitz.pieces().map(({ units: [unit] }) => plane.find(([, x, y]) => {
+    const place = offset(at, at.headingDeg, x, y);
+    return Math.hypot(place.x - unit.x, place.y - unit.y) < 0.5;
+  })?.[0]);
+  assert.deepEqual([gone, placesLeft.sort()], [put - 3, ['A21', 'A8', 'A9']], 'with planes, what was there when DCS was tried stays');
   const { does, live, pieces, shipId, groupId, store, fly } = await atSea('LHA_Tarawa');
   live();
   const before = pieces(), from = { ...ALL, type: 'AV8BNA', count: 1, player: false, start: 'air', pos: { x: -300000, y: 0 } };

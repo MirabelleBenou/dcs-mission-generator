@@ -2,12 +2,16 @@
  * The life of the decks gives way, as that of the stands does: when a flight comes to use a ship, when it has another deck, when it goes
  * away. Nobody is asked, and the operation says how many pieces went.
  */
-import { deckRoom, isDeckOpen, lifeDeckOf, shipOn } from './deck-room.js';
+import { deckRoom, isDeckOpen, lifeDeckOf, lifePlaces, shipOn } from './deck-room.js';
+import { isAircraftStatic } from './fitness.js';
 import { isLife, makesWay } from './life.js';
 import { get } from './lua.js';
 import { pointsOf } from './route.js';
 import { groupById } from './views.js';
 import { indexOf, memo } from './walk.js';
+
+/** Closer than that to the middle of a place, a piece is on it. */
+const SAME_PLACE_M = 1;
 
 /** The statics of a piece of the mission that are tied to something: `[id of the group, id of the unit]`. */
 const tiedIn = memo(({ category, all }) => (category === 'static' ? all : [])
@@ -37,8 +41,19 @@ export function inTheWayAboard(before, after, changed, tables) {
     if (!room) return [];
     if (!isDeckOpen(tables, ship.type, room.sort)) return ids;
     const isMet = (piece) => room.problemsOf(piece, []).some(({ code }) => code === 'flight');
-    return room.statics.filter(({ group }) => ids.includes(group.id)).filter(isMet).map(({ group }) => group.id);
+    const isOut = (piece) => isMet(piece) || (room.sort !== 'none' && !piece.group.meta?.touched
+      && !isOfDeckInUse(tables, ship, room, piece));
+    return room.statics.filter(({ group }) => ids.includes(group.id)).filter(isOut).map(({ group }) => group.id);
   });
+}
+
+/**
+ * Once flights use a deck, what stands there is what DCS was shown to go around: an aircraft on one of those places, and gear if it had
+ * any.
+ */
+function isOfDeckInUse(tables, { type }, { sort, back }, { group: { units: [{ kind }] }, x, y }) {
+  if (!isAircraftStatic(kind)) return !lifeDeckOf(tables, type).places[sort].bare;
+  return lifePlaces(tables, type, sort).some((place) => back <= place.mostBack && Math.hypot(place.x - x, place.y - y) < SAME_PLACE_M);
 }
 
 /** The pieces that go away with these ships. @param {number[]} shipIds  the ids of their units @returns {number[]} ids of groups */

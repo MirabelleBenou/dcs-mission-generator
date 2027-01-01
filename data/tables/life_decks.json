@@ -3,8 +3,8 @@
   "What gives life to the deck of a ship. Kept by hand. The places are those of decks.json, by their name there.",
   "marginM: what is kept around the middle of a place where an aircraft leaves or comes back; more for a big one: half of its length and besideM.",
   "levels: the share of the places of a deck that are taken, then how many pieces of gear and how many men.",
-  "decks: by type of ship. places: the order in which they are taken, as a name, or [name, heading from that of the ship, type that DCS parks there: for it alone the island and the lifts, drawn by us, are not asked]; `none`: no flight uses the ship; `helicopter`: helicopters alone do; `plane`: a plane does. open: false as long as DCS has not shown that nobody is hindered: nothing is put on such a deck while flights use it. returns: where DCS puts the planes that come back, in order; helicopters take the third place and those after it.",
-  "Where the places come from. Tarawa, Invincible: along the starboard side, away from the seven places to port where helicopters leave and come back (seen in DCS). Nimitz class: the last of the orders of departure and of return; not A15, which is half on a lift, and A17 and A18, beside the landing area, only without planes. Kuznetsov, both: along the island, for planes leave and come back aft. Forrestal: the only place that no flight takes is on a lift. Those of a ship that nobody uses: off its lifts, its catapults and its landing area, half of what it has at most.",
+  "decks: by type of ship. places: the order in which they are taken, as a name, or [name, heading from that of the ship, type that DCS parks there: for it alone the island and the lifts, drawn by us, are not asked]; `none`: no flight uses the ship; `helicopter`: helicopters alone do; `plane`: a plane does. open: false as long as DCS has not shown that nobody is hindered: nothing is put on such a deck while flights use it. bare: neither the gear nor the men, for they were not there when DCS showed it. A fourth value: how many planes came back then; with more, the place stays free. returns: where DCS puts the planes that come back, in order, by name or as [ahead, to starboard] when that is none of its places; helicopters take the third place and those after it.",
+  "Where the places come from. Tarawa, Invincible: along the starboard side, away from the seven places to port where helicopters leave and come back (seen in DCS). Seen in DCS on 1 January 2027, four planes that leave and come back (three on the Kuznetsov) between the statics, all of them: Roosevelt with A8, A9, A21 and A15, where those that come back then go on to A16; Lincoln; Forrestal with A6, which is on a lift; Kuznetsov, where one passed at 4 m from A4, that is no longer taken with planes. The five of the Nimitz class have one deck. Kuznetsov, both: along the island, for planes leave and come back aft. A17 and A18 of the Nimitz class, beside the landing area, only without planes. Those of a ship that nobody uses: off its lifts, its catapults and its landing area, half of what it has at most.",
   "crew: whose men it has. None on the Nimitz class: the Supercarrier module has its own, and they move. gear, men: where they stand, [ahead, to starboard, heading from that of the ship].",
   "aircraft: type, first and last year aboard, from public histories; a type stands for its family; `few`: one at most.",
   "kit: what a piece of gear is, by whose ship it is, with its first year. Those of the United States were read in a mission made with the DCS editor."
@@ -46,17 +46,18 @@
    "places": {
     "none": {"at": ["A8", "A9", "A21", "A1", "A2", ["A17", 0]]},
     "helicopter": {"open": false, "at": ["A8", "A9", "A21", ["A17", 0]]},
-    "plane": {"open": false, "at": [["A8", 270, "FA-18C_hornet"], ["A9", 270, "FA-18C_hornet"], ["A21", 270, "FA-18C_hornet"], ["A15", 270, "FA-18C_hornet"]]}
+    "plane": {"open": true, "bare": true, "at": [["A8", 270, "FA-18C_hornet"], ["A9", 270, "FA-18C_hornet"], ["A21", 270, "FA-18C_hornet"], ["A15", 270, "FA-18C_hornet", 4]]}
    },
-   "returns": ["A10", "A11", "A12", "A13", "A14", "A15", "A16"],
+   "returns": ["A10", "A11", "A12", [-106, -8], [-94, -7], "A15", "A16", "A17"],
    "gear": [[-33, 28, 270], [46, 27, 270]],
    "aircraft": [["FA-18C_hornet", 1987, 2019], ["F-14A-135-GR", 1974, 2004], ["F-14B", 1988, 2006], ["S-3B", 1975, 2009, "few"], ["SH-60B", 1984, 2015, "few"]]},
   {"types": ["Forrestal"], "kit": "usa", "crew": "usa",
    "places": {
     "none": {"at": ["A10", "A9", "A4"]},
     "helicopter": {"open": false, "at": ["A10", "A9"]},
-    "plane": {"open": false, "at": [["A6", 270, "F-14A-135-GR"]]}
+    "plane": {"open": true, "bare": true, "at": [["A6", 270, "F-14A-135-GR"]]}
    },
+   "returns": ["A7", "A8", "A9", "A10"],
    "gear": [[-10, 27, 270], [34.5, 24, 0]],
    "men": [[-8, 21, 270], [-9.5, 23, 200], [33, 20, 250]],
    "aircraft": [["F-14A-135-GR", 1974, 1993], ["S-3B", 1975, 1993, "few"], ["SH-60B", 1984, 1993, "few"]]},
@@ -64,8 +65,9 @@
    "places": {
     "none": {"at": [["A12", 330, "Su-33"], ["A9", 270], ["A2", 270]]},
     "helicopter": {"open": false, "at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A11", 330, "Su-33"]]},
-    "plane": {"open": false, "at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A11", 330, "Su-33"]]}
+    "plane": {"open": true, "bare": true, "at": [["A12", 330, "Su-33"], ["A11", 330, "Su-33"]]}
    },
+   "returns": ["A15", "A3", "A2"],
    "gear": [[43, 20, 270], [-35.5, 20, 270]],
    "aircraft": [["Su-33", 1991, null], ["Ka-27", 1991, null]]},
   {"types": ["KUZNECOW"], "kit": "any",
