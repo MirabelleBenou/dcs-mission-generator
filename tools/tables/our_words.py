@@ -409,12 +409,18 @@ FRONT_GERMANY = [
 # By theatre, of a new mission: the airfields that are the bullseye of the blue and of the red side, and the first view of the editor
 # (on Germany the gap of Fulda, about 200 km wide; on the Caucasus the coast of Sukhumi, with the range behind it; on the Persian Gulf the
 # strait of Hormuz, with both its shores; on Nevada the ranges north of Las Vegas; on
-# Normandy the beaches, with the south of England).
-# `front`, where there is one: the line that parts the two sides.
+# Normandy the beaches, with the south of England; on the Marianas Guam to Saipan, and in 1944
+# Saipan and Tinian).
+# `front`, where there is one: the line that parts the two sides. `without`: the sorts of mission that the generator finds no place for, in
+# none of hundreds of draws: between the jungle and the sea, two forces never see each other on open ground.
 THEATRES = {
     'Caucasus': {'bullseyes': ['Kutaisi', 'Maykop-Khanskaya'], 'view': {'x': -205000, 'y': 620000, 'zoom': 1000000}},
     'GermanyCW': {'bullseyes': ['Frankfurt', 'Brandis'], 'view': {'x': -383400, 'y': -750650, 'zoom': 400000},
                   'front': FRONT_GERMANY},
+    'MarianaIslands': {'bullseyes': ['Andersen AFB', 'Saipan Intl'], 'view': {'x': 95000, 'y': 45000, 'zoom': 1000000},
+                       'without': ['support']},
+    'MarianaIslandsWWII': {'bullseyes': ['Isley', 'Agana'], 'view': {'x': 180000, 'y': 98000, 'zoom': 400000},
+                           'without': ['support', 'interdiction']},
     'Nevada': {'bullseyes': ['Nellis', 'Groom Lake'], 'view': {'x': -340000, 'y': -56000, 'zoom': 1000000}},
     'Normandy': {'bullseyes': ['Tangmere', 'Evreux'], 'view': {'x': 20000, 'y': -20000, 'zoom': 1000000}},
     'PersianGulf': {'bullseyes': ['Al Dhafra AFB', 'Bandar Abbas Intl'], 'view': {'x': -20000, 'y': -40000, 'zoom': 1000000}},

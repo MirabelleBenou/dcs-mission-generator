@@ -48,7 +48,9 @@ export function judgeLife({ plain, lived, terrain, asked, tables }) {
     if (!piece.hidden) say(piece, 'is on the F10 map');
     const near = leaving.find((one) => distance(one, unit) < FROM_DEPARTURE_M);
     if (near) say(piece, `is ${distance(near, unit).toFixed(1)} m from an aircraft that leaves`);
-    if (fields.some(({ runways }) => runways.some((runway) => runway.lengthM && onRunway(runway, unit)))) say(piece, 'is on a runway');
+    const span = flies ? tables.aircraft.types[unit.type].sizeM[1] : 0;
+    const isOn = (runway) => runway.lengthM && onRunway({ ...runway, widthM: runway.widthM + span }, unit);
+    if (fields.some(({ runways }) => runways.some(isOn))) say(piece, 'is on a runway');
     if (piece.meta.role !== 'stands') continue;
     if (terrain.buildings.near(unit, 0).length) say(piece, 'is in a building');
     const [stand] = flies ? standsOf(unit) : main && FLIES.includes(main.units[0].kind) ? standsOf(main.units[0]) : [];

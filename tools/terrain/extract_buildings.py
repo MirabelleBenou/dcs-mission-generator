@@ -41,13 +41,14 @@ def rectangle(spot):
     return centre, length, width, (angle + 90) % 180
 
 
-def spots(square):
-    """The buildings whose north-west corner is in a square: centre, length, width in pixels of the whole, heading."""
+def spots(square, finer=1):
+    """The buildings whose north-west corner is in a square: centre, length, width in pixels of the whole, heading. `finer`: how
+    many times smaller its pixels are than at zoom 14."""
     mask = flat_map.buildings(square) if square.tiles.flat else grey_mask(square)
     count, label, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     left, top = square.offset
     surface = stats[:, cv2.CC_STAT_AREA]
-    kept = (surface >= SMALLEST) & (surface <= LARGEST) & (stats[:, 2:4].max(1) <= WIDEST) & square.owns(stats[:, :2])
+    kept = (surface >= SMALLEST) & (surface <= LARGEST * finer**2) & (stats[:, 2:4].max(1) <= WIDEST * finer) & square.owns(stats[:, :2])
     for i in np.flatnonzero(kept[1:]) + 1:
         x, y, w, h, _ = stats[i]
         centre, length, width, heading = rectangle(label[y:y + h, x:x + w] == i)
@@ -59,7 +60,7 @@ def extract(theatre, tiles, zoom):
     """The buildings as whole numbers: x, y, length, width in metres, heading in degrees."""
     tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     frame = tiles.frame
-    found = np.array([spot for square in tiles.squares(SIDE) for spot in spots(square)]).reshape(-1, 5)
+    found = np.array([spot for square in tiles.squares(SIDE) for spot in spots(square, 2 ** (zoom - 14))]).reshape(-1, 5)
     places = frame.to_metres(theatre, found[:, :2])
     metres = np.hypot(*(frame.to_metres(theatre, found[:, :2] + [0.5, 0]) - frame.to_metres(theatre, found[:, :2] - [0.5, 0])).T)
     out = np.column_stack([places, found[:, 2:4] * metres[:, None], found[:, 4]])

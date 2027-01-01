@@ -29,7 +29,7 @@ def main():
         found, sources = layer_lines(a.layers, 'rail', a.theatre), [edition_of(a.layers)]
     else:
         _, found, sources = read_fine([a.tiles])
-    kept = keep_where(found, lambda q: grid.contains(q[:, 0], q[:, 1]))
+    kept = keep_where([line for line in found if len(line)], lambda q: grid.contains(q[:, 0], q[:, 1]))
     lines = [simplify(line, TOLERANCE_M).round().astype(int).tolist() for line in kept]
     write_json_section(a.out, 'railways', lines, sources)
 

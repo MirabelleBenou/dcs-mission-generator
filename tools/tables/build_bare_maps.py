@@ -32,21 +32,25 @@ NOTE = (
     'its `source` when the page has to tell it. '
     'From pydcs 1.0.0 (LGPL-3.0-or-later); the sea, from the 1:10m coastline of Natural Earth (public domain), that of Syria from '
     'DCS World. '
-    'Iraq and MarianaIslandsWWII: airfields, runways, stands, view and bullseyes from dcs-retribution/pydcs (LGPL-3.0), commit '
+    'Iraq: airfields, runways, stands, view and bullseyes from dcs-retribution/pydcs (LGPL-3.0), commit '
     '4d09061161ab4ad232588a49cc867e3f852b7544.'
 )
 
 # the class of pydcs, by the name that a mission file gives to the map
 MAPS = {
-    'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands',
+    'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola',
     'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
 # those of dcs-retribution/pydcs
-RETRIBUTION = {'Iraq': 'Iraq', 'MarianaIslandsWWII': 'MarianaIslandsWWII'}
+RETRIBUTION = {'Iraq': 'Iraq'}
 # a map that shares the coast of another
 SAME_COAST = {'MarianaIslandsWWII': 'MarianaIslands'}
 # those that have a terrain file
-SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'Normandy': 'Normandy', 'PersianGulf': 'PersianGulf', 'Syria': 'Syria'}
+SEAS = {
+    'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'MarianaIslands': 'MarianaIslands', 'Normandy': 'Normandy',
+    'PersianGulf': 'PersianGulf', 'Syria': 'Syria',
+}
+SEAS_OF_RETRIBUTION = {'MarianaIslandsWWII': 'MarianaIslandsWWII'}
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
 FRAMES = {
     'Caucasus': (40, 36, 46.5, 46.5), 'Falklands': (-56, -68, -48, -54), 'GermanyCW': (47.5, 4.5, 56.5, 17.7), 'Kola': (64, 14, 71.5, 42),
@@ -242,9 +246,9 @@ def table(terrains, others, seas, plan):
     open_sea = {}
     for name, terrain in seas.items():
         print('%s, which has a terrain file:' % name)
-        its = list(terrain.airports.values())
+        its, its_coast = list(terrain.airports.values()), coast[SAME_COAST.get(name, name)]
         open_sea[name] = {**({'source': COAST} if name in FRAMES else {}),
-                          **sea_of(terrain, frame_of(name, coast[name]), coast[name], its, only_water=True)}
+                          **sea_of(terrain, frame_of(name, its_coast), its_coast, its, only_water=True)}
     return {'note': NOTE, 'kinds': [list(kind) for kind in kinds], 'seas': open_sea, 'maps': maps}
 
 
@@ -266,7 +270,8 @@ def main():
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     path, text = TABLES / 'bare_maps.json', text_of(table(
-        of_pydcs(args.pydcs), of_retribution(args.retribution), of_pydcs(args.pydcs, SEAS), args.mission_plan))
+        of_pydcs(args.pydcs), of_retribution(args.retribution),
+        {**of_pydcs(args.pydcs, SEAS), **of_retribution(args.retribution, SEAS_OF_RETRIBUTION)}, args.mission_plan))
     if not args.check:
         path.write_text(text, encoding='utf-8')
         print('%s %d bytes' % (path.name, len(text.encode())))

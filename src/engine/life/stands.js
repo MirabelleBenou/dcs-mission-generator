@@ -1,4 +1,5 @@
 /** The stands of an airfield: aircraft in clusters, with gaps, and what stands around them; then a camp on open ground beside. */
+import { boxAt, discAt } from '../../core/gaps.js';
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { get } from '../../core/lua.js';
@@ -11,6 +12,7 @@ import { angleBetween, distanceToPath, roundDeg } from '../geometry.js';
 import { pick } from '../random.js';
 import { campsBeside, takesYard, yardOn } from './camps.js';
 import { axisOf, roomAround, toRunwayM } from './room.js';
+import { isUnderRoof, underTheSky } from './roofs.js';
 import { sceneAround } from './scenes.js';
 import { FIGHTS, aircraftOf, flownAs } from './things.js';
 
@@ -23,9 +25,7 @@ const CLUSTER = [2, 3, 3, 4];
 const ROW_M = 90;
 /** A stand as wide as that is for the big ones. */
 const WIDE_M = 36, BIG_M = 28;
-/** An airfield with a building that close to one of its stands is one whose buildings the map knows. */
-const BUILT_M = 150;
-const SORTS = 3;
+const SORTS = 3, MOST_OF_ONE = 0.7;
 /** The aircraft are chosen for the stands that come first: so many for each that is wanted. */
 const NEARLY = 2;
 const VARIED = 0.85, NEARLY_ALL = 0.8;
@@ -72,7 +72,7 @@ function addScene(operations, world, base, one, room, { random, left, objects })
   objects.scenes--;
   for (const { type, pos, headingDeg: turned, radiusM } of sceneAround(world, random, { stand, headingDeg, aircraft, country: base.country,
     most })) {
-    if (!room.isOutOfTheWay(pos, radiusM)) continue;
+    if (!room.isOutOfTheWay(pos, radiusM) || !room.isLoose(discAt(pos, radiusM)) || isUnderRoof(room, stand, { ...pos, radiusM })) continue;
     objects.left--;
     operations.push(world.put(base, 'stands', { type, pos, headingDeg: turned, meta: { set: `$${main}.groupId` } }));
   }
@@ -99,15 +99,18 @@ function parkOn(asked, world, random, base, room, left) {
   const landing = landingOn(state, field.id);
   const params = { base: base.name };
   if (!free.length) return { ...nobody, said: { code: 'BASE_FULL', params } };
-  // where the AI lands, nobody knows yet whether it goes around a static: half as many, as far from the runway as there is
+  // for DCS, a stand with a static on it is free: where the AI lands, half as many, as far from the runway as there is
   const isMet = landing.some(({ ai }) => ai), wanted = isMet ? Math.ceil(level.aircraft / 2) : level.aircraft;
   const eye = eyeOf(base) ?? busiest(free), usable = inRows(isMet ? farFromRunway(field, free) : free, eye, Boolean(base.players));
-  const cast = castFor(tables, base, usable.slice(0, wanted * NEARLY), year, random);
-  if (!cast.length) return { ...nobody, said: { code: 'NO_AIRCRAFT', params: { ...params, year } } };
+  const isFor = roomOn(field, room), cast = castFor(tables, base, { free: usable.slice(0, wanted * NEARLY), isFor }, year, random);
+  if (!cast.length) {
+    const isKnown = base.flights.length > 0 || aircraftOf(tables, base.country, year).length > 0;
+    return { ...nobody, said: { code: isKnown ? 'NO_AIRCRAFT' : 'NO_AIRCRAFT_KNOWN', params: { ...params, year } } };
+  }
   const isOpen = airbaseIsOpen(state, field.id), keepFree = asked.keepFree ?? (base.players || isOpen ? KEPT_FREE : 0);
   const open = field.stands.filter((stand) => !holders.get(stand.id).length);
   const reserve = reserveOf(tables, open, landing, keepFree);
-  const chosen = clustersOn(usable, { cast, wanted: Math.min(wanted, left), reserve, random });
+  const chosen = clustersOn(usable, { cast, isFor, wanted: Math.min(wanted, left), reserve, random });
   const aircraft = chosen.map(({ stand, aircraft: type }) => ({ stand, aircraft: type, headingDeg: headingOn(field, stand) }));
   const objects = { left: Math.round(level.objects * aircraft.length / level.aircraft), scenes: aircraft.length };
   const taken = new Set(chosen.map(({ stand }) => stand)), spare = usable.filter((stand) => !taken.has(stand));
@@ -116,15 +119,20 @@ function parkOn(asked, world, random, base, room, left) {
     params: { ...params, placed: aircraft.length, wanted } } };
 }
 
-/**
- * The stands that no roof covers, as far as our data go. A stand for planes alone may be in a hangar: one in four is on a building in
- * Germany and in Normandy. Where the map knows no building beside the stands, they are left alone, unless the airfield has no other.
- */
-export function underTheSky({ buildings }, { stands }) {
-  const open = stands.filter(({ sheltered }) => !sheltered);
-  if (stands.some((stand) => buildings.near(stand, BUILT_M).length)) return open;
-  const sure = open.filter(({ helicopter }) => helicopter);
-  return sure.length ? sure : open;
+/** Does an aircraft hold on a stand, by the sizes of both and by what is around it? Each answer is looked for once. */
+function roomOn(field, room) {
+  const known = new Map();
+  const look = (stand, { category, sizeM }) => {
+    if (!fits(stand, category, sizeM)) return false;
+    const shape = boxAt(stand, headingOn(field, stand), sizeM), radiusM = Math.hypot(sizeM[0], sizeM[1]) / 2;
+    if (!room.isOffRunways(stand, radiusM) || !room.isLoose(shape)) return false;
+    return !isUnderRoof(room, stand, { x: stand.x, y: stand.y, radiusM }, shape);
+  };
+  return (stand, aircraft) => {
+    const key = `${stand.id} ${aircraft.type}`;
+    if (!known.has(key)) known.set(key, look(stand, aircraft));
+    return known.get(key);
+  };
 }
 
 /** Each aircraft that comes down on an airfield, its own after its flight and the others. */
@@ -156,20 +164,19 @@ export function reserveOf(tables, open, landing, keepFree) {
  * Three sorts of aircraft at most, as each has stands that take it and a runway: what the players fly first, then one that fights, then
  * one that carries.
  */
-function castFor(tables, base, free, year, random) {
+function castFor(tables, base, { free, isFor }, year, random) {
   // on a map without its ground nobody knows how long a runway is: the aircraft is then taken at its word
   const { field } = base, isUnknown = field.runways.every(({ lengthM }) => !lengthM);
-  const isHere = ({ type, category, sizeM }) => free.some((stand) => fits(stand, category, sizeM))
-    && (isUnknown || hasRunwayFor(field, { type, category }, tables));
+  const isHere = (one) => free.some((stand) => isFor(stand, one)) && (isUnknown || hasRunwayFor(field, one, tables));
   const flown = [...base.flights].sort((a, b) => b.players - a.players).map((flight) => flownAs(tables, flight)).filter(Boolean);
   const own = flown.filter(isHere).slice(0, 1), year0 = aircraftOf(tables, base.country, year).filter(isHere);
   const others = year0.filter(({ type }) => !flown.some((one) => one.type === type));
-  const cast = [...own], isOn = (stand, { category, sizeM }) => fits(stand, category, sizeM);
+  const cast = [...own];
   // a stand that two of them could take is never in a row of one type: whoever brings that to the most stands is wanted first
   const choose = (...sorts) => {
-    const poor = free.filter((stand) => cast.filter((one) => isOn(stand, one)).length < 2);
+    const poor = free.filter((stand) => cast.filter((one) => isFor(stand, one)).length < 2);
     const left = others.filter((one) => !cast.includes(one)), among = poor.length > free.length * (1 - VARIED) ? poor : free;
-    const gains = new Map(left.map((one) => [one, among.filter((stand) => isOn(stand, one)).length]));
+    const gains = new Map(left.map((one) => [one, among.filter((stand) => isFor(stand, one)).length]));
     const good = left.filter((one) => gains.get(one) >= Math.max(...gains.values()) * NEARLY_ALL);
     const wished = good.filter(({ sort }) => sorts.includes(sort));
     if (good.length && cast.length < SORTS) cast.push(pick(random, wished.length ? wished : good));
@@ -211,9 +218,10 @@ function inRows(stands, eye, hasPlayers) {
   return ordered;
 }
 
-/** Two to four of a type side by side, a gap, then another type. */
-function clustersOn(stands, { cast, wanted, reserve, random }) {
-  const chosen = [], isFor = (stand, { category, sizeM }) => fits(stand, category, sizeM);
+/** Two to four of a type side by side, a gap, then another type; of none more than its share, as long as another can come. */
+function clustersOn(stands, { cast, isFor, wanted, reserve, random }) {
+  const chosen = [], later = [], most = Math.max(...CLUSTER, Math.ceil(wanted * MOST_OF_ONE));
+  const isFull = (one) => cast.length > 1 && chosen.filter(({ aircraft }) => aircraft === one).length >= most;
   // a wide stand is for the big ones, as long as there are others
   const isWasted = (stand, { sizeM }) => stand.widthM >= WIDE_M && Math.max(...sizeM.slice(0, 2)) < BIG_M;
   const many = stands.filter(({ widthM }) => widthM < WIDE_M).length > wanted;
@@ -231,8 +239,11 @@ function clustersOn(stands, { cast, wanted, reserve, random }) {
     }
     if (!reserve.canTake(stand)) continue;
     const order = [now, ...cast.filter((one) => one !== now && one !== last), ...(last && last !== now ? [last] : [])];
-    const aircraft = order.find((one) => isFor(stand, one) && !(many && isWasted(stand, one)));
-    if (!aircraft) continue;
+    const fit = order.filter((one) => isFor(stand, one) && !(many && isWasted(stand, one))), aircraft = fit.find((one) => !isFull(one));
+    if (!aircraft) {
+      if (fit.length) later.push({ stand, aircraft: fit[0] });
+      continue;
+    }
     if (aircraft !== now) [now, left] = [aircraft, pick(random, CLUSTER)];
     chosen.push({ stand, aircraft });
     reserve.take(stand);
@@ -240,6 +251,11 @@ function clustersOn(stands, { cast, wanted, reserve, random }) {
       last = now;
       [now, left, isGap] = [nextOf(), pick(random, CLUSTER), true];
     }
+  }
+  for (const one of later.filter(({ stand }) => reserve.canTake(stand)).slice(0, Math.max(0, wanted - chosen.length))) {
+    if (!reserve.canTake(one.stand)) continue;
+    chosen.push(one);
+    reserve.take(one.stand);
   }
   return chosen;
 }

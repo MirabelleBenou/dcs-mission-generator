@@ -10,11 +10,13 @@ BLOCK = 16                  # cells along a side of a block: a grid holds whole 
 
 @dataclass(frozen=True)
 class Grid:
-    """Square cells of CELL_M metres; row 0 is the northern one, column 0 the western one."""
+    """Square cells of CELL_M metres; row 0 is the northern one, column 0 the western one. `finer`: how many cells of the ground there are
+    along a side of one of them."""
     north: int
     west: int
     rows: int
     columns: int
+    finer: int = 1
 
     @property
     def south(self):
@@ -33,7 +35,8 @@ class Grid:
         side = BLOCK * CELL_M
         top, bottom = max(0, (self.north - north) // side), min(self.rows // BLOCK, -(-(self.north - south) // side))
         left, right = max(0, (west - self.west) // side), min(self.columns // BLOCK, -(-(east - self.west) // side))
-        return Grid(self.north - top * side, self.west + left * side, (bottom - top) * BLOCK, (right - left) * BLOCK)
+        return Grid(self.north - top * side, self.west + left * side, (bottom - top) * BLOCK, (right - left) * BLOCK,
+                    self.finer)
 
     def part_of(self, whole, cells):
         """The cells of this grid, from an array over the whole theatre."""
@@ -44,10 +47,13 @@ class Grid:
 # The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
 # On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known. On the Persian Gulf it holds every
 # airfield, and the sea as far as the Gulf of Oman. On Nevada and Normandy it is the land within 120 km of an
-# airfield.
+# airfield. On the two Marianas, the islands that are built, from Guam to Pagan, and 100 km of sea around them: the clearings of a jungle
+# are lost in cells of 100 m, and those of the ground have 25.
 GRIDS = {
     'Caucasus': Grid(north=270400, west=-140800, rows=8400, columns=11568),
     'GermanyCW': Grid(north=212000, west=-1049600, rows=8544, columns=7984),
+    'MarianaIslands': Grid(north=620800, west=-121600, rows=7360, columns=3216, finer=4),
+    'MarianaIslandsWWII': Grid(north=620800, west=-121600, rows=7360, columns=3216, finer=4),
     'Nevada': Grid(north=-40000, west=-403200, rows=5952, columns=5952),
     'Normandy': Grid(north=268800, west=-190400, rows=4064, columns=4688),
     'PersianGulf': Grid(north=520000, west=-490000, rows=8512, columns=8320),
@@ -55,10 +61,10 @@ GRIDS = {
 }
 
 
-# Whose F10 tiles are drawn as flat_map.py says, and not as the shaded map of the game.
 # the airfields that a map got after its tiles were made, by their DCS ids: the tiles show fields and houses there
 UNSEEN = {'Normandy': range(83, 91)}
-DRAWN_FLAT = {'Caucasus', 'Nevada', 'Normandy', 'PersianGulf'}
+# Whose F10 tiles are drawn as flat_map.py says, and not as the shaded map of the game.
+DRAWN_FLAT = {'Caucasus', 'MarianaIslands', 'MarianaIslandsWWII', 'Nevada', 'Normandy', 'PersianGulf'}
 
 
 def section_parser(description):

@@ -70,8 +70,9 @@ function put(app, asked) {
   if (!life.count.statics) return false;
   const result = app.store.run('apply_batch', { label: 'op.life', operations: life.operations }, 'op.life');
   if (!result.ok) return void message(refusalText(result.error), { kind: 'error' });
-  const text = t('life.done', { n: life.count.statics, bases: basesText(given(life)) });
-  message(text, { kind: 'done', ...(!isLifeOpen(app) && { action: { label: t('life.settings'), run: () => openLife(app) } }) });
+  const text = t('life.done', { n: life.count.statics, bases: basesText(given(life)) }), [first] = lifeByBase(app.store);
+  message(text, { kind: 'done', action: isLifeOpen(app) ? { label: t('life.see'), run: () => showOnMap(first.list, CLOSE_ZOOM) }
+    : { label: t('life.settings'), run: () => openLife(app) } });
   return true;
 }
 
@@ -136,22 +137,24 @@ export function lifePanel(app) {
     sideRow(app, plan, asked, set),
     previewOf(app, plan, asked)),
     section({ id: 'life.settings', title: t('life.settings.title'), open: asked.where === 'chosen' || !plan.bases.length,
-      summary: t(`life.where.${asked.where}`), body: settingsOf(app, asked, set) }),
+      summary: t(`life.where.${asked.where}`), body: settingsOf(app, asked, set, plan) }),
     el('div', { class: 'mg-pad' }, note(t('life.unseen'))));
 }
 
-/** A kind that has nowhere to go says why, and cannot be ticked. */
+/** A kind that has nowhere to go is not there; the stands, which each mission looks for, say why. */
 function kindRow(app, kind, asked, set) {
-  const why = whyNot(app, kind), on = asked.kinds.includes(kind) && !why;
+  const why = whyNot(app, kind);
+  if (why && kind !== 'stands') return [];
+  const on = asked.kinds.includes(kind) && !why;
   return [tick({ label: t(`life.kind.${kind}`), name: `life.kind.${kind}`, value: on, disabled: Boolean(why),
     onChange: wanted => set({ kinds: LIFE_KINDS.filter(one => (one === kind ? wanted : asked.kinds.includes(one))) }) }),
   why && note(why)].filter(Boolean);
 }
 
 function whyNot({ store: { state, terrain } }, kind) {
-  if (kind === 'pads') return groups(state).some(isPad) ? '' : t('life.none.pads');
-  if (kind === 'decks') return SHIPS(state).length ? '' : t('life.none.decks');
-  return kind !== 'stands' || terrain?.airfields.length ? '' : t('life.none.stands');
+  const isThereOne = { pads: () => groups(state).some(isPad), decks: () => SHIPS(state).length > 0,
+    stands: () => Boolean(terrain?.airfields.length) }[kind];
+  return !isThereOne || isThereOne() ? '' : t('life.none.stands');
 }
 
 /** Whose is a base that is nobody's: asked only then. */
@@ -198,7 +201,7 @@ const SHIPS = state => groups(state).filter(({ category }) => category === 'ship
 const PADS = state => groups(state).filter(isPad).map(group => ({ id: group.units.find(({ kind }) => kind === 'Heliports').id, group,
   x: group.x, y: group.y }));
 
-function settingsOf(app, asked, set) {
+function settingsOf(app, asked, set, plan) {
   const { state, terrain } = app.store, chosen = asked.chosen ?? [];
   const keyOf = ({ airbaseId, padId, shipId }) => (padId ? `pad ${padId}` : shipId ? `ship ${shipId}` : `${airbaseId}`);
   const fields = (terrain?.airfields ?? []).map(({ id, name }) => ({ ...baseOption(String(id), name) }));
@@ -213,6 +216,7 @@ function settingsOf(app, asked, set) {
   return [
     segmented({ label: t('life.where'), name: 'life.where', value: asked.where, onChange: where => set({ where }),
       options: PLACES.map(value => ({ value, label: t(`life.where.${value}`) })) }),
+    asked.where === 'side' && note(t('life.where.side.help', { n: loadTables().life.levels[asked.level].bases })),
     ...(asked.where === 'chosen' ? [
       ...taken.map(key => el('div', { class: 'mg-life-base' }, el('span', {}, nameOf(key)), button({ label: t('life.leave',
         { base: nameOf(key) }), icon: 'close', iconOnly: true, quiet: true, name: `life.leave.${key}`,
@@ -220,10 +224,10 @@ function settingsOf(app, asked, set) {
       select({ label: t('life.add'), name: 'life.add', search: true, value: '', options: [{ value: '', label: t('life.add.none') }, ...free
         .sort((a, b) => a.label.localeCompare(b.label))], onChange: key => key && set({ chosen: [...chosen, refOf(key)] }) }),
       button({ label: t('life.pick'), icon: 'target', name: 'life.pick.more', onClick: () => pickBase(app) })] : []),
-    numberField({ label: t('life.keepFree'), name: 'life.keepFree', value: asked.keepFree ?? KEPT_FREE, min: 0, max: MOST_FREE,
-      onChange: keepFree => set({ keepFree }) }),
+    numberField({ label: t('life.keepFree'), name: 'life.keepFree', min: 0, max: MOST_FREE,
+      value: asked.keepFree ?? (plan.bases.some(({ players }) => players > 0) ? KEPT_FREE : 0), onChange: keepFree => set({ keepFree }) }),
     note(t('life.keepFree.help')),
-  ];
+  ].filter(Boolean);
 }
 
 /** A finger on the map shows the base. */

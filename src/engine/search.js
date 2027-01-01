@@ -15,6 +15,8 @@ const RINGS_IN_SIGHT_M = [...SEARCH_RINGS_M, 32000];
 const BASE_CLEARANCE_M = 6000;
 /** How much further than the session allows, when a base has nothing of the enemy within reach. */
 const FURTHER_M = 150000;
+/** How many squares of land are looked at for one that is as far as wanted. */
+const LAND_TRIES = 200;
 
 export const hasSide = ({ airfields }, side) => airfields.some((a) => a.side === side);
 
@@ -57,10 +59,27 @@ export function isOnEnemySide(world, point, base) {
 export function drawPoint(random, progress, world, base) {
   const { order: { genre, objective: { near } }, players: { reach }, isTooFar } = world;
   const rings = genre === 'support' ? RINGS_IN_SIGHT_M : SEARCH_RINGS_M, ringM = rings[Math.floor(progress * rings.length)];
-  if (near && !isFoughtOnLine(world)) return travel(near, random() * 360, random() * ringM);
+  const { islands } = world.terrain;
+  if (near && !isFoughtOnLine(world)) {
+    return (islands && drawLand(random, islands, near, [0, ringM])) ?? travel(near, random() * 360, random() * ringM);
+  }
   const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
   if (atLine) return atLine;
-  return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
+  return drawWithin(random, world.terrain, base, [reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)]);
+}
+
+/** A point so far from a place, at least and at most; of the land, on a map of islands. */
+export const drawWithin = (random, { islands }, place, [leastM, mostM]) => (
+  (islands && drawLand(random, islands, place, [leastM, mostM])) ?? travel(place, random() * 360, between(random, leastM, mostM)));
+
+/** A point of the islands, this far from a place at least and at most: anywhere around it, all would fall in the sea. */
+function drawLand(random, { sideM, middles }, place, [leastM, mostM]) {
+  for (let i = 0; i < LAND_TRIES && middles.length; i++) {
+    const { x, y } = middles[Math.floor(random() * middles.length)];
+    const point = { x: x + (random() - 0.5) * sideM, y: y + (random() - 0.5) * sideM }, metres = distance(point, place);
+    if (metres >= leastM && metres <= mostM) return point;
+  }
+  return null;
 }
 
 /** Every 45 degrees, a metre away: asked for at every place that is tried. */

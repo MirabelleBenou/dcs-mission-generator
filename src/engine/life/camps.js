@@ -1,15 +1,19 @@
 /** What stands on open ground beside a base: tents, trucks, stores, and the men who live there. A layout is put whole, or not at all. */
+import { discAt } from '../../core/gaps.js';
 import { distance, headingTo } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
 import { placeUnits } from '../ground.js';
 import { pick } from '../random.js';
 import { toRunwayM } from './room.js';
+import { isUnderRoof } from './roofs.js';
 import { gearOf } from './things.js';
 
 /** How far from those who see it a camp of an airfield goes, the nearest first. */
 const AWAY_M = [240, 280, 330, 390, 450, 520, 600, 700];
 const AROUND = 16;
 const LOOSE_M = 0.25, LOOSE_DEG = 4;
+/** What stands in a heap is closer than that. */
+const HEAPED = ['drums', 'pallet', 'tools'], HEAPED_M = 0.1;
 
 /**
  * The pieces of a layout of life.json with what the year and the country have for each. What the year had nothing for is left out.
@@ -24,7 +28,8 @@ export function piecesOf({ tables, year }, random, { pieces }, country) {
     const kind = types.length && (['tent', 'box'].includes(sort) ? types[0] : pick(random, types));
     // nobody parks with a ruler
     const off = (most) => (random() - 0.5) * 2 * most;
-    return kind ? [{ ...kind, x: x + off(LOOSE_M), y: y + off(LOOSE_M), headingDeg: headingDeg + off(LOOSE_DEG) }] : [];
+    const looseM = HEAPED.includes(sort) ? HEAPED_M : LOOSE_M;
+    return kind ? [{ ...kind, x: x + off(looseM), y: y + off(looseM), headingDeg: headingDeg + off(LOOSE_DEG) }] : [];
   });
 }
 
@@ -96,7 +101,8 @@ export function yardOn(world, random, { base, room, stand, headingDeg, left, fro
   const layout = pick(random, layouts.length ? layouts : world.tables.life.yards), pieces = piecesOf(world, random, layout, base.country);
   used.add(layout);
   const laid = placeUnits(pieces, stand, headingDeg);
-  if (!pieces.length || pieces.length > left || !laid.every((one) => room.isOutOfTheWay(one, one.radiusM))) return [];
+  const isFree = (one) => room.isOutOfTheWay(one, one.radiusM) && room.isLoose(discAt(one, one.radiusM)) && !isUnderRoof(room, stand, one);
+  if (!pieces.length || pieces.length > left || !laid.every(isFree)) return [];
   return operationsOf(world, base, 'stands', laid, from);
 }
 

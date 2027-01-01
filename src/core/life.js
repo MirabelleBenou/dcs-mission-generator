@@ -6,7 +6,7 @@ import { problemWith } from './schema.js';
 import { heldGroups, siteKey } from './locks.js';
 import { referencesTo } from './references.js';
 import { isAircraft } from './kinds.js';
-import { groupById, groups } from './views.js';
+import { airbaseSides, groupById, groups } from './views.js';
 import { distance } from './geo.js';
 
 export const LIFE_LEVELS = ['light', 'normal', 'rich'];
@@ -74,7 +74,8 @@ export const lifeName = (site, n) => `${site}-${String(n).padStart(2, '0')}`;
 export const lifeSite = (n) => `AMB-${String(n).padStart(2, '0')}`;
 
 /** @param {import('./views.js').GroupView} group */
-export const isLife = ({ name, meta }) => meta?.source === 'life' || (meta?.source === undefined && NAMED.test(name));
+export const isLife = ({ name, category, meta }) => meta?.source === 'life'
+  || (meta?.source === undefined && category === 'static' && NAMED.test(name));
 
 /** Is there anything of it in a mission, or anything asked? */
 export const hasLife = (state) => Boolean(state.meta.life) || groups(state).some(isLife);
@@ -113,9 +114,12 @@ export function makesWay(state, groupId) {
 
 /** This close to the middle of a stand, a piece is on it, whatever it is: that of stands.js. The next stand may be three metres further. */
 const IN_THE_WAY_M = 10;
+/** Around an aircraft that leaves, its blast or its rotor: nothing that it would blow away, as when the life is put. */
+const BLOWN_M = 25;
 
 /**
- * The pieces that stand where an aircraft of these groups starts, each with its scene: they go away, and nobody is asked.
+ * The pieces that stand where an aircraft of these groups starts, each with its scene, and what stands around the aircraft of the next
+ * stand when it is too close: they go away, and nobody is asked.
  * @param {{ kind: string, id: number }[]} changed @returns {number[]} ids of groups
  */
 export function inTheWayOf(state, changed) {
@@ -126,5 +130,21 @@ export function inTheWayOf(state, changed) {
   const pieces = groups(state).filter((group) => isLife(group) && makesWay(state, group.id));
   const isHit = (piece) => units.some((unit) => distance(unit, piece) < IN_THE_WAY_M);
   const hit = new Set(pieces.filter(isHit).map(({ id }) => siteKey(notes, id)));
-  return pieces.filter(({ id }) => hit.has(siteKey(notes, id))).map(({ id }) => id);
+  const isBlown = (piece) => piece.meta?.set !== undefined && units.some((unit) => distance(unit, piece) < BLOWN_M);
+  return pieces.filter((piece) => hit.has(siteKey(notes, piece.id)) || isBlown(piece)).map(({ id }) => id);
+}
+
+/** From the middle of an airfield to what belongs to it. */
+const OF_AIRFIELD_M = 6000;
+
+/**
+ * The pieces of an airfield that are of another side than its own, once it has changed hands: they go with those who leave.
+ * @param {object} state @param {object|null} terrain @param {number} airbaseId @returns {number[]} ids of groups
+ */
+export function strangersOfLife(state, terrain, airbaseId) {
+  const field = terrain?.airfields.find(({ id }) => id === airbaseId), side = airbaseSides(state)[airbaseId];
+  if (!field) return [];
+  const isHis = (piece) => terrain.airfields.every((other) => distance(field, piece) <= distance(other, piece));
+  return groups(state).filter((group) => isLife(group) && group.side !== side && !group.units[0]?.linkedTo
+    && distance(field, group) < OF_AIRFIELD_M && isHis(group) && makesWay(state, group.id)).map(({ id }) => id);
 }

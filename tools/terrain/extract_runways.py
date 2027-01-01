@@ -24,6 +24,7 @@ from theatres import DRAWN_FLAT
 from tiles import TILE, Frame, Tiles
 
 SOURCE = 'Airfields, runways and parking stands: pydcs {} (LGPL-3.0-or-later)'
+FORK = 'Airfields, runways and parking stands: dcs-retribution/pydcs, commit {} (LGPL-3.0)'
 REACH_M = 3600              # from the reference point of the airfield to the end of a runway
 LEAST_M = 600
 ASKEW = 9                   # degrees: a name is a heading by the compass, rounded
@@ -39,7 +40,7 @@ WIDTH_M, WIDEST_M = 60, 80  # the usual width, for a runway that has aprons or t
 APART_M = 90                # between the middles of two parallel runways
 STRIP, NARROWEST_M = 5, 24  # pixels across, metres: a taxiway is narrower
 SMALL, SMALL_M = 3, 14      # the same where small airfields have white marks that are too thin for the tiles
-OWN_M = 2400                # from the reference point: further, a strip is that of another airfield
+OWN_M, THEIRS_M = 2400, 600     # from the reference point: further, a strip is that of another airfield; from that of a nearer one
 TURN_BY, HOLE = 0.25, 4     # degrees between two headings that are tried; pixels that may be missing along a strip, under a number
 SMALL_TOO = {'Nevada'}
 SIDES = {'L': -1, 'C': 0, 'R': 1}
@@ -113,12 +114,14 @@ def between(ground, name, turn, wanted):
     return kept[:wanted]
 
 
-def strips(ground, name, turn, wanted, at, across=STRIP, narrowest_m=NARROWEST_M, widest_m=math.inf, kept=()):
+def strips(ground, name, turn, wanted, at, others, across=STRIP, narrowest_m=NARROWEST_M, widest_m=math.inf, kept=()):
     """The same where nothing is drawn on the concrete: the longest straight strips, from end to end along their middle. `at`: where the
-    airfield is; `across`, in pixels; `kept`, the runways that are known."""
+    airfield is, `others`: the other airfields, whose ground is theirs; `across`, in pixels; `kept`, the runways that are known."""
     paved, _, _, _, metres = ground
     places = np.argwhere(paved)[:, ::-1].astype(float)
-    places = places[np.hypot(*(places - at).T) * metres <= OWN_M]
+    away = np.hypot(*(places - at).T)
+    of_others = [np.hypot(*(places - other).T) for other in others]
+    places = places[(away * metres <= OWN_M) & ~np.any([(far < away) & (far * metres < THEIRS_M) for far in [away, *of_others]], 0)]
     headings = np.radians(10 * name + turn + np.arange(-ASKEW_THEN, ASKEW_THEN + TURN_BY, TURN_BY))
     kept = list(kept)
     for one in kept:
@@ -178,15 +181,16 @@ def width_of(paved, start, end):
     return float(np.percentile(narrow, 20)) if len(narrow) else math.inf
 
 
-def measured(airfield, tiles, theatre):
-    """The runways of an airfield that are seen on the tiles: names and shapes, in the same order."""
+def measured(airfield, tiles, theatre, airfields=()):
+    """The runways of an airfield that are seen on the tiles: names and shapes, in the same order. `airfields`: those of the map."""
     ground = around(tiles, theatre, (airfield['x'], airfield['z']))
     if ground is None:
         return [], []
     paved, _, _, frame, metres = ground
     # the north of the tiles is not that of DCS
-    column, row = (float(v) for v in to_pixels(theatre, airfield['x'], airfield['z'], frame.zoom))
-    at = np.array([column - frame.left * TILE, row - frame.top * TILE])
+    seen = [np.array([float(v) for v in to_pixels(theatre, one['x'], one['z'], frame.zoom)]) - [frame.left * TILE, frame.top * TILE]
+            for one in [airfield, *(one for one in airfields if one['id'] != airfield['id'])]]
+    at, others = seen[0], [one for one in seen[1:] if np.hypot(*(one - seen[0])) * metres < 2 * OWN_M]
     low, high = frame.to_metres(theatre, np.stack([at, at - [0, 100]]))
     turn = EAST.get(theatre, 0) - math.degrees(math.atan2(high[1] - low[1], high[0] - low[0]))
     by_way, pairs = {}, []
@@ -194,12 +198,12 @@ def measured(airfield, tiles, theatre):
     for runway in airfield['runways']:
         by_way.setdefault(number(runway) % 18, []).append(runway)
     for way, runways in by_way.items():
-        lines = between(ground, way, turn, len(runways)) if marked else strips(ground, way, turn, len(runways), at)
+        lines = between(ground, way, turn, len(runways)) if marked else strips(ground, way, turn, len(runways), at, others)
         shapes = [shape(frame.to_metres(theatre, np.stack([start, end])), width_of(paved, start, end) * metres, way, STRIPES_M * marked)
                   for start, end in lines]
         if theatre in SMALL_TOO:
             shapes += [shape(frame.to_metres(theatre, np.stack([start, end])), width_of(paved, start, end) * metres, way, 0)
-                       for start, end in strips(ground, way, turn, len(runways), at, SMALL, SMALL_M, WIDEST_M, lines)[len(lines):]]
+                       for start, end in strips(ground, way, turn, len(runways), at, others, SMALL, SMALL_M, WIDEST_M, lines)[len(lines):]]
         # from left to right for who looks that way; a runway named the other way round has its right on the other side
         shapes.sort(key=lambda g: g['z'] * math.cos(g['course']) + g['x'] * math.sin(g['course']))
         ranks = sorted(runways, key=lambda r: SIDES.get(r['start'][-1], 0) * (1 if number(r) < 18 else -1))
@@ -227,6 +231,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--theatre', required=True, choices=sorted(DRAWN_FLAT))
     p.add_argument('--pydcs', help='the folder of the package dcs, when it is not installed')
+    p.add_argument('--fork', metavar='COMMIT', help='that folder is of dcs-retribution/pydcs, at this commit')
     p.add_argument('--tiles', required=True)
     p.add_argument('--zoom', type=int, default=14)
     p.add_argument('--out', required=True)
@@ -235,14 +240,15 @@ def main():
     tiles = Tiles(a.tiles, a.zoom, flat_map.drawing_of(a.theatre))
     for airfield in airfields:
         named = airfield['runways']
-        airfield['runways'], airfield['runway_geometry'] = measured(airfield, tiles, a.theatre)
+        airfield['runways'], airfield['runway_geometry'] = measured(airfield, tiles, a.theatre, airfields)
         print(f'{airfield["id"]:3} {airfield["name"]:20}', '; '.join(
             f'{r["name"]} {math.degrees(-g["course"]) % 360:.1f} deg, {g["length"]:.0f} x {g["width"]:.0f} m, '
             f'{math.hypot(g["x"] - airfield["x"], g["z"] - airfield["z"]):.0f} m away'
             for r, g in zip(airfield['runways'], airfield['runway_geometry'])), '' if len(airfield['runways']) == len(named) else
             f'NOT FOUND: {len(named) - len(airfield["runways"])}')
     with open(a.out, 'w', encoding='utf-8') as f:
-        json.dump({'format': 'dcs-airfields-v1', 'source': SOURCE.format(version), 'airdromes': airfields}, f)
+        source = FORK.format(a.fork) if a.fork else SOURCE.format(version)
+        json.dump({'format': 'dcs-airfields-v1', 'source': source, 'airdromes': airfields}, f)
 
 
 if __name__ == '__main__':

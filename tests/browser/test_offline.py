@@ -7,7 +7,8 @@ from common import ROOT
 import build_mission_generator as builder
 import bundle
 
-AIRFIELDS = {'Caucasus': 21, 'GermanyCW': 247, 'Nevada': 17, 'Normandy': 89, 'PersianGulf': 29, 'Syria': 224}
+AIRFIELDS = {'Caucasus': 21, 'GermanyCW': 247, 'MarianaIslands': 8, 'MarianaIslandsWWII': 11, 'Nevada': 17, 'Normandy': 89,
+             'PersianGulf': 29, 'Syria': 224}
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
 DRAWN_HEIGHTS = json.loads((ROOT / 'src' / 'i18n' / 'fr.json').read_text(encoding='utf-8'))['terrain.drawnHeights']
 

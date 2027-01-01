@@ -35,18 +35,22 @@ const UNDER_LINE_M = 3;
 
 /** Do two places on the ground see each other, as far as the heights, the woods and the houses that we know can tell? */
 export function sees(terrain, a, b) {
-  // asked for every pair of vehicles: no list is made of the places in between
-  const metres = distance(a, b);
+  // asked for every pair of vehicles: neither a list nor an object is made of the places in between
+  const metres = distance(a, b), p = { x: 0, y: 0 };
   const looks = terrain.ground ? Math.max(1, Math.ceil(metres / (SIGHT_STEP_M / 2))) : 0;
   for (let k = ENDS; k <= looks - ENDS; k++) {
-    if (COVER.includes(terrain.ground({ x: a.x + (b.x - a.x) * k / looks, y: a.y + (b.y - a.y) * k / looks }))) return false;
+    p.x = a.x + (b.x - a.x) * k / looks;
+    p.y = a.y + (b.y - a.y) * k / looks;
+    if (COVER.includes(terrain.ground(p))) return false;
   }
   const [from, to] = [terrain.altitudeM?.(a) ?? null, terrain.altitudeM?.(b) ?? null];
   if (from === null || to === null) return true;
   const count = Math.ceil(metres / SIGHT_STEP_M);
   for (let i = 1; i < count; i++) {
     const share = i / count;
-    const ground = terrain.altitudeM({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share }) ?? from;
+    p.x = a.x + (b.x - a.x) * share;
+    p.y = a.y + (b.y - a.y) * share;
+    const ground = terrain.altitudeM(p) ?? from;
     if (ground > from + (to - from) * share + EYE_M - UNDER_LINE_M) return false;
   }
   return true;

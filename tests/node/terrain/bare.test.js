@@ -17,27 +17,23 @@ import { closestRoom } from '../../../src/ui/map/room.js';
 
 const tables = loadTables(), MAPS = Object.keys(tables.bareMaps.maps);
 const terrainOf = (theatre) => bareTerrain(theatre, tables);
-/** Iraq and the Marianas of 1944: by dcs-retribution/pydcs.
+/** Iraq: by dcs-retribution/pydcs.
  * By map: how many airfields and stands, and one that everybody knows, where Mission Plan has it, by the projection of pydcs (degrees). */
 const KNOWN = {
   Afghanistan: [26, 1381, 'Kandahar', 31.505774, 65.847656],
   Falklands: [26, 277, 'Mount Pleasant', -51.820679, -58.457737],
   Kola: [37, 1161, 'Bodo', 67.269203, 14.365363],
-  MarianaIslands: [8, 264, 'Andersen AFB', 13.581703, 144.931052],
   SinaiMap: [55, 3383, 'Cairo International Airport', 30.108988, 31.43482],
   TheChannel: [12, 572, 'Manston', 51.34198, 1.346141],
   Iraq: [20, 1397, 'Baghdad International Airport', 33.255819, 44.225627],
-  MarianaIslandsWWII: [11, 512, 'Rota', 14.174431, 145.242031],
 };
 /** Open sea, land far from any coast, and the coast itself (degrees). */
 const PLACES = {
   Falklands: { water: [-50, -60], land: [-51.68, -58.75] },
   Kola: { water: [70.5, 40], land: [67.5, 26] },
-  MarianaIslands: { water: [17, 144] },
   SinaiMap: { water: [32, 32], land: [29.8, 33.8], unknown: [31.27, 32.3] },
   TheChannel: { water: [50.5, 0.5], land: [50.4, 2.3], unknown: [50.97, 1.85] },
   Iraq: { water: [29.2, 48.85], land: [33, 43] },
-  MarianaIslandsWWII: { water: [17, 144] },
 };
 const pointOf = (theatre, [lat, lon]) => fromLatLon(theatre, { lat, lon });
 

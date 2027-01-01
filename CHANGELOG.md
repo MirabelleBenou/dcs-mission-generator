@@ -15,16 +15,19 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 **Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
 aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
-on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been seen in DCS
-yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **DCS has
+played it with flights of the AI**: eight came down and four left between sixteen parked statics, and none was hindered. Not with players
+yet; the page says so.
 
-- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway, under
-  a shelter or in a building that the map knows. Where the map knows no building beside the stands, those for planes alone, which may be
-  in a hangar, are left alone. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or
+  the way of a column, nor against what you put there yourself, nor under a shelter or in a building that the map knows. The stands for
+  planes alone, which may be in a hangar, are left alone where the airfield has more of the others. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
   rest is taken; half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
   nothing moves, and the draw, the threat and the briefing stay the same.
 - **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
-  clusters with gaps, and the trucks of its side.
+  clusters with gaps, and the trucks of its side. Nearly ninety countries have a line of their own, among the aircraft that DCS gives them,
+  and their own colours when DCS has them; for a year of which we know nothing, a transport and a helicopter of their side.
+- **It goes when the base changes hands**, and it does not keep a country on a side: both are said.
 - **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
   (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.
 - **A pad in the field** gets helicopters in the grass, tents, stores and a windsock around it, never on it. On an empty map, the page
@@ -38,13 +41,16 @@ yet**: how many objects, and where they stand, is still to be confirmed in the g
 
 **The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
 parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
-tied to the ship: they move and turn with it. Never seen in DCS yet.
+tied to the ship: they move and turn with it. Seen in DCS on nine decks: every flight left and came back, and nothing slid.
 
 - **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
   come back, more for a big one, nor on a lift, a catapult or the landing area.
-- Open today: every ship with a known deck that no flight uses; with helicopters aboard, the Tarawa and the Invincible. The Nimitz class,
-  the Forrestal, the two Kuznetsov and the others wait for a trial in DCS as soon as a flight uses them, and the page says so. Where
-  players may appear during the game, nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- Open today: every ship with a known deck that no flight uses; with helicopters alone aboard, the Tarawa and the Invincible; with planes,
+  the Nimitz class, the Forrestal and the Kuznetsov, which then have aircraft alone, on the very places where DCS was seen to go around
+  them. The others, and helicopters alone on those three, wait for a trial, and the page says so. Where players may appear during the game,
+  nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- **No more than a hundred things in one place**, those that the mission had included: in DCS, 100 in one view cost 12 % of the pictures
+  a second, 200 cost 44 %, and nothing once they are behind one's back. The page says how many it leaves out.
 - A flight that is added afterwards, a ship that is changed or taken away: what was in the way leaves the deck, and it is said.
 - **By hand**: « Put on the deck », on the sheet of a ship, opens the plan of its deck. Choose an aircraft, a tractor or a man: a touch on
   a free place puts it; the others say whose way it would be in, or what it touches, and take it all the same if you insist. A new check
@@ -85,6 +91,16 @@ half after the first shot, before the pilots came.
 - How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs.
 - The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
 - « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
+
+**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
+of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
+
+- The generator draws strikes, air defence and transports there, and ships at sea for the flights that are to leave from one. It does not offer
+  a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
+  road most often when you ask for a place.
+- The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
+- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
+- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
 
 **What DCS has shown since.**
 

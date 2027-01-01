@@ -12,6 +12,7 @@ import numpy as np
 
 from ground import FINE, UNSEEN, read_cover, sea_cells
 from packing import pack_grid
+from stands import stand_cells
 from theatres import CELL_M, GRIDS, grid_of, section_parser, write_section
 
 STEPS_DEG = [3, 6, 10, 15, 25]
@@ -42,6 +43,7 @@ def main():
     p.add_argument('--source', required=True, nargs='+', help='the name of the relief, for the header')
     p.add_argument('--cover', nargs='*', help='what was read on the tiles of the map, from extract_cover.py')
     p.add_argument('--sea', help='the cover of zoom 11, whole: a cell that it says wholly under water has no slope')
+    p.add_argument('--airfields', help='the airfields, from extract_runways.py: their stands are on level ground')
     p.add_argument('--at-least', help='the slopes in degrees by another measure, for the whole theatre')
     a = p.parse_args()
     grid = grid_of(a)
@@ -52,6 +54,8 @@ def main():
         slopes = np.where(np.logical_and.reduce([unseen(path, grid) for path in a.cover]), np.nan, slopes)
     if a.sea:
         slopes = np.where(sea_cells(read_cover(a.sea)[0], grid), 0, slopes)
+    if a.airfields:
+        slopes[stand_cells(a.airfields, grid)] = 0
     data, meta = pack_grid(np.digitize(slopes, STEPS_DEG).astype(np.uint8), grid)
     write_section(a.out, 'slope', data, {**meta, 'stepsDeg': STEPS_DEG}, a.source)
 

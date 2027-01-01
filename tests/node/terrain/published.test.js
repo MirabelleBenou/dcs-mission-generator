@@ -55,14 +55,15 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
   });
 
   test(`${file} knows its tracks and its one-way roads, and nobody drives against one`, async () => {
-    const { roads, sources } = await openTerrain(data), { network } = roads;
+    const { roads, sources, islands } = await openTerrain(data), { network } = roads;
     const count = (values, wanted) => values.reduce((sum, value) => sum + Number(value === wanted), 0);
     // roads that were read on the drawn map, for want of the road file of the game, say neither; and in the Caucasus that file has one kind
     // of road, and goes both ways on each
     const isOfTheGame = sources.some((source) => source.startsWith('DCS World road file'));
     const isPlain = !isOfTheGame || theatre === 'Caucasus';
     if (isPlain) return assert.deepEqual([count(network.track, 1), count(network.way, 0)], [0, network.edges]);
-    assert.ok(count(network.track, 1) > network.edges / 10 && count(network.main, 1) > 1000);
+    // an edge in twelve is a track on the Marianas, where the jungle has few of them
+    assert.ok(count(network.track, 1) > network.edges / (islands ? 15 : 10) && count(network.main, 1) > 1000);
     const at = (k) => ({ x: network.x[k], y: network.y[k] });
     let driven = 0;
     for (let e = 0; e < network.edges && driven < 200; e++) {
@@ -89,7 +90,10 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
       const [atA, atB] = [nearestByHand(network, a), nearestByHand(network, b)];
       const path = roads.path(atA, atB);
       if (network.part[network.from[atA.edge]] !== network.part[network.from[atB.edge]]) continue;
-      assert.ok(Math.abs(path.lengthM - shortestByHand(network, atA, atB)) < 1e-6);
+      const byHand = shortestByHand(network, atA, atB);
+      // one-way roads may leave no way at all
+      if (!Number.isFinite(byHand)) assert.equal(path, null);
+      else assert.ok(Math.abs(path.lengthM - byHand) < 1e-6);
       compared++;
     }
   });

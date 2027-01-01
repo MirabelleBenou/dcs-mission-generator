@@ -15,7 +15,8 @@ import { pictureOf } from '../../../src/export/picture.js';
 import { draw } from '../../../src/engine/draw.js';
 import { KINDS_READY, lifeFor } from '../../../src/engine/life/index.js';
 import { trainingFrom } from '../../../src/engine/training.js';
-import { headingOn, reserveOf, underTheSky } from '../../../src/engine/life/stands.js';
+import { underTheSky } from '../../../src/engine/life/roofs.js';
+import { headingOn, reserveOf } from '../../../src/engine/life/stands.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { angleBetween } from '../../../src/engine/geometry.js';
 import { headingTo } from '../../../src/core/geo.js';
@@ -138,7 +139,12 @@ test('a flight that comes to a stand of the life takes it, and the scene that wa
   const { state, warnings } = runOperation({ state: lived, terrain, tables }, 'add_flight', { side: 'red', country: 'USSR',
     type: parked.units[0].type, count: 1, start: 'parkingCold', airbaseId: field.id, stands: [`#${stand.id}`], player: false });
   const left = new Set(lifeOfMission(state).map(({ id }) => id)), gone = before.filter(({ id }) => !left.has(id));
-  assert.ok(gone.some(({ id }) => id === parked.id) && gone.every(({ id, meta }) => id === parked.id || meta.set === parked.id));
+  const isHis = ({ id, meta }) => id === parked.id || meta.set === parked.id;
+  const fromIt = (one) => Math.hypot(one.x - stand.x, one.y - stand.y);
+  assert.ok(gone.some(({ id }) => id === parked.id) && before.filter(isHis).every((one) => gone.includes(one)));
+  // and what its blast would carry away around the aircraft of the next stand, which stays itself
+  const isBlown = (one) => one.meta.set !== undefined && fromIt(one) < 25;
+  assert.ok(gone.every((one) => isHis(one) || isBlown(one)) && !before.some((one) => isBlown(one) && left.has(one.id)));
   assert.equal(warnings.find(({ code }) => code === 'LIFE_MADE_WAY')?.params.n, gone.length);
 });
 
@@ -218,7 +224,14 @@ test('no aircraft in a hangar: neither on a building that the map knows, nor on 
   const stand = (id, helicopter, sheltered = false) => ({ id, x: id * 40, y: 0, plane: true, helicopter, sheltered });
   const stands = [stand(0, true), stand(1, false), stand(2, true, true)], idsOn = (near, some = stands) => underTheSky(
     { buildings: { near } }, { stands: some }).map(({ id }) => id);
-  assert.deepEqual([idsOn(() => []), idsOn(() => [{}]), idsOn(() => [], [stands[1]])], [[0], [0, 1], [1]]);
+  const beside = (_, metres) => (metres > 1 ? [{}] : []), on = ({ x }, metres) => (metres > 1 || x === 40 ? [{}] : []);
+  assert.deepEqual([idsOn(() => []), idsOn(beside), idsOn(on), idsOn(() => [], [stands[1]])], [[0], [0, 1], [0], [1]]);
+  // where the map knows its buildings, those for planes alone are left when they are the fewer
+  assert.deepEqual(idsOn(beside, [...stands.slice(0, 2), stand(3, true)]), [0, 3]);
+  // once the scenery of a map is read in DCS, its stands say it, and the tiles of the F10 map are believed no more
+  const read = (covered) => stands.slice(0, 2).map((one) => ({ ...one, covered }));
+  assert.deepEqual([idsOn(() => [{}], read(false)), idsOn(() => [], read(false)), idsOn(beside, read(true))], [[0, 1], [0, 1], []]);
+  assert.deepEqual(underTheSky({ buildings: { near: () => [], isRead: true } }, { stands }).map(({ id }) => id), [0, 1]);
   // the airfields of this map that have a stand on a building, and what is given to them
   const isIn = (one) => !one.sheltered && terrain.buildings.near(one, 0).length > 0;
   const built = terrain.airfields.filter(({ stands: all }) => all.length > 20 && all.some(isIn)).slice(0, 4);

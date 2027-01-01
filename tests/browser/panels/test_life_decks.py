@@ -105,7 +105,7 @@ def test_a_deck_is_given_life_in_two_touches_and_a_plane_that_comes_sends_it_awa
 
 
 def test_a_deck_that_waits_for_a_trial_says_so(online):
-    mission = at_sea(online(), 'Stennis', 'FA-18C_hornet', 2)
+    mission = at_sea(online(), 'Stennis', 'UH-1H', 2)
     mission.field('life.here').click()
     assert mission.text('life.told.DECK_UNSEEN', ship='CVN-74 John C. Stennis') in mission.page.locator('.mg-life-plan').inner_text()
 

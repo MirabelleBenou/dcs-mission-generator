@@ -21,7 +21,7 @@ import numpy as np
 
 from ground import FREE, read_cover, sea_cells
 from packing import unpack_grid
-from theatres import GRIDS, Grid
+from theatres import CELL_M, GRIDS, Grid
 
 MAGIC = b'DMGT'
 VERSION = 2
@@ -93,16 +93,20 @@ def read_section(path, name):
 
 
 def sea_faults(ground, slope, sea):
-    """How many cells of the sea are left free, and how many have a slope: a file must have neither."""
-    return int(np.count_nonzero(sea & (ground == FREE))), int(np.count_nonzero(sea & (slope > 0)))
+    """How many cells of the sea are left free, and how many have a slope: a file must have neither. The ground and `sea` may have finer
+    cells than the slope."""
+    rows, columns = slope.shape
+    whole = sea.reshape(rows, sea.shape[0] // rows, columns, sea.shape[1] // columns).all((1, 3))
+    return int(np.count_nonzero(sea & (ground == FREE))), int(np.count_nonzero(whole & (slope > 0)))
 
 
 def guard(directory, cover):
     """Stops before a file whose sea is not one, `cover` being that of zoom 11, whole."""
     grids = {name: (unpack_grid(data, meta), meta) for name, data, meta, _ in read_sections(directory) if name in ('ground', 'slope')}
-    meta = grids['ground'][1]
+    meta = grids['slope'][1]
     grid = Grid(meta['north'], meta['west'], meta['rows'], meta['columns'])
-    free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea_cells(read_cover(cover)[0], grid))
+    sea = sea_cells(read_cover(cover)[0], grid, CELL_M // grids['ground'][1]['cellM'])
+    free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea)
     if free or sloped:
         raise SystemExit(f'the sea of zoom 11: {free} cells left free, {sloped} with a slope; no file is written')
 
