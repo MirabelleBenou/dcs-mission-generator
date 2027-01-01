@@ -162,11 +162,16 @@ function sideRow(app, plan, asked, set) {
     options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) });
 }
 
+/** Is what is asked what stands there? */
+const isThere = (app, asked) => lifeIn(app.store.state).length > 0
+  && JSON.stringify(asked) === JSON.stringify(lifeOf(app.store.state)?.asked);
+
 /** How many, before it is put; and what will be missing. */
 function previewOf(app, { count, bases, told }, asked) {
   const texts = toldTexts(told.filter(({ code }) => code !== 'NO_BASE_OF_PLAYERS' && code !== 'NO_BASE_CHOSEN'));
   return el('div', { class: 'mg-life-plan', role: 'status' },
-    bases.length ? el('p', {}, el('b', {}, t('life.plan', { n: count.statics })), ` ${t('life.plan.where', { bases: basesText(bases) })}`)
+    isThere(app, asked) ? null : bases.length ? el('p', {}, el('b', {}, t('life.plan', { n: count.statics })),
+      ` ${t('life.plan.where', { bases: basesText(bases) })}`)
       : el('p', {}, t(asked.where === 'chosen' ? 'life.choose' : 'life.nobody')),
     texts.length > 0 && el('ul', { class: 'mg-warnings' }, ...texts.map(text => el('li', {}, text))),
     !bases.length && el('div', { class: 'mg-row' },
@@ -228,14 +233,13 @@ function pickBase(app) {
 /** Back, then one thing to do: put it, put it in the place of what is there, or draw again what is there as it was asked. */
 export function lifeFoot(app) {
   const asked = askedIn(app), plan = planFor(app, asked), has = lifeIn(app.store.state).length > 0;
-  const isThere = has && JSON.stringify(asked) === JSON.stringify(lifeOf(app.store.state)?.asked);
   const again = () => {
     const next = { ...asked, seed: newSeed() };
     views.set(app.session, { isOpen: true, asked: next });
     if (!put(app, next)) app.show('mission');
   };
   return [button({ label: t('life.back'), name: 'life.back', onClick: () => closeLife(app) }),
-    isThere ? button({ label: t('life.again'), icon: 'dice', primary: true, name: 'life.again', onClick: again })
+    isThere(app, asked) ? button({ label: t('life.again'), icon: 'dice', primary: true, name: 'life.again', onClick: again })
       : button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
         onClick: () => put(app, asked) })];
 }
