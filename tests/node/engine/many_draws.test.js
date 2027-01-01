@@ -31,11 +31,11 @@ const FELT_MS = 250;
  * in the same way: 0.48 to 0.55, 1.61 to 1.66, 0.73 to 0.78 and 0.45 to 0.49; and those of Nevada and of Normandy, on 1 January 2027:
  * 0.42 to 0.43, 1.00 to 1.08, 0.60 to 0.62 and 0.35 to 0.41; 0.39, 2.96 to 3.00, 0.84 to 0.93 and 0.40 to 0.43. With the front line of
  * Germany, a close support looks for two forces at home on each side of it that see each other: there are few such places. A transport was
- * timed once on each map, on 1 January 2027: 0.80 to 1.16.
+ * timed once on each map, on 1 January 2027: 0.80 to 1.50, and 3.03 in Germany, where the men may be asked for far across the line.
  */
 const USUAL_COST = {
   Syria: { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6, transport: 1 },
-  GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08, transport: 1.15 },
+  GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08, transport: 3 },
   Caucasus: { strike: 0.55, support: 1.23, interdiction: 0.85, airDefence: 0.52, transport: 1 },
   PersianGulf: { strike: 0.54, support: 1.65, interdiction: 0.75, airDefence: 0.48, transport: 0.9 },
   Normandy: { strike: 0.39, support: 3, interdiction: 0.89, airDefence: 0.42, transport: 1 },

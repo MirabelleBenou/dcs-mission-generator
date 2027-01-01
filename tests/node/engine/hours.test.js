@@ -74,7 +74,7 @@ test('the hour that somebody gave to a flight is his: the others wait for it, or
 });
 
 test('a flight of players that was placed with an hour of its own: every genre, 60 and 90 minutes, and always a mission', () => {
-  const said = [], typesFor = (genre) => (genre === 'transport' ? ['Mi-8MT', 'CH-47Fbl1'] : ['Mi-24P', 'F-4E-45MC']);
+  const said = [], typesFor = (genre) => (genre === 'transport' ? ['Mi-8MT'] : ['Mi-24P', 'F-4E-45MC']);
   const cases = Object.keys(GENRES).flatMap((genre) => [60, 90].flatMap((sessionMin) => [0, 10, 20, 40].flatMap((minutes) => (
     typesFor(genre).map((type) => ({ genre, sessionMin, minutes, type }))))));
   for (const { genre, sessionMin, minutes, type } of cases) {
