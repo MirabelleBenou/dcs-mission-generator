@@ -82,6 +82,16 @@ half after the first shot, before the pilots came.
 - The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
 - « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
 
+**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
+of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
+
+- The generator draws strikes, air defence and transports there, and ships at sea for the flights that are to leave from one. It does not offer
+  a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
+  road most often when you ask for a place.
+- The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
+- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
+- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
+
 **What DCS has shown since.**
 
 - **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.

@@ -5,7 +5,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { THEATRE, apply, blank, orderWith, tables } from './mission_kit.js';
 import { offshoreOf } from './offshore.js';
-import { seaTest, terrain } from './theatre.js';
+import { genresAnywhere, seaTest, terrain } from './theatre.js';
 
 const DRAWS = 200, NATO = { side: 'blue' }, EAST = { side: 'red', period: 'modern', date: '2004-05-12' };
 const WISHES = [
@@ -15,7 +15,7 @@ const WISHES = [
   { type: 'Mi-24P', count: 2, ship: { template: 'nato-amphibious-group', alone: true, rescue: true }, ...NATO },
   { type: 'Su-33', count: 2, ship: { template: 'east-carrier-group' }, ...EAST },
 ];
-const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
+const GENRES = ['strike', 'support', 'interdiction', 'airDefence'].filter((genre) => genresAnywhere.includes(genre));
 function orderOf(i) {
   const { type, count, ship, ...setting } = WISHES[i % WISHES.length];
   return orderWith({ genre: GENRES[Math.floor(i / WISHES.length) % GENRES.length], seed: `sea${i}`, sessionMin: [60, 90, 120][i % 3],

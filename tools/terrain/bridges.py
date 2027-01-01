@@ -67,7 +67,9 @@ def with_viaducts(known, path, grid):
     out, viaducts, again = [], {}, 0
     for kind, is_way in (('road', is_road), ('rail', is_rail)):
         net, lines = settled(path, is_way)
-        ways = cKDTree(np.concatenate([sample(line, OF_THE_ROAD_M / 2)[0] for line in pieces(net, lines, grid)]))
+        # islands have no railway
+        near = [sample(line, OF_THE_ROAD_M / 2)[0] for line in pieces(net, lines, grid)]
+        ways = cKDTree(np.concatenate([np.zeros((0, 2)), *near]))
         out += [dict(b) for b in known if b['kind'] == kind and ways.query([b['x'], b['y']])[0] <= OF_THE_ROAD_M]
         viaducts[kind] = pieces(net, lines, grid, lambda name: VIADUCT in name)
     out.sort(key=lambda b: b['id'])

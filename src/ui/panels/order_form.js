@@ -1,7 +1,8 @@
 /** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
-import { GENRES } from '../../engine/genres.js';
+import { GENRES, genresOn } from '../../engine/genres.js';
 import { FIRST_YEAR } from '../../engine/order.js';
 import { LIFE_LEVELS } from '../../core/life.js';
+import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -31,8 +32,8 @@ const FAMILIES = {
  * @param {Object} order  what the form holds
  * @param {(changes: Object) => void} set
  * @param {string} why  why nothing can be drawn, or ''
- * @param {{ asked: Object|null, ask: (changes: Object|null) => void }} training  a training is made from the mission that is open: it asks
- *   for nothing else, and `asked` is null as long as the order is for a mission
+ * @param {{ asked: Object|null, ask: (changes: Object|null) => void, theatre: string }} training  a training is made from the mission that
+ *   is open: it asks for nothing else, and `asked` is null as long as the order is for a mission; `theatre`: the map of the order
  */
 export function orderForm(app, order, set, why, training) {
   const parts = [missionPart, playersPart, othersPart, lifePart, objectivePart, enemyPart, seedPart];
@@ -52,19 +53,24 @@ function keptPart(state) {
   return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
-/** The five genres first: what the next questions are about. Another genre has other objectives, and other flights. */
-function genreChoice(app, { genre, objective }, set, { asked, ask }) {
+/**
+ * The five genres first: what the next questions are about. Another genre has other objectives, and other flights. One that has no place on
+ * the map is not offered, and that is said.
+ */
+function genreChoice(app, { genre, objective }, set, { asked, ask, theatre }) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
   const choose = value => {
     ask(value === 'training' ? {} : null);
     if (value !== 'training') set({ genre: value, objective: GENRES[value].kinds.includes(objective) ? objective : 'any' });
   };
-  const values = Object.keys(PICTURES).filter(value => value !== 'training' || canTrain(app));
+  const here = genresOn(theatre, loadTables());
+  const values = Object.keys(PICTURES).filter(value => (value === 'training' ? canTrain(app) : here.includes(value)));
   const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
     options: values.map(value => ({ value, label: label(value) })) });
   return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)),
-    !asked && genre === 'transport' && note(t('genre.transport.untried')));
+    !asked && genre === 'transport' && note(t('genre.transport.untried')),
+    ...Object.keys(GENRES).filter(value => !here.includes(value)).map(value => note(t(`genre.${value}.notHere`))));
 }
 
 /** The kind of mission is still there, to come back to another one. */

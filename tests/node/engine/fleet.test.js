@@ -109,6 +109,7 @@ test('without a ship that we know, or for that aircraft, or without the sea, the
   assert.deepEqual([codes(essex.result).includes('SHIP_REFUSES'), shipsIn(essex.after).length], [true, 0]);
   const eagle = play(orderOf([{ type: 'F-15C', count: 2, ship: CARRIER }], 'eagle'), terrain, blank());
   assert.deepEqual([codes(eagle.result).includes('SHIP_REFUSES'), shipsIn(eagle.after).length], [true, 0]);
+  if (terrain.islands) return;                   // no place of an island is far from the sea
   const inland = terrain.airfields.map(({ x, y }) => ({ x, y, metres: seaM({ x, y }) })).sort((a, b) => b.metres - a.metres)[0];
   const far = play(orderOf([HINDS], 'inland', { objective: { kind: 'any', near: { x: inland.x, y: inland.y } } }), terrain, blank());
   assert.ok(codes(far.result).includes(terrain.isLandlocked ? 'NO_SEA' : 'NO_SEA_NEAR'), `${codes(far.result)}`);
@@ -164,13 +165,16 @@ seaTest('the briefing of its side tells the ship, where it is and who guards it'
 
 seaTest('a radar aircraft and a tanker go with a ship in one draw, and the next one takes all three away', () => {
   const both = { extras: { fighters: false, patrols: false, friendly: false, awacs: true, tanker: true } };
-  const { after, result } = play(orderOf([HORNETS], 'all three', both), terrain, blank());
+  // the situation that is wanted: a sky where both may turn, which some draws leave none of
+  const seeds = ['all three', ...Array.from({ length: 9 }, (_, i) => `all three ${i}`)];
+  const drawn = (seed) => play(orderOf([HORNETS], seed, both), terrain, blank());
+  const seed = seeds.find((one) => !codes(drawn(one).result).includes('NO_SAFE_CIRCUIT')), { after, result } = drawn(seed);
   assert.equal(pilotsIn(after)[0].route[0].padUnitId, shipsIn(after)[0].units[0].id, `${codes(result)}`);
   const slots = (state) => groups(state).map(({ meta }) => meta?.slot ?? '').filter((slot) => /^(awacs|tanker|fleet)/.test(slot)).sort();
   for (const wanted of ['awacs', 'fleet', 'tanker']) {
     assert.ok(slots(after).some((slot) => slot.startsWith(wanted)), `${wanted}: ${slots(after)} ${codes(result)}`);
   }
-  assert.deepEqual(contents(play(orderOf([HORNETS], 'all three', both), terrain, after).after), contents(after));
+  assert.deepEqual(contents(play(orderOf([HORNETS], seed, both), terrain, after).after), contents(after));
   assert.deepEqual(slots(play(orderOf([{ type: 'FA-18C_hornet', count: 2 }], 'none'), terrain, after).after), []);
 });
 

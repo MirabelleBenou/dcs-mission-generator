@@ -16,7 +16,7 @@ import { chooseApproach, flownM, routeFlights, settleFlights } from './flights.j
 import { chooseForce, fighterPoints, fightersFor, leastEscort } from './force.js';
 import { placeFriends } from './friends.js';
 import { drawFront, withFront } from './front.js';
-import { GENRES } from './genres.js';
+import { GENRES, genresOn } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
 import { FUEL_ON_THE_WAY } from '../core/limits.js';
@@ -79,6 +79,8 @@ function compose(order, context, isAdvising) {
   const read = readOrder(order, clock(state));
   if (read.problem) return nothing('order', read.problem);
   if (!terrain) return nothing('order', { code: 'NO_TERRAIN' });
+  const { genre } = read.order;
+  if (!genresOn(state.theatre, tables).includes(genre)) return nothing('order', { code: 'GENRE_NOT_HERE', params: { genre } });
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
   // the world without the last draw, with the ship that the flights are to leave from, if they are to leave from one
   const { bare, empty, chosen, begun } = firstThatHolds(read.order, { state, terrain, tables, random });

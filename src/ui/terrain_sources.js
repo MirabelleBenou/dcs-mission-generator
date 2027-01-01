@@ -15,6 +15,7 @@ const KNOWN = [
   [/^DCS relief tiles, zoom (\d+)$/, 'relief', ['zoom']],
   [/^Relief: contour lines of the DCS F10 map, zoom (\d+), to about (\d+) m, set on those of the world$/, 'drawnRelief',
     ['zoom', 'metres']],
+  [/^Relief: the shade and the contour lines of a basemap of the world, to about (\d+) m$/, 'shadedRelief', ['metres']],
   [/^Parking stands inside the footprint of a hardened, covered, .+ of the DCS mission editor \(footprints learned from the stands\)$/,
     'shelters', []],
   [/^Airfields, runways and parking stands: pydcs (\S+) \(LGPL-3\.0-or-later\)$/, 'pydcs', ['version']],

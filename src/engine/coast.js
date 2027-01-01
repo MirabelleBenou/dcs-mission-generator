@@ -39,8 +39,19 @@ class Coast {
     this.#terrain = terrain;
   }
 
+  /** A square of a map whose ground has finer cells is land when one of them is: a rock may be that small. */
   #isLand(i, j) {
-    const ground = this.#terrain.ground(centreOf(i, j));
+    const centre = centreOf(i, j), { groundCellM: cellM = CELL_M } = this.#terrain;
+    if (cellM >= CELL_M) return this.#isDry(centre);
+    if (this.#terrain.isAllWater(centre)) return false;
+    for (let x = i * CELL_M + cellM / 2; x < (i + 1) * CELL_M; x += cellM) {
+      for (let y = j * CELL_M + cellM / 2; y < (j + 1) * CELL_M; y += cellM) if (this.#isDry({ x, y })) return true;
+    }
+    return false;
+  }
+
+  #isDry(point) {
+    const ground = this.#terrain.ground(point);
     return ground !== 'water' && ground !== 'outside';
   }
 
