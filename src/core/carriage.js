@@ -50,8 +50,8 @@ function stopsOf(state, { id, route }) {
   });
 }
 
-/** What the flights of the AI are told. */
-const told = memo((state) =>
+/** What the flights of the AI are told. @type {(state: object) => Carriage[]} */
+export const liftsOfAi = memo((state) =>
   groups(state)
     .filter(({ category }) => category === 'helicopter')
     .flatMap((flight) => {
@@ -68,7 +68,7 @@ const told = memo((state) =>
 );
 
 /** Everything that is carried in the mission. @returns {Carriage[]} */
-export const carriages = (state, tables) => [...bySentence(state, tables), ...told(state)];
+export const carriages = (state, tables) => [...bySentence(state, tables), ...liftsOfAi(state)];
 
 /** How a group is carried, or undefined. */
 export const carriageOf = (state, tables, groupId) => carriages(state, tables).find(({ troops }) => troops.includes(groupId));

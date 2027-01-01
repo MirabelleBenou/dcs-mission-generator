@@ -136,3 +136,15 @@ test('troops of ours that somebody chose are those that the men join; the enemy 
   const [theirs, enemyId] = withForce('red');
   assert.deepEqual(refusals(play(liftOf([HUEYS], { objective: { groupId: enemyId } }), flatland, theirs)), ['NOT_FOR_GENRE']);
 });
+
+test('a flight of the AI that somebody holds keeps its men and its drop-off: nobody waits for one that does not come', () => {
+  const byAi = { type: 'Mi-8MT', count: 2, crew: 'ai', role: 'transport' }, mine = { type: 'Ka-50', count: 2 };
+  const order = liftOf([mine, byAi], { seed: 'L1', side: 'red', sessionMin: 120 });
+  const { after } = play(order, flatland), { id } = named(after, 'FLT-02'), menOf = (state) => inSlot(state, 'pickup').map((g) => g.id);
+  const held = apply(after, [{ op: 'set_group', input: { groupId: id, locked: true } }], flatland);
+  const players = { flights: [mine, { groupId: id, crew: 'ai', role: 'transport' }] };
+  const { after: again } = play({ ...order, seed: 'other', players }, flatland, held);
+  assert.deepEqual(menOf(again), menOf(after));
+  const counted = sentencesOf(again, tables).filter(({ recipe }) => recipe === 'troopsArrived');
+  assert.deepEqual(counted.map(({ values }) => values.troops), [menOf(after)]);
+});

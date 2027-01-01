@@ -4,6 +4,7 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
+import { liftsOfAi } from '../core/carriage.js';
 import { tankerOf } from '../core/refuel-point.js';
 import { guardsOf } from '../core/rescue.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
@@ -34,6 +35,10 @@ export function heldSites(state, isNamed = () => false) {
   // one whose way goes by a tanker keeps the tanker
   drawn.filter((g) => g.category === 'plane' && isStaying(g)).map((g) => tankerOf(state, g)).filter((g) => g && isDrawn(g))
     .forEach((g) => held.add(siteOf(g)));
+  // one of the AI goes by its own orders: the men whom it takes wait for it, and those who hold the place where it puts them down are there
+  const goesItsWay = ({ flightId }) => drawn.some((g) => g.id === flightId && isStaying(g));
+  const taken = liftsOfAi(state).filter(goesItsWay).flatMap(({ troops }) => troops);
+  if (taken.length) drawn.filter(({ id }) => taken.includes(id) || id === groupId).forEach((g) => held.add(siteOf(g)));
   return held;
 }
 

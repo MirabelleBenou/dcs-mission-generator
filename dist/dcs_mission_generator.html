@@ -38602,8 +38602,8 @@ function stopsOf(state, { id, route }) {
   });
 }
 
-/** What the flights of the AI are told. */
-const told = memo((state) =>
+/** What the flights of the AI are told. @type {(state: object) => Carriage[]} */
+const liftsOfAi = memo((state) =>
   groups(state)
     .filter(({ category }) => category === 'helicopter')
     .flatMap((flight) => {
@@ -38620,14 +38620,14 @@ const told = memo((state) =>
 );
 
 /** Everything that is carried in the mission. @returns {Carriage[]} */
-const carriages = (state, tables) => [...bySentence(state, tables), ...told(state)];
+const carriages = (state, tables) => [...bySentence(state, tables), ...liftsOfAi(state)];
 
 /** How a group is carried, or undefined. */
 const carriageOf = (state, tables, groupId) => carriages(state, tables).find(({ troops }) => troops.includes(groupId));
 
 /** What a flight carries. */
 const carriedBy = (state, tables, flightId) => carriages(state, tables).filter((one) => one.flightId === flightId);
-return { AT_STOP_M, carriages, carriageOf, carriedBy };
+return { AT_STOP_M, liftsOfAi, carriages, carriageOf, carriedBy };
 })();
 
 /* src/core/mentions.js */
@@ -56315,6 +56315,7 @@ return { usualMhz, tuningIn, noteOf, partIn, quietRadio, usualRadios };
 /* src/engine/clean.js */
 const $src_engine_clean = (() => {
 const { runOperation } = $src_core_ops_registry;
+const { liftsOfAi } = $src_core_carriage;
 const { tankerOf } = $src_core_refuel_point;
 const { guardsOf } = $src_core_rescue;
 const { airbaseSides, groups, startsFrom } = $src_core_views;
@@ -56324,6 +56325,7 @@ const { partIn } = $src_engine_tuning;
  * What an earlier draw left in the mission. The next one is worked out on the mission without it, as if it had never been there: that is
  * what makes the same order give the same mission again.
  */
+
 
 
 
@@ -56356,6 +56358,10 @@ function heldSites(state, isNamed = () => false) {
   // one whose way goes by a tanker keeps the tanker
   drawn.filter((g) => g.category === 'plane' && isStaying(g)).map((g) => tankerOf(state, g)).filter((g) => g && isDrawn(g))
     .forEach((g) => held.add(siteOf(g)));
+  // one of the AI goes by its own orders: the men whom it takes wait for it, and those who hold the place where it puts them down are there
+  const goesItsWay = ({ flightId }) => drawn.some((g) => g.id === flightId && isStaying(g));
+  const taken = liftsOfAi(state).filter(goesItsWay).flatMap(({ troops }) => troops);
+  if (taken.length) drawn.filter(({ id }) => taken.includes(id) || id === groupId).forEach((g) => held.add(siteOf(g)));
   return held;
 }
 
