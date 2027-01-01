@@ -11,6 +11,10 @@ Three things to know about them, all measured on the three maps:
   drives them from some way in, a fifth of the line at most at each end, and the cost only counts what is driven. `settle` finds where the
   node is and where each line has to be cut.
 - **No node has a place**, and one of them holds hundreds of ends that have nothing to do with each other: each of these ends stands alone.
+
+The turns that the game does not take come in a second zip (format mg-virages-v1): at a node, the edge that one comes from and the edge that
+one would go to. `read_turns` gives them as ends of edges, and `with_turns` takes apart the roads that touch at a node and never lead from
+one to the other.
 """
 import json
 import zipfile
@@ -18,9 +22,10 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from graph import chains
+from graph import chains, groups
 
 FORMATS = ('mg-reseau-v1', 'mg-reseau-v2')
+TURNS = 'mg-virages-v1'
 NO_NODE = 0xffffffff
 APART_M = 1000              # ends of one node that lie further than this from their middle have nothing to do with each other
 MOST_CUT = 0.2              # the share of a line that the game leaves out at one end, at most
@@ -30,6 +35,7 @@ NOT_DRIVEN = {'taxiway', 'taxiway_border', 'stopline', 'stand_border'}
 
 
 VIADUCT = 'viaduct_'
+NO_TURN = np.zeros((0, 2), np.int64)
 
 
 def is_rail(kind):
@@ -57,12 +63,14 @@ class GameRoads:
     points: np.ndarray
     start: np.ndarray
     source: str
+    turns: np.ndarray       # (n, 2): from which end of an edge to which other end nobody turns; the end 2e is where edge e starts
 
     def of(self, wanted):
         """The edges of some kinds, by their names."""
         keep = np.isin(self.kind, [i for i, name in enumerate(self.kinds) if wanted(name)])
         counts = np.diff(self.start)
-        return replace(self, kind=self.kind[keep], a=self.a[keep], b=self.b[keep], one_way=self.one_way[keep], driven=self.driven[keep],
+        turns = self.turns[keep[self.turns // 2].all(1)]
+        return replace(self, turns=2 * (np.cumsum(keep) - 1)[turns // 2] + turns % 2, kind=self.kind[keep], a=self.a[keep], b=self.b[keep], one_way=self.one_way[keep], driven=self.driven[keep],
                        points=self.points[np.repeat(keep, counts)], start=np.concatenate([[0], np.cumsum(counts[keep])]))
 
     def names(self):
@@ -90,8 +98,53 @@ def read_game_roads(path):
         return GameRoads(
             kinds=meta['types_de_voie'], kind=column('arete_voie'),
             a=column('arete_a').astype(np.int64), b=column('arete_b').astype(np.int64),
-            one_way=(there > 0) & (back == 0), driven=np.maximum(there, back).astype(float), points=points, start=start,
+            one_way=(there > 0) & (back == 0), driven=np.maximum(there, back).astype(float), points=points, start=start, turns=NO_TURN,
             source=f'DCS World road file {meta["fichier"]}, sha256 {str(meta.get("sha256"))[:12]}')
+
+
+def read_turns(path, net):
+    """The same edges, all those of the file, with the turns that the game does not take."""
+    with zipfile.ZipFile(path) as z:
+        meta = json.loads(z.read('meta.json'))
+        if meta.get('format') != TURNS:
+            raise ValueError(f'{path}: not the turns of a road network of the game ({TURNS})')
+        node, *edges = (np.frombuffer(z.read(name + '.bin'), meta['colonnes'][name][0]).astype(np.int64) for name in ('noeud', 'de', 'vers'))
+    if max(edges[0].max(initial=0), edges[1].max(initial=0)) >= len(net.a):
+        raise ValueError(f'{path}: these are the turns of another network')
+    starts, stops = (np.stack([ends[e] == node for e in edges], 1) for ends in (net.a, net.b))
+    if not (starts | stops).all():
+        raise ValueError(f'{path}: these are the turns of another network')
+    ends = 2 * np.stack(edges, 1) + ~starts
+    comes, goes = ends.T
+    # what the one-way roads already say is not said twice
+    told = (net.one_way[comes // 2] & (comes % 2 == 0)) | (net.one_way[goes // 2] & (goes % 2 == 1)) | (comes // 2 == goes // 2)
+    return replace(net, turns=ends[~told])
+
+
+def with_turns(net, kept):
+    """The same edges, the node of each end of theirs, the node of before of each node, and the turns that are left to forbid.
+
+    Where no turn leads from some of the edges of a node to the others, be it there or back, they are not at the same node: one passes over
+    the other, or a ramp stops beside the motorway.
+    """
+    node = np.stack([net.a, net.b], 1).ravel()
+    turns = net.turns[kept[net.turns // 2].all(1)]
+    turns = turns[node[turns[:, 0]] == node[turns[:, 1]]]
+    refused, whence = set(map(tuple, turns.tolist())), list(range(node.max(initial=-1) + 1))
+    ends = np.flatnonzero(np.isin(node, node[turns[:, 0]]) & np.repeat(kept, 2))
+    ends = ends[np.argsort(node[ends], kind='stable')]
+    one_way = net.one_way.tolist()
+    for here in np.split(ends, np.flatnonzero(np.diff(node[ends])) + 1):
+        arrives = [e for e in here.tolist() if e % 2 or not one_way[e // 2]]
+        leaves = [e for e in here.tolist() if not e % 2 or not one_way[e // 2]]
+        rank = {e: i for i, e in enumerate(here.tolist())}
+        pairs = [(rank[i], rank[j]) for i in arrives for j in leaves if i != j and (i, j) not in refused]
+        label = groups(len(here), np.array(pairs))
+        for other in range(1, label.max(initial=0) + 1):
+            whence.append(int(node[here[0]]))
+            node[here[label == other]] = len(whence) - 1
+    turns = turns[node[turns[:, 0]] == node[turns[:, 1]]]
+    return replace(net, a=node[0::2], b=node[1::2], turns=turns), np.array(whence)
 
 
 def absolute(steps, start):
@@ -205,15 +258,18 @@ def cut_lines(net):
 def joined(net, lines, kind, kept):
     """The edges to keep, those that only follow each other in one piece.
 
-    Yields (first node, last node, line, one of its edges, whether that one goes backwards).
+    Yields (first node, last node, line, the end of an edge where it starts, the end of an edge where it stops).
     """
     number = np.flatnonzero(kept)
-    for chain in chains(net.a[kept], net.b[kept], kind[kept], net.one_way[kept]):
+    apart = np.zeros(2 * len(net.a), bool)
+    apart[net.turns] = True
+    for chain in chains(net.a[kept], net.b[kept], kind[kept], net.one_way[kept], apart.reshape(-1, 2)[kept].ravel()):
         chain = [(number[e], backwards) for e, backwards in chain]
         parts = [lines[e][::-1] if backwards else lines[e] for e, backwards in chain]
         (first, enters_backwards), (last, leaves_backwards) = chain[0], chain[-1]
         yield (net.b[first] if enters_backwards else net.a[first], net.a[last] if leaves_backwards else net.b[last],
-               np.concatenate([parts[0], *(part[1:] for part in parts[1:])]), first, enters_backwards)
+               np.concatenate([parts[0], *(part[1:] for part in parts[1:])]),
+               int(2 * first + enters_backwards), int(2 * last + (not leaves_backwards)))
 
 
 def settled(path, wanted):

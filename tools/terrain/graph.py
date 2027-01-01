@@ -72,19 +72,22 @@ def join_chains(edges):
     return list(edges.values())
 
 
-def chains(a, b, kind, one_way):
+def chains(a, b, kind, one_way, apart=None):
     """The edges that follow each other with nothing to choose between them, as lists of (edge, taken backwards).
 
-    Two edges go on when they are alone at a node, of one kind, and lead the same way when they are one-way.
+    Two edges go on when they are alone at a node, of one kind, and lead the same way when they are one-way. `apart`: for each end, the start
+    of edge e at 2e and where it stops at 2e + 1, whether something has to be said of the turns there.
     """
     a, b = np.asarray(a), np.asarray(b)
+    apart = np.zeros(2 * len(a), bool) if apart is None else apart
     ends = np.stack([a, b], 1).ravel()                      # the end 2e is where edge e starts, 2e + 1 where it stops
     order = np.argsort(ends, kind='stable')
     count = np.bincount(ends)
     first = np.cumsum(count)[count == 2] - 2
     one, other = order[first], order[first + 1]
     e, f = one // 2, other // 2
-    goes_on = (e != f) & (kind[e] == kind[f]) & (one_way[e] == one_way[f]) & (~one_way[e] | (one % 2 != other % 2))
+    goes_on = ((e != f) & (kind[e] == kind[f]) & (one_way[e] == one_way[f]) & (~one_way[e] | (one % 2 != other % 2))
+               & ~apart[one] & ~apart[other])
     beyond = np.full(2 * len(a), -1)
     beyond[one[goes_on]], beyond[other[goes_on]] = other[goes_on], one[goes_on]
     beyond = beyond.tolist()

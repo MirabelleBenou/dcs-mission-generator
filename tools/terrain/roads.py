@@ -12,7 +12,7 @@ Where the tiles cover the whole map, --everywhere: the layers only say which roa
 
 When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
 
-    python3 roads.py --game <reseau.zip> --main <kind of road>… --track-tolerance 10 --zones-within 10000 --out <sections>
+    python3 roads.py --game <reseau.zip> --turns <virages.zip> --main <kind of road>… --track-tolerance 10 --zones-within 10000 --out <sections>
 
 A file made before can say which roads are main ones, where the game has one kind only, and how far the map is more than bare ground:
 
@@ -23,7 +23,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from assemble import read_section
-from game_roads import cut_lines, is_road, is_track, joined, read_game_roads, with_lone_ends
+from game_roads import cut_lines, is_road, is_track, joined, read_game_roads, read_turns, with_lone_ends, with_turns
 from graph import build, components
 from layers import edition_of
 from layers import lines as layer_lines
@@ -159,8 +159,11 @@ def follow_main(lines, mains):
     return [(tree.query(sample(line, STEP_M)[0])[0] <= SAME_ROAD_M).mean() >= MAIN_SHARE for line in lines]
 
 
-def encode(nodes, edges, grid):
-    """The network as columns of integers: nodes, then edges sorted by first node, then their inner points."""
+def encode(nodes, edges, grid, turns=()):
+    """The network as columns of integers: nodes, then edges sorted by first node, their inner points, then the turns that nobody takes.
+
+    `turns`: pairs of ends of edges, the one that one comes by and the one that one would leave by; the end 2e is where edge e starts.
+    """
     origin = np.array([grid.south, grid.west])
     units = np.round((nodes - origin) / UNIT_M).astype(np.int64)
     order = np.lexsort((units[:, 1], units[:, 0] // (5000 // UNIT_M)))
@@ -168,20 +171,40 @@ def encode(nodes, edges, grid):
     rank[order] = np.arange(len(nodes))
     units = units[order]
     rows = []
-    for a, b, line, flag in edges:
+    for e, (a, b, line, flag) in enumerate(edges):
         a, b = rank[a], rank[b]
         inner = np.round((line[1:-1] - origin) / UNIT_M).astype(np.int64)
-        if a > b:
+        turned = a > b
+        if turned:
             a, b, inner = b, a, inner[::-1]
             flag ^= FORWARDS | BACKWARDS if flag > TRACK else 0
         steps = np.diff(np.concatenate([units[a:a + 1], inner]), axis=0)
-        rows.append((int(a), int(b), int(flag), len(inner), steps))
+        rows.append((int(a), int(b), int(flag), len(inner), steps, 2 * e + int(turned)))
     rows.sort(key=lambda r: (r[0], r[1], r[2], r[3], r[4].tolist()))
     steps = np.concatenate([r[4] for r in rows])
     columns = [deltas(units[:, 0]), deltas(units[:, 1]), deltas([r[0] for r in rows]), [r[1] - r[0] for r in rows],
                [r[2] for r in rows], [r[3] for r in rows], steps[:, 0], steps[:, 1]]
-    return b''.join(varints(c) for c in columns), {
-        'originX': grid.south, 'originY': grid.west, 'unitM': UNIT_M, 'nodes': len(nodes), 'edges': len(rows), 'innerPoints': len(steps)}
+    meta = {'originX': grid.south, 'originY': grid.west, 'unitM': UNIT_M, 'nodes': len(nodes), 'edges': len(rows), 'innerPoints': len(steps)}
+    if len(turns):
+        columns += turn_columns(rows, turns)
+        meta['turns'] = len(turns)
+    return b''.join(varints(c) for c in columns), meta
+
+
+def turn_columns(rows, turns):
+    """Of each turn: its node, and the places of both ends among those that touch this node, in the order of the edges."""
+    node = np.array([r[:2] for r in rows]).ravel()
+    now = np.empty(len(node), np.int64)                     # where an end of an edge given has gone
+    given = np.array([r[5] for r in rows])
+    now[given], now[given ^ 1] = np.arange(0, len(node), 2), np.arange(1, len(node), 2)
+    order = np.argsort(node, kind='stable')
+    place = np.empty(len(node), np.int64)
+    place[order] = np.arange(len(node)) - np.searchsorted(node[order], node[order])
+    comes, goes = now[np.asarray(turns)].T
+    if (node[comes] != node[goes]).any():
+        raise ValueError('a turn from a node to another')
+    sort = np.lexsort((place[goes], place[comes], node[comes]))
+    return [deltas(node[comes][sort]), place[comes][sort], place[goes][sort]]
 
 
 def decode(data, meta):
@@ -191,7 +214,7 @@ def decode(data, meta):
     columns = np.split(values, np.cumsum([nodes, nodes, edges, edges, edges, edges, inner]))
     places = np.stack([np.cumsum(columns[0]), np.cumsum(columns[1])], 1)
     first = np.cumsum(columns[2])
-    steps, counts = np.stack(columns[6:], 1), columns[5]
+    steps, counts = np.stack([columns[6], columns[7][:inner]], 1), columns[5]
     place = np.array([meta['originX'], meta['originY']])
     out = []
     parts = np.split(steps, np.cumsum(counts)[:-1])
@@ -248,11 +271,11 @@ def from_layers(args, grid):
         wide = drawn_wide(args.fine)
         main = [wide[i] for i in kept] if wide else follow_main(lines, layer_lines(args.layers, 'routes', args.theatre))
         nodes, edges = build(lines, main)
-        return nodes, edges, [simplify(zone, ZONE_M) for zone in zones], [edition_of(args.layers), *sources]
+        return nodes, edges, [simplify(zone, ZONE_M) for zone in zones], [edition_of(args.layers), *sources], ()
     mains = keep_where(layer_lines(args.layers, 'routes', args.theatre), on_map)
     if args.window:
         fine_lines = keep_where(fine_lines, on_map)
-    return (*network(mains, zones, fine_lines), zones, [edition_of(args.layers), *sources])
+    return (*network(mains, zones, fine_lines), zones, [edition_of(args.layers), *sources], ())
 
 
 def ranks_of(net, args):
@@ -264,17 +287,23 @@ def ranks_of(net, args):
 
 
 def from_game(args, grid):
-    """The network of the game's own file, its nodes and its edges: the ends that only follow each other are joined."""
-    net = with_lone_ends(read_game_roads(args.game).of(is_road))
+    """The network of the game's own file: its nodes, its edges, those that only follow each other in one piece, and the turns nobody takes."""
+    net = read_game_roads(args.game)
+    net = with_lone_ends((read_turns(args.turns, net) if args.turns else net).of(is_road))
     rank, places, lines = ranks_of(net, args), *cut_lines(net)
     kept = np.array([grid.contains(line[:, 0], line[:, 1]).all() for line in lines])
+    net, whence = with_turns(net, kept)
+    places = places[whence]
     if args.main_like:
         rank = np.where(kept & (rank == ROAD), alike(lines, main_roads_of(args.main_like)), rank)
     tolerance = {MAIN: args.tolerance, ROAD: args.tolerance, TRACK: args.track_tolerance or args.tolerance}
-    edges = []
-    for a, b, line, e, backwards in joined(net, lines, rank, kept):
+    edges, end_of = [], {}
+    for a, b, line, first, last in joined(net, lines, rank, kept):
+        e, backwards = divmod(first, 2)
         way = 0 if not net.one_way[e] else BACKWARDS if backwards else FORWARDS
+        end_of[first], end_of[last] = 2 * len(edges), 2 * len(edges) + 1
         edges.append((a, b, simplify(line, tolerance[rank[e]]), int(rank[e]) | way))
+    turns = [(end_of[comes], end_of[goes]) for comes, goes in net.turns.tolist()]
     used, label = np.unique([e[:2] for e in edges], return_inverse=True)
     edges = [(a, b, line, flag) for (a, b), (_, _, line, flag) in zip(label.reshape(-1, 2).tolist(), edges)]
     if args.zones_like:
@@ -283,7 +312,7 @@ def from_game(args, grid):
         zones = around([line for _, _, line, _ in edges], args.zones_within, grid)
     else:
         zones = [np.array([[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]])]
-    return places[used], edges, zones, [net.source]
+    return places[used], edges, zones, [net.source], turns
 
 
 def main_roads_of(path):
@@ -323,6 +352,7 @@ def main():
     p.add_argument('--layers', help='an edition of the map layers')
     p.add_argument('--fine', nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
     p.add_argument('--game', help='the network read in the road file of the game, mg-reseau-v1 or v2')
+    p.add_argument('--turns', help='with --game: the turns that the game does not take there, mg-virages-v1')
     p.add_argument('--main', nargs='*', default=[], help='with --game: the kinds of road that are main ones')
     p.add_argument('--everywhere', action='store_true', help='with --fine: it is the network of the whole map')
     p.add_argument('--tolerance', type=float, default=TOLERANCE_M,
@@ -336,12 +366,12 @@ def main():
     if bool(a.game) == bool(a.layers and a.fine):
         p.error('give either --game, or --layers and --fine')
     grid = grid_of(a)
-    nodes, edges, zones, sources = from_game(a, grid) if a.game else from_layers(a, grid)
+    nodes, edges, zones, sources, turns = from_game(a, grid) if a.game else from_layers(a, grid)
     parts = np.sort(components(len(nodes), edges)[1])[::-1] / 1000
     main_km, track_km = (sum(length(e[2]) for e in edges if e[3] & 3 == rank) / 1000 for rank in (MAIN, TRACK))
     print(f'{parts.sum():.0f} km, {main_km:.0f} of main roads, {track_km:.0f} of tracks; '
-          f'{len(parts)} parts, the largest {parts[:5].round()} km')
-    data, meta = encode(nodes, edges, grid)
+          f'{len(parts)} parts, the largest {parts[:5].round()} km; {len(turns)} turns that nobody takes')
+    data, meta = encode(nodes, edges, grid, turns)
     meta['fineZones'] = [zone.round().astype(int).tolist() for zone in zones]
     write_section(a.out, 'roads', data, meta, sources)
 

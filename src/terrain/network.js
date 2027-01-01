@@ -12,12 +12,13 @@ export const BACKWARDS = 2;
  * The road network as flat arrays. Edge `e` joins `from[e]` and `to[e]`; its line is made of the points `start[e]` to
  * `start[e + 1] - 1` of `x` and `y`, both ends included. The edges that touch node `n` are `touching[first[n]]` to
  * `touching[first[n + 1] - 1]`. `part[n]` numbers the connected part a node belongs to. `main[e]` and `track[e]` are 1 or 0; `way[e]` is 0
- * when the edge goes both ways, else FORWARDS or BACKWARDS.
+ * when the edge goes both ways, else FORWARDS or BACKWARDS. `refused` holds the turns that nobody takes (see `turnOf`), and `hasRefusals[n]`
+ * is 1 where there are some; a file made before they were read has none.
  * Read in steps (steps.js).
  * @param {{ meta: object, data: Uint8Array }} section
  */
 export const readNetwork = function* ({ meta, data }) {
-  const { nodes, edges, innerPoints, unitM } = meta;
+  const { nodes, edges, innerPoints, unitM, turns = 0 } = meta;
   const columns = new ColumnReader(data);
   const nodeX = scaled(yield* columns.running(nodes), unitM, meta.originX);
   const nodeY = scaled(yield* columns.running(nodes), unitM, meta.originY);
@@ -31,6 +32,9 @@ export const readNetwork = function* ({ meta, data }) {
   const inner = yield* columns.values(edges);
   const stepX = yield* columns.values(innerPoints);
   const stepY = yield* columns.values(innerPoints);
+  const turnNode = yield* columns.running(turns);
+  const comesBy = yield* columns.values(turns);
+  const leavesBy = yield* columns.values(turns);
 
   const points = innerPoints + 2 * edges;
   const x = new Float64Array(points);
@@ -65,9 +69,21 @@ export const readNetwork = function* ({ meta, data }) {
     }
   });
   yield* linkNodes(network);
+  network.refused = new Set();
+  network.hasRefusals = new Uint8Array(nodes);
+  for (let i = 0; i < turns; i++) {
+    const at = network.first[turnNode[i]];
+    network.hasRefusals[turnNode[i]] = 1;
+    network.refused.add(turnOf(network, at + comesBy[i], at + leavesBy[i]));
+  }
   yield* numberParts(network);
   return network;
 };
+
+/** A turn at a node as one number: from an edge to another, each by its place in `touching`. */
+export function turnOf({ touching }, from, to) {
+  return from * touching.length + to;
+}
 
 /** The length of the segment that ends at point `k`. */
 export function gap({ x, y }, k) {

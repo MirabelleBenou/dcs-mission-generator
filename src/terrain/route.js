@@ -1,21 +1,25 @@
-import { BACKWARDS, FORWARDS, gap } from './network.js';
-
-/** What `via` says of the nodes where a search starts: the way there goes by the first end of the edge, or by its last one. */
-const [BY_FIRST, BY_LAST] = [-1, -2];
+import { BACKWARDS, FORWARDS, gap, turnOf } from './network.js';
 
 /**
  * A place on a road: edge `edge`, `alongM` metres from its first end, between the points `k - 1` and `k` of the network.
  * @typedef {{ edge: number, k: number, alongM: number, x: number, y: number }} Access
  */
 
-/** Finds shortest ways on a network. Its working arrays are made once; a stamp tells which entries belong to the current search. */
+/**
+ * Finds shortest ways on a network, by the turns that are allowed: what is reached is not a node but the end of an edge, for where one may
+ * go from a node depends on where one comes from. The end `2 * e` is where edge `e` starts, `2 * e + 1` where it stops. Its working arrays
+ * are made once; a stamp tells which entries belong to the current search.
+ */
 export class RouteFinder {
   /** @param {ReturnType<import('./network.js').readNetwork>} network */
   constructor(network) {
     this.network = network;
-    this.cost = new Float64Array(network.nodes);
-    this.via = new Int32Array(network.nodes);
-    this.stamp = new Int32Array(network.nodes);
+    this.cost = new Float64Array(2 * network.edges);
+    /** The end reached before this one; -1 on the edge where the search starts. */
+    this.before = new Int32Array(2 * network.edges);
+    this.stamp = new Int32Array(2 * network.edges);
+    this.met = new Int32Array(network.nodes);
+    this.metBy = new Int32Array(network.nodes);
     this.search = 0;
     this.heap = new Heap(2 * network.edges + 4);
   }
@@ -37,42 +41,55 @@ export class RouteFinder {
     return { ...this.#retrace(a, b, last, byFirst), lengthM };
   }
 
-  /** A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. */
+  /**
+   * A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. Nobody turns back on the
+   * road. Where every turn is allowed, the first to come to a node opens all its edges but its own, and the second opens that one: nobody
+   * after them finds anything left.
+   */
   #explore(a, b, direct, longestM) {
-    const { network, cost, via, stamp, heap } = this;
-    const { from, to, length, way, first, touching, nodeX, nodeY } = network;
+    const { network, cost, before, stamp, met, metBy, heap } = this;
+    const { from, to, length, way, first, touching, nodeX, nodeY, hasRefusals, refused } = network;
     const seen = (this.search += 2);
     const done = seen + 1;
     let best = direct;
     let last = -1;
     let byFirst = false;
-    const reach = (node, metres, edge) => {
-      if (stamp[node] === done || (stamp[node] === seen && cost[node] <= metres)) return;
-      stamp[node] = seen;
-      cost[node] = metres;
-      via[node] = edge;
-      heap.push(metres + Math.hypot(nodeX[node] - b.x, nodeY[node] - b.y), node);
-    };
-    const finish = (node, metres, isByFirst) => {
-      if (metres >= best) return;
-      best = metres;
-      last = node;
-      byFirst = isByFirst;
+    const reach = (end, metres, previous) => {
+      if (stamp[end] === done || (stamp[end] === seen && cost[end] <= metres)) return;
+      stamp[end] = seen;
+      cost[end] = metres;
+      before[end] = previous;
+      const node = end & 1 ? to[end >> 1] : from[end >> 1];
+      heap.push(metres + Math.hypot(nodeX[node] - b.x, nodeY[node] - b.y), end);
     };
     heap.clear();
-    if (way[a.edge] !== FORWARDS) reach(from[a.edge], a.alongM, BY_FIRST);
-    if (way[a.edge] !== BACKWARDS) reach(to[a.edge], length[a.edge] - a.alongM, BY_LAST);
+    if (way[a.edge] !== FORWARDS) reach(2 * a.edge, a.alongM, -1);
+    if (way[a.edge] !== BACKWARDS) reach(2 * a.edge + 1, length[a.edge] - a.alongM, -1);
     while (heap.size && heap.least() < best && heap.least() <= longestM) {
-      const node = heap.pop();
-      if (stamp[node] === done) continue;
-      stamp[node] = done;
-      const metres = cost[node];
-      if (node === from[b.edge] && way[b.edge] !== BACKWARDS) finish(node, metres + b.alongM, true);
-      if (node === to[b.edge] && way[b.edge] !== FORWARDS) finish(node, metres + length[b.edge] - b.alongM, false);
+      const end = heap.pop();
+      if (stamp[end] === done) continue;
+      stamp[end] = done;
+      const edge = end >> 1;
+      const node = end & 1 ? to[edge] : from[edge];
+      const slot = hasRefusals[node] ? slotOf(network, node, end) : -1;
+      let only = -1;
+      if (slot < 0) {
+        if (met[node] === done || (met[node] === seen && metBy[node] === edge)) continue;
+        if (met[node] === seen) only = metBy[node];
+        met[node] = only < 0 ? seen : done;
+        metBy[node] = edge;
+      }
       for (let k = first[node]; k < first[node + 1]; k++) {
         const e = touching[k];
-        const isForwards = from[e] === node;
-        if (way[e] !== (isForwards ? BACKWARDS : FORWARDS)) reach(isForwards ? to[e] : from[e], metres + length[e], e);
+        if (e === edge || (only >= 0 && e !== only)) continue;
+        if (slot >= 0 && refused.has(turnOf(network, slot, k))) continue;
+        const isForwards = from[e] === node && (to[e] !== node || touching[k + 1] === e);
+        if (way[e] === (isForwards ? BACKWARDS : FORWARDS)) continue;
+        if (e === b.edge) {
+          const metres = cost[end] + (isForwards ? b.alongM : length[e] - b.alongM);
+          if (metres < best) [best, last, byFirst] = [metres, end, isForwards];
+        }
+        reach(2 * e + Number(isForwards), cost[end] + length[e], end);
       }
     }
     return { lengthM: best, last, byFirst };
@@ -88,23 +105,22 @@ export class RouteFinder {
   }
 
   #retrace(a, b, last, byFirst) {
-    const { network, via } = this;
-    const { from, to, start, track, length } = network;
+    const { network, before } = this;
+    const { start, track, length } = network;
     const edges = [];
-    let node = last;
+    let end = last;
     let trackM = track[b.edge] * (byFirst ? b.alongM : length[b.edge] - b.alongM);
-    while (via[node] >= 0) {
-      const e = via[node];
-      const forward = to[e] === node;
-      edges.push({ e, forward });
+    for (; before[end] >= 0; end = before[end]) {
+      const e = end >> 1;
+      edges.push({ e, forward: (end & 1) === 1 });
       trackM += track[e] * length[e];
-      node = forward ? from[e] : to[e];
     }
-    trackM += track[a.edge] * (via[node] === BY_FIRST ? a.alongM : length[a.edge] - a.alongM);
+    const leavesByLast = (end & 1) === 1;
+    trackM += track[a.edge] * (leavesByLast ? length[a.edge] - a.alongM : a.alongM);
     const points = [];
     this.#push(points, a.x, a.y);
-    if (via[node] === BY_FIRST) this.#copyDown(points, a.k - 1, start[a.edge]);
-    else this.#copyUp(points, a.k, start[a.edge + 1] - 1);
+    if (leavesByLast) this.#copyUp(points, a.k, start[a.edge + 1] - 1);
+    else this.#copyDown(points, a.k - 1, start[a.edge]);
     for (const { e, forward } of edges.reverse()) {
       if (forward) this.#copyUp(points, start[e], start[e + 1] - 1);
       else this.#copyDown(points, start[e + 1] - 1, start[e]);
@@ -131,6 +147,13 @@ export class RouteFinder {
   }
 }
 
+/** The place of the end of an edge among those that touch its node. An edge whose both ends are there has its start first. */
+function slotOf({ first, touching }, node, end) {
+  let k = first[node];
+  while (touching[k] !== end >> 1) k++;
+  return end & 1 && touching[k + 1] === end >> 1 && k + 1 < first[node + 1] ? k + 1 : k;
+}
+
 /** The distance from the start of an edge to a place between its points `k - 1` and `k`. */
 export function alongTo(network, k, x, y) {
   let metres = Math.hypot(x - network.x[k - 1], y - network.y[k - 1]);
@@ -138,7 +161,7 @@ export function alongTo(network, k, x, y) {
   return metres;
 }
 
-/** A binary heap of nodes, the least key first. */
+/** A binary heap of whole numbers, the least key first. */
 class Heap {
   constructor(capacity) {
     this.keys = new Float64Array(capacity);
