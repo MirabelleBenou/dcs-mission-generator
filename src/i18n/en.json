@@ -3293,7 +3293,7 @@
  "assistant.key.forgotten": "Key erased.",
  "assistant.key.wrong": "This is not a Claude API key.",
  "assistant.key.where": "It only goes to api.anthropic.com. It is neither in the mission nor in a file.",
- "assistant.sends": "What goes out each time: your request, a summary of the open mission, and the names that it contains.",
+ "assistant.sends": "What goes out each time: your request, a summary of the open mission, the beginning of its briefing and the names that it contains. To answer, the assistant may read other parts of it.",
  "assistant.model": "Model",
  "assistant.model.price": "${input} for a million tokens read, ${output} for a million written.",
  "assistant.model.noPrice": "This page does not know the price of this model: see that of the service.",

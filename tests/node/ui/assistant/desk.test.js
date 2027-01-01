@@ -90,6 +90,15 @@ test('the mission changes by hand under a proposal: it follows, or it says that 
   assert.deepEqual([app.draft, desk.isWaiting], [null, false]);
 });
 
+test('with no mission open, another map takes the proposal away: it was drawn on this one', async () => {
+  const { app, desk } = deskOn([answer(use('draw_mission', { genre: 'strike' })), answer(words('Voilà.'))], { state: null });
+  await desk.ask('Une frappe.');
+  app.setTerrain(syria);
+  assert.ok(desk.isWaiting, 'the same map');
+  app.setTerrain(null);
+  assert.deepEqual([desk.isWaiting, app.draft], [false, null]);
+});
+
 test('what breaks or is stopped leaves the proposal that waits, and can be asked again', async () => {
   const { app, desk, sent } = deskOn([...proposes(RAIN), { status: 401 }, answer(words('Ah.'))]);
   await desk.ask('La pluie.');

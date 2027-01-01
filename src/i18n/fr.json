@@ -3293,7 +3293,7 @@
  "assistant.key.forgotten": "Clé effacée.",
  "assistant.key.wrong": "Ce n’est pas une clé de l’API Claude.",
  "assistant.key.where": "Elle ne part que vers api.anthropic.com. Elle n’entre ni dans la mission, ni dans un fichier.",
- "assistant.sends": "Ce qui part à chaque envoi : votre demande, un résumé de la mission ouverte, et les noms qu’elle contient.",
+ "assistant.sends": "Ce qui part à chaque envoi : votre demande, un résumé de la mission ouverte, le début de son briefing et les noms qu’elle contient. Pour répondre, l’assistant peut en lire d’autres parties.",
  "assistant.model": "Modèle",
  "assistant.model.price": "{input} $ le million de jetons lus, {output} $ le million écrits.",
  "assistant.model.noPrice": "Cette page ne connaît pas le prix de ce modèle : voyez celui du service.",

@@ -20,11 +20,14 @@ export function readReply(text) {
 /** What stands before the first brace, when the answer does not say what it did. */
 const proseOf = (text) => text.split(/```|[{[]/)[0].trim();
 
+/** What somebody may paste by mistake is long, and has many braces. */
+const MOST_READ = 400000, MOST_TRIED = 400;
+
 /** Every JSON value of a text, the largest first where one holds another. */
-function* valuesIn(text) {
-  const asIs = parsed(text);
+function* valuesIn(given) {
+  const text = given.slice(0, MOST_READ), asIs = parsed(text);
   if (asIs !== undefined) return void (yield asIs);
-  for (let at = text.search(/[{[]/); at >= 0 && at < text.length;) {
+  for (let at = text.search(/[{[]/), tried = 0; at >= 0 && at < text.length && tried < MOST_TRIED; tried++) {
     const end = endOf(text, at), value = end > at ? parsed(text.slice(at, end)) : undefined;
     if (value !== undefined) yield value;
     const next = text.slice(value === undefined ? at + 1 : end).search(/[{[]/);

@@ -84,7 +84,7 @@ The briefing written from the mission, and a mission on a phone.
 
 ## 🔒 Local-first & non-destructive
 
-- **100% local** — your missions are read and written in the browser; nothing leaves your device, unless you write to the assistant: then your request, a summary of the mission and the names in it go to the service whose key you gave, or in the text that you copy
+- **100% local** — your missions are read and written in the browser; nothing leaves your device, unless you write to the assistant: then your request, a summary of the mission and what the assistant reads in it go to the service whose key you gave, or in the text that you copy
 - **Kept on the device** — your work stays in the browser storage
 - **Non-destructive** — what you did not touch comes out as it was; the generator adds to a mission and never moves what you placed
 - **Undo and redo** everything

@@ -172,6 +172,12 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
 
   // the mission changes under a proposal: it is made again on what the mission has become, or it no longer holds
   app.onChange((what) => {
+    // with no mission open, another map may be taken: what was drawn on this one is nowhere on it
+    if (what === 'terrain' && !app.store) {
+      if (!app.terrain) working?.stop();
+      if (draft && app.terrain?.theatre !== draft.base.theatre) drop();
+      return;
+    }
     if (isApplying || !['mission', 'state'].includes(what)) return;
     if (what === 'mission') {
       working?.stop();

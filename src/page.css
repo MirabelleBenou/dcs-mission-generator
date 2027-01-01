@@ -35,14 +35,14 @@ body[data-theme="cartes-jour"] { --mg-edge: #717a8c; }
 body[data-theme="cartes-nuit"] { --mg-edge: #687b9f; }
 
 /* The surfaces of the page */
-#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-aside, .mg-window-body, .mg-window-actions {
+#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-helper, .mg-window-body, .mg-window-actions {
   box-sizing: border-box;
   color: var(--mg-text);
   font: 500 14px/1.45 var(--f-ui);
   letter-spacing: 0;
   text-transform: none;
 }
-#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-aside *, .mg-window * { box-sizing: border-box; }
+#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-helper *, .mg-window * { box-sizing: border-box; }
 #mg [hidden], .mg-tools[hidden], .mg-tools [hidden], #btn-open[hidden] { display: none !important; }
 .mg-icon {
   width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round;
@@ -51,19 +51,20 @@ body[data-theme="cartes-nuit"] { --mg-edge: #687b9f; }
 .mg-note, .mg-card small, .mg-planned { color: var(--mg-text-2); font-size: 12px; }
 
 /* What the themes of the Route Planner say of a button does not hold here: one rounding a theme, a circle stays a circle… */
-:is(#panel #mg, .mg-window.mg-window, .mg-aside.mg-aside, .mg-tools.mg-tools, .mg-commands.mg-commands, .mg-3d.mg-3d,
+:is(#panel #mg, .mg-window.mg-window, .mg-helper.mg-helper, .mg-tools.mg-tools, .mg-commands.mg-commands, .mg-3d.mg-3d,
 .mg-card-map.mg-card-map) :is(.mg-button, .mg-card) { border-radius: var(--mg-radius) !important; }
 /* …the edge of a button or of a field, which they draw with the line that separates, is one that is seen, in the bar and on the map too… */
-:is(#mg, .mg-window, .mg-aside, .mg-tools, .mg-3d, .mg-card-map, .mg-folded-list, .mapwrap, .toolbar) :is(button, input, textarea, select) {
+:is(#mg, .mg-window, .mg-helper, .mg-tools, .mg-3d, .mg-card-map, .mg-folded-list, .mapwrap, .toolbar)
+:is(button, input, textarea, select) {
   --khaki: var(--mg-edge); --c-filet: var(--mg-edge); --mp-line: var(--mg-edge);
 }
 /* …and what is chosen has the tint of the accent, with a bar of three pixels on the side where its neighbours have none */
-:is(#panel #mg, .mg-window.mg-window, .mg-aside.mg-aside, .mg-tools.mg-tools, .mg-bottom.mg-bottom)
+:is(#panel #mg, .mg-window.mg-window, .mg-helper.mg-helper, .mg-tools.mg-tools, .mg-bottom.mg-bottom)
 :is([aria-current], [aria-checked="true"], [aria-pressed="true"]:not(.mg-quiet), [aria-selected="true"]) {
   background-color: var(--mg-chosen) !important;
 }
 /* the bars that scroll; those of the Route Planner have their own colours */
-:is(#mg, .mg-window, .mg-aside, .mg-tools, .mg-card-map, .mg-folded-list, .mg-3d, #imp-body, #pick-body) {
+:is(#mg, .mg-window, .mg-helper, .mg-tools, .mg-card-map, .mg-folded-list, .mg-3d, #imp-body, #pick-body) {
   scrollbar-color: var(--mg-edge) transparent; scrollbar-width: thin;
 }
 
@@ -123,7 +124,7 @@ body[data-theme] aside#panel#panel {
 .mg-button:disabled { opacity: .45; cursor: default; }
 .mg-button.mg-icon-only { flex: none; width: 44px; padding: 0; }
 #mg .mg-button.mg-quiet, .mg-tools .mg-button.mg-quiet { border-color: transparent !important; color: var(--mg-text-2) !important; }
-:is(#mg, .mg-window, .mg-aside, .mg-tools) .mg-button.mg-primary {
+:is(#mg, .mg-window, .mg-helper, .mg-tools) .mg-button.mg-primary {
   border-color: var(--mp-action) !important; background: var(--mp-action) !important; color: var(--mp-on-action) !important;
   font-weight: 700;
 }
@@ -186,7 +187,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 .mg-field textarea { padding: 10px; resize: vertical; }
 /* the Route Planner puts a button of its own in the place of each list, a moment later: of the same height, so that nothing moves */
 .mg-field select { height: 44px; }
-#app .mg-field .tbm-trigger.tbm-field, :is(.mg-window, .mg-aside) .mg-field .tbm-trigger.tbm-field {
+#app .mg-field .tbm-trigger.tbm-field, :is(.mg-window, .mg-helper) .mg-field .tbm-trigger.tbm-field {
   position: relative; display: block; width: 100% !important; min-height: 44px; padding: 0 30px 0 10px; overflow: hidden;
   border: 0 !important; border-bottom: 2px solid var(--mg-edge) !important;
   border-radius: var(--mg-radius) var(--mg-radius) 0 0 !important;
@@ -273,7 +274,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 .mg-tool-options p { margin: 0; }
 
 /* ---------- focus: two pixels of accent, everywhere ---------- */
-:is(#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-aside, .mg-window) :focus-visible {
+:is(#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-helper, .mg-window) :focus-visible {
   outline: 2px solid var(--mg-accent) !important; outline-offset: 2px !important;
 }
 :is(.mg-tabs, .mg-bottom, .mg-tool-row, .mg-segmented) :focus-visible, #mg .ui-fold-head:focus-visible { outline-offset: -4px !important; }
@@ -302,10 +303,11 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
   body:not([data-mg-mode="edit"], [data-mg-mode="draw"]) .mg-commands > :is([name="undo"], [name="redo"]) { display: none; }
 }
 
-/* On a narrow window, a long name of map is cut, and the logo and the flag keep their room */
+/* On a narrow window, a long name of map is cut, that of a theme too, and the logo and the flag keep their room */
 @media (max-width: 899px) {
   body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: 92px; overflow: hidden; }
-  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] .tbm-lbl {
+  body .toolbar .tbm-trigger[aria-controls="tbm-list-theme"] { max-width: 148px; overflow: hidden; }
+  body .toolbar .tbm-trigger:is([aria-controls="tbm-list-theatre"], [aria-controls="tbm-list-theme"]) .tbm-lbl {
     display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }

@@ -51,14 +51,15 @@ export function buildAssistant(app, terrain) {
     onclick: () => (isOpen ? close() : open()) });
   const thread = el('div', { class: 'mg-a-thread', role: 'log', 'aria-live': 'polite' });
   const typed = el('textarea', { rows: 2, name: 'assistant.ask', onkeydown: sendByKey, oninput: grow });
-  const foot = el('form', { class: 'mg-a-foot', onsubmit: (event) => {
+  // the field stays where it is, with what is being typed in it, whatever is drawn again around it
+  const deed = el('div', { class: 'mg-a-deed' }), foot = el('form', { class: 'mg-a-foot', onsubmit: (event) => {
     event.preventDefault();
     send(typed.value);
-  } });
+  } }, typed, deed);
   const head = el('header', { class: 'mg-a-head' });
-  const sheet = el('aside', { class: 'mg-assistant mg-aside', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
+  const sheet = el('aside', { class: 'mg-assistant mg-helper', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
     head, el('div', { class: 'mg-a-body' }, thread), foot);
-  const band = el('div', { class: 'mg-draft-band mg-aside', role: 'status', hidden: true });
+  const band = el('div', { class: 'mg-draft-band mg-helper', role: 'status', hidden: true });
   document.body.append(sheet);
   document.querySelector('.mapwrap').append(band);
   addBarButton(opener);
@@ -82,6 +83,8 @@ export function buildAssistant(app, terrain) {
     const request = text.trim();
     if (!request || desk.working || !isReady()) return;
     typed.value = '';
+    grow();
+    if (!touch.matches) typed.focus({ preventScroll: true });
     if (choices.get().way === 'paste') desk.prepare(request);
     else desk.ask(request);
   }
@@ -149,7 +152,7 @@ export function buildAssistant(app, terrain) {
     const isPaste = choices.get().way === 'paste', label = t(desk.isWaiting ? 'assistant.ask.reply' : 'assistant.ask.hint');
     Object.assign(typed, { placeholder: label, disabled: !isReady() });
     typed.setAttribute('aria-label', t('assistant.ask'));
-    rewrite(foot, [typed, desk.working
+    rewrite(deed, [desk.working
       ? button({ label: t('assistant.stop'), icon: 'close', name: 'assistant.stop', onClick: desk.stop })
       : button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
         disabled: !isReady(), onClick: () => send(typed.value) })]);

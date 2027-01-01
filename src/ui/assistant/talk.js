@@ -10,8 +10,8 @@
  * @property {import('./claude.js').Spent & { turns: number, largest: number }} spent
  */
 import { ServiceError } from './claude.js';
-import { MOST_RESULT, requestText, systemText } from './prompt.js';
-import { missionSummary, written } from './summary.js';
+import { requestText, resultText, systemText } from './prompt.js';
+import { missionSummary } from './summary.js';
 import { isChanged } from './draft.js';
 import { runTool, toolList } from './tools.js';
 
@@ -82,7 +82,7 @@ export function createTalk(service) {
 }
 
 const CUT = { refused: 'CUT', says: 'Your answer was too long and was cut: this call did not run. Do less at a time.' };
-const resultOf = ({ id }, answer, isError) => ({ type: 'tool_result', tool_use_id: id, content: written(answer, MOST_RESULT),
+const resultOf = ({ id, name }, answer, isError) => ({ type: 'tool_result', tool_use_id: id, content: resultText(name, answer),
   ...(isError && { is_error: true }) });
 
 /** What it says for the user, and nothing of what it thinks. */

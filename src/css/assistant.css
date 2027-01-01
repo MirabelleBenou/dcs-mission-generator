@@ -103,7 +103,12 @@
   .mg-a-thread { padding: 12px 14px; }
   .mg-a-foot { padding: 8px 14px; }
 }
-/* a message goes above the field where one writes */
+/* a message goes above the field where one writes: on the map, when the assistant is a sheet under it */
 .mg-assisted { --mg-foot-height: 84px; }
+@media (min-height: 480.02px) and (max-width: 1023.98px) {
+  body.mg-assisted:is([data-mg-view="map"], [data-mg-view="panel"]) #toast {
+    bottom: calc(var(--mg-bottom) + min(56dvh, 620px) + 10px) !important;
+  }
+}
 
 @media (max-height: 480px) { .mg-assistant { height: calc(100dvh - var(--mp-top, 60px) - var(--mg-bottom)); } }
