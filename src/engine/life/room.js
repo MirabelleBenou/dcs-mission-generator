@@ -54,6 +54,8 @@ export function roomAround({ state, terrain, tables }, base) {
   const isClear = (p, radiusM) => standing.every((one) => distance(p, one) >= (one.leaves ? FROM_DEPARTURE_M + radiusM
     : one.radiusM + radiusM + FROM_OTHERS_M)) && taken.every((one) => distance(p, one) >= one.radiusM + radiusM + FROM_OTHERS_M);
   return {
+    /** Is it beside every runway, all of it? */
+    isOffRunways,
     /** Is a shape of src/core/gaps.js around that point in a building that the map knows? `reachM`: no further than that from the point */
     isBuilt: (shape, p, reachM) => Boolean(terrain?.buildings.near(p, reachM)
       .some((house) => gapM(shape, boxAt(house, house.headingDeg, [house.lengthM, house.widthM])) <= 0)),

@@ -113,7 +113,8 @@ function parkOn(asked, world, random, base, room, left) {
   const isFor = (stand, { category, sizeM }) => {
     if (!fits(stand, category, sizeM)) return false;
     const shape = boxAt(stand, headingOn(field, stand), sizeM), radiusM = Math.hypot(sizeM[0], sizeM[1]) / 2;
-    return room.isLoose(shape) && !isUnderRoof(room, stand, { x: stand.x, y: stand.y, radiusM }, shape);
+    if (!room.isOffRunways(stand, radiusM) || !room.isLoose(shape)) return false;
+    return !isUnderRoof(room, stand, { x: stand.x, y: stand.y, radiusM }, shape);
   };
   const chosen = clustersOn(usable, { cast, isFor, wanted: Math.min(wanted, left), reserve, random });
   const aircraft = chosen.map(({ stand, aircraft: type }) => ({ stand, aircraft: type, headingDeg: headingOn(field, stand) }));
