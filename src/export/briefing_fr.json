@@ -318,6 +318,8 @@
     "success.men.one": "C’est réussi une fois le groupe à terre. Un appareil perdu emporte ses hommes.",
     "success.men.all": "C’est réussi une fois les {n} groupes à terre. Un appareil perdu emporte ses hommes.",
     "success.men.first": "C’est réussi une fois un groupe sur {n} à terre. Un appareil perdu emporte ses hommes.",
+    "success.men.team": "C’est réussi une fois {enough} groupes sur {n} à terre, tous vols de joueurs confondus. Un appareil perdu emporte ses hommes.",
+    "success.men.team.all": "C’est réussi une fois les {n} groupes à terre, ceux de tous les vols de joueurs. Un appareil perdu emporte ses hommes.",
     "success.men.some": "C’est réussi une fois {enough} groupes sur {n} à terre. Un appareil perdu emporte ses hommes.",
     "objective.load": "Livrer une charge à l’élingue{where}{at} : {what}, {kg} kg.",
     "objective.load.how": "Choisissez-la au menu radio de DCS, accrochez-la en stationnaire au-dessus d’elle, puis posez-la et décrochez-la à moins de {radius} {ofMark}.",

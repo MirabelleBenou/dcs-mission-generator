@@ -79,13 +79,20 @@ function isOpenAround({ terrain, ground }, place) {
 const hasRoomFor = (world, flight, spot, axisDeg) => world.terrain.slopeDeg(spot) <= ROOM.slopeDeg
   && marksOf(flight, spot, axisDeg).every((place) => isOpenAround(world, place));
 
+/** A flight that keeps its way lands where it did; further than this from the place of this draw, it has its own. */
+const ITS_OWN_M = 3000;
+const isNamedBy = ({ mission }, flight, middle) => {
+  const to = mission.liftOf(flight)?.to;
+  return to && distance(to, middle) < ITS_OWN_M ? { x: to.x, y: to.y } : null;
+};
+
 /**
- * A mark for each flight, the first one in the middle, the others beside it.
- * @returns {{ slot: string, x: number, y: number }[]|null}
+ * A mark for each flight, the first one in the middle, the others beside it. `heldAt`: where one lands that keeps its way, or null.
+ * @returns {{ slot: string, x: number, y: number, isHeld?: boolean }[]|null}
  */
-function marksAround(world, flights, middle, axisDeg, isGood = () => true, around = MARKS) {
-  const taken = [];
-  for (const flight of flights) {
+function marksAround(world, flights, middle, axisDeg, { isGood = () => true, around = MARKS, heldAt = () => null } = {}) {
+  const taken = flights.flatMap((flight) => (heldAt(flight) ? [{ slot: flight.slot, ...heldAt(flight), isHeld: true }] : []));
+  for (const flight of flights.filter(({ slot }) => !taken.some((mark) => mark.slot === slot))) {
     const wanted = around.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle))
       .map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
     const spot = wanted.find((p) => taken.every((other) => distance(other, p) >= MARKS_APART_M) && isGood(p)
@@ -93,7 +100,7 @@ function marksAround(world, flights, middle, axisDeg, isGood = () => true, aroun
     if (!spot) return null;
     taken.push({ slot: flight.slot, ...spot });
   }
-  return taken;
+  return flights.map(({ slot }) => taken.find((mark) => mark.slot === slot));
 }
 
 /** Does nobody of the enemy who is there reach this place, nor stand near it? */
@@ -179,14 +186,23 @@ function takeClosest(left, count) {
 function keptPickup(world, drop) {
   const { mission: { keptMen }, players: { flights } } = world, left = [...keptMen], zones = [];
   const middle = centre(keptMen.flatMap((g) => g.units));
-  for (const [i, flight] of flights.entries()) {
-    const kept = left.length ? takeClosest(left, i === flights.length - 1 ? MOST_GROUPS : flight.lift.groups) : null;
+  // those who keep their way have their men, where they come for them; the others take whom they leave
+  const held = flights.map((flight) => world.mission.liftOf(flight));
+  const isTaken = ({ id }) => held.some((lift) => lift?.troops.includes(id));
+  for (const [i, lift] of held.entries()) {
+    if (lift) zones.push({ slot: flights[i].slot, x: roundM(lift.from.x), y: roundM(lift.from.y),
+      squads: keptMen.filter(({ id }) => lift.troops.includes(id)).map(({ id, units }) => ({ groupId: id, units })) });
+  }
+  for (const one of keptMen.filter(isTaken)) left.splice(left.indexOf(one), 1);
+  const others = flights.filter((_, i) => !held[i]);
+  for (const [i, flight] of others.entries()) {
+    const kept = left.length ? takeClosest(left, i === others.length - 1 ? MOST_GROUPS : flight.lift.groups) : null;
     const at = kept ? centre(kept.flatMap((g) => g.units)) : middle, axisDeg = headingTo(at, drop);
     const isApart = (p) => zones.every((other) => distance(other, p) >= MARKS_APART_M);
     // their own places count as taken: an aircraft comes down beside them
     const isBeside = (p) => kept.every(({ units }) => units.every((u) => distance(u, p) <= BESIDE_MEN.mostM));
     const isGood = (p) => isApart(p) && (kept ? isBeside(p) : world.ground.apart(p, MARK_RADIUS_M));
-    const [mark] = marksAround(world, [flight], at, axisDeg, isGood, kept ? BESIDE_MEN.around : MARKS) ?? [];
+    const [mark] = marksAround(world, [flight], at, axisDeg, { isGood, around: kept ? BESIDE_MEN.around : MARKS }) ?? [];
     const squads = mark && (kept?.map(({ id, units }) => ({ groupId: id, units }))
       ?? menBeside(world, flight, mark, axisDeg, typesForSquad(world)));
     if (!squads) return null;
@@ -219,7 +235,8 @@ function searchPickup(world, base, drop) {
       if (isInFront) continue;
       const trips = tripsIn(world, base, p, drop);
       if (!trips || !isQuiet(world, p) || isBesideAnother(world, p, nearOwn ? base.airfield : null)) continue;
-      const axisDeg = headingTo(p, drop), marks = marksAround(world, flights, p, axisDeg, (q) => ground.apart(q, MARK_RADIUS_M));
+      const axisDeg = headingTo(p, drop), isGood = (q) => ground.apart(q, MARK_RADIUS_M);
+      const marks = marksAround(world, flights, p, axisDeg, { isGood });
       // the first mark may be a little beside the place that was drawn
       if (!marks || distance(base, marks[0]) < range[0] * 0.9 || distance(base, marks[0]) > range[1]) continue;
       const going = flights.map((f) => inTrips(f, trips));
@@ -251,10 +268,11 @@ function searchHolder(random, world, drop, marks, outDeg) {
 /** All of it around a place where one could land: the marks, the men, and who holds it. @param {object} [given] troops that are there */
 function complete(random, world, base, middle, given = null) {
   const { players: { flights } } = world, towards = headingTo(base, middle);
-  const marks = marksAround(world, flights, middle, towards, (p) => isQuiet(world, p));
+  const heldAt = (flight) => isNamedBy(world, flight, middle);
+  const marks = marksAround(world, flights, middle, towards, { isGood: (p) => isQuiet(world, p), heldAt });
   const pickup = marks && searchPickup(world, base, marks[0]);
   // from where the men come, the aircraft stand side by side another way round
-  if (!pickup || !marks.every((mark, i) => hasRoomFor(world, flights[i], mark, headingTo(pickup, mark)))) return null;
+  if (!pickup || !marks.every((mark, i) => mark.isHeld || hasRoomFor(world, flights[i], mark, headingTo(pickup, mark)))) return null;
   const outDeg = outwards(world, middle, base);
   const holder = given ? null : searchHolder(random, world, marks[0], marks, outDeg);
   if (!given && !holder) return null;
@@ -301,7 +319,8 @@ export function landingBeside(world, random, objective, base) {
     .flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
   const isOff = (p) => group.units.every((u) => distance(u, p) >= HOLDS.offMarksM);
   for (const p of [...before, ...around]) {
-    if (!isOff(p) || !marksAround(world, world.players.flights, p, headingTo(base, p), isOff)) continue;
+    const heldAt = (flight) => isNamedBy(world, flight, p);
+    if (!isOff(p) || !marksAround(world, world.players.flights, p, headingTo(base, p), { isGood: isOff, heldAt })) continue;
     const site = complete(random, world, base, p, group);
     if (site) return { ...site, given, group };
   }

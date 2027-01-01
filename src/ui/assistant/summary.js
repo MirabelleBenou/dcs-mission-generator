@@ -103,13 +103,24 @@ export function roleInDraw(state, { meta: { slot }, task }, asked = null) {
 function lastOrder(state, terrain, airports = {}) {
   const form = lastForm(state);
   if (!form) return undefined;
-  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly } = form;
+  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly, crews } = form;
   const kind = sortOf(state) ?? form.objective;
   return { genre, side, session_min: sessionMin, difficulty, objective: { kind, ...(near && { near: whereabouts(terrain, near) }),
     ...(column && { from: column.from, to: column.to }) },
     patrols, fighters, friendly, flights: flights.map(({ type, count, role, crew, airfieldId, for: serves }) => ({ aircraft: type, count,
       ...(role && { role }), ...(crew && { crew }), ...(airfieldId && { from: airports[airfieldId] }),
-      ...(serves !== undefined && { serves }) })) };
+      ...(serves !== undefined && { serves }) })), ...(genre === 'transport' && liftSaid(state, crews)) };
+}
+
+/** What a transport asks of those who fly it: by when the men are down, how many groups are enough, and how often each flight goes. */
+function liftSaid(state, crews) {
+  const { lift } = state.meta.generator?.summary ?? {};
+  if (!lift) return {};
+  const { byS, loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name;
+  return { ...(crews && { expected_players: crews }), transport: { menDownBefore: hourOf(clock(state).startS + byS),
+    ...(team && { enoughGroupsOfAllPlayers: `${team.enough} of ${team.groups}` }),
+    flights: loads.map(({ groupId, groups: count, men, trips, come, enough, isTeam }) => ({ flight: nameOf(groupId), groups: count,
+      menInEach: men, aircraftWithACrew: come, trips, ...(!isTeam && { enoughGroups: enough }) })) } };
 }
 
 /** The sky and the sun, as the model reads them: the hour alone does not say that it is night. */

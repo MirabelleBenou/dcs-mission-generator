@@ -182,7 +182,8 @@ function outcome({ store: { state }, work: { intel } }, story) {
 /** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
 function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
   const { loads = [] } = lift ?? {}, sum = field => loads.reduce((total, load) => total + load[field], 0), all = sum('groups');
-  const enough = sum('enough'), trips = Math.max(1, ...loads.map(load => load.trips));
+  const { team } = lift ?? {}, alone = loads.filter(load => !load.isTeam).reduce((total, load) => total + load.enough, 0);
+  const enough = alone + (team?.enough ?? 0), trips = Math.max(1, ...loads.map(load => load.trips));
   const key = all === 1 ? '.single' : enough === all ? '.all' : '';
   const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
     trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];

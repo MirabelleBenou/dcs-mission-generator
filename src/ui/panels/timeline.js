@@ -9,7 +9,7 @@ import { loadTables } from '../../core/tables.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
-import { hourAt } from '../../export/carried.js';
+import { hourAt } from '../../core/lift-hour.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';

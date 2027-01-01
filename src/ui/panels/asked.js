@@ -208,7 +208,7 @@ export const isDrawn = ({ meta }) => meta?.source === 'generated';
  * @returns {(group: import('../../core/views.js').GroupView) => boolean}
  */
 export function redrawnIn(state) {
-  const held = heldSites(state);
+  const held = heldSites(state, loadTables());
   return group => isDrawn(group) && !held.has(siteOf(group));
 }
 

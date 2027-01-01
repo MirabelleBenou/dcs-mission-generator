@@ -280,7 +280,9 @@ const AGAIN = 1.1;
 function byTheMen(route, flight, objective, circles) {
   const { base, kmh, lift: { trips }, slot } = flight, { x, y } = base.airfield || base;
   const [pickup, drop] = [objective.pickup.zones, objective.marks].map((marks) => marks.find((mark) => mark.slot === slot));
-  const moreM = againM(flight, objective), secondsFor = (metres) => metres / 1000 / kmh * 3600;
+  const secondsFor = (metres) => metres / 1000 / kmh * 3600;
+  const there = route.points.findIndex((p) => p.name === 'OBJ');
+  const onwardM = pathLength([pickup, ...route.points.slice(1, there), drop]), moreM = (trips - 1) * 2 * onwardM;
   const stops = stopsOf(flight), waits = { ...stops, OBJ: stops.OBJ + (trips - 1) * (stops.PICK + stops.OBJ) + secondsFor(moreM) };
   const place = ({ name, ...p }) => ({ PICK: pickup, OBJ: drop })[name] ?? p;
   const points = [{ name: 'BASE', x, y }, { ...route.points[0], name: 'PICK' }, ...route.points.slice(1)].map((p, i) => {

@@ -5,6 +5,7 @@
 import { loadTables } from '../../../core/tables.js';
 import { surprisesOf } from '../../../core/triggers/surprises.js';
 import { flagOf } from '../../../core/triggers/sentences.js';
+import { carriages } from '../../../core/carriage.js';
 import { clock, groupById, groups, tasksAt } from '../../../core/views.js';
 import { transportsOf } from '../../../export/carried.js';
 import { f10Drawings } from '../../../export/f10.js';
@@ -42,22 +43,34 @@ export function sheetOf(app) {
       side: sideName(sentence.values.side).toLowerCase() })),
     ...menus.filter(Boolean).map(text => t('sheet.commandOfFile', { text })),
   ];
-  const men = sentences.filter(({ recipe }) => recipe === 'troopsCarried').map(sentence => menText(state, sentence)).filter(Boolean);
+  const men = [...sentences.filter(({ recipe }) => recipe === 'troopsCarried').map(sentence => menText(state, sentence)),
+    ...sentences.filter(({ recipe }) => recipe === 'troopsArrived').map(sentence => menOfAiText(state, sentence))].filter(Boolean);
   const parts = [['alone', alone], ...(men.length ? [['men', men]] : []), ['commands', commands], ['unsure', unsureOf(app, sentences)]];
   return parts.map(([name, lines]) => ({
     title: t(`sheet.${name}`), lines: lines.filter(Boolean).length ? [...new Set(lines.filter(Boolean))] : [t('sheet.nothing')] }));
 }
 
 /** Who is taken, in how many trips, by when, and the flags of DCS that count them: to follow it, or to add triggers of one's own. */
-function menText(state, { id, values: { flightId, troops, manKg, beforeS } }) {
+function menText(state, { id, values: { flightId, troops, manKg } }) {
   const flight = groupById(state, flightId), squads = troops.map(one => groupById(state, one)).filter(Boolean);
   if (!flight || !squads.length) return null;
   const each = Math.max(...squads.map(({ units }) => units.length)), flag = flagOf(id), kg = number(each * manKg);
   const told = transportsOf({ state, tables: loadTables() }, flight.side, () => null).find(({ key }) => key === String(id));
   return [t('sheet.men.who', { flight: groupTitle(flight), groups: t('count.groups', { n: squads.length }), each, kg }),
     t('sheet.men.trips', { n: told?.trips ?? Math.ceil(squads.length / flight.units.length) }),
-    beforeS && t('sheet.men.hour', { hour: hourText(clock(state).startS + beforeS) }), t('sheet.men.flags', { flag })]
-    .filter(Boolean).join(' ');
+    hourSaid(state, told?.byS), t('sheet.men.flags', { flag })].filter(Boolean).join(' ');
+}
+
+const hourSaid = (state, byS) => byS && t('sheet.men.hour', { hour: hourText(clock(state).startS + byS) });
+
+/** The same for those whom the AI takes: its orders do it, and the sentence only counts them. */
+function menOfAiText(state, { id, values: { troops, beforeS } }) {
+  const lift = carriages(state, loadTables()).find(({ how, troops: its }) => how === 'ai' && its.some(one => troops.includes(one)));
+  const squads = troops.map(one => groupById(state, one)).filter(Boolean), flight = lift && groupById(state, lift.flightId);
+  if (!flight || !squads.length) return null;
+  const each = Math.max(...squads.map(({ units }) => units.length)), kg = number(each * loadTables().transports.manKg);
+  return [t('sheet.men.who', { flight: groupTitle(flight), groups: t('count.groups', { n: squads.length }), each, kg }),
+    hourSaid(state, beforeS), t('sheet.men.flag.ai', { flag: flagOf(id) })].filter(Boolean).join(' ');
 }
 
 const bare = text => text.replace(/\.$/, '');

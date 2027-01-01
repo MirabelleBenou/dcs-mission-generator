@@ -65,6 +65,12 @@ export function stopOfAi(job, men) {
   return { approachS: APPROACH_S, groundS: Math.max(leastS, eachS * men) };
 }
 
+/**
+ * How wide the place is where the men of a flight of the AI are counted. The first aircraft lands at its point; a wingman was seen 67 m
+ * from it, with his men 58 m further on: each one more may be as much further.
+ */
+export const arrivalM = (aircraft) => Math.max(150, 100 * aircraft);
+
 /** The squads that some men make, no more than `most` in each: as few as can be, and as even. @returns {number[]} */
 export function squadSizes(men, most) {
   const squads = Math.ceil(men / most);

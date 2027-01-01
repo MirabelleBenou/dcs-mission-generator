@@ -11,6 +11,7 @@ import { ENTRIES, deedOf, entriesOf, withConditions } from './entries.js';
 import { distance } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
 import { LANDS, pointsOf, putRoute } from './route.js';
+import { moveLimit } from './lift-hour.js';
 import { fromMiddle, hotStartMinOf, startUpMinOf } from './session.js';
 import { leftFrom } from './starts.js';
 import { withMeta } from './state.js';
@@ -348,5 +349,7 @@ export function moveTeamHour(ctx, groupId) {
     const wanted = { ...member, wantedS: member.wantedS + byS };
     state = held(ctx, { before: state, after: state, id, member: wanted, isStaying: member === late });
   }
-  return { state: asUntouched(before, state), byS, changed: members.map(({ group: { id } }) => ({ kind: 'group', id })) };
+  const moved = moveLimit(ctx, state, byS);
+  const changed = [...members.map(({ group: { id } }) => ({ kind: 'group', id })), ...moved.changed];
+  return { state: asUntouched(before, moved.state), byS, changed };
 }

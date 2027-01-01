@@ -13,13 +13,15 @@ import { sentencesOf, writeSentence } from './ours.js';
 import { fromZoneOfValues, namedBy, recipeOf, zoneOfValues } from './recipes.js';
 
 const SAME_PLACE_M = 1;
-const CARRIES = ['troopsCarried', 'loadDelivered', 'troopsArrived'];
+const TOGETHER = 'troopsTogether';
+const CARRIES = ['troopsCarried', 'loadDelivered', 'troopsArrived', TOGETHER];
 
 const zoneById = (state, id) => zones(state).find((zone) => zone.id === id);
 const isThere = (zone, wanted) => distance(zone, wanted) <= SAME_PLACE_M && Math.abs(zone.radiusM - wanted.radiusM) <= SAME_PLACE_M;
 const placeOf = ({ x, y }) => ({ x, y });
-/** The group without which there is nothing left to follow: who carries, what is carried, or the first of those who arrive. */
-const subjectOf = ({ flightId, loadId, troops }) => flightId ?? loadId ?? troops[0];
+/** Is there something left to follow: who carries, what is carried, or somebody of those who arrive? */
+const hasSubject = (state, { flightId, loadId, troops }) =>
+  (flightId || loadId ? [flightId ?? loadId] : (troops ?? [])).some((id) => groupById(state, id));
 
 /** The radius that somebody gave a zone, as the sentence can take it. */
 function radiusIn(tables, { recipe }, zone) {
@@ -28,9 +30,19 @@ function radiusIn(tables, { recipe }, zone) {
   return Number.isFinite(zone.radiusM) ? { [field]: Math.min(max, Math.max(min, Math.round(zone.radiusM))) } : {};
 }
 
+/** The groups that the sentences of a team still carry, those that are gone left out. */
+const teamIn = (state, tables, id) =>
+  sentencesOf(state, tables).flatMap(({ values }) => (values.teamId === id ? values.troops.filter((one) => groupById(state, one)) : []));
+
 /** The values that a sentence has now: where its zones were put, and those of its groups that are still there. */
-function valuesNow(tables, before, state, { recipe, values, made }) {
+function valuesNow(tables, before, state, { id, recipe, values, made }) {
   const next = { ...values };
+  if (recipe === TOGETHER) {
+    // while a draw writes them one after the other, the sentence already says how many they will be
+    const [was, is] = [before, state].map((one) => teamIn(one, tables, id).length);
+    if (!is) return null;
+    return is < was || is > next.groups ? { ...next, groups: is, enough: Math.min(next.enough, is) } : next;
+  }
   if (values.troops) {
     next.troops = values.troops.filter((id) => groupById(state, id));
     if (next.enough >= next.troops.length) delete next.enough;
@@ -77,7 +89,7 @@ export function keepInStep(ctx, before, after) {
   for (const { id } of sentencesOf(after, tables).filter(({ recipe }) => CARRIES.includes(recipe))) {
     const sentence = sentencesOf(state, tables).find((one) => one.id === id),
       { values, made } = sentence;
-    if (!groupById(state, subjectOf(values)) || made.groupIds?.some((group) => held.has(group))) continue;
+    if ((sentence.recipe !== TOGETHER && !hasSubject(state, values)) || made.groupIds?.some((group) => held.has(group))) continue;
     const next = valuesNow(tables, before, state, sentence);
     if (!next || isInStep(state, sentence, next)) continue;
     try {

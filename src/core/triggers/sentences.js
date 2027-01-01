@@ -10,7 +10,7 @@
  *   middle of the men to where one lands for them
  * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence
  */
-import { carryingRules, landedIn, marking } from './carried.js';
+import { carryingRules, endsOf, landedIn, marking, togetherRules, winsOf } from './carried.js';
 
 /** The counter that every sentence adds its points to. */
 export const POINTS_FLAG = 'MG_POINTS';
@@ -72,7 +72,8 @@ const WRITERS = {
   groupDestroyed: ({ target, points, side }, made) => [
     once([destroyed(target, made)], [...message(side, made.keys.text), ...counted(points)]),
   ],
-  troopsCarried: (values, made, own, id) => carryingRules(values, made, { id, own, points: POINTS_FLAG }),
+  troopsCarried: (values, made, own, id) => carryingRules(values, made, { id, own, points: POINTS_FLAG, teamFlag: flagOf }),
+  troopsTogether: (values, made, own) => togetherRules(values, made, { own, points: POINTS_FLAG }),
   loadDelivered: ({ points, side }, { unitIds: [cargo], zoneId: zone, keys }, flag, id) => [
     ...marking(id, side, [[zone, keys.toMark]]),
     once([{ predicate: 'c_cargo_unhooked_in_zone', cargo, zone }], [...message(side, keys.text), ...counted(points)]),
@@ -81,14 +82,11 @@ const WRITERS = {
   troopsArrived: ({ troops, enough = troops.length, points, side, beforeS }, { zoneId: zone, keys }, flag, id) => {
     const there = `${flag}_THERE`,
       oneMore = { predicate: 'a_inc_flag', flag: there, value: 1 },
-      isEnough = { predicate: 'c_flag_more', flag: there, value: enough - 1 },
-      isLate = { predicate: 'c_flag_less', flag: there, value: enough },
-      inTime = beforeS ? [{ predicate: 'c_time_before', seconds: beforeS }] : [];
+      ends = { total: troops.length, enough, beforeS, side, keys, wins: winsOf(side, keys.text, points, POINTS_FLAG) };
     return [
       ...marking(id, side, [[zone, keys.toMark]]),
       ...troops.map((group) => once([{ predicate: 'c_all_of_group_in_zone', group, zone }], [oneMore])),
-      once([isEnough, ...inTime], [...message(side, keys.text), ...counted(points)]),
-      ...(beforeS && keys.late ? [once([after(beforeS), isLate], message(side, keys.late))] : []),
+      ...endsOf({ delivered: there, ended: `${flag}_ENDED` }, ends),
     ];
   },
   playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],

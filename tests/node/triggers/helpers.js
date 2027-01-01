@@ -39,6 +39,7 @@ export const EXAMPLES = {
   messageAtStart: { text: 'Good hunting.', side: 'blue' },
   endMission: { target: { kind: 'group', id: TARGET }, text: 'Over.' },
   troopsCarried: { flightId: 17, troops: [15, 16], to: { x: 30000, y: 20000 }, text: 'All down.' },
+  troopsTogether: { enough: 3, groups: 4, text: 'All of them.', side: 'blue' },
   loadDelivered: { loadId: 18, to: { x: 30000, y: 20000 }, text: 'Delivered.' },
   troopsArrived: { troops: [15, 16], to: { x: 30000, y: 20000 }, text: 'In place.' },
 };

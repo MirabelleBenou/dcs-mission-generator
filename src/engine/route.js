@@ -1,7 +1,7 @@
 /** The way in and the way out: a route that keeps away from what it can, and comes back another way. */
 
 import { distance, headingTo, offset, pathLength } from '../core/geo.js';
-import { angleBetween, crossingOf, distanceToPath, samplesOf, travel } from './geometry.js';
+import { angleBetween, crossingOf, isNearPath, samplesOf, travel } from './geometry.js';
 import { SAFE_MARGIN_M } from '../core/limits.js';
 import { between } from './random.js';
 import { covers, underFire } from '../core/threats.js';
@@ -161,7 +161,7 @@ function crossFarFromBase(base, wayIn, wayOut) {
 /** The share of the way out that runs beside the way in. */
 function sharedWay(wayIn, wayOut) {
   const samples = samplesOf(wayOut, LOOK_EVERY_M);
-  return samples.filter((p) => distanceToPath(p, wayIn) < APART_M).length / samples.length;
+  return samples.filter((p) => isNearPath(p, wayIn, APART_M)).length / samples.length;
 }
 
 /** Adds a point beside the circle that a leg cuts, as long as the route gets better for it. */

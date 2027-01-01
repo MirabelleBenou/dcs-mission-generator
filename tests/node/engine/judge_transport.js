@@ -10,15 +10,19 @@ import { get, list } from '../../../src/core/lua.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { carriages } from '../../../src/core/carriage.js';
 
+/** Three groups in four, and all of them below three. */
+const shareOf = (groups) => (groups < THREE ? groups : Math.ceil(groups * (THREE / IN_FOUR)));
+
 /** What counts those whom the AI puts down: one sentence for all of them, around where they get off, for the same hour. */
 function judgeArrival({ flight, troops, to, byS, sentences }, say) {
   const found = sentences.filter(({ recipe, values }) => recipe === 'troopsArrived' && values.troops.some((id) => troops.includes(id)));
   if (found.length !== 1) return say('T4 nobody counts those of the AI, or twice', flight.name, found.length);
-  const [{ values }] = found, enough = troops.length < 3 ? troops.length : Math.ceil(troops.length * 0.75);
+  const [{ values }] = found, enough = shareOf(troops.length);
   if (String(values.troops) !== String(troops)) say('T4 the AI takes others than those who are counted', flight.name, values.troops);
   if ((values.enough ?? troops.length) !== enough) say('T4 not the share that it should be', flight.name, values.enough);
   if (values.beforeS !== byS || !values.late || !values.toMark) say('T4 another hour, or something unsaid', flight.name, values.beforeS);
-  if (distance(values.to, to) > 1 || values.distanceM < 120) say('T4 they get off elsewhere', flight.name, distance(values.to, to));
+  if (distance(values.to, to) > 1 || values.distanceM < 100 * flight.units.length)
+    say('T4 they get off elsewhere', flight.name, distance(values.to, to));
 }
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -68,6 +72,7 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
   });
   const mine = carried.filter(({ troops }) => troops.some((id) => waiting.some((g) => g.id === id)));
   const marks = mine.flatMap(({ flightId, from, to }) => [{ at: from, flightId, isPickup: true }, { at: to, flightId }]);
+  const byPlayers = mine.filter(({ how }) => how === 'sentence');
   mine.forEach(({ flightId, troops, from, to, sentenceId, how }) => {
     const flight = byId(flightId), men = Math.max(...troops.map((id) => byId(id).units.length));
     const { cabin, roomKg } = tables.transports.aircraft[flight.units[0].type] ?? {};
@@ -79,14 +84,25 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
     if (how === 'ai') return judgeArrival({ flight, troops, to, byS, sentences }, say);
     const sentence = sentences.find(({ id }) => id === sentenceId), { values, made } = sentence,
       problems = problemsOf(after, sentence, null, tables);
-    const enough = troops.length < THREE ? troops.length : Math.ceil(troops.length * (THREE / IN_FOUR));
+    const { teamId } = values, enough = teamId ? troops.length : shareOf(troops.length);
+    if (teamId ? values.points || values.beforeS || values.failed : byPlayers.length > 1) say('T4 not told as a team', flight.name);
     if ((values.enough ?? troops.length) !== enough) say('T4 not the share that it should be', flight.name, values.enough);
-    if (values.beforeS !== byS || !values.late) say('T4 another hour', flight.name, values.beforeS);
+    if (!teamId && (values.beforeS !== byS || !values.late)) say('T4 another hour', flight.name, values.beforeS);
     if (values.manKg !== MAN_KG || !values.fromMark || !values.toMark || !values.boarding) say('T4 something unsaid', flight.name);
     if (made.groupIds.length !== troops.length) say('T4 somebody would not get off', flight.name);
     if (problems.length) say('T4 the sentence has a problem', flight.name, problems.map(({ code }) => code).join());
     if (troops.some((id) => distance(byId(id), from) > 250)) say('T4 they wait elsewhere', flight.name);
     made.groupIds.map(byId).forEach((g) => { if (distance(g, to) > 400) say('T4 they get off elsewhere', g.name); });
+  });
+  const team = sentences.filter(({ recipe }) => recipe === 'troopsTogether');
+  const inTeam = byPlayers.reduce((sum, { troops }) => sum + troops.length, 0);
+  if (team.length !== Number(byPlayers.length > 1)) say('T4 no sentence for the team, or for a flight alone', '', team.length);
+  team.forEach(({ id, values }) => {
+    if (values.groups !== inTeam || values.enough !== shareOf(inTeam))
+      say('T4 not the share of the team', '', `${values.enough} ${values.groups}`);
+    if (values.beforeS !== byS || !values.late || !values.failed || !values.text)
+      say('T4 the team is told something else', '', values.beforeS);
+    if (sentences.filter((one) => one.values.teamId === id).length !== byPlayers.length) say('T4 somebody is not in the team');
   });
   const loads = mine.reduce((sum, { troops }) => sum + troops.length, 0);
   if (loads !== waiting.length) say('T2 more or fewer than those who wait', '', `${loads} ${waiting.length}`);
