@@ -87,6 +87,10 @@
 "Cargo03":{"category":"Fortifications","shape":"M92_Cargo03","rate":1,"role":"ramp","name":{"fr":"Palette de caisses","en":"Pallet of boxes"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null},
 "Container_10ft":{"category":"Fortifications","shape":"M92_Container_10ft","rate":1,"role":"ramp","name":{"fr":"Petit conteneur de camp","en":"Small camp container"},"sizeM":[3,2.4],"sizeKnown":false,"life":null},
 "Container_20ft":{"category":"Fortifications","shape":"M92_Container_20ft","rate":1,"role":"ramp","name":{"fr":"Conteneur de camp","en":"Camp container"},"sizeM":[6.1,2.4],"sizeKnown":false,"life":null},
-"Windsock":{"category":"Fortifications","shape":"H-Windsock_RW","rate":3,"role":"ramp","name":{"fr":"Manche à air","en":"Windsock"},"sizeM":[2,2],"sizeKnown":false,"life":null}
+"Windsock":{"category":"Fortifications","shape":"H-Windsock_RW","rate":3,"role":"ramp","name":{"fr":"Manche à air","en":"Windsock"},"sizeM":[2,2],"sizeKnown":false,"life":null},
+"CV_59_MD3":{"category":"ADEquipment","shape":null,"rate":1,"role":"ramp","name":{"fr":"Tracteur de pont","en":"Deck tractor"},"sizeM":[4.2,2],"sizeKnown":false,"life":null},
+"AS32-p25":{"category":"ADEquipment","shape":null,"rate":1,"role":"ramp","name":{"fr":"Camion incendie de pont","en":"Deck fire truck"},"sizeM":[4.7,2.1],"sizeKnown":false,"life":null},
+"us carrier tech":{"category":"Personnel","shape":"carrier_tech_USA","rate":20,"role":"crew","name":{"fr":"Homme de pont","en":"Deck crewman"},"sizeM":[0.6,0.6],"sizeKnown":false,"life":null},
+"Carrier Airboss":{"category":"Personnel","shape":"carrier_airboss_USA","rate":20,"role":"crew","name":{"fr":"Chef de pont","en":"Air boss"},"sizeM":[0.6,0.6],"sizeKnown":false,"life":null}
 }
 }

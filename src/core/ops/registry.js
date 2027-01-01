@@ -16,6 +16,7 @@ import { groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { inTheWayOf } from '../life.js';
+import { inTheWayAboard } from '../life-aboard.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addShips, addStatic, placeTemplate } from './add.js';
 import { setRescue, setShip, turnIntoWind } from './ships.js';
@@ -253,13 +254,16 @@ function withFollowers(ctx, op, result) {
   return state === followed.state ? followed : { ...followed, state, changed: distinct([...followed.changed, ...changed]) };
 }
 
-/** What gave life to a stand makes way for the aircraft that starts there. */
+/** What gave life to a stand, or to a deck, makes way for the aircraft that uses it. */
 function withRoomMade(ctx, result) {
-  const ids = result.state === ctx.state || !result.changed ? [] : inTheWayOf(result.state, result.changed);
+  const { state: now, changed } = result, isSame = now === ctx.state || !changed;
+  const ashore = isSame ? [] : inTheWayOf(now, changed), aboard = isSame ? [] : inTheWayAboard(ctx.state, now, changed, ctx.tables);
+  const ids = [...new Set([...ashore, ...aboard])];
   if (!ids.length) return result;
   const refs = ids.map((id) => ({ kind: 'group', id })),
     { state } = deleteObjects.run({ ...ctx, state: result.state }, { refs, evenIfReferenced: true });
-  return { ...result, state, warnings: [...result.warnings, { code: 'LIFE_MADE_WAY', params: { n: ids.length }, refs: [] }] };
+  const said = [['LIFE_MADE_WAY', ids.length - aboard.length], ['LIFE_LEFT_DECK', aboard.length]].filter(([, n]) => n > 0);
+  return { ...result, state, warnings: [...result.warnings, ...said.map(([code, n]) => ({ code, params: { n }, refs: [] }))] };
 }
 
 function withMoves(ctx, op, asked) {

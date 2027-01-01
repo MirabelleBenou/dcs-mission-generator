@@ -5,15 +5,16 @@ import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
 import { toDcs, toView } from './ground.js';
 import { AIR_MODELS } from './models-air.js';
+import { DECK_SHARE, plannedDeck } from './models-deck.js';
 import { GROUND_MODELS } from './models-ground.js';
 import { Shape } from './shape.js';
 import { RADIANS } from './vectors.js';
 
-const MODELS = { ...GROUND_MODELS, ...AIR_MODELS };
+const MODELS = { ...GROUND_MODELS, ...AIR_MODELS, plannedDeck };
 const IN_THE_AIR = ['turningPoint', 'flyOver'];
 const ALL_BARREL = ['gun', 'tube'];            // the box of a gun without a vehicle holds its barrel
 const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
-const DECK = { flatTop: 0.34 * 1.08, ship: 0.32 }; // of the height of the model (models-ground.js)
+const DECK = { flatTop: DECK_SHARE, plannedDeck: DECK_SHARE, ship: 0.32 }; // of the height of the model
 const APART_M = 22, ASIDE_M = 12;              // between the aircraft that are shown on a deck, and from its middle line
 const PAD_AFT = 0.36;                          // of the length, behind the middle: the pad of a ship that is no flat top
 const FLAT = { aft: 0.42, ahead: 0.4 };        // of its length: where aircraft are shown on a flat top, from its middle
@@ -79,7 +80,7 @@ export function unitsOf(some, tables, centre, ground, ships = new Map(), ranks =
 /** How high the deck of a ship is above the sea, as its model draws it. */
 function deckOf(tables, ship) {
   const { kind, heightM } = shapeOf(tables, 'ship', ship);
-  return heightM * DECK[kind === 'flatTop' ? 'flatTop' : 'ship'];
+  return heightM * (DECK[kind] ?? DECK.ship);
 }
 
 /** How high the foot of a unit is drawn when the heights are stretched: no ship grows with them, and what is on its deck stays there. */
@@ -129,7 +130,7 @@ function clearOfTheBridge(tables, centre, ship, at, rank) {
 }
 
 const deckPlaces = (tables, ship) => (
-  placesOnDeck(shapeOf(tables, 'ship', ship).kind === 'flatTop', tables.ships.types[ship.type]?.sizeM[0] ?? 0));
+  placesOnDeck(shapeOf(tables, 'ship', ship).kind !== 'ship', tables.ships.types[ship.type]?.sizeM[0] ?? 0));
 
 /** The places of a deck, in the order in which they are taken: metres ahead of the middle of the ship, and to the right of it. */
 function placesOnDeck(isFlat, lengthM) {
@@ -174,8 +175,10 @@ const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined)
  * What unit_sizes.json says of a type: its shape, from its own line or that of its family, and the box that DCS gives it, when there is
  * one. Aircraft have their size in their own table.
  */
-export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics, ships }, category, { type, kind }) {
+export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics, ships, decks }, category, { type, kind }) {
   const floats = category === 'ship' ? own(ships.types, type) : undefined;
+  const plan = floats && decks?.plans.find(({ types }) => types.includes(type));
+  if (plan) return { shape: 'plannedDeck', plan, sizeM: afloat({ ...floats, family: FLAT_DECKS[0] }).sizeM };
   if (floats && !own(sizes.boxesM, type)) return afloat(floats);
   const line = own(sizes.types, type), flies = own(aircraft.types, type), rolls = own(vehicles.types, type);
   const stands = category === 'static' ? own(statics.types, type) : undefined;

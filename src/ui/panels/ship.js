@@ -9,11 +9,14 @@ import { shipRadio, usualBeacons } from '../../core/ships.js';
 import { roomOnPad } from '../../core/starts.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groupById } from '../../core/views.js';
+import { lifeDeckOf } from '../../core/deck-room.js';
+import { lifeButton } from './life.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, note, numberField, section, select, tick } from '../kit.js';
 import { typeName } from '../names.js';
+import { canPutOnDeck, putOnDeckButton } from '../stand_plan/put_on_deck.js';
 import { distanceText } from '../units.js';
 import { anyTypeName } from '../words.js';
 
@@ -41,7 +44,14 @@ export function shipSection(app, group) {
     ...(info?.planes ? beaconFields(radio, { ...ANY, ...usualBeacons(tables, ship.type) }, set) : []),
     ...rescueFields(app, ship),
     ...windFields(app, group),
+    ...deckButtons(app, ship),
   ].filter(Boolean) });
+}
+
+/** What makes its deck look lived in: by hand, or in one touch. */
+function deckButtons(app, { id, type }) {
+  const buttons = [canPutOnDeck(type) && putOnDeckButton(app, id), lifeDeckOf(loadTables(), type) && lifeButton(app, { shipId: id })];
+  return buttons.some(Boolean) ? [el('div', { class: 'mg-row' }, ...buttons)] : [];
 }
 
 /** « CV-59 Forrestal » once, when the ship bears the name of its type. */

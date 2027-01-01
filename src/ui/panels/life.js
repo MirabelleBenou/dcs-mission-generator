@@ -1,5 +1,6 @@
 /** « Donner de la vie »: what makes a base look lived in, put in one touch and taken away in another. */
 import { LIFE_KINDS, LIFE_LEVELS, lifeOf, sortLife, usualLife } from '../../core/life.js';
+import { lifeDeckOf } from '../../core/deck-room.js';
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
@@ -69,7 +70,7 @@ function put(app, asked) {
   if (!life.count.statics) return false;
   const result = app.store.run('apply_batch', { label: 'op.life', operations: life.operations }, 'op.life');
   if (!result.ok) return void message(refusalText(result.error), { kind: 'error' });
-  const text = t('life.done', { n: life.count.statics, bases: basesText(life.bases) });
+  const text = t('life.done', { n: life.count.statics, bases: basesText(given(life)) });
   message(text, { kind: 'done', ...(!isLifeOpen(app) && { action: { label: t('life.settings'), run: () => openLife(app) } }) });
   return true;
 }
@@ -149,7 +150,7 @@ function kindRow(app, kind, asked, set) {
 
 function whyNot({ store: { state, terrain } }, kind) {
   if (kind === 'pads') return groups(state).some(isPad) ? '' : t('life.none.pads');
-  if (kind === 'decks') return groups(state).some(({ category }) => category === 'ship') ? '' : t('life.none.decks');
+  if (kind === 'decks') return SHIPS(state).length ? '' : t('life.none.decks');
   return kind !== 'stands' || terrain?.airfields.length ? '' : t('life.none.stands');
 }
 
@@ -171,7 +172,7 @@ function previewOf(app, { count, bases, told }, asked) {
   const texts = toldTexts(told.filter(({ code }) => code !== 'NO_BASE_OF_PLAYERS' && code !== 'NO_BASE_CHOSEN'));
   return el('div', { class: 'mg-life-plan', role: 'status' },
     isThere(app, asked) ? null : bases.length ? el('p', {}, el('b', {}, t('life.plan', { n: count.statics })),
-      ` ${t('life.plan.where', { bases: basesText(bases) })}`)
+      count.statics > 0 && ` ${t('life.plan.where', { bases: basesText(given({ bases })) })}`)
       : el('p', {}, t(asked.where === 'chosen' ? 'life.choose' : 'life.nobody')),
     texts.length > 0 && el('ul', { class: 'mg-warnings' }, ...texts.map(text => el('li', {}, text))),
     !bases.length && el('div', { class: 'mg-row' },
@@ -188,16 +189,26 @@ function takeField(app, { side = 'blue' }) {
     level: 'normal', layout: 'A', spot: null, isTurned: false });
 }
 
+/** The bases that something is for, those of a deck that cannot take anything being told apart. */
+const given = ({ bases }) => bases.filter(({ pieces }) => pieces > 0);
+
+/** The ships whose deck can be given life. */
+const SHIPS = state => groups(state).filter(({ category }) => category === 'ship').flatMap(({ units }) => units)
+  .filter(({ type }) => lifeDeckOf(loadTables(), type)).map(({ id, name, x, y }) => ({ id, name, x, y }));
 const PADS = state => groups(state).filter(isPad).map(group => ({ id: group.units.find(({ kind }) => kind === 'Heliports').id, group,
   x: group.x, y: group.y }));
 
 function settingsOf(app, asked, set) {
   const { state, terrain } = app.store, chosen = asked.chosen ?? [];
-  const keyOf = ({ airbaseId, padId }) => (padId ? `pad ${padId}` : `${airbaseId}`);
+  const keyOf = ({ airbaseId, padId, shipId }) => (padId ? `pad ${padId}` : shipId ? `ship ${shipId}` : `${airbaseId}`);
   const fields = (terrain?.airfields ?? []).map(({ id, name }) => ({ ...baseOption(String(id), name) }));
   const pads = PADS(state).map(({ id, group }) => ({ value: `pad ${id}`, label: groupTitle(group) }));
-  const all = [...fields, ...pads], nameOf = key => all.find(({ value }) => value === key)?.label ?? key;
-  const refOf = key => (key.startsWith('pad ') ? { padId: Number(key.slice(4)) } : { airbaseId: Number(key) });
+  const ships = SHIPS(state).map(({ id, name }) => ({ value: `ship ${id}`, label: name }));
+  const all = [...fields, ...pads, ...ships], nameOf = key => all.find(({ value }) => value === key)?.label ?? key;
+  const refOf = key => {
+    const [kind, id] = key.split(' ');
+    return id ? { [`${kind}Id`]: Number(id) } : { airbaseId: Number(key) };
+  };
   const taken = chosen.map(keyOf), free = all.filter(({ value }) => !taken.includes(value));
   return [
     segmented({ label: t('life.where'), name: 'life.where', value: asked.where, onChange: where => set({ where }),
@@ -219,7 +230,8 @@ function settingsOf(app, asked, set) {
 function pickBase(app) {
   const { state, terrain } = app.store, asked = askedIn(app);
   const places = [...(terrain?.airfields ?? []).map(field => ({ ref: { airbaseId: field.id }, x: field.x, y: field.y })),
-    ...PADS(state).map(({ id, x, y }) => ({ ref: { padId: id }, x, y }))];
+    ...PADS(state).map(({ id, x, y }) => ({ ref: { padId: id }, x, y })),
+    ...SHIPS(state).map(({ id, x, y }) => ({ ref: { shipId: id }, x, y }))];
   pickOnMap(app, { text: t('life.pick.text'), onTouch: ({ point }) => {
     const near = places.map(place => ({ place, metres: distance(place, point) })).sort((a, b) => a.metres - b.metres)[0];
     if (!near || near.metres > NEAR_M) return t('life.pick.none');
@@ -244,7 +256,7 @@ export function lifeFoot(app) {
         onClick: () => put(app, asked) })];
 }
 
-/** « Peupler cette base », on the card of one. @param {{ airbaseId?: number, padId?: number }} base */
+/** « Peupler cette base », on the card of one. @param {{ airbaseId?: number, padId?: number, shipId?: number }} base */
 export const lifeButton = (app, base) => button({
-  label: t('life.here'), icon: 'life', name: 'life.here', onClick: () => openLife(app, base) });
+  label: t(base.shipId ? 'life.hereDeck' : 'life.here'), icon: 'life', name: 'life.here', onClick: () => openLife(app, base) });
 

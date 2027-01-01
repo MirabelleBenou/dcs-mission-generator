@@ -68,10 +68,14 @@ function padFields(category) {
   return category === 'Heliports' ? { heliport_callsign_id: 1, heliport_modulation: 0, heliport_frequency: '127.5', tasks: {} } : {};
 }
 
-/** A static: a group of one. Scripts know it by the name of its unit. */
-export function staticGroup({ id, unitId, name, unitName, type, look, x, y, headingDeg, livery, dead = false }) {
+/**
+ * A static: a group of one. Scripts know it by the name of its unit. `deck`: it stands on a ship and goes with it, as the DCS editor ties
+ * it: `{ shipId, aheadM, rightM, turnDeg }`, from the point and the heading of the ship.
+ */
+export function staticGroup({ id, unitId, name, unitName, type, look, x, y, headingDeg, livery, dead = false, deck }) {
   const heading = radians(headingDeg),
-    point = { alt: 0, type: '', action: '', name: '', speed: 0, formation_template: '', x, y };
+    point = { alt: 0, type: '', action: '', name: '', speed: 0, formation_template: '', x, y, ...(deck && { linkUnit: deck.shipId }) };
+  const offsets = deck && { x: deck.aheadM, y: deck.rightM, angle: radians(deck.turnDeg) };
   return {
     groupId: id,
     name,
@@ -80,8 +84,9 @@ export function staticGroup({ id, unitId, name, unitName, type, look, x, y, head
     heading,
     dead,
     hidden: false,
+    ...(deck && { linkOffset: true }),
     route: { points: [point] },
-    units: [{ unitId, name: unitName, type, ...look, x, y, heading, ...(livery && { livery_id: livery }) }],
+    units: [{ unitId, name: unitName, type, ...look, x, y, heading, ...(livery && { livery_id: livery }), ...(offsets && { offsets }) }],
   };
 }
 

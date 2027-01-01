@@ -18,6 +18,7 @@ PARTS = ['''
     map/test_way.py
     panels/test_bare_maps.py panels/test_decks.py panels/test_deck_plan.py
     panels/test_finds.py
+    panels/test_life_decks.py
     panels/test_looks.py
     panels/test_mission_tabs.py
     panels/test_search.py

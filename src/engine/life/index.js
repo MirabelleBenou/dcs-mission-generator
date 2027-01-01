@@ -7,6 +7,7 @@ import { runOperation } from '../../core/ops/registry.js';
 import { clock } from '../../core/views.js';
 import { createRandom } from '../random.js';
 import { basesFor } from './bases.js';
+import { decksLife } from './decks.js';
 import { padsLife } from './pads.js';
 import { standsLife } from './stands.js';
 
@@ -15,7 +16,7 @@ import { standsLife } from './stands.js';
  *   keepFree?: number, radioLang?: 'en'|'fr', seed: string }} Asked  LIFE_ASKED of src/core/life.js
  * @typedef {{ operations: { op: string, input: object }[], told: { code: string, params: object }[],
  *   count: { statics: number, flights: number, bases: number, ships: number } }} Life
- *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, those that were given life
+ *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, with how many `pieces` each was given
  *
  * @typedef {object} LifeWorld what a kind works with
  * @property {object} state the mission, without the life that goes away @property {object|null} terrain @property {object} tables
@@ -31,7 +32,7 @@ import { standsLife } from './stands.js';
  * One function for each kind: `(asked, world, random) => Life`. In its operations, `$0` is its own first one. `count` says what it put, and
  * of `bases` and `ships` those that no other kind had given anything.
  */
-const MAKERS = { stands: standsLife, pads: padsLife };
+const MAKERS = { stands: standsLife, decks: decksLife, pads: padsLife };
 
 /** The kinds that the page can offer. */
 export const KINDS_READY = LIFE_KINDS.filter((kind) => Object.hasOwn(MAKERS, kind));
@@ -50,7 +51,7 @@ export function lifeFor(asked, { state, terrain, tables }) {
   const level = tables.life.levels[asked.level], { bases, told } = basesFor(asked, { state: bare, terrain, tables, level });
   const world = { state: bare, terrain, tables, year: Number(clock(bare).date.slice(0, 4)), level, bases,
     room: { statics: level.statics, flights: level.flights ?? 0 }, put: null };
-  const { put, sites } = putter(bare, bases);
+  const { put, sites, countOf } = putter(bare, bases);
   world.put = put;
   let life = { operations: [], told, count: NOTHING };
   for (const kind of LIFE_KINDS.filter((one) => asked.kinds.includes(one) && Object.hasOwn(MAKERS, one))) {
@@ -61,7 +62,7 @@ export function lifeFor(asked, { state, terrain, tables }) {
   }
   const said = { asked, count: life.count, told: life.told, sites };
   return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],
-    bases: bases.map(({ kind, id, name, side }) => ({ kind, id, name, side })) };
+    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: countOf(base) })) };
 }
 
 const EARLIER = /^\$(\d+)\./;
@@ -77,7 +78,7 @@ function shifted(operations, by) {
 
 /**
  * Names the pieces base by base, around those that stay from before.
- * @returns {{ put: LifeWorld['put'], sites: Object<string, string> }}
+ * @returns {{ put: LifeWorld['put'], sites: Object<string, string>, countOf: (base: object) => number }}
  */
 function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
@@ -91,5 +92,6 @@ function putter(state, bases) {
     return { op: 'add_static', input: { side: base.side, country: base.country, ...input, name, hidden: true,
       meta: { source: 'life', role, site, ...meta } } };
   };
-  return { put, sites: Object.fromEntries([...sites].map(([{ name }, site]) => [site, name])) };
+  const named = Object.fromEntries([...sites].map(([{ name }, site]) => [site, name]));
+  return { put, sites: named, countOf: (base) => last.get(sites.get(base)) ?? 0 };
 }

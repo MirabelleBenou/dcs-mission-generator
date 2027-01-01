@@ -366,6 +366,15 @@ RAMP = [
     ['Windsock', 'H-Windsock_RW', 3, {'fr': 'Manche à air', 'en': 'Windsock'}, [2, 2]],
 ]
 
+# What stands on the deck of an American ship, as the DCS editor wrote it in a real mission: type, category, shape (None: it writes none),
+# rate, role, names, assumed size. A man wears the colour of his trade: that is his livery.
+DECK = [
+    ['CV_59_MD3', 'ADEquipment', None, 1, 'ramp', {'fr': 'Tracteur de pont', 'en': 'Deck tractor'}, [4.2, 2]],
+    ['AS32-p25', 'ADEquipment', None, 1, 'ramp', {'fr': 'Camion incendie de pont', 'en': 'Deck fire truck'}, [4.7, 2.1]],
+    ['us carrier tech', 'Personnel', 'carrier_tech_USA', 20, 'crew', {'fr': 'Homme de pont', 'en': 'Deck crewman'}, [0.6, 0.6]],
+    ['Carrier Airboss', 'Personnel', 'carrier_airboss_USA', 20, 'crew', {'fr': 'Chef de pont', 'en': 'Air boss'}, [0.6, 0.6]],
+]
+
 # The inner German border of 1985 and, beyond it, that of Bavaria with Czechoslovakia, for the draw: the two sides are parted by it. In DCS
 # metres (x, y), from one edge of the map to the other; where each part comes from is said in data/terrain/README.md.
 FRONT_GERMANY = [
