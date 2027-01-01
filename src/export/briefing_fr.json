@@ -165,7 +165,7 @@
     "tank": ["char", "chars"],
     "truck": ["véhicule", "véhicules"]
   },
-  "roles": { "strike": "attaque", "support": "appui", "sead": "SEAD", "cap": "couverture (CAP)", "escort": "escorte" },
+  "roles": { "strike": "attaque", "support": "appui", "sead": "SEAD", "cap": "couverture (CAP)", "escort": "escorte", "transport": "transport" },
   "tasks": {
     "AFAC": "Contrôle aérien avancé",
     "Antiship Strike": "Attaque de navires",
@@ -190,6 +190,8 @@
     "at": ", en {mgrs}",
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
+    "fromObjective.drop": " à {distance} {towards} de la dépose",
+    "nearObjective.drop": " à moins de 1 km de la dépose",
     "fromCircle": " à {distance} {towards} du centre du cercle",
     "nearCircle": " à moins de 1 km du centre du cercle",
 
@@ -198,6 +200,7 @@
     "context.region": ", région {ofPlace}",
 
     "situation.ours": "Un objectif ami est à protéger{where} : {the}.",
+    "situation.transport": "Nos troupes tiennent la dépose{where} et attendent des renforts.",
     "situation.free": "La mission ne désigne aucun objectif.",
     "situation.support.holds": "L’adversaire marche sur nos troupes{where}. Le contact est attendu vers {time}.",
     "situation.support.advances": "Nos troupes avancent sur une position adverse{where}. Le contact est attendu vers {time}.",
@@ -223,6 +226,9 @@
     "situation.friends.one": "{n} autre groupe ami à moins de 20 km de l’objectif.",
     "situation.friends.many": "{n} autres groupes amis à moins de 20 km de l’objectif.",
     "situation.alone": "Aucune force amie au sol près de l’objectif.",
+    "situation.friends.one.drop": "{n} autre groupe ami à moins de 20 km de la dépose.",
+    "situation.friends.many.drop": "{n} autres groupes amis à moins de 20 km de la dépose.",
+    "situation.alone.drop": "Aucune force amie au sol près de la dépose.",
 
     "enemy.onSite": "Défense sur l’objectif : {list}.",
     "enemy.reach": "{label} (portée {range})",
@@ -248,6 +254,7 @@
     "enemy.seenShip": "En mer{bearing}{at} : {counts}{state}.",
     "enemy.seenFlight": "En vol{bearing}{at} : {counts}{state}.",
     "enemy.moving": ", en mouvement",
+    "enemy.late": "Une patrouille adverse peut être à la dépose à partir de {time}.",
     "enemy.later": ", en cours de mission",
     "enemy.more.one": "{n} autre groupe adverse plus loin.",
     "enemy.more.many": "{n} autres groupes adverses plus loin.",
@@ -271,6 +278,7 @@
 
     "objective.order": "{order}{at}.",
     "objective.within": "{order}, dans un rayon de {radius} autour de {mgrs}.",
+    "objective.transport": "Emmener {counts} à la dépose{at}, avant {time}.",
     "objective.protect": "Protéger {the}{at}.",
     "objective.support": "Appuyer nos troupes contre {the}",
     "objective.stop": "Arrêter {the}",
@@ -305,6 +313,8 @@
     "objective.men.ai": "{flight}, vol de l’IA, emmène {counts}{groups} jusqu’à la dépose{where}{at}.",
     "objective.men.how": "Posez-vous {atPickUp} et attendez {board} s : les hommes montent. Chaque appareil embarque {each} au plus ({kg} kg). Redécollez, posez-vous {atDrop} et attendez {leave} s : ils descendent.",
     "objective.men.trips": "Un appareil prend un groupe à la fois : {groups} groupes pour {aircraft}, soit {trips} voyages.",
+    "objective.men.crews": "Un appareil prend un groupe à la fois : {groups} groupes, et {aircraft} attendus, soit {trips} voyages.",
+    "success.men.before": "Ils doivent être à terre avant {time} : après, il est trop tard.",
     "success.men.one": "C’est réussi une fois le groupe à terre. Un appareil perdu emporte ses hommes.",
     "success.men.all": "C’est réussi une fois les {n} groupes à terre. Un appareil perdu emporte ses hommes.",
     "success.men.first": "C’est réussi une fois un groupe sur {n} à terre. Un appareil perdu emporte ses hommes.",
@@ -321,6 +331,7 @@
     "objective.free": "Aucun objectif n’est désigné.",
 
     "team.hour": "Heure H : {time}, {flights} sur l’objectif.",
+    "team.hour.drop": "Heure H : {time}, {flights} à la dépose.",
     "team.serves.cap": "couverture de {flight}",
     "team.serves.sead": "chasse aux radars pour {flight}",
     "team.serves.escort": "escorte de {flight}",
@@ -330,6 +341,7 @@
     "team.byAi": "{flight} : {aircraft} (IA), {role}{base}.",
     "team.base": ", départ {fromBase}",
     "team.over": "Décollage à {takeOff}, sur l’objectif à {over}.",
+    "team.over.drop": "Décollage à {takeOff}, à la dépose à {over}.",
     "team.overTarget": "Décollage à {takeOff}, sur sa cible à {over}.",
     "team.station": "Décollage à {takeOff}, sur zone de {from} à {to}.",
     "team.target": "Cible : {target}{at}.",
@@ -353,6 +365,7 @@
 
     "execution.toCreate": "Les vols restent à créer dans Mission Plan.",
     "execution.nearestBase": "Base amie la plus proche : {base}, à {distance} de l’objectif.",
+    "execution.nearestBase.drop": "Base amie la plus proche : {base}, à {distance} de la dépose.",
     "execution.toDraw": "{flights} : la route reste à tracer.",
     "execution.fromBase": "départ {fromBase}",
     "execution.fromPad": "départ d’un plot d’hélicoptères",
@@ -362,9 +375,11 @@
     "execution.fromAir": "début en vol",
     "execution.out": "{flights} : {start}, cap {heading}°, par {points}.",
     "execution.straight": "{flights} : {start}, cap {heading}°, droit sur l’objectif.",
+    "execution.straight.drop": "{flights} : {start}, cap {heading}°, droit sur la dépose.",
     "execution.direct": "{flights} : {start}, cap {heading}°, sans point intermédiaire.",
     "execution.attack": "Depuis {point}, à {distance} {towards} de l’objectif : attaque au cap {heading}°.",
     "execution.arrival": "Depuis {point}, à {distance} {towards} de l’objectif : arrivée au cap {heading}°.",
+    "execution.arrival.drop": "Depuis {point}, à {distance} {towards} de la dépose : arrivée au cap {heading}°.",
     "execution.low": "Au ras du sol entre {from} et {to}, à {height}.",
     "execution.wires": "DCS place des lignes électriques que cette page ne connaît pas : à basse hauteur, regardez les pylônes.",
     "execution.first.one": "{flights} passe en premier, pour faire taire les radars.",

@@ -274,7 +274,8 @@ export function timingLines(picture, words) {
     const engines = enginesAt(group[0]),
       ready = engines === undefined ? [] : [words.say('timings.engine', { time: words.time(startS + engines) })],
       stops = stopHours(picture, words, group[0], startS),
-      hours = [...ready, ...stops.map(({ text }) => text), ...hoursOf(words, group[0], startS, stops)],
+      points = [...stops, ...hoursOf(words, group[0], startS, stops)].toSorted((a, b) => a.etaS - b.etaS),
+      hours = [...ready, ...points.map(({ text }) => text)],
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
@@ -301,11 +302,12 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS, stops = []) {
   if (!legs) return [];
   const { attack, target, end } = legs,
     hours = [];
-  if (attack?.from.etaS) hours.push(words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
-  if (target?.etaS) hours.push(words.say('timings.target', { time: time(target) }));
-  if (end.etaS && end !== target && !stops.some(({ etaS }) => etaS === end.etaS)) {
+  const isStop = ({ etaS }) => stops.some((stop) => stop.etaS === etaS), say = ({ etaS }, text) => hours.push({ etaS, text });
+  if (attack?.from.etaS && !isStop(attack.from)) say(attack.from, words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
+  if (target?.etaS && !isStop(target)) say(target, words.say('timings.target', { time: time(target) }));
+  if (end.etaS && end !== target && !isStop(end)) {
     const at = { point: end.name, time: time(end) };
-    hours.push(words.say(landsAt || landsOnPad ? 'timings.landing' : 'timings.point', at));
+    say(end, words.say(landsAt || landsOnPad ? 'timings.landing' : 'timings.point', at));
   }
   return hours;
 }

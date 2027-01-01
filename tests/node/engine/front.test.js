@@ -63,7 +63,7 @@ function printOf(genre, i) {
 
 test('on a map without a front line, every draw is the one that it was before there were any',
   { skip: Boolean(tables.theatres.theatres[THEATRE].front) && `${THEATRE} has a front line` }, () => {
-    const prints = Object.fromEntries(Object.keys(GENRES).map((genre) => [
+    const prints = Object.fromEntries(OF_THEN.map((genre) => [
       genre, Array.from({ length: DRAWS_OF_A_GENRE }, (_, i) => printOf(genre, i))]));
     const taken = JSON.parse(readFileSync(PRINTS, 'utf8'));
     if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ ...taken, [THEATRE]: prints }, null, 1)}\n`);

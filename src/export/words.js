@@ -53,9 +53,10 @@ const padded = (ways, french) => Object.fromEntries(Object.entries(ways).map(([w
 
 /**
  * @param {'fr' | 'en'} lang
+ * @param {string | null} [about]  what the mission is about, for the sentences that are said another way then: `<key>.<about>`
  * @returns {object}  `say(key, values)` a sentence of `lines`, `text(…path)` any other text, and the ways to say a value
  */
-export function wordsOf(lang) {
+export function wordsOf(lang, about = null) {
   if (!LANGUAGES.includes(lang)) throw new RangeError(`no briefing in ${lang}`);
   const texts = textsOf(lang),
     french = lang === 'fr';
@@ -74,7 +75,7 @@ export function wordsOf(lang) {
     typeset: (line) => typeset(line, lang),
 
     say(key, values = {}) {
-      const sentence = text('lines', key);
+      const sentence = (about && text('lines', `${key}.${about}`)) ?? text('lines', key);
       if (sentence === undefined) throw new Error(`no sentence is called ${key}`);
       return fill(sentence, values, key);
     },
@@ -131,3 +132,6 @@ export function clockText(seconds) {
   const s = Math.round(seconds) % 86400;
   return [s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
 }
+
+/** The words for what is told of a mission: where men are taken somewhere, nobody reads of an objective, but of the drop-off. */
+export const wordsFor = ({ story }, lang) => wordsOf(lang, story?.genre === 'transport' ? 'drop' : null);

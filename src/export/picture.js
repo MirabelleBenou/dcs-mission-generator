@@ -126,7 +126,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       surprises: surprisesIn(state, all),
     },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
-    story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
+    // it is told from the side that attacks, or from that of the men who are taken somewhere
+    story = isOurs && state.meta.generator?.summary?.genre !== 'transport' ? null : storyOf(state, all, side),
     site = siteOf(context, all, side, { ours: isOurs, story }),
     others = enemy.filter((g) => !site?.groups.includes(g)),
     told = others.filter((g) => isTold(context, g)),
@@ -425,7 +426,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }, story
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
 function toldOf(context, story) {
-  const { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin } = story;
+  const { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin, byS, lateS } = story;
   const { state, intel, tables } = context,
     hour = (seconds) => toldHour({ genre }, seconds, { startS: clock(state).startS, intel }),
     isTold = genre !== 'interdiction' || intel !== 'none';
@@ -440,6 +441,7 @@ function toldOf(context, story) {
     stops,
     waves,
     startUpMin,
+    ...(byS !== undefined && { byS: hour(byS), lateS: lateS === null || intel === 'none' ? null : hour(lateS) }),
   };
 }
 

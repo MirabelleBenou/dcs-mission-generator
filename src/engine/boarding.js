@@ -88,7 +88,7 @@ export function writeCarriages(context, flights, { written, men, words }) {
     if (!isAi) sentences.push(bySentence(context, all));
     // the route of somebody else is his: he gives the orders on it
     else if (written[slot].ref !== undefined) byOrders(context, all);
-    loads.push({ groupId, men: lift.men, groups: troops.length, trips: lift.trips, enough: enoughOf(troops.length) });
+    loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length) });
   }));
   const { x, y } = objective.pickup, late = context.late?.comesS;
   return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads, ...(late !== undefined && { lateS: late }) };
