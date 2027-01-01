@@ -155,7 +155,7 @@ const placesOfScripts = (state, tables) => sentencesOf(state, tables).filter(({ 
 /** What the players of the training must not read. */
 function namesOf(state, drawn) {
   const { summary } = state.meta.generator;
-  const sites = drawn.map((g) => g.meta.site).filter(Boolean);
+  const sites = drawn.map((g) => g.meta?.site).filter(Boolean);
   const units = drawn.flatMap((g) => g.units.map((u) => u.name));
   return [...new Set([...drawn.map((g) => g.name), ...units, ...sites, ...(summary?.signals ?? []).map((s) => s.site)])].filter(Boolean);
 }

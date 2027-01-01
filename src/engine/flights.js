@@ -110,8 +110,12 @@ export function isRouteOurs({ route, meta }, written) {
 const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
   : Math.abs(startsS - written.start.startS) <= SAME.seconds);
 
-/** On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. */
+/**
+ * On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. A flight that no draw placed stands where
+ * its author put it, be it in a file of his or by hand here.
+ */
 export const isStartOurs = ({ route: [start], meta }, written) => {
+  if (meta?.source !== 'generated') return false;
   if (!meta.touched) return true;
   const { airbaseId, padId } = written?.start ?? {};
   if (padId !== undefined) return start.padUnitId === padId;

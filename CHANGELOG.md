@@ -13,6 +13,14 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.11.1 — 2027-01-01
+
+- **"Generate…" works again on a `.miz` made elsewhere that has a flight of players.** The draw broke there and placed nothing.
+  The flight is its author's: it keeps its base, its hour and its route. One that has no route is given one, from where it stands.
+- A training of such a mission no longer breaks when its objective is a group that was in the file.
+- When a draw breaks on the way, whatever the step, the page says so in a sentence, and the mission and the order are as they were. Before,
+  an error that came once the mission was changed left it changed.
+
 ## MG-V0.11.0 — 2027-01-01
 
 **Keep a whole base, and place it again elsewhere.**
