@@ -5,6 +5,7 @@ import { GROUP_SETTINGS } from '../ensembles.js';
 import { takesAnything } from '../ground.js';
 import { LOOK } from '../looks.js';
 import { DRAWINGS, VIEWERS_OF_LAYER } from '../meta.js';
+import { withOrders } from '../orders.js';
 import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { addOneStatic, addSeaGroup, addVehicles } from './add.js';
@@ -44,8 +45,8 @@ const LAYERS = {
   items: { ...DRAWINGS.items, properties: { ...DRAWINGS.items.properties, to: { enum: [...VIEWERS_OF_LAYER, null] } } },
 };
 
-/** What a static is given, and what a ship is not. */
-const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation'], ship: ['orders', 'radio'], vehicle: ['speedKmh', 'radio'] };
+/** What each kind of group does not take. */
+const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation'], ship: ['radio'], vehicle: ['speedKmh', 'radio'] };
 
 function requireFields(group) {
   const { category, units } = group,
@@ -80,13 +81,15 @@ function putGroup(asked, state, group, mains) {
     ...Object.entries(settings).map(([setting, value]) => [[GROUP_KEYS[setting].key], value]),
     ...(radio ? [[['units', 1, 'heliport_callsign_id'], radio.callsignId], [['units', 1, 'heliport_frequency'], String(radio.mhz)]] : []),
   ];
-  return said.length ? { ...made, state: withFields(made.state, made.groupId, said) } : made;
+  const own = category === 'ship' ? orders : undefined;              // `add_ships` takes none: a ship is told on its route
+  return said.length || own ? { ...made, state: withFields(made.state, made.groupId, said, own) } : made;
 }
 
 /** A group that was just put stays new: nothing is there to be put back as it was. */
-function withFields(state, groupId, said) {
-  const { path, table } = findGroup(state, groupId),
-    next = said.reduce((now, [at, value]) => setIn(now, at, value), table);
+function withFields(state, groupId, said, orders = {}) {
+  const { path, table, category } = findGroup(state, groupId),
+    set = said.reduce((now, [at, value]) => setIn(now, at, value), table),
+    next = withOrders({ id: groupId, table: set, category }, orders);
   return withRoot(state, 'mission', setIn(state.docs.mission.root, path, next));
 }
 
@@ -120,7 +123,7 @@ export const placeEnsemble = defineOp({
     REFUSALS.badGround,
     REFUSALS.outside,
     REFUSALS.headingFromRoute,
-    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a speed for a static, orders for a ship, a look for what is no static' },
+    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a speed for a static, an order that no ship takes, a look for another' },
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`' },
     { code: 'GROUP_FULL', when: 'more than 99 units in a group' },
     { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },

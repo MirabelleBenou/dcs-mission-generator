@@ -30,7 +30,16 @@ export const CAMP = {
     },
     { ...guards, name: 'Stores', category: 'static', country: 'Syria', units: [{ type: 'Warehouse', pos: at(1300, 2300), dead: true }] },
     { ...guards, name: 'In the lake', units: [{ type: 'T-55', pos: LAKE }], evenIfBadGround: true },
-    { ...guards, name: 'Patrol', category: 'ship', side: 'blue', country: 'USA', units: [{ type: 'PERRY', pos: SEA }], speedKmh: 20 },
+    {
+      ...guards,
+      name: 'Patrol',
+      category: 'ship',
+      side: 'blue',
+      country: 'USA',
+      units: [{ type: 'PERRY', pos: SEA }],
+      speedKmh: 20,
+      orders: { roe: 4 },
+    },
   ],
   zones: [
     { name: 'Camp', pos: FREE, radiusM: 300, color: '#ff000040', properties: { what: 'camp' } },
@@ -38,6 +47,8 @@ export const CAMP = {
   ],
   drawings: [{ id: 'Camp', name: 'Camp', to: 'red', items: [{ type: 'point', name: 'Well', lat: 35, lon: 37 }] }],
 };
+
+const DISPERSED_AT_SEA = withGroup({ units: [{ type: 'REZKY', pos: SEA }], category: 'ship', orders: { dispersalS: 9 } });
 
 export const ENSEMBLE_REFUSED = [
   ['place_ensemble', 'UNKNOWN_TYPE', withGroup({ units: [{ type: 'T-1000', pos: FREE }] })],
@@ -51,6 +62,7 @@ export const ENSEMBLE_REFUSED = [
   ['place_ensemble', 'HEADING_FROM_ROUTE', withGroup({ units: [{ type: 'T-55', pos: FREE, headingDeg: 5 }], route: [waypoint] })],
   ['place_ensemble', 'NOT_FOR_CATEGORY', withGroup({ units: [{ type: 'FARP Tent', pos: FREE }], category: 'static', orders: { roe: 2 } })],
   ['place_ensemble', 'NOT_FOR_CATEGORY', withGroup({ units: [{ type: 'T-55', pos: FREE, look: { category: 'Fortifications' } }] })],
+  ['place_ensemble', 'NOT_FOR_CATEGORY', DISPERSED_AT_SEA],
   ['place_ensemble', 'UNKNOWN_SHAPE', withGroup({ units: [{ type: 'Eiffel tower', pos: FREE }], category: 'static' })],
   ['place_ensemble', 'GROUP_FULL', withGroup({ units: Array(100).fill({ type: 'T-55', pos: FREE }) })],
   ['place_ensemble', 'TOO_TIGHT', withGroup({ units: Array(2).fill({ type: 'REZKY', pos: SEA }), category: 'ship' })],

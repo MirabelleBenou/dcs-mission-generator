@@ -41995,7 +41995,7 @@ const { groups: allGroups, tasksAt, zones: allZones } = $src_core_views;
 const KIND = 'ensemble';
 /** From the middle to the furthest unit, and to the furthest point of a route. */
 const FURTHEST_M = 10000;
-const FURTHEST_POINT_M = 200000;
+const FURTHEST_POINT_M = 2000000;                // a route may cross the map that it comes from
 const MOST_UNITS = 400;
 const MOST_ZONES = 200, MOST_LAYERS = 50, MOST_ITEMS = 2000, MOST_POINTS = 200;
 const ON_PAD_M = 30, TRUCKS_M = 150;           // what stands on a pad goes with it, and so do the trucks without which it gives nothing
@@ -42145,11 +42145,14 @@ function ensembleOf(state, tables, { id, name, groups, zoneIds = [], middle, dra
   // who sees a layer turns with the side, as the groups do; where nobody takes one, it waits to be said again
   const whose = to => (to !== 'blue' && to !== 'red' ? to : side === 'neutrals' ? null : ofSide(to, side));
   return requireEnsemble({ id, kind: KIND, name, side,
-    groups: groups.map((group, i) => keptGroup(state, tables, group, { site: sites[i], of: ofSide(group.side, side), from })),
+    groups: groups.flatMap((group, i) => oneByOne(keptGroup(state, tables, group, { site: sites[i], of: ofSide(group.side, side), from }))),
     zones: zones.map(zone => keptZone(state, zone, from)), drawings: drawings.map(layer => ({ ...layer, to: whose(layer.to) })) }, tables);
 }
 
 const round = metres => Math.round(metres * 10) / 10;
+
+/** Each static is a group of its own: a file may have several in one. */
+const oneByOne = group => (group.category === 'static' ? group.units.map(unit => ({ ...group, units: [unit] })) : [group]);
 
 function keptGroup(state, tables, group, { site, of, from }) {
   const { category, name, units, orders, lateActivation, meta } = group, isStatic = category === 'static';
@@ -42236,6 +42239,7 @@ const { GROUP_SETTINGS } = $src_core_ensembles;
 const { takesAnything } = $src_core_ground;
 const { LOOK } = $src_core_looks;
 const { DRAWINGS, VIEWERS_OF_LAYER } = $src_core_meta;
+const { withOrders } = $src_core_orders;
 const { withMeta, withRoot } = $src_core_state;
 const { Refusal } = $src_core_refusal;
 const { addOneStatic, addSeaGroup, addVehicles } = $src_core_ops_add;
@@ -42243,6 +42247,7 @@ const { AI_SKILLS, DEGREES, ID, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, Y
 const { GROUP_KEYS } = $src_core_ops_groups;
 const { addZone } = $src_core_ops_zones;
 /** Putting an ensemble on the map in one go: its groups, its pads, its zones and its drawings (src/core/ensembles.js). */
+
 
 
 
@@ -42288,8 +42293,8 @@ const LAYERS = {
   items: { ...DRAWINGS.items, properties: { ...DRAWINGS.items.properties, to: { enum: [...VIEWERS_OF_LAYER, null] } } },
 };
 
-/** What a static is given, and what a ship is not. */
-const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation'], ship: ['orders', 'radio'], vehicle: ['speedKmh', 'radio'] };
+/** What each kind of group does not take. */
+const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation'], ship: ['radio'], vehicle: ['speedKmh', 'radio'] };
 
 function requireFields(group) {
   const { category, units } = group,
@@ -42324,13 +42329,15 @@ function putGroup(asked, state, group, mains) {
     ...Object.entries(settings).map(([setting, value]) => [[GROUP_KEYS[setting].key], value]),
     ...(radio ? [[['units', 1, 'heliport_callsign_id'], radio.callsignId], [['units', 1, 'heliport_frequency'], String(radio.mhz)]] : []),
   ];
-  return said.length ? { ...made, state: withFields(made.state, made.groupId, said) } : made;
+  const own = category === 'ship' ? orders : undefined;              // `add_ships` takes none: a ship is told on its route
+  return said.length || own ? { ...made, state: withFields(made.state, made.groupId, said, own) } : made;
 }
 
 /** A group that was just put stays new: nothing is there to be put back as it was. */
-function withFields(state, groupId, said) {
-  const { path, table } = findGroup(state, groupId),
-    next = said.reduce((now, [at, value]) => setIn(now, at, value), table);
+function withFields(state, groupId, said, orders = {}) {
+  const { path, table, category } = findGroup(state, groupId),
+    set = said.reduce((now, [at, value]) => setIn(now, at, value), table),
+    next = withOrders({ id: groupId, table: set, category }, orders);
   return withRoot(state, 'mission', setIn(state.docs.mission.root, path, next));
 }
 
@@ -42364,7 +42371,7 @@ const placeEnsemble = defineOp({
     REFUSALS.badGround,
     REFUSALS.outside,
     REFUSALS.headingFromRoute,
-    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a speed for a static, orders for a ship, a look for what is no static' },
+    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a speed for a static, an order that no ship takes, a look for another' },
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`' },
     { code: 'GROUP_FULL', when: 'more than 99 units in a group' },
     { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },
@@ -62672,12 +62679,19 @@ function countriesFor(state, side) {
   return first ? [first, ...names.filter(name => name !== first)] : names;
 }
 
+/** A country that is on no side yet and has all of it: for what stays neutral. */
+function freeCountry(state, tables, category, types) {
+  const { blue, red } = countriesOfSides(state), taken = new Set([...blue, ...red]), { countries } = tables.countries;
+  return Object.keys(countries).find(name => !taken.has(countries[name].id)
+    && types.every(type => countryHas(tables, name, category, type)));
+}
+
 /** Whose each group is: of the country that was asked for, when it has all of it; else of another one of its side. */
 const ownerIn = (state, { side, country }) => (own, category, types) => {
   const tables = loadTables(), isFree = category === 'static', asked = own === side ? country : null;
   if (asked && (isFree || types.every(type => countryHas(tables, asked, category, type)))) return asked;
   return countryFor(state, tables, { side: own, category: isFree ? 'vehicle' : category, types: isFree ? [] : types })
-    ?? DEFAULT_COUNTRY[own] ?? asked;
+    ?? DEFAULT_COUNTRY[own] ?? freeCountry(state, tables, category, types) ?? asked;
 };
 
 /** @returns {Parameters<typeof layOut>[2]} */

@@ -118,12 +118,19 @@ export function countriesFor(state, side) {
   return first ? [first, ...names.filter(name => name !== first)] : names;
 }
 
+/** A country that is on no side yet and has all of it: for what stays neutral. */
+function freeCountry(state, tables, category, types) {
+  const { blue, red } = countriesOfSides(state), taken = new Set([...blue, ...red]), { countries } = tables.countries;
+  return Object.keys(countries).find(name => !taken.has(countries[name].id)
+    && types.every(type => countryHas(tables, name, category, type)));
+}
+
 /** Whose each group is: of the country that was asked for, when it has all of it; else of another one of its side. */
 const ownerIn = (state, { side, country }) => (own, category, types) => {
   const tables = loadTables(), isFree = category === 'static', asked = own === side ? country : null;
   if (asked && (isFree || types.every(type => countryHas(tables, asked, category, type)))) return asked;
   return countryFor(state, tables, { side: own, category: isFree ? 'vehicle' : category, types: isFree ? [] : types })
-    ?? DEFAULT_COUNTRY[own] ?? asked;
+    ?? DEFAULT_COUNTRY[own] ?? freeCountry(state, tables, category, types) ?? asked;
 };
 
 /** @returns {Parameters<typeof layOut>[2]} */

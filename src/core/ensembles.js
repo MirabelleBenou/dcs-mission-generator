@@ -39,7 +39,7 @@ import { groups as allGroups, tasksAt, zones as allZones } from './views.js';
 export const KIND = 'ensemble';
 /** From the middle to the furthest unit, and to the furthest point of a route. */
 export const FURTHEST_M = 10000;
-const FURTHEST_POINT_M = 200000;
+const FURTHEST_POINT_M = 2000000;                // a route may cross the map that it comes from
 export const MOST_UNITS = 400;
 const MOST_ZONES = 200, MOST_LAYERS = 50, MOST_ITEMS = 2000, MOST_POINTS = 200;
 const ON_PAD_M = 30, TRUCKS_M = 150;           // what stands on a pad goes with it, and so do the trucks without which it gives nothing
@@ -189,11 +189,14 @@ export function ensembleOf(state, tables, { id, name, groups, zoneIds = [], midd
   // who sees a layer turns with the side, as the groups do; where nobody takes one, it waits to be said again
   const whose = to => (to !== 'blue' && to !== 'red' ? to : side === 'neutrals' ? null : ofSide(to, side));
   return requireEnsemble({ id, kind: KIND, name, side,
-    groups: groups.map((group, i) => keptGroup(state, tables, group, { site: sites[i], of: ofSide(group.side, side), from })),
+    groups: groups.flatMap((group, i) => oneByOne(keptGroup(state, tables, group, { site: sites[i], of: ofSide(group.side, side), from }))),
     zones: zones.map(zone => keptZone(state, zone, from)), drawings: drawings.map(layer => ({ ...layer, to: whose(layer.to) })) }, tables);
 }
 
 const round = metres => Math.round(metres * 10) / 10;
+
+/** Each static is a group of its own: a file may have several in one. */
+const oneByOne = group => (group.category === 'static' ? group.units.map(unit => ({ ...group, units: [unit] })) : [group]);
 
 function keptGroup(state, tables, group, { site, of, from }) {
   const { category, name, units, orders, lateActivation, meta } = group, isStatic = category === 'static';
