@@ -1,6 +1,6 @@
 /**
  * How near to land the ships of a group come, measured without the generator: every square of 100 m around their way is read on the map.
- * The generator says that specks do not count; they are looked for here again, by the rule that ARCHITECTURE.md gives.
+ * Every square of land is coast; the specks, the smallest patches that stand alone, are told apart as well.
  */
 const WET = ['water', 'outside'], CELL_M = 100, MARGIN_M = 3000, SPECK_CELLS = 6, ALONE_CELLS = 30;
 
@@ -74,8 +74,7 @@ export function offshoreOf(terrain, group, mostM = 20000) {
   const ways = waysOfGroup(group), all = ways.flat(), found = { coastM: mostM, speckM: mostM };
   const box = (key) => [Math.min(...all.map((p) => p[key])) - mostM - MARGIN_M, Math.max(...all.map((p) => p[key])) + mostM + MARGIN_M];
   for (const { x, y, isSpeck } of landIn(terrain, box('x'), box('y'))) {
-    const key = isSpeck ? 'speckM' : 'coastM';
-    for (const way of ways) for (let i = Math.min(1, way.length - 1); i < way.length; i++) {
+    for (const key of isSpeck ? ['speckM', 'coastM'] : ['coastM']) for (const way of ways) for (let i = Math.min(1, way.length - 1); i < way.length; i++) {
       const metres = toLeg({ x, y }, way[Math.max(0, i - 1)], way[i]);
       if (metres < found[key]) found[key] = metres;
     }
