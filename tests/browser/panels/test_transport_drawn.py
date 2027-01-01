@@ -34,6 +34,7 @@ def test_a_transport_is_asked_drawn_and_told(online, size):
     shot(mission, size, '1_formulaire')
     mission.unfold()
     assert mission.field('order.crews').input_value() == '2'
+    assert page.get_by_text(text('order.crews.text')).is_visible()
     in_sight(mission.field('order.crews'))
     assert page.evaluate(SMALL_TARGETS) == []
     shot(mission, size, '2_vols')
@@ -72,6 +73,7 @@ def test_without_a_cabin_the_order_says_it_and_adds_who_has_one(online):
     mission.field('order.genre=transport').click()
     mission.unfold()
     assert mission.page.get_by_text(mission.text('order.noCarrier')).is_visible()
+    assert mission.field('order.crews').count() == 0, 'nobody takes men: there is nothing to ask of their crews'
     mission.field('order.noAttack.add').click()
     assert mission.page.get_by_text(mission.text('order.noCarrier')).count() == 0
     mission.order('LIFT-2')
@@ -101,3 +103,35 @@ def test_the_time_limit_of_a_sentence_may_be_left_out(online):
     limit.fill('50')
     limit.press('Tab')
     mission.page.wait_for_function(f'({values}) === 3000')
+
+
+def test_another_hour_of_the_mission_and_the_page_tells_one_time_limit(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    page = mission.page
+    mission.start('generate', HIPS)
+    mission.field('order.genre=transport').click()
+    mission.order('LIFT-1')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    limit_s = page.evaluate('missionGenerator.store.state.meta.generator.summary.lift.byS')
+
+    def told(tab):
+        mission.tab(tab)
+        page.wait_for_timeout(500)
+        mission.unfold()
+        text = page.locator('.mg-panel').inner_text().replace('\u00a0', ' ').replace('\u202f', ' ')
+        return [f'{int(hours):02}:{minutes}' for hours, minutes in re.findall(r'avant (\d\d?) ?[:h] ?(\d\d)', text)]
+
+    for changed in (None, '07:40'):
+        mission.tab('settings')
+        hour = page.get_by_label(mission.text('settings.hour'), exact=True)
+        if changed:
+            hour.fill(changed)
+            hour.press('Tab')
+        shown = hour.input_value()
+        assert changed in (None, shown)
+        minutes = int(shown[:2]) * 60 + int(shown[3:]) + limit_s // 60
+        for tab, at_least in (('mission', 2), ('triggers', 1), ('briefing', 2)):
+            hours = told(tab)
+            assert len(hours) >= at_least and set(hours) == {f'{minutes // 60:02}:{minutes % 60:02}'}, (tab, shown, hours)
+            shot(mission, (390, 844), f'heure_{shown[:2]}_{tab}')

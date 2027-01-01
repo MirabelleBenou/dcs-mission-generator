@@ -1,5 +1,5 @@
 {
-"note":"The sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. A field that is `aside` has no blank: it is a setting under the sentence. In a text, `{men}`, `{kg}` and `{s}` become the men of a load, their mass and the wait. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
+"note":"The sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. A field that is `aside` has no blank: it is a setting under the sentence; with `said`, its words come at the place of `{?field}` once it has a value, and a time is then that of the clock. In a text, `{men}`, `{kg}` and `{s}` become the men of a load, their mass and the wait. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
 "traps":{
 "ONLY_THOSE_OF_THE_TEAM":{"fr":"Elle compte les groupes des phrases « Emmener des troupes » que le tirage a écrites avec elle. Un transport ajouté ensuite compte à part.","en":"It counts the groups of the “Carry troops” sentences that the draw wrote with it. A transport that is added later counts apart."},
 "ONLY_THOSE_OF_THE_AI":{"fr":"Pour les hommes qu’un vol de l’IA emmène, ou qui marchent. Ceux de « Emmener des troupes » n’arrivent jamais eux-mêmes : d’autres paraissent à leur place.","en":"For men whom a flight of the AI takes, or who walk. Those of “Carry troops” never arrive themselves: others appear in their place."},
@@ -96,7 +96,7 @@
 "text":{"type":"text","start":{"fr":"Mission accomplie.","en":"Mission accomplished."}},
 "delayS":{"type":"seconds","shownIn":"s","min":0,"max":100,"default":60},
 "side":{"type":"side"}}},
-"troopsCarried":{"unseen":"players","title":{"fr":"Emmener des troupes","en":"Carry troops"},"fr":"{flightId} emmène {troops} jusqu’à {to}. Une fois {enough} à terre, afficher {text} et compter {points} points.","en":"{flightId} carries {troops} to {to}. With {enough} on the ground, show {text} and count {points} points.","traps":["ONLY_AT_THE_DROP","LOW_HOVER_COUNTS","MEN_ARE_LOST","HURT_MEN_GO_WHOLE","NO_DYNAMIC_SEATS"],"fields":{
+"troopsCarried":{"unseen":"players","title":{"fr":"Emmener des troupes","en":"Carry troops"},"fr":"{flightId} emmène {troops} jusqu’à {to}. Une fois {enough} à terre{?beforeS}, afficher {text} et compter {points} points.","en":"{flightId} carries {troops} to {to}. With {enough} on the ground{?beforeS}, show {text} and count {points} points.","traps":["ONLY_AT_THE_DROP","LOW_HOVER_COUNTS","MEN_ARE_LOST","HURT_MEN_GO_WHOLE","NO_DYNAMIC_SEATS"],"fields":{
 "flightId":{"type":"group","categories":["helicopter"]},
 "troops":{"type":"groups","categories":["vehicle"],"most":12},
 "to":{"type":"point"},
@@ -116,18 +116,18 @@
 "fallen":{"type":"text","optional":true,"aside":true,"start":{"fr":"Un groupe a été détruit avant d’embarquer.","en":"A group was destroyed before it could climb aboard."},"there":{"fr":"{to} : un groupe a été détruit avant d’embarquer.","en":"{to}: a group was destroyed before it could climb aboard."}},
 "lost":{"type":"text","optional":true,"aside":true,"start":{"fr":"Un appareil est perdu avec ses hommes.","en":"An aircraft is lost with its men."},"there":{"fr":"{to} : un appareil est perdu avec ses hommes.","en":"{to}: an aircraft is lost with its men."}},
 "failed":{"type":"text","optional":true,"aside":true,"start":{"fr":"Trop d’hommes perdus : le transport ne peut plus réussir.","en":"Too many men lost: the transport can no longer succeed."},"there":{"fr":"{to} : trop d’hommes perdus, ce transport ne peut plus réussir.","en":"{to}: too many men lost, this transport can no longer succeed."}},
-"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true},
+"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true,"said":{"fr":" avant {beforeS}","en":" before {beforeS}"}},
 "late":{"type":"text","optional":true,"aside":true,"start":{"fr":"L’heure est passée : le transport n’a pas réussi à temps.","en":"The hour has passed: the transport did not make it in time."},"there":{"fr":"{to} : l’heure est passée, ce transport n’a pas réussi à temps.","en":"{to}: the hour has passed, this transport did not make it in time."}},
 "fromMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Prise","en":"Pick-up"}},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Dépose","en":"Drop-off"}},
 "countedIn":{"type":"number","min":1,"max":1000000000,"optional":true,"aside":true,"hidden":true},
 "side":{"type":"side"}}},
-"troopsTogether":{"unseen":true,"title":{"fr":"Toutes les troupes de l’équipe","en":"All the troops of the team"},"fr":"Une fois {enough} à terre, tous vols de joueurs confondus, afficher {text} et compter {points} points.","en":"With {enough} on the ground, whichever player flight took them, show {text} and count {points} points.","traps":["ONLY_THOSE_OF_THE_TEAM"],"fields":{
+"troopsTogether":{"unseen":true,"title":{"fr":"Toutes les troupes de l’équipe","en":"All the troops of the team"},"fr":"Une fois {enough} à terre{?beforeS}, tous vols de joueurs confondus, afficher {text} et compter {points} points.","en":"With {enough} on the ground{?beforeS}, whichever player flight took them, show {text} and count {points} points.","traps":["ONLY_THOSE_OF_THE_TEAM"],"fields":{
 "enough":{"type":"number","min":1,"max":72,"counts":{"fr":["groupe","groupes"],"en":["group","groups"]}},
 "text":{"type":"text","optional":true,"start":{"fr":"Les troupes sont à terre. Mission remplie.","en":"The troops are on the ground. Mission accomplished."}},
 "points":{"type":"number","min":0,"max":10000,"default":100},
 "groups":{"type":"number","min":1,"max":72,"aside":true,"hidden":true},
-"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true},
+"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true,"said":{"fr":" avant {beforeS}","en":" before {beforeS}"}},
 "failed":{"type":"text","optional":true,"aside":true,"start":{"fr":"Trop d’hommes perdus : les transports ne peuvent plus réussir.","en":"Too many men lost: the transports can no longer succeed."}},
 "late":{"type":"text","optional":true,"aside":true,"start":{"fr":"L’heure est passée : les transports n’ont pas réussi à temps.","en":"The hour has passed: the transports did not make it in time."}},
 "side":{"type":"side"}}},
@@ -139,14 +139,14 @@
 "points":{"type":"number","min":0,"max":10000,"default":100},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Livraison","en":"Delivery"}},
 "side":{"type":"side"}}},
-"troopsArrived":{"unseen":true,"title":{"fr":"Des troupes sont sur place","en":"Troops are in place"},"fr":"{troops} : une fois {enough} à moins de {distanceM} de {to}, afficher {text} et compter {points} points.","en":"{troops}: with {enough} within {distanceM} of {to}, show {text} and count {points} points.","traps":["ONLY_THOSE_OF_THE_AI"],"fields":{
+"troopsArrived":{"unseen":true,"title":{"fr":"Des troupes sont sur place","en":"Troops are in place"},"fr":"{troops} : une fois {enough} à moins de {distanceM} de {to}{?beforeS}, afficher {text} et compter {points} points.","en":"{troops}: with {enough} within {distanceM} of {to}{?beforeS}, show {text} and count {points} points.","traps":["ONLY_THOSE_OF_THE_AI"],"fields":{
 "troops":{"type":"groups","categories":["vehicle"],"most":12},
 "enough":{"type":"number","min":1,"max":12,"optional":true,"none":{"fr":"tous les groupes","en":"all the groups"},"counts":{"fr":["groupe","groupes"],"en":["group","groups"]}},
 "distanceM":{"type":"metres","shownIn":"m","min":50,"max":2000,"default":150},
 "to":{"type":"point"},
 "text":{"type":"text","optional":true,"start":{"fr":"Les troupes sont sur place.","en":"The troops are in place."},"there":{"fr":"{to} : les troupes sont sur place.","en":"{to}: the troops are in place."}},
 "points":{"type":"number","min":0,"max":10000,"default":100},
-"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true},
+"beforeS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true,"said":{"fr":" avant {beforeS}","en":" before {beforeS}"}},
 "late":{"type":"text","optional":true,"aside":true,"start":{"fr":"L’heure est passée : les troupes ne sont pas arrivées à temps.","en":"The hour has passed: the troops did not get there in time."}},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Arrivée","en":"Arrival"}},
 "side":{"type":"side"}}}

@@ -17,6 +17,7 @@ import { SUPPORTS } from '../../../src/ui/panels/cards.js';
 import { castFor, roleFor, supportsFor, withAi } from '../../../src/ui/panels/cast.js';
 import { withFoes } from '../../../src/ui/panels/cover.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
+import { reasonsNow } from '../../../src/ui/why.js';
 import { judgeSupport } from './judge_support.js';
 import { apply, blank, judged, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
@@ -221,6 +222,9 @@ test('a cover that is there after its flight is told so, and a station far from 
   const there = teamIn(again).find((one) => one.served?.id === served.id), { startS } = clock(again);
   const why = there.group.meta.why.find(({ code }) => code.startsWith('ON_STATION'));
   assert.deepEqual(why, { code: 'ON_STATION_AT', params: { fromS: startS + there.onStationS, untilS: startS + there.untilS } });
+  const moved = apply(again, [{ op: 'set_date_time', input: { startS: startS + 3600 } }], terrain);
+  const now = reasonsNow({ state: moved, terrain }, there.group, there.group.meta.why).find(({ code }) => code === 'ON_STATION_AT');
+  assert.deepEqual(now.params, { fromS: startS + 3600 + there.onStationS, untilS: startS + 3600 + there.untilS }, 'by the clock of today');
   assert.ok(teamIn(again).every((one) => one.group.meta.why.every(({ params }) => !(params?.before < 0 || params?.after < 0))));
   // these start an hour after everybody, and stay where they are: too late, or for nobody any more when the objective is no longer there.
   // One in two is asked for the same place: on a map as wide as the Persian Gulf, no two draws are near each other by chance

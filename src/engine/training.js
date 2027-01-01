@@ -7,7 +7,7 @@ import { distance } from '../core/geo.js';
 import { lifeOf } from '../core/life.js';
 import { runOperation } from '../core/ops/registry.js';
 import { withMeta } from '../core/state.js';
-import { briefing, groups } from '../core/views.js';
+import { briefing, clock, groups } from '../core/views.js';
 import { carried, pick as fieldsOf, placesIn } from './carry.js';
 import { draw } from './draw.js';
 import { GENRES } from './genres.js';
@@ -175,10 +175,11 @@ function nearby(random, { terrain, isThere }, { x, y }, { askedM: [least, most],
 const othersLike = ({ bridges, airfields }, { kind }) => (
   { bridge: bridges, runway: airfields.flatMap(({ runways }) => runways.slice(0, 1)) }[kind] ?? []);
 
-/** What was asked for the mission, for the flights that are there, and nothing of where. */
+/** What was asked for the mission, for the flights that are there and at the hour that it has now, and nothing of where. */
 function orderOf(state, { flights }, { easier, lang }) {
   const { order, summary } = state.meta.generator;
-  const { genre, period, date, startS, side, sessionMin, difficulty, objective = {}, players = {}, extras } = order;
+  const { startS } = clock(state);
+  const { genre, period, date, side, sessionMin, difficulty, objective = {}, players = {}, extras } = order;
   const { kinds } = GENRES[genre];
   const kind = [objective.kind, summary.kind].find((one) => kinds.includes(one)) ?? 'any';
   const level = easier ? LEVELS[Math.max(0, LEVELS.indexOf(difficulty) - 1)] : difficulty;

@@ -10,6 +10,7 @@ import { pointsOf } from './route.js';
 import { withMeta } from './state.js';
 import { stopOfAi } from './transport.js';
 import { sentencesOf, writeSentence } from './triggers/ours.js';
+import { notesOf } from './triggers/notes.js';
 import { fromZoneOfValues } from './triggers/recipes.js';
 import { clock, groupById } from './views.js';
 
@@ -67,6 +68,28 @@ function setOffLater(state, id, byS) {
   return saveGroup(state, placement, assign(table, { start_time: get(points[0], 'ETA') }));
 }
 
+/** What the sentences of a drawn transport say of its time limit, for those that have one. */
+const limitsIn = (state, { sentences }) =>
+  (Array.isArray(sentences) ? notesOf(state) : [])
+    .filter(({ id, values }) => sentences.includes(id) && Number.isFinite(values?.beforeS))
+    .map(({ values }) => values.beforeS);
+
+/**
+ * By when the men of a drawn transport have to be on the ground, in seconds from the start: what the sentences check is what everybody is
+ * told, the earliest when somebody made them differ.
+ * @param {object} state @param {{ byS: number, sentences?: number[] }} lift  what the draw noted
+ */
+export function limitOf(state, lift) {
+  const limits = limitsIn(state, lift);
+  return limits.length ? Math.min(...limits) : lift.byS;
+}
+
+/** The time limit that goes with H when H moves, or null: there is none, or somebody chose it in every sentence. */
+export function limitWithH(state) {
+  const { lift } = state.meta.generator?.summary ?? {};
+  return Number.isFinite(lift?.byS) && limitsIn(state, lift).includes(lift.byS) ? lift.byS : null;
+}
+
 /**
  * The state where the time limit of a drawn transport has moved as H did, with the patrol that comes after it, and what is told of both. An
  * hour that somebody chose, in a sentence, and a patrol that somebody touched or holds stay his.
@@ -94,17 +117,9 @@ export function moveLimit(ctx, before, byS) {
     changed.push({ kind: 'group', id });
   }
   const told = { ...lift, byS: nextS, ...(Number.isFinite(lateS) && { lateS: lateS + byS }) },
-    { summary } = state.meta.generator,
-    moved = (one) => ({ ...one, params: { ...one.params, atS: one.params.atS + byS } }),
-    later = (why) => why?.map((one) => (HOURS_TOLD.includes(one.code) ? moved(one) : one)),
-    groups = Object.fromEntries(Object.entries(state.meta.groups ?? {}).map(([id, note]) => (
-      [id, note?.why?.some(({ code }) => HOURS_TOLD.includes(code)) ? { ...note, why: later(note.why) } : note])));
-  const objective = summary.objective?.why ? { objective: { ...summary.objective, why: later(summary.objective.why) } } : {};
-  const next = { ...state.meta.generator, summary: { ...summary, byS: nextS, lift: told, ...objective } };
-  return { state: withMeta(state, { groups, generator: next }), changed };
+    next = { ...state.meta.generator, summary: { ...state.meta.generator.summary, byS: nextS, lift: told } };
+  return { state: withMeta(state, { generator: next }), changed };
 }
-/** The reasons of the draw that say an hour of the men: by when they have to be there, and when the patrol is. */
-const HOURS_TOLD = ['MEN_IN_TIME', 'COMES_TOO_LATE'];
 
 /** The hour of the day of a second of the mission. */
 export const atClock = (state, seconds) => clock(state).startS + seconds;

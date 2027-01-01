@@ -6,6 +6,7 @@ import { rangeOf } from '../../core/budget.js';
 import { check } from '../../core/checks.js';
 import { distance } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
+import { limitOf } from '../../core/lift-hour.js';
 import { heldGroups } from '../../core/locks.js';
 import { runOperation } from '../../core/ops/registry.js';
 import { roleOf } from '../../core/tasks.js';
@@ -116,8 +117,8 @@ function lastOrder(state, terrain, airports = {}) {
 function liftSaid(state, crews) {
   const { lift } = state.meta.generator?.summary ?? {};
   if (!lift) return {};
-  const { byS, loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name;
-  return { ...(crews && { expected_players: crews }), transport: { menDownBefore: hourOf(clock(state).startS + byS),
+  const { loads, team } = lift, nameOf = (id) => groups(state).find((group) => group.id === id)?.name;
+  return { ...(crews && { expected_players: crews }), transport: { menDownBefore: hourOf(clock(state).startS + limitOf(state, lift)),
     ...(team && { enoughGroupsOfAllPlayers: `${team.enough} of ${team.groups}` }),
     flights: loads.map(({ groupId, groups: count, men, trips, come, enough, isTeam }) => ({ flight: nameOf(groupId), groups: count,
       menInEach: men, aircraftWithACrew: come, trips, ...(!isTeam && { enoughGroups: enough }) })) } };

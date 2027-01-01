@@ -34,7 +34,7 @@ export function playersPart(app, order, change) {
     places.length > 0 && el('div', { class: 'mg-flights' }, ...places.map((index, n) => flightCard(app, order, { index, n, setting, set,
       change, held }))),
     ...(flights.length ? [] : withoutFlights(order, change)), !places.length && flights.length > 0 && note(t('order.crew.nobody')),
-    ...(lacksAttack(flights, setting, loadTables()) ? attackMissing(flights, setting, set) : []), crewsField(order, set),
+    ...(lacksAttack(flights, setting, loadTables()) ? attackMissing(flights, setting, set) : []), ...crewsField(order, setting, set),
     places.length < MOST_FLIGHTS && button({ label: t('order.addFlight'), icon: 'plus', name: 'order.addFlight', onClick: () => {
       keepOpen(foldOf(places.length), true);                 // the one that comes is the one to fill in
       set({ flights: [...flights, ANY] });
@@ -143,12 +143,12 @@ function attackMissing(flights, setting, set) {
     onClick: () => set({ flights: withAi(flights, isTransport ? CARRIES : 'strike', { setting, tables: loadTables() }) }) })];
 }
 
-/** In a transport, a seat that stays empty is one trip more for the others. */
-function crewsField({ genre, flights, crews }, set) {
-  const seats = flights.filter(isPiloted).reduce((sum, { count }) => sum + count, 0);
-  if (genre !== 'transport' || seats < 2) return null;
-  return numberField({ label: t('order.crews'), name: 'order.crews', value: Math.min(crews ?? seats, seats), min: 1, max: seats,
-    onChange: value => set({ crews: value === seats ? null : value }) });
+/** In a transport, a seat that stays empty is one trip more for the others: nothing to ask when none of them takes men. */
+function crewsField({ genre, flights, crews }, setting, set) {
+  const flown = flights.filter(isPiloted), seats = flown.reduce((sum, { count }) => sum + count, 0);
+  if (genre !== 'transport' || seats < 2 || lacksAttack(flown, setting, loadTables())) return [];
+  return [numberField({ label: t('order.crews'), name: 'order.crews', value: Math.min(crews ?? seats, seats), min: 1, max: seats,
+    onChange: value => set({ crews: value === seats ? null : value }) }), note(t('order.crews.text'))];
 }
 
 function withoutFlights({ expected, kind }, set) {

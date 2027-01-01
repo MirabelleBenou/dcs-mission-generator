@@ -8,6 +8,7 @@ import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { refsOfValues } from '../../../src/core/triggers/recipes.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
+import { reasonsNow } from '../../../src/ui/why.js';
 import { flatland } from './flatland.js';
 import { apply, blank, contents, firstMission, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
@@ -185,7 +186,8 @@ test('when H moves, the time limit, the patrol that comes after it and what is t
   assert.ok(isS > byS + 600);
   assert.deepEqual(counters(moved).map(({ values }) => values.beforeS), [isS, isS]);
   assert.deepEqual([noted({ after: moved }).lift.byS, problemsIn(moved)], [isS, []]);
-  const why = noted({ after: moved }).objective.why.find(({ code }) => code === 'MEN_IN_TIME');
+  const told = reasonsNow({ state: moved, terrain: null }, null, noted({ after: moved }).objective.why);
+  const why = told.find(({ code }) => code === 'MEN_IN_TIME');
   assert.equal(why.params.atS, 28800 + isS);
   if (late) assert.equal(named(moved, late.name).route[0].etaS, late.route[0].etaS + isS - byS, 'the patrol sets off later');
   const [his, other] = counters(delayed), chosen = done(delayed, 'set_trigger', { sentenceId: his.id, values: { beforeS: 9000 } });
