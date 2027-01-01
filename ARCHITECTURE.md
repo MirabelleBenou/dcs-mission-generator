@@ -153,7 +153,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | | operations |
 |---|---|
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
-| put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
+| put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `set_pad_trucks`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | ships | `set_ship`, `set_rescue`, `turn_into_wind` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
@@ -264,7 +264,7 @@ run('add_flight', { ...players, type: 'Mi-24P', role: 'strike', route: [{ pos: f
 
 `ai` is `{ side, country, count, player: false, start: 'parkingCold', airbaseId }`, `home` `{ pos, type: 'land', airbaseId }`. A plane that attacks a group or a unit goes on `cas` or `sead`: on a `strike`, the task « Ground Attack » of DCS, it can only be given places (`bombPoint`, `attackScenery`). A helicopter on a `strike` flies with « CAS »: groups and units, not places.
 
-**A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
+**A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not). `trucks` chooses them by what they bring (`fuel`, `ammunition`, `power`, `command`; `null`: without), and `set_pad_trucks({ groupId, trucks })` does it for a pad that is there. The types and the trucks of a pad: `src/core/pad-trucks.js`; an order names its choice in `players.farpTrucks`.
 
 **Ships.** `add_ships({ side, country, pos, units: [{ type, count?, name?, pos?, headingDeg? }], headingDeg?, speedKmh?, layout?, spacingM?, route?, beacons? })`; `place_template` takes pieces of `category: 'ship'`.
 

@@ -7,6 +7,7 @@ import { radiosOf, settingsOf } from '../../../src/core/equipment.js';
 import { defaultLivery, liveriesOf } from '../../../src/core/liveries.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
+import { trucksFor } from '../../../src/core/pad-trucks.js';
 import { changedLines, handMadeTerrain, smallStore, tables, textsOf, undoesAll } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
@@ -228,4 +229,11 @@ test('the trucks of a pad are chosen by what they bring, before or after they ar
   // the last one that goes takes its group with it
   const { serviceGroupId: none } = does('set_pad_trucks', { groupId, trucks: { ammunition: null, fuel: null } });
   assert.deepEqual([none, groupById(store.state, trucks) ?? null], [null, null]);
+});
+
+test('the trucks of a year: those that came since are apart, with their year; a year of the model ends nothing', () => {
+  const { usual, others } = trucksFor(tables, 'fuel', 'CJTF Blue', 1980);
+  assert.deepEqual([usual, others], [['ATMZ-5', 'ATZ-10', 'r11_volvo_drivable'],
+    [{ type: 'M978 HEMTT Tanker', why: 'since', year: 1982 }]]);
+  assert.ok(trucksFor(tables, 'ammunition', 'CJTF Blue', 1986).usual.includes('Ural-375'));
 });

@@ -304,7 +304,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 
 /* On a narrow window, a long name of map is cut, and the logo and the flag keep their room */
 @media (max-width: 899px) {
-  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: 92px; overflow: hidden; }
+  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: clamp(92px, 100vw - 250px, 150px); overflow: hidden; }
   body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] .tbm-lbl {
     display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }

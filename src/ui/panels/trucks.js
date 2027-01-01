@@ -35,7 +35,7 @@ function truckFields({ country, year, valueOf, noneLabel, name, onChange }) {
 export function orderTrucks(state, { side, farpTrucks = {} }, year, set) {
   const members = state ? countriesOfSides(state) : { blue: [], red: [] };
   return el('fieldset', { class: 'mg-trucks' }, el('legend', {}, t('truck.title')), ...truckFields({
-    country: countryOf(side, members, loadTables().countries), year, name: 'order.truck', noneLabel: t('order.any'),
+    country: countryOf(side, members, loadTables()), year, name: 'order.truck', noneLabel: t('order.any'),
     valueOf: role => farpTrucks[role] ?? '',
     onChange: (role, type) => {
       const { [role]: _, ...rest } = farpTrucks, next = type ? { ...rest, [role]: type } : rest;
@@ -49,8 +49,8 @@ export function truckSection(app, group) {
   const { state } = app.store, { roles } = trucksOfPad(state, group);
   const names = Object.values(roles).map(({ type }) => anyTypeName(type));
   return section({ id: 'group.trucks', title: t('truck.title'), summary: names.join(', ') || t('truck.none'), open: false,
-    body: () => el('div', {}, ...truckFields({
+    body: () => truckFields({
       country: group.country, year: Number(clock(state).date.slice(0, 4)), name: 'group.truck', noneLabel: t('truck.none'),
       valueOf: role => roles[role]?.type ?? '',
-      onChange: (role, type) => tryTo(app, 'set_pad_trucks', { groupId: group.id, trucks: { [role]: type || null } }, 'op.trucks') })) });
+      onChange: (role, type) => tryTo(app, 'set_pad_trucks', { groupId: group.id, trucks: { [role]: type || null } }, 'op.trucks') }) });
 }

@@ -3626,7 +3626,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 
 /* On a narrow window, a long name of map is cut, and the logo and the flag keep their room */
 @media (max-width: 899px) {
-  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: 92px; overflow: hidden; }
+  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: clamp(92px, 100vw - 250px, 150px); overflow: hidden; }
   body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] .tbm-lbl {
     display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -41687,10 +41687,11 @@ const usualTruck = (tables, role, country, year) => PAD_SERVICES[role]
 function trucksFor(tables, role, country, year) {
   const usual = [], others = [];
   for (const type of PAD_SERVICES[role]) {
-    const [from, until] = yearsOf(tables, type);
+    // the first year of the family, that of the model, and the last common one
+    const [from, , until] = yearsOf(tables, type);
     if (!countryHas(tables, country, 'vehicle', type)) others.push({ type, why: 'country' });
     else if (from > year) others.push({ type, why: 'since', year: from });
-    else if (until && until < year) others.push({ type, why: 'until', year: until });
+    else if (until !== undefined && until !== null && until < year) others.push({ type, why: 'until', year: until });
     else usual.push(type);
   }
   return { usual, others };
@@ -83260,7 +83261,7 @@ function truckFields({ country, year, valueOf, noneLabel, name, onChange }) {
 function orderTrucks(state, { side, farpTrucks = {} }, year, set) {
   const members = state ? countriesOfSides(state) : { blue: [], red: [] };
   return el('fieldset', { class: 'mg-trucks' }, el('legend', {}, t('truck.title')), ...truckFields({
-    country: countryOf(side, members, loadTables().countries), year, name: 'order.truck', noneLabel: t('order.any'),
+    country: countryOf(side, members, loadTables()), year, name: 'order.truck', noneLabel: t('order.any'),
     valueOf: role => farpTrucks[role] ?? '',
     onChange: (role, type) => {
       const { [role]: _, ...rest } = farpTrucks, next = type ? { ...rest, [role]: type } : rest;
@@ -83274,10 +83275,10 @@ function truckSection(app, group) {
   const { state } = app.store, { roles } = trucksOfPad(state, group);
   const names = Object.values(roles).map(({ type }) => anyTypeName(type));
   return section({ id: 'group.trucks', title: t('truck.title'), summary: names.join(', ') || t('truck.none'), open: false,
-    body: () => el('div', {}, ...truckFields({
+    body: () => truckFields({
       country: group.country, year: Number(clock(state).date.slice(0, 4)), name: 'group.truck', noneLabel: t('truck.none'),
       valueOf: role => roles[role]?.type ?? '',
-      onChange: (role, type) => tryTo(app, 'set_pad_trucks', { groupId: group.id, trucks: { [role]: type || null } }, 'op.trucks') })) });
+      onChange: (role, type) => tryTo(app, 'set_pad_trucks', { groupId: group.id, trucks: { [role]: type || null } }, 'op.trucks') }) });
 }
 return { orderTrucks, truckSection };
 })();

@@ -27,10 +27,11 @@ export const usualTruck = (tables, role, country, year) => PAD_SERVICES[role]
 export function trucksFor(tables, role, country, year) {
   const usual = [], others = [];
   for (const type of PAD_SERVICES[role]) {
-    const [from, until] = yearsOf(tables, type);
+    // the first year of the family, that of the model, and the last common one
+    const [from, , until] = yearsOf(tables, type);
     if (!countryHas(tables, country, 'vehicle', type)) others.push({ type, why: 'country' });
     else if (from > year) others.push({ type, why: 'since', year: from });
-    else if (until && until < year) others.push({ type, why: 'until', year: until });
+    else if (until !== undefined && until !== null && until < year) others.push({ type, why: 'until', year: until });
     else usual.push(type);
   }
   return { usual, others };
