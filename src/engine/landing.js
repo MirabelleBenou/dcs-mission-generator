@@ -24,7 +24,7 @@ const MARKS = [0, ...[200, 340, 500, 700, 900].flatMap((metres) => LOOK.deg.map(
 /** What the sentence calls « there »: a circle of this radius around a mark. */
 export const MARK_RADIUS_M = 150;
 /** Men wait this far from the aircraft that come for them, in squads side by side: two rows, so far from one another. */
-const MEN = { behindM: 80, squadsM: 28, stepM: 5, turns: [180, 90, -90, 135, -135, 0] };
+const MEN = { behindM: 80, squadsM: 28, stepM: 8, turns: [180, 90, -90, 135, -135, 0] };
 
 const TRIES = { points: 6000, sites: 260, drops: 9, pickups: 260 };
 const NEAREST_DROP_M = 12000;
@@ -35,6 +35,7 @@ const SHORTER = 0.7;
 /** From where the players leave to where the men wait; in an easy mission, beside the airfield itself. */
 const PICKUP_M = { usual: [5000, 15000], beside: [700, 2800], fromShip: [5000, 60000] };
 const PICKUP_SPREAD_DEG = [60, 130];
+const BESIDE_AIRFIELD_M = 4500;
 /** Between the men and where they go, there is a flight. */
 const ONWARD = { leastM: 8000, share: 0.35 };
 /** How far behind a front line men are taken, and where they wait. */
@@ -46,7 +47,7 @@ const QUIET_M = 1500;
 const NO_TROOPS_M = 4000;
 const TOWN_M = 700;
 /** Of the troops who hold the place: how far from it, and around which side. */
-const HOLDS = { minM: 260, maxM: 1300, spreadDeg: 150, offMarksM: 110 };
+const HOLDS = { minM: 260, maxM: 1100, spreadDeg: 150, offMarksM: 110 };
 /** Beyond the place, as far as the base is on this side of it and a little more: that is where the enemy comes from. */
 const FOE_FURTHER_M = 16000;
 /** A way in, or a way home, is this much longer than the straight line. */
@@ -161,6 +162,11 @@ function keptPickup(world, drop) {
   return { ...middle, isKept: true, zones, trips: Infinity };
 }
 
+/** Is this place beside an airfield that is not the one where the players are? These men would take it, or be in the way there. */
+const isBesideAnother = ({ mission, ground, order: { side } }, p, own) => (own
+  ? mission.airfields.some((a) => a.id !== own.id && distance(a, p) < BESIDE_AIRFIELD_M)
+  : ground.tooCloseToBase(p, side, { marginM: MARK_RADIUS_M }));
+
 /** Where the men wait: on our side, between the base and the drop-off, or beside the airfield in an easy mission. */
 function searchPickup(world, base, drop) {
   const { mission, order, line, terrain, ground, players: { flights } } = world;
@@ -176,7 +182,7 @@ function searchPickup(world, base, drop) {
       if (terrain.ground(p) !== 'free' || distance(p, drop) < Math.max(ONWARD.leastM, ONWARD.share * straight)) continue;
       if (line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side)) : distance(p, base) > distance(p, drop)) continue;
       const trips = tripsIn(world, base, p, drop);
-      if (!trips || !isQuiet(world, p) || ground.tooCloseToBase(p, order.side, { marginM: MARK_RADIUS_M, nearOwn })) continue;
+      if (!trips || !isQuiet(world, p) || isBesideAnother(world, p, nearOwn ? base.airfield : null)) continue;
       const axisDeg = headingTo(p, drop), marks = marksAround(world, flights, p, axisDeg, (q) => ground.apart(q, MARK_RADIUS_M));
       if (!marks) continue;
       const going = flights.map((f) => inTrips(f, trips));
@@ -207,7 +213,7 @@ function complete(random, world, base, middle, given = null) {
   const pickup = marks && searchPickup(world, base, marks[0]);
   if (!pickup) return null;
   const outDeg = outwards(world, middle, base);
-  const holder = given ? null : searchHolder(random, world, middle, marks, outDeg);
+  const holder = given ? null : searchHolder(random, world, marks[0], marks, outDeg);
   if (!given && !holder) return null;
   const [{ x, y }] = marks, radiusM = Math.max(...marks.map((m) => distance(m, marks[0]))) + MARK_RADIUS_M;
   const own = ({ units, radiusM: metres, ...at }) => ({ x: at.x, y: at.y, radiusM: metres, units, points: 0 });

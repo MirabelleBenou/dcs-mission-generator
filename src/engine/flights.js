@@ -2,7 +2,6 @@
 
 import { distance, headingTo, pathLength } from '../core/geo.js';
 import { assignment } from '../core/loadouts.js';
-import { LOW } from '../core/ops/transport.js';
 import { CARRIES } from '../core/roles.js';
 import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from '../core/budget.js';
@@ -270,16 +269,14 @@ const AGAIN = 1.1;
  * stays at a point; the other trips are part of what it stays at the last one, and `againM` is what it flies meanwhile.
  */
 function byTheMen(route, flight, objective) {
-  const { base, kmh, crew, lift: { trips }, slot } = flight, { x, y } = base.airfield || base;
+  const { base, kmh, lift: { trips }, slot } = flight, { x, y } = base.airfield || base;
   const [pickup, drop] = [objective.pickup.zones, objective.marks].map((marks) => marks.find((mark) => mark.slot === slot));
   const moreM = againM(flight, objective), secondsFor = (metres) => metres / 1000 / kmh * 3600;
   const waits = { PICK: STOP_S, OBJ: STOP_S + (trips - 1) * 2 * STOP_S + secondsFor(moreM) };
   const place = ({ name, ...p }) => ({ PICK: pickup, OBJ: drop })[name] ?? p;
   const points = [{ name: 'BASE', x, y }, { ...route.points[0], name: 'PICK' }, ...route.points.slice(1)].map((p, i) => {
     const at = place(p), name = /^WP/.test(p.name) ? `WP${i}` : p.name;
-    // the AI comes slowly to where it lands
-    return { name, x: at.x, y: at.y,
-      ...(waits[name] && { waitS: Math.round(waits[name]), ...(crew === 'ai' && { kmh: LOW.speedKmh }) }) };
+    return { name, x: at.x, y: at.y, ...(waits[name] && { waitS: Math.round(waits[name]) }) };
   });
   const key = points.findIndex((p) => p.name === 'OBJ'), lengthM = pathLength(points);
   return { ...route, points, lengthM, againM: moreM, minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,

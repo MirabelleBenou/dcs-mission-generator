@@ -22,6 +22,8 @@ const COLUMNS = {
   patrol: { fromM: [3000, 12000], toM: [2500, 12000], lengthM: [6000, 16000], layout: 'B' },
   convoy: { fromM: [9000, 26000], toM: [0, 2500], lengthM: [7000, 42000], layout: 'A' },
 };
+/** Around a place where men are taken: this far from it, and where the patrol is looked for. */
+const AWAY_FROM_MEN_M = { least: 5000, ring: [5500, 19000] };
 const PATROL_KMH = 30;
 /** A convoy slows down rather than arrive before the players; at a walking pace it would look stuck. */
 const CONVOY_KMH = { most: 40, good: 25, least: 15 };
@@ -43,7 +45,10 @@ export function placeColumn(random, world, scene, group) {
   const isOfEnemy = enemyGround(world, objective);
   const isTheirs = (p) => !isOfEnemy(p) || (friends && distance(friends, p) < FRIENDS_CLEARANCE_M)
     || (distance(objective, p) > ENEMY_GROUND_M && angleBetween(headingTo(objective, p), towardsBase) < ARRIVAL_SPREAD_DEG);
-  const spec = COLUMNS[sort];
+  // where our men climb aboard and get off, nobody fires before the hour that they have: it goes back and forth further away
+  const landings = objective.pickup ? [...objective.marks, ...objective.pickup.zones] : [];
+  const spec = landings.length ? { ...COLUMNS[sort], fromM: AWAY_FROM_MEN_M.ring, toM: AWAY_FROM_MEN_M.ring } : COLUMNS[sort];
+  const isNearMen = (p) => landings.some((mark) => distance(mark, p) < AWAY_FROM_MEN_M.least);
   const template = means.resolve(group.templateId, group.level, spec.layout);
   const { lengthM: columnM } = columnOf(template);
   const drivesMin = world.players.startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
@@ -58,7 +63,7 @@ export function placeColumn(random, world, scene, group) {
     const path = roadPath(terrain, from, to, Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR));
     if (path && i < tries / 2 && !isByRoad(path)) continue;
     const way = path && (sort === 'convoy' ? cutNearest(path, objective) : path);
-    if (!way || way.milestones.some((p) => isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    if (!way || way.milestones.some((p) => isTheirs(p) || isNearMen(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     const drivenM = way.lengthM - columnM;
     const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < tries / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;

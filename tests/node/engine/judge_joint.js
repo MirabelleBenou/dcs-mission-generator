@@ -21,6 +21,9 @@ const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
 
+/** The mark where men get off, in both languages, with its number from the second one on. */
+const DROPS = /^(DÉPOSE|DROP-OFF)( \d+)?$/;
+
 /** @returns {string[]} one line per broken rule. The arguments are those of `judge`; a mission without a team keeps all of them. */
 export function judgeJoint({ before, after }, order, result, { terrain, tables }) {
   const wrong = [];
@@ -127,14 +130,16 @@ function checkClock(member, { team, after, order, told, say }) {
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
   const leavesAtOnce = crew === 'ai' && isNear(route[0].etaS + startMin * MIN, takeOffS) && way.at[0] >= takeOffS;
   if (!isNear(way.at[0], takeOffS) && !leavesAtOnce) say('J2 take-off', name, `${Math.round(way.at[0])} told ${takeOffS}`);
-  const over = route.findIndex((p) => ['OBJ', 'TGT'].includes(p.name));
+  // who takes men somewhere is over his place where they get off: that point has the name of their mark
+  const overName = role === 'transport' ? route.find((p) => DROPS.test(p.name))?.name : targetId === undefined ? 'OBJ' : 'TGT';
+  const over = route.findIndex((p) => ['OBJ', 'TGT', overName].includes(p.name));
   // the racetrack is between the point of the hour and the next one, the last before the way home
   const station = stationOf(way, onStationS);
   if (over < 0 && station < 0) { say('J2 nowhere at its hour', name); return; }
   const compared = (i, s) => `${Math.round(way.at[i])} told ${s}`;
   if (over >= 0 && !isNear(way.at[over], atS ?? onStationS)) say('J2 over its place', name, compared(over, onStationS));
   if (over >= 0 && !isNear(way.at[over + 1], untilS)) say('J2 away', name, compared(over + 1, untilS));
-  if (atS !== undefined && route[over]?.name !== (targetId === undefined ? 'OBJ' : 'TGT')) say('J2 not over what it goes for', name);
+  if (atS !== undefined && route[over]?.name !== overName) say('J2 not over what it goes for', name);
   if (atS === undefined && route.some((p) => p.name === 'OBJ')) say('J2 over the objective and not told', name);
   const attacks = route.some((p) => ['IP', 'OBJ'].includes(p.name));
   if (role !== 'strike' && role !== 'support' && atS === undefined && attacks) say('J9 attacks', name);
@@ -186,9 +191,9 @@ function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
   const tasks = group.route.flatMap((_, i) => tasksAt(after, group.id, i).map((t) => t.task));
   // helicopters have no task of air cover in DCS: they go as an escort, and keep their racetrack
   const covers = group.task === 'CAP' ? ['cap', 'orbit'] : ['orbit'];
-  const wanted = atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
+  const wanted = role === 'transport' ? ['pickUp', 'dropOff'] : atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
     : ['attackGroup', 'bombPoint'];
-  const isEnough = role === 'cap' ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
+  const isEnough = ['cap', 'transport'].includes(role) ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
   const excuses = ['AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED', 'NO_RADAR_TO_HUNT'];
   if (!isEnough && !excuses.some((code) => told.has(code))) say('J12 the AI has nothing to do', name, tasks.join());
 }

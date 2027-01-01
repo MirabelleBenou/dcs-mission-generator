@@ -1,6 +1,6 @@
 /** What is written for men who are taken somewhere: the squads that wait, and who takes each of them, by the sentence or by the AI. */
 
-import { headingTo, offset } from '../core/geo.js';
+import { distance, headingTo, offset } from '../core/geo.js';
 import { LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } from '../core/ops/transport.js';
 import { recipeOf } from '../core/triggers/recipes.js';
 import { roundM } from './geometry.js';
@@ -31,7 +31,8 @@ export const nameOfStop = (words, { name }, i) => ({ PICK: words.fromMark.toUppe
   ?? name;
 
 /** A flight of the AI comes low to where it lands, its point short of the place: as in the mission where DCS was seen to do it. */
-export const shortOf = (place, from) => ({ pos: placeOf(offset(place, headingTo(place, from), SHORT_M)), altM: LOW.altM, altRef: LOW.altRef });
+export const shortOf = (place, from) => ({ altM: LOW.altM, altRef: LOW.altRef,
+  pos: placeOf(distance(place, from) > 2 * SHORT_M ? offset(place, headingTo(place, from), SHORT_M) : place) });
 
 /**
  * The squads that wait, as one site: those that were there stay as they are.

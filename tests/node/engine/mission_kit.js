@@ -11,6 +11,7 @@ import { judgeFront } from './judge_front.js';
 import { judgeGenre } from './judge_genres.js';
 import { judgeJoint } from './judge_joint.js';
 import { judgeSupport } from './judge_support.js';
+import { judgeTransport } from './judge_transport.js';
 
 export const tables = loadTables();
 export const THEATRE = process.env.MG_THEATRE || 'Syria';
@@ -64,7 +65,7 @@ export function firstMission(orderOf, terrain, hasIt, among = 20) {
 }
 
 /** What every judge has against a mission that was drawn. */
-export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews, judgeSupport, judgeFront]
+export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews, judgeSupport, judgeFront, judgeTransport]
   .flatMap((reads) => reads(mission, order, result, { terrain, tables }));
 
 /** What stands in a mission, without the ids: two missions that say the same are the same for whoever flies them. */

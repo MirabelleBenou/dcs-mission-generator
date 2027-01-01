@@ -282,15 +282,16 @@ const ROUND_S = 5 * 60;
  * @returns {object} the scene, with `byS` in its story
  */
 function withHour(world, random, scene, forces, flights) {
-  const { order, mission } = world, carrying = flights.filter((f) => f.lift && f.part === 'main');
+  const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
   const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
   const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
   const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS, told = { ...scene, story: { ...scene.story, byS } };
-  const group = order.difficulty === 'hard' && !mission.filledAround(scene.objective).has('late') ? lateGroup(world) : null;
   if (!group) return told;
   const plan = placeLate(random, world, { ...scene, placed: forces.groups.flatMap(({ units }) => units) }, group, byS);
-  if (plan) forces.groups.push(plan);
-  else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
+  if (plan) {
+    forces.groups.push(plan);
+    forces.points += plan.points;
+  } else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
   return told;
 }
 
@@ -327,9 +328,11 @@ function placeForces(world, scene, random, { tries, leftOut }) {
   // the fighters that were asked for are there for those who keep the sky: these take no point from what stands on the ground
   const keepSky = [...scene.flights, ...scene.others].filter((f) => !strikesGround(f)).reduce((sum, f) => sum + f.count, 0);
   const met = !order.extras.fighters || filled.has('fighters') ? 0 : fightersFor(keepSky, order.difficulty);
+  // the patrol that comes once the men have had their time is part of what they meet
+  const late = objective.pickup && order.difficulty === 'hard' && !filled.has('late') ? lateGroup(world, budget - spent) : null;
   const force = chooseForce(random('force'), {
     kind: scene.kind, defends: GENRES[order.genre].defends, template: objective.template?.id,
-    budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft,
+    budget, spent, left: Math.max(0, budget - spent - (late?.points ?? 0)), aircraft: players.aircraft,
     canSuppress: players.canSuppress, isHunted: players.huntsOnly,
     units: mission.keptUnits + parts.reduce((sum, part) => sum + (part.units ? part.units.length : 0), 0),
     extras: { ...order.extras, ...(met && { fighters: false }) }, covering: rangesOver(mission, objective, airfield), filled,
@@ -343,7 +346,7 @@ function placeForces(world, scene, random, { tries, leftOut }) {
   const groups = [...plans.values()].filter(Boolean);
   const points = spent + groups.reduce((sum, plan) => sum + pointsOf(plan), 0) + (fighters ? fighterPoints(fighters.count) : 0);
   return {
-    airfield, fighters, groups, points, comeLater, forTheSky: fighterPoints(met),
+    airfield, fighters, groups, points, comeLater, late, forTheSky: fighterPoints(met),
     unspent: { points: Math.max(0, budget - points - (met ? 0 : fighterPoints(comeLater))), code: force.unspentCode },
     refused: [
       ...(airfield && !objective.level ? [{ role: 'airDefence', code: 'BUDGET_SPENT' }] : []), ...withoutEscort(world, objective),
@@ -557,8 +560,9 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
   const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
-  const avoidableM = Math.round(Math.max(0, ...flights.map((f) => f.route.avoidableM)));
-  const isAny = (test) => flights.some(({ route }) => test(route));
+  // with men aboard, all of the way counts, the last leg too
+  const avoidableM = Math.round(Math.max(0, ...flights.map((f) => (f.lift && !f.fixed ? f.route.underFireM : f.route.avoidableM))));
+  const isAny = (test) => flights.some(({ route }) => test(route)), isPastIt = (r) => Boolean(objective.pickup) && r.underFireM <= BRUSH_M;
   const { atS = Infinity } = contact || meeting || {};
   const lateMin = flights.length ? Math.round((firstOver(flights) - atS) / 60) : 0;
   const isHunted = flights.some((f) => f.role === 'sead' || (f.category === 'helicopter'
@@ -579,8 +583,9 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
     ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),
     ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
-    ...said(isAny((r) => !r.ipSafe), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
-    ...said(isAny((r) => !r.exitSafe), 'flight', 'WAY_OUT_UNDER_FIRE'),
+    // the men are taken by where nothing fires: that a range is close to their way is no news
+    ...said(isAny((r) => !r.ipSafe && !isPastIt(r)), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
+    ...said(isAny((r) => !r.exitSafe && !isPastIt(r)), 'flight', 'WAY_OUT_UNDER_FIRE'),
     ...said(avoidableM > BRUSH_M, 'flight', 'WAY_UNDER_FIRE', { distanceM: avoidableM }),
     ...flights.filter((f) => f.group && !f.routable).flatMap((f) => said(true, 'flight', 'ROUTE_KEPT', { groupId: f.group.id })),
   ];

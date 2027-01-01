@@ -21,6 +21,8 @@ const ACROSS_M = 500;
 /** Its circle bites the straight way by this share of its reach at least, or it would be there for nothing. */
 const BITES = 0.9;
 const ROAD_WITHIN_M = 2500;
+/** One that was moved off the ways leaves them this much. */
+const OFF_THE_WAY_M = 800;
 
 /** Is this place on the side of the enemy: across the line, or further than the drop-off is from where the players come? */
 const isTheirs = ({ line, enemy }, { objective, bases: [base] }) => (line ? (p) => line.depthM(p, enemy) >= ACROSS_M
@@ -36,14 +38,18 @@ const marksOf = ({ marks, pickup }) => [...marks, ...pickup.zones];
  */
 export function placeAside(random, world, scene, group) {
   const { objective, bases, approach } = scene, isEnemys = isTheirs(world, scene), marks = marksOf(objective);
-  const way = [objective.pickup, objective], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
+  // moved off the ways that the players had found: they will find them again
+  const isMoved = Boolean(scene.off?.slots.includes(group.slot));
+  const ways = [[objective.pickup, objective], [objective, bases[0]], ...(scene.off?.ways ?? [])];
+  const isOff = (p, reachM) => !isMoved || ways.every((way) => distanceToPath(p, way) > reachM + OFF_THE_WAY_M);
+  const way = ways[0], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
   const leastM = LEAST_M[group.slot] ?? LEAST_M.usual;
-  for (const isOnTheWay of [true, false]) for (const furtherM of FURTHER_M) for (const layout of layouts) {
+  for (const isOnTheWay of isMoved ? [false] : [true, false]) for (const furtherM of FURTHER_M) for (const layout of layouts) {
     const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
     if (template.moving || (isOnTheWay && !template.rangeM)) continue;
     const accept = (p) => isEnemys(p) && marks.every((mark) => distance(p, mark) >= reachM + OUT_OF_RANGE_M)
       && bases.every((base) => distance(p, base) >= reachM + BASE_MARGIN_M)
-      && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES);
+      && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES) && isOff(p, reachM);
     const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);
     const area = { centre: objective, minM, maxM: minM + furtherM, headingDeg: objective.outDeg, spreadDeg: SPREAD_DEG };
     const rules = { side: world.enemy, face: approach.ip, roadWithinM: ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
@@ -87,27 +93,30 @@ export function placeLate(random, world, scene, group, byS) {
     const path = roadPath(terrain, from, goal, distance(from, goal) * MOST_DETOUR);
     if (!path) continue;
     const { milestones, points, lengthM } = path, stepM = lengthM / (milestones.length - 1);
-    const reached = milestones.findIndex(isNear);
+    // it stops where its road passes closest to the place
+    const nearest = milestones.reduce((best, p, k) => (distance(p, objective) < distance(milestones[best], objective) ? k : best), 0);
+    const way = startOfPath(points, nearest * stepM), reached = milestones.slice(0, nearest + 1).findIndex(isNear);
     if (reached < 0) continue;
     const drivenM = reached * stepM - columnM;
     // the fastest that keeps it away until then, and no slower than what still looks like a patrol
     const speedKmh = Math.min(KMH.most, Math.floor(drivenM / 1000 / (byS + AFTER_S[0]) * 3600 / HELD_SHARE.road) - SAFE_KMH);
     const comesS = drivenM / 1000 / (speedKmh * HELD_SHARE.road) * 3600;
     if (speedKmh < KMH.least || comesS > byS + AFTER_S[1]) continue;
-    if (milestones.some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
-    if (!isFreeRoad(points, mission.standing) || !isFreeRoad(points, scene.placed ?? [])) continue;
-    const units = unitsOnPath(world, template, points, columnM);
+    if (milestones.slice(0, nearest + 1).some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    if (!isFreeRoad(way, mission.standing) || !isFreeRoad(way, scene.placed ?? [])) continue;
+    const units = unitsOnPath(world, template, way, columnM);
     if (!units) continue;
-    const [head] = units, end = points.at(-1);
-    return { ...group, x: head.x, y: head.y, headingDeg: head.headingDeg, units, radiusM: columnM / 2, template, lengthM,
-      route: [{ x: end.x, y: end.y, speedKmh }], road: startOfPath(points, lengthM), comesS: Math.round(comesS) };
+    const [head] = units, { x, y } = way.at(-1);
+    return { ...group, x: head.x, y: head.y, headingDeg: head.headingDeg, units, radiusM: columnM / 2, template, lengthM: nearest * stepM,
+      points: template.threatPoints, route: [{ x, y, speedKmh }], road: way, comesS: Math.round(comesS) };
   }
   return null;
 }
 
-/** What comes too late: the patrol of the enemy, as light as it can be; null when it had none that year. */
-export function lateGroup({ means }) {
+/** What comes too late: the patrol of the enemy, as light as it can be; null when it had none that year, or when it is too dear. */
+export function lateGroup({ means }, budget) {
   const templateId = DEFENCES[means.family].patrol.find((id) => inUse(findTemplate(id, means.tables), means.year));
-  return templateId ? { slot: 'late', templateId, level: 'easy' } : null;
+  const points = templateId && means.resolve(templateId, 'easy', 'B').threatPoints;
+  return templateId && points <= budget ? { slot: 'late', templateId, level: 'easy', points } : null;
 }
 

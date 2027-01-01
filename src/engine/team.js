@@ -84,7 +84,7 @@ export function readTeam(order, flights, tables) {
     return { flight: { ...flight, ...(isEarly && { isEarly }) }, role, wanted, problem, can: (one) => made.includes(one) };
   }).map(({ flight, role, wanted, problem, can }) => {
     const { type } = flight;
-    const teamRole = role ?? bestRole(order, flight, { taken, can });
+    const teamRole = role ?? bestRole(order, flight, { taken, can: (one) => can(one) && !(problem && one === CARRIES) });
     if (problem && teamRole !== wanted) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, ...problem.params });
     sayOfItsTime({ ...flight, teamRole }, { year, tables, say });
     return { ...flight, teamRole };
