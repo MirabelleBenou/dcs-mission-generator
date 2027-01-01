@@ -131,6 +131,7 @@ function readLine(front, red, terrain) {
  */
 export function depthsLike(genre, depthM) {
   if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return { behindM: CONTACT_M, sameSideM: [CONTACT_M[0], DEPTHS_M[0]] };
+  if (genre === 'transport' && depthM >= 0 && depthM <= JUST_AHEAD_M) return { behindM: [0, JUST_AHEAD_M], sameSideM: [0, JUST_AHEAD_M] };
   const i = DEPTHS_M.findIndex((most) => Math.abs(depthM) <= most), least = DEPTHS_M[i - 1] ?? 0;
   return depthM < 0 ? { behindM: [-DEPTHS_M[i], -least], sameSideM: [-Infinity, 0] }
     : { behindM: [Math.max(BEYOND_M.least, least), DEPTHS_M[i]], sameSideM: [BEYOND_M.least, Infinity] };

@@ -3,7 +3,7 @@
 import { distance, offset } from '../core/geo.js';
 import { roundDeg, roundM, samplesOf } from './geometry.js';
 import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
-import { RAIL_CLEARANCE_M, isNearRail } from './rails.js';
+import { RAIL_CLEARANCE_M, isNearRail } from '../core/rails.js';
 
 const CELL_M = 1000;
 /** Airfields are few, and asked about from far: small cells would mean hundreds of empty ones to look in. */

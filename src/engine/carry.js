@@ -14,6 +14,7 @@ import { referencesTo } from '../core/references.js';
 import { textOfScript } from '../core/scripts.js';
 import { isShip } from '../core/starts.js';
 import { withMeta, withRoot } from '../core/state.js';
+import { standsFor } from '../core/triggers/arrivals.js';
 import { putRules, rulesOf } from '../core/triggers/lists.js';
 import { NOTES_FILE, notesOf, withNotes } from '../core/triggers/notes.js';
 import { sentencesOf } from '../core/triggers/ours.js';
@@ -118,7 +119,8 @@ export function carried(state, { terrain, tables, around }) {
       files: made.files.filter(({ name }) => name.startsWith(RESOURCE_FOLDER) && !/\.lua$/i.test(name) && !DOCUMENTS.test(name)).length,
     },
     left: {
-      sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
+      sentences: sentencesOf(state, tables).filter((one) => isOurs(one) && !summary?.lift?.sentences.includes(one.id)).length
+        - (summary?.signals?.length ?? 0),
       aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned && !f.isChosen).length,
       triggers: triggersGone, scripts: told,
       goals: list(get(state.docs.mission.root, 'goals')).length,
@@ -207,7 +209,7 @@ function withoutDraw(state, { drawn, targets, told, gone, summary, terrain, tabl
   const quiet = sentences.reduce((from, { id }) => run(from, 'delete_trigger', { sentenceId: id }), state);
   const unscripted = told.reduce((from, name) => run(from, 'remove_file', { name }), quiet);
   const refs = [...drawn.map(({ id }) => ({ kind: 'group', id })), ...targets.map(({ id }) => ({ kind: 'target', id })),
-    ...leftBehind(state, unscripted).map((id) => ({ kind: 'zone', id }))];
+    ...leftBehind(state, unscripted)];
   const circles = targets.filter(({ zoneId }) => zoneId).map(({ zoneId: id }) => ({ kind: 'zone', id }));
   const { state: silent, count: triggersGone } = withoutTold(unscripted, { names: gone, refs: [...refs, ...circles], tables });
   // a group that stays, and that went for one of the draw, still shows the way
@@ -219,10 +221,20 @@ function withoutDraw(state, { drawn, targets, told, gone, summary, terrain, tabl
   return { triggersGone, aiming, state: given };
 }
 
-/** The zones of the sentences whose triggers somebody changed or took away in the editor of DCS: they still stand around the enemy. */
+/**
+ * What is left of the sentences whose triggers somebody changed or took away in the editor of DCS: their zones still stand around the
+ * enemy, and the men who were to get off still wait where they would have.
+ * @returns {{ kind: 'zone'|'group', id: number }[]}
+ */
 function leftBehind(state, quiet) {
-  const named = notesOf(state).filter(({ made }) => made?.zoneId).map(({ made, name }) => [made.zoneId, name]);
-  return zones(quiet).filter(({ id, name }) => named.some(([zoneId, said]) => zoneId === id && name.startsWith(said))).map(({ id }) => id);
+  const notes = notesOf(state), named = notes.flatMap(({ made, name }) => [made?.zoneId, made?.fromZoneId].filter(Boolean)
+    .map((zoneId) => [zoneId, name]));
+  const men = new Set(notes.flatMap(({ made }) => made?.groupIds ?? []));
+  return [
+    ...zones(quiet).filter(({ id, name }) => named.some(([zoneId, said]) => zoneId === id && name.startsWith(said)))
+      .map(({ id }) => ({ kind: 'zone', id })),
+    ...groups(quiet).filter((group) => men.has(group.id) && standsFor(group)).map(({ id }) => ({ kind: 'group', id })),
+  ];
 }
 
 /** Every text that a table leads to: its own, those of its keys, and those of the scripts that it loads. */

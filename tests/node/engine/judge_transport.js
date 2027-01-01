@@ -11,9 +11,16 @@ import { indexOf } from '../../../src/core/walk.js';
 import { carriages } from '../../../src/core/carriage.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** From a point to the closest railway. */
+const railM = ({ railways = [] }, p) => railways.flatMap((track) => track.slice(1).map((b, i) => {
+  const a = track[i], [dx, dy] = [b.x - a.x, b.y - a.y], t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+  return distance(p, { x: a.x + Math.min(1, Math.max(0, t)) * dx, y: a.y + Math.min(1, Math.max(0, t)) * dy });
+})).reduce((least, metres) => Math.min(least, metres), Infinity);
 const MAN_KG = 100;
 /** Open ground around a mark, and around each aircraft that lands side by side; and how far from the men, who are in squads. */
 const [OPEN_M, MEN_OFF_M, OTHERS_OFF_M] = [60, 45, 55];
+/** Wires and poles go along the roads and the railways. */
+const WIRES_M = 50;
 const MOST_SLOPE_DEG = 8;
 /** A weapon never reaches a mark; what drives has a gun or a machine gun as well, of which the tables say nothing for the ground. */
 const [OUT_OF_RANGE_M, GUNS_M] = [1000, 3500];
@@ -88,6 +95,8 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
       === 'free');
     if (!places.every((p) => terrain.ground(p) === 'free' && open(p, OPEN_M / 2) && open(p, OPEN_M * 0.8)))
       say(`T5 no open ground at the ${what}`, name);
+    if (places.some((p) => terrain.roads.nearest(p, WIRES_M) || railM(terrain, p) < WIRES_M))
+      say(`T5 a road or a railway at the ${what}`, name);
     if (terrain.slopeDeg(at) > MOST_SLOPE_DEG) say(`T5 a slope at the ${what}`, name, terrain.slopeDeg(at));
     landing.forEach(({ u, g }) => {
       const metres = Math.min(...places.map((p) => distance(p, u)));

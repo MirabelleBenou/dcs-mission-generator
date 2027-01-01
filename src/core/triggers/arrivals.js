@@ -9,6 +9,7 @@ import { distance, headingTo, offset } from '../geo.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { onTheGround } from '../landing.js';
 import { placeOf } from '../kinds.js';
+import { isNearRail } from '../rails.js';
 import { pointsOf, putRoute } from '../route.js';
 import { groupById } from '../views.js';
 
@@ -43,7 +44,9 @@ const rowsFrom = (first, headingDeg, count) =>
  */
 function roomFor({ terrain }, to, { headingDeg, count }, taken) {
   const turns = Array.from({ length: 360 / STEP_DEG }, (_, i) => Math.ceil(i / 2) * STEP_DEG * (i % 2 ? 1 : -1));
-  const isFree = (place) => !groundProblem(terrain, 'vehicle', place) && taken.every((other) => distance(other, place) >= APART_M);
+  const isOnRails = (place) => Boolean(terrain) && isNearRail(terrain, place);
+  const isFree = (place) =>
+    !groundProblem(terrain, 'vehicle', place) && !isOnRails(place) && taken.every((other) => distance(other, place) >= APART_M);
   for (const further of FURTHER_M)
     for (const turned of turns) {
       const heading = headingDeg + turned,
