@@ -19,7 +19,9 @@ def rail_edges(square):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square), flat)
+    # where thin lines are looked for, a shade has the colour of a deck: nobody turns on it
+    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square), flat,
+                         winding=not (flat and flat.dashes))
     return touching(edges, dead_ends(edges))
 
 
