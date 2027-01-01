@@ -66,7 +66,8 @@ T-72 by T-55 and make it rain », « further from the town ».
   held by our troops. Each aircraft has 60 m of open ground, without a wood, a house, a road or a railway. Nothing that fires reaches either
   place; the guns and the short missiles are beside the way, and the route goes round them. In a hard mission, a patrol gets there after the hour.
 - One squad for each aircraft, and never more men than it takes: eight at most, fewer when the flights are many or the aircraft is heavy. One
-  aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in an SH-60B. Say how many aircraft will have a crew, and the others go back for the rest: the session and the hour count it.
+  aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in a SH-60B. Say how many aircraft will have a crew, and
+  the others go back for the rest: the session and the hour count it, with the time that the AI was seen to stay on the ground.
 - The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. Two groups: both have to be
   there in time; from three on, three in four are enough.
 - The result and the briefing say who waits, where, how many, by what hour, and what may come after it. A training, a new draw of one group,
