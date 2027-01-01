@@ -125,6 +125,29 @@ def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when
     assert back == flight['route']
 
 
+def test_each_flight_that_lacks_fuel_has_its_own_sentence_and_its_own_way_to_the_tanker(online):
+    mission = online().with_terrain()
+    mission.start('blank')
+    who = {'side': 'blue', 'country': 'USA', 'type': 'F-16C_50', 'count': 2, 'player': True, 'start': 'air'}
+    far = [{'x': 40000, 'y': 5000 + 20000 * i} for i in range(2)]
+    flights = [mission.ask('add_flight', **who, name=name, pos=pos, route=[{'pos': {'x': pos['x'] + 260000, 'y': pos['y'] + 200000}},
+                                                                            {'pos': {'x': pos['x'] + 5000, 'y': pos['y']}},
+                                                                            {'pos': {'x': pos['x'] + 260000, 'y': pos['y'] + 200000}},
+                                                                            {'pos': pos}])['groupId']
+               for name, pos in zip(('ENFIELD', 'UZI'), far)]
+    tanker = mission.ask('add_support', side='blue', country='USA', type='KC-135', **{'from': {'x': 60000, 'y': 40000}})['groupId']
+    mission.ask('set_refuelling', groupId=flights[0], tankerId=tanker)
+    mission.tab('mission')
+    mission.unfold()
+    line = mission.page.locator('.mg-panel .mg-checks li', has_text=mission.text('check.TOO_FAR'))
+    said = line.inner_text()
+    assert 'ENFIELD' in said and 'UZI' in said and said.count(mission.text('check.TOO_FAR.byTanker')) == 1 and 'autre' not in said
+    button = mission.field('check.refuel')
+    assert button.count() == 1
+    button.click()
+    assert line.inner_text().count(mission.text('check.TOO_FAR.byTanker')) == 2 and mission.field('check.refuel').count() == 0
+
+
 def test_a_draw_where_nobody_refuels_says_it_as_a_note(online):
     mission = online().with_terrain()
     mission.start('generate')

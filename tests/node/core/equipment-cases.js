@@ -1,4 +1,6 @@
 /** The cases of the operations that set what a flight does, carries and starts from: they go into the lists of cases.js. */
+import { ON_FOOT } from './helpers.js';
+
 const at = (x, y) => ({ x, y });
 const NOWHERE = at(0, 900000),
   LAKE = at(-12000, 52500),
@@ -34,6 +36,8 @@ export const EQUIPMENT_WORKS = {
   set_aircraft_options: { unitIds: [111], options: { HelmetMountedDevice: 2, LAU3ROF: 1 } },
   set_start: { groupId: 11, start: 'parkingHot', stands: ['12', '15'] },
   add_farp: { ...farp, kind: 'farp', callsign: 'Berlin', frequencyMhz: 131, name: 'Forward' },
+  // the pad of the small mission has no trucks yet
+  set_pad_trucks: { groupId: 8, trucks: { fuel: 'ATZ-10', command: 'UAZ-469' } },
 };
 
 export const EQUIPMENT_REFUSED = [
@@ -57,7 +61,8 @@ export const EQUIPMENT_REFUSED = [
   ['add_task', 'NO_BEACON', { groupId: 13, index: 0, task: 'tacan', params: { channel: 5, band: 'X' } }],
   ['add_task', 'BAD_FREQUENCY', { groupId: 13, index: 0, task: 'setFrequency', params: { mhz: 5, modulation: 'AM' } }],
   ['add_task', 'NOT_FOR_COUNTRY', { groupId: 15, index: 0, task: 'fac' }, [['add_flight', { ...hind, role: 'afac' }]]],
-  ['add_task', 'UNKNOWN_TYPE', { groupId: 5, index: 0, task: 'waitForTransport', params: { carrier: 'T-55' } }],
+  ['add_task', 'UNKNOWN_TYPE', { groupId: 5, index: 0, task: 'waitForTransport', params: { carrier: 'T-55' } }, ON_FOOT],
+  ['add_task', 'NOT_ON_FOOT', { groupId: 5, index: 0, task: 'waitForTransport' }],
 
   ['change_task', 'NOT_FOUND', { ...TOLD, params: { targetId: 999 } }],
   ['change_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0, taskIndex: 0 }],
@@ -106,7 +111,7 @@ export const EQUIPMENT_REFUSED = [
     'change_task',
     'UNKNOWN_TYPE',
     { groupId: 5, index: 0, taskIndex: 0, params: { carrier: 'T-55' } },
-    [['add_task', { groupId: 5, index: 0, task: 'waitForTransport' }]],
+    [...ON_FOOT, ['add_task', { groupId: 5, index: 0, task: 'waitForTransport' }]],
   ],
 
   ['remove_task', 'NOT_FOUND', { groupId: 999, index: 0 }],
@@ -168,6 +173,13 @@ export const EQUIPMENT_REFUSED = [
   ['set_aircraft_options', 'UNKNOWN_OPTION', { unitIds: [111], options: { ExhaustScreen: true } }],
   ['set_aircraft_options', 'BAD_VALUE', { unitIds: [111], options: { HelmetMountedDevice: true } }],
   ['list_equipment', 'UNKNOWN_TYPE', { type: 'T-1000', what: 'liveries' }],
+
+  ['set_pad_trucks', 'NOT_FOUND', { groupId: 999, trucks: {} }],
+  ['set_pad_trucks', 'NOT_A_PAD', { groupId: 6, trucks: { fuel: 'ATZ-10' } }],
+  ['set_pad_trucks', 'BAD_VALUE', { groupId: 8, trucks: { fuel: 'Ural-375' } }],
+  ['set_pad_trucks', 'TYPE_NOT_IN_COUNTRY', { groupId: 8, trucks: { fuel: 'M978 HEMTT Tanker' } }],
+  ['set_pad_trucks', 'BAD_GROUND', { groupId: 15, trucks: { fuel: 'ATZ-10' } },
+    [['add_static', { side: 'red', country: 'USSR', type: 'Invisible FARP', pos: at(-25500, 63000) }]]],
 
   ['add_farp', 'UNKNOWN_COUNTRY', { ...farp, country: 'Atlantis' }],
   ['add_farp', 'COUNTRY_ON_OTHER_SIDE', { ...farp, side: 'blue' }],

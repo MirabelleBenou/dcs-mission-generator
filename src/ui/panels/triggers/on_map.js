@@ -17,8 +17,9 @@ export function showZone({ session }, sentence) {
 /** The edges of the zone, and where the groups and the places are. */
 function pointsOf({ store: { state } }, { zoneId, values }) {
   const zone = zones(state).find(({ id }) => id === zoneId), { targets } = state.meta;
-  const named = Object.entries(values).map(([field, value]) => (field.endsWith('Id') ? groupById(state, value)
-    : value?.kind === 'group' ? groupById(state, value.id) : value?.kind === 'target' ? targets.find(({ id }) => id === value.id) : null));
+  const thing = ({ kind, id }) => (kind === 'group' ? groupById(state, id) : kind === 'target' ? targets.find(one => one.id === id) : null);
+  const named = Object.entries(values).flatMap(([field, value]) => (field.endsWith('Id') ? groupById(state, value)
+    : field === 'troops' ? value.map(id => groupById(state, id)) : value?.kind ? thing(value) : null));
   return [...(zone ? HEADINGS.map(deg => offset(zone, deg, zone.radiusM)) : []), ...named.filter(Boolean)].map(({ x, y }) => ({ x, y }));
 }
 
@@ -32,7 +33,11 @@ export function frameSentence(app, sentence) {
 /** The map comes to the front on a phone, and goes there. */
 export function showSentence(app, sentence) {
   showZone(app, sentence);
+  showPlaces(app, pointsOf(app, sentence));
+}
+
+/** The same for some places. @param {{ x: number, y: number }[]} points */
+export function showPlaces(app, points) {
   if (!isWide()) app.show('map');
-  const points = pointsOf(app, sentence);
   if (points.length) showOnMap(points, NEAREST_ZOOM);
 }

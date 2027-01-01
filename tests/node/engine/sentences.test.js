@@ -152,3 +152,31 @@ test('a draw that leaves the objective where it was says of no sentence that it 
   assert.notEqual(after.meta.objective.group, state.meta.objective.group, 'the group of the objective is a new one');
   assert.deepEqual(fates(state, after), {});
 });
+
+/** Men of the user, in a mission that was drawn, whom the flight of the draw takes somewhere. */
+function withMen(state, { carriedBy, pos = { x: 60000, y: -60000 } }) {
+  const men = { side: 'blue', country: 'CJTF Blue', name: 'HOM-1', pos, units: [{ type: 'Soldier M4', count: 8 }], spacingM: 8 };
+  const put = apply(state, [{ op: 'add_group', input: men }], flatland), id = groups(put).find(({ name }) => name === 'HOM-1').id;
+  const values = { flightId: carriedBy.id, troops: [id], to: { x: pos.x + 9000, y: pos.y } };
+  return { id, state: add(put, 'troopsCarried', values) };
+}
+
+test('the men whom a flight of the draw takes go with the one that has its part in the next draw, and get off at the same place', () => {
+  const { after: first } = play(DEPOT, flatland), { id, state } = withMen(first, { carriedBy: inSlot(first, 'flight1')[0] });
+  const [before] = listed(state), places = (now) => before.groupIds.map((one) => groupById(now, one)).map(({ x, y }) => [x, y]);
+  const { after, result } = play({ ...DEPOT, seed: 'B' }, flatland, state);
+  const [{ values, groupIds, problems }] = listed(after), [flight] = inSlot(after, 'flight1');
+  assert.notEqual(flight.id, before.values.flightId);
+  assert.deepEqual([values.flightId, values.troops, values.to, groupIds], [flight.id, [id], before.values.to, before.groupIds]);
+  assert.deepEqual(places(after), places(state));
+  assert.ok(!problems.some(({ code }) => ['REFERENCE_GONE', 'FLIGHT_CHANGED', 'MEN_CHANGED'].includes(code)));
+  assert.ok(!result.refused.some(({ code }) => code === 'DRAW_WITHOUT'));
+});
+
+test('when the next flight is no helicopter, the sentence says what it lost and the draw refuses nothing', () => {
+  const { after: first } = play(DEPOT, flatland), { state } = withMen(first, { carriedBy: inSlot(first, 'flight1')[0] });
+  const planes = { ...DEPOT, seed: 'B', players: { flights: [{ type: 'A-10A', count: 2 }] } };
+  const { after, result } = play(planes, flatland, state);
+  assert.deepEqual([codes(after), fates(state, after)], [['REFERENCE_GONE'], { troopsCarried: 'gone flightId' }]);
+  assert.ok(!result.refused.some(({ code }) => code === 'DRAW_WITHOUT'));
+});

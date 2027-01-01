@@ -18,17 +18,19 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 /**
  * @param {PlanUnit[]} units
- * @param {{ side: 'blue'|'red', small?: boolean, chosen?: number }} options  `small`: a picture for a list, without words
+ * @param {{ side: 'blue'|'red', small?: boolean, chosen?: number, ensemble?: import('../../../core/ensembles.js').Ensemble }} options
+ *   `small`: a picture for a list, without words; `ensemble`: its zones and the routes of its groups are drawn under the units
  * @returns {SVGElement}  a unit is a `g` with `data-unit`, its place in the list
  */
-export function planOf(units, { side, small = false, chosen = -1 }) {
+export function planOf(units, { side, small = false, chosen = -1, ensemble }) {
   const tables = loadTables(), frame = frameOf(units, tables), { left, top, half } = frame, mark = half / (small ? 11 : 20);
   const look = small ? { class: 'mg-plan-small', 'aria-hidden': 'true' }
     : { class: 'mg-plan', role: 'img', 'aria-label': t('templates.above') };
   const plan = shape('svg', { viewBox: [left, top, 2 * WIDE * half, 2 * half].map(round).join(' '), ...look });
   const step = stepOf(half);
-  if (!small) plan.append(gridOf(frame, step.metres));
-  plan.append(...units.map((unit, i) => markOf(unit, i, { tables, mark, colour: SIDE_COLOURS[side], chosen: i === chosen })));
+  if (!small) plan.append(gridOf(frame, step.metres), ...(ensemble ? aroundOf(ensemble, half / 120) : []));
+  plan.append(...units.map((unit, i) => markOf(unit, i, { tables, mark, colour: SIDE_COLOURS[unit.side ?? side],
+    chosen: i === chosen })));
   if (!small) plan.append(...namesOf(units, { ...frame, mark, tables }), ...rulerOf(frame, step, mark));
   return plan;
 }
@@ -56,6 +58,15 @@ function markOf({ type, category, ...place }, i, { tables, mark, colour, chosen 
       'stroke-width': round(mark / 4) }),
     shape('path', { class: 'mg-plan-body', d: `M${points.map(point => point.map(round).join(' ')).join('L')}z`, fill: colour }));
   return unit;
+}
+
+/** The zones and the routes of an ensemble: what goes out of the plan is cut. */
+function aroundOf({ zones, groups }, width) {
+  const line = spots => spots.map(({ ahead, right }) => `${round(right)} ${round(-ahead)}`).join('L');
+  const look = { class: 'mg-plan-around', 'stroke-width': round(width), 'stroke-dasharray': round(width * 4) };
+  return [...zones.map(({ corners, radiusM, ahead, right }) => (corners ? shape('path', { ...look, d: `M${line(corners)}z` })
+    : shape('circle', { ...look, cx: round(right), cy: round(-ahead), r: radiusM }))),
+  ...groups.filter(({ route }) => route).map(({ units: [first], route }) => shape('path', { ...look, d: `M${line([first, ...route])}` }))];
 }
 
 // ---- the ground: a line at each round length, one of them measured

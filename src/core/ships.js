@@ -15,9 +15,10 @@ const USUAL_MHZ = 127.5;
 const MHZ = 1e6;
 
 /** A unit of a group of ships. The DCS editor gives it a skill only when somebody chose one. */
-export function shipUnit(tables, { id, name, type, skill, x, y, headingDeg }) {
+export function shipUnit(tables, { id, name, type, skill, livery, x, y, headingDeg }) {
   const frequency = Math.round((shipInfo(tables, type)?.frequencyMhz ?? USUAL_MHZ) * MHZ);
-  return { unitId: id, name, type, ...(skill && { skill }), x, y, ...headingFields('ship', headingDeg), frequency, modulation: 0 };
+  const crewed = { ...(skill && { skill }), ...(livery && { livery_id: livery }) };
+  return { unitId: id, name, type, ...crewed, x, y, ...headingFields('ship', headingDeg), frequency, modulation: 0 };
 }
 
 /** A group of ships at its first unit; `tasks` is what it is told there. */

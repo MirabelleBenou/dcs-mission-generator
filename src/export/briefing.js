@@ -16,13 +16,12 @@ import { labelIn } from './systems.js';
 import { carrierLines } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
+import { carryLines, waitingLines } from './briefing_carried.js';
+import { atOf, nearestOf, whereOf } from './briefing_places.js';
 import { weatherLines } from './briefing_weather.js';
 import { LEVELS, pictureOf } from './picture.js';
 import { LANGUAGES, wordsOf } from './words.js';
 
-const AT_PLACE_M = 1500;
-const AROUND_PLACE_M = 10000;
-const NAMED_WITHIN_M = 60000;
 const NEAR_M = 1000;
 const MOST_PLACES = 5;
 const MOST_FRIENDS = 3;
@@ -223,29 +222,6 @@ export function linesToKeep(state, told, next) {
 
 // ---------------------------------------------------------------- places
 
-const atOf = (words, { mgrs }) => (mgrs ? words.say('at', { mgrs }) : '');
-
-/** « à 12 km au sud-est de Homs »: from the nearest town, then an airfield of ours, then the base of a flight. */
-function whereOf({ intel, objective: { place }, landmarks, bases, flights }, words) {
-  const starts = flights.filter((f) => f.base && f.route.length).map((f) => ({ name: f.base.name, ...pick(f.route[0]) })),
-    nearest = [landmarks, bases, starts].map((list) => nearestOf(list, place)).find(Boolean);
-  if (!nearest) return place.mgrs && intel !== 'none' ? words.say('place.mgrs', { mgrs: place.mgrs }) : '';
-  const name = (words.lang === 'fr' && nearest.nameFr) || nearest.name,
-    away = distance(nearest, place);
-  if (intel === 'none' && away < AROUND_PLACE_M) return words.say('place.around', { ofPlace: words.of(name) });
-  if (away < AT_PLACE_M) return words.say('place.at', { atPlace: words.at(name) });
-  const [key, step] = intel === 'none' ? ['place.about', 5000] : ['place.near', 1000],
-    towards = words.towards(headingTo(nearest, place));
-  return words.say(key, { distance: words.distance(Math.round(away / step) * step), towards, ofPlace: words.of(name) });
-}
-
-const pick = ({ x, y }) => ({ x, y });
-
-function nearestOf(list, place) {
-  const near = list.filter((p) => distance(p, place) < NAMED_WITHIN_M);
-  return near.length ? near.reduce((a, b) => (distance(b, place) < distance(a, place) ? b : a)) : null;
-}
-
 /**
  * « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. Without
  * intelligence nobody knows how far the objective is: it is counted from the centre of its circle, and that is said.
@@ -289,19 +265,24 @@ function contextLines({ theatre, date, startS, objective, airfields, isTraining 
 
 function situationLines(picture, words) {
   const { objective, friends } = picture;
-  if (!objective) return [['situation.objective', words.say('situation.free')], ...carrierLines(picture, words)];
+  const carried = waitingLines(picture, words);
+  if (!objective) {
+    const free = carried.length ? carried : [['situation.objective', words.say('situation.free')]];
+    return [...free, ...carrierLines(picture, words)];
+  }
   const troops = troopLines(picture, words);
   return [
     ['situation.objective', heldText(picture, words)],
     ...troops,
     ...(troops.length && !friends.length ? [] : friendLines(picture, words, friends)),
+    ...carried,
     ...carrierLines(picture, words),
   ];
 }
 
 function heldText(picture, words) {
   const { objective, story, startS } = picture,
-    where = whereOf(picture, words);
+    where = whereOf(picture, words, objective.place);
   if (story?.genre === 'support') {
     const key = story.atS ? story.stance : 'fights',
       time = words.time(startS + (story.atS ?? 0));
@@ -472,7 +453,8 @@ function orderText({ objective, intel, story }, words) {
 
 function objectiveLines(picture, words) {
   const { objective, intel } = picture;
-  if (!objective) return [['objective.order', words.say('objective.free')]];
+  const carried = carryLines(picture, words);
+  if (!objective) return carried.length ? carried : [['objective.order', words.say('objective.free')]];
   const lines = [['objective.order', orderText(picture, words)], ...successLines(picture, words)],
     many = Object.values(objective.counts).reduce((a, b) => a + b, 0) > 1;
   if (intel === 'known' && !objective.ours && objective.place.mgrs)
@@ -483,7 +465,7 @@ function objectiveLines(picture, words) {
     const key = objective.moves ? 'objective.moving' : 'objective.standing';
     lines.push(['objective.counts', words.say(key, { counts: membersText(words, objective) })]);
   }
-  return lines;
+  return [...lines, ...carried];
 }
 
 /** What the mission is won with, and the smoke that shows who is who. */

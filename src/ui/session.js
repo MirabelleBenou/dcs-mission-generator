@@ -20,7 +20,8 @@
  *   away
  * @property {{ get: () => readonly number[], set: (groupIds: number[]) => void, subscribe: (fn: (groupIds: readonly number[]) => void)
  *   => (() => void) }} many  several groups in hand, by their ids; never together with a selection: each empties the other. The option
- *   `several` of the tool 'choose' says that each touch adds a group or takes it out (several.js says what can be done with them)
+ *   `several` of the tool 'choose' says that each touch adds a group or takes it out (several.js says what can be done with them); its
+ *   option `circle` is the one that gathers them (ensembles.js)
  * @property {{ get: () => { name: ToolName, options: Object }, set: (name: ToolName, options?: Object) => void,
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them

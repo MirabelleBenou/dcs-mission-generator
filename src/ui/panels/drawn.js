@@ -7,6 +7,7 @@ import { loadTables } from '../../core/tables.js';
 import { sentencesAfterDraw } from '../../core/triggers/after_draw.js';
 import { t } from '../i18n.js';
 import { message } from '../kit.js';
+import { baseTitle, fromPlace } from '../names.js';
 import { showPlaces } from '../map/map.js';
 import { textOf } from './triggers/words.js';
 import { goalOf } from '../why.js';
@@ -91,7 +92,7 @@ function heldBases(before, state) {
     const [was] = chosen.get(id).route, isSame = start?.airbaseId === was.airbaseId && start?.padUnitId === was.padUnitId;
     const pad = start && start.padUnitId !== null && all.find(({ units }) => units.some(unit => unit.id === start.padUnitId));
     const base = pad ? groupTitle(pad) : airports?.[start?.airbaseId];
-    return isSame && base && t('order.keptBase', { name, base });
+    return isSame && base && t('order.keptBase', { name, from: fromPlace(baseTitle(base)) });
   });
 }
 

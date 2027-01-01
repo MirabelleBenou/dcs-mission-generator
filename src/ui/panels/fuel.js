@@ -4,6 +4,7 @@ import { bestTanker, refuelIndex, tankerOf } from '../../core/refuel-point.js';
 import { calledAs, supportKind, supports, typesNearest } from '../../core/support.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
+import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, tick } from '../kit.js';
 import { distanceText } from '../units.js';
@@ -44,10 +45,31 @@ export function fuelHelp({ store: { state } }, { code, params: { type } = {} }, 
   return allGoByTanker(state, side, type) ? null : note(t('draw.goByTanker'));
 }
 
+/** Is this a plane that may go by a tanker: one that is refuelled in flight, with a way, and no tanker itself? */
+const mayRefuel = (state, { category, route, units: [{ type } = {}], id }) =>
+  category === 'plane' && route.length > 1 && isRefuelled(loadTables(), type) && !supportKind(state, { id });
+
+/**
+ * Beside what the check says of a flight that lacks fuel: the way to send it by the tanker of its side, or that it goes by it already.
+ * Nothing for a flight that no tanker serves.
+ * @param {{ why: string }} said  what the check found of this flight
+ * @returns {{ text: string | null, action: Element | null }}
+ */
+export function fuelAtCheck(app, { why }, groupId) {
+  const none = { text: null, action: null };
+  if (why !== 'fuel') return none;
+  const { state } = app.store, group = groups(state).find(({ id }) => id === groupId);
+  if (!group || !mayRefuel(state, group)) return none;
+  if (refuelIndex(state, group) >= 0) return { ...none, text: t('check.TOO_FAR.byTanker') };
+  const best = bestTanker({ state, tables: loadTables() }, group);
+  return best ? { ...none, action: el('button', { type: 'button', class: 'mg-link', name: 'check.refuel',
+    onclick: () => act(app, 'set_refuelling', { groupId, tankerId: best.tanker.id }, 'op.refuel') }, t('route.refuel')) } : none;
+}
+
 /** The box in the route of a plane that a tanker of its side serves; out of it, the button that adds one to a flight that lacks fuel. */
 export function refuelPart(app, group, generator) {
-  const { state } = app.store, tables = loadTables(), { id: groupId, category, route, side, units: [{ type } = {}] } = group;
-  if (category !== 'plane' || route.length < 2 || !isRefuelled(tables, type) || supportKind(state, group)) return [];
+  const { state } = app.store, tables = loadTables(), { id: groupId, side, units: [{ type } = {}] } = group;
+  if (!mayRefuel(state, group)) return [];
   const isOn = refuelIndex(state, group) >= 0, best = isOn ? null : bestTanker({ state, tables }, group);
   if (!isOn && !best) {
     const isShort = state.meta.generator?.refused?.some(({ code, params }) => code === 'BEYOND_FUEL' && params?.type === type);

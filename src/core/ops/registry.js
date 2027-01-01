@@ -8,6 +8,7 @@ import { followPads } from '../landings.js';
 import { followShips } from '../decks.js';
 import { followRescues } from '../rescue.js';
 import { followLinks } from '../datalink.js';
+import { keepInStep } from '../triggers/in_step.js';
 import { requireHeld } from '../locks.js';
 import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
@@ -24,7 +25,8 @@ import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
 import { addEscort, addSupport, setSupport } from './support.js';
 import { setRefuelling } from './refuel.js';
 import { setStart } from './start.js';
-import { addFarp } from './farp.js';
+import { addFarp, setPadTrucks } from './farp.js';
+import { placeEnsemble } from './ensembles.js';
 import { setAirbase } from './airbases.js';
 import { duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -43,6 +45,7 @@ import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { setTeamHour } from './team.js';
+import { TRANSPORT_OPS } from './transport.js';
 import { TRIGGER_OPS } from './triggers.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
@@ -148,7 +151,9 @@ const registry = new Map(
     addShips,
     addStatic,
     addFarp,
+    setPadTrucks,
     placeTemplate,
+    placeEnsemble,
     duplicateObjects,
     moveObjects,
     rotateObjects,
@@ -205,6 +210,7 @@ const registry = new Map(
     showDrawings,
     writeDrawings,
     applyBatch,
+    ...TRANSPORT_OPS,
     ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),
 );
@@ -221,13 +227,13 @@ function aboard(ctx, { state, changed }) {
 }
 
 /**
- * Whatever an operation did to the objective, to a pad or to a ship, the flights that were going to it follow. Each operation of a batch
- * has its own.
+ * Whatever an operation did to the objective, to a pad or to a ship, the flights that were going to it follow, and the sentences that carry
+ * something say what the mission has become. Each operation of a batch has its own.
  */
 function withFollowers(ctx, op, result) {
   const followed = withMoves(ctx, op, result),
-    state = followLinks(ctx.state, followed.state);
-  return state === followed.state ? followed : { ...followed, state };
+    { state, changed } = keepInStep(ctx, ctx.state, followLinks(ctx.state, followed.state));
+  return state === followed.state ? followed : { ...followed, state, changed: distinct([...followed.changed, ...changed]) };
 }
 
 function withMoves(ctx, op, result) {

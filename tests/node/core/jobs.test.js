@@ -9,7 +9,7 @@ import { taskParams } from '../../../src/core/ops/jobs.js';
 import { groupById, tasksAt } from '../../../src/core/views.js';
 import { referencesTo } from '../../../src/core/references.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { changedLines, handMadeTerrain, smallStore, tables, textsOf, undoesAll } from './helpers.js';
+import { ON_FOOT, changedLines, handMadeTerrain, smallStore, tables, textsOf, undoesAll } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
 const entries = (state, id, index = 0) =>
@@ -336,6 +336,7 @@ for (const job of JOB_NAMES) {
     const [who, task, params, form] = FORMS[job];
     const groupId = typeof who === 'number' ? who : does('add_flight', PUT[who]).groupId;
     if (task) does('set_task', { groupId, task });
+    if (['pickUp', 'dropOff', 'waitForTransport'].includes(job)) for (const step of ON_FOOT) does(...step);
     if (job === 'pickUp' || job === 'dropOff') does('add_task', { groupId: 5, index: 0, task: 'waitForTransport' });
     const { taskIndex, tasks } = does('add_task', { groupId, index: 0, task: job, params });
     const made = entries(store.state, groupId)[taskIndex];

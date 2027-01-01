@@ -1,6 +1,7 @@
 /** « Save… »: what the players are told, the checks, the files. */
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
+import { standsFor } from '../core/triggers/arrivals.js';
 import { groups } from '../core/views.js';
 import { writeBriefing } from '../export/briefing.js';
 import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
@@ -77,7 +78,7 @@ function drawingsLine(app, close) {
 }
 
 function countsText(state) {
-  const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
+  const all = groups(state).filter(group => !standsFor(group)), ground = all.filter(({ category }) => category === 'vehicle')
     .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
   const ships = all.filter(({ category }) => category === 'ship').reduce((sum, { units }) => sum + units.length, 0);

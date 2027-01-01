@@ -3,11 +3,20 @@
  * A condition that names something gone never comes true in the game. In the DCS editor it is worse: it drops the condition when it saves,
  * and a trigger left without any goes off at once.
  */
+import { get } from '../lua.js';
 import { distance } from '../geo.js';
+import { entriesOf } from '../entries.js';
+import { jobOf } from '../jobs.js';
 import { mentions } from '../mentions.js';
+import { pointsOf } from '../route.js';
+import { loadTables } from '../tables.js';
+import { isInfantry, toShed } from '../transport.js';
 import { groupById, groups, zones } from '../views.js';
+import { indexOf } from '../walk.js';
+import { arrivalsInStep } from './arrivals.js';
+import { notesOf } from './notes.js';
 import { sentencesOf } from './ours.js';
-import { middleOf, placeOf, refsOfValues, rolls, shortOf, zoneOfValues } from './recipes.js';
+import { fromZoneOfValues, middleOf, placeOf, refsOfValues, rolls, shortOf, zoneOfValues } from './recipes.js';
 import { SCRIPTS } from './sentences.js';
 import { scriptsOf, warningsOfScript } from './user-scripts.js';
 
@@ -27,14 +36,16 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * ALREADY_THERE: it comes true as soon as the mission starts, for somebody who is `distanceM` away; at less than `fitsM` it would wait.
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
- * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. The others: what DCS does, or what nobody has
- * measured in it.
+ * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own
+ * groups are no longer those that get off, and writing it again puts that right; CARRIED_TWICE, another sentence takes the same men;
+ * TOO_HEAVY_WITH_MEN, what must come off: `fuelPct`, the fuel with which it would do; `barePct`, the same without its weapons; `most`, the
+ * men that it could take when neither is enough. The others: what DCS does, or what nobody has measured in it.
  * @param {object} state
  * @param {import('./sentences.js').Sentence} sentence
  * @param {Untold | null} [untold]
  * @typedef {{ side: 'blue' | 'red', names: string[] }} Untold  the names that the players, who are of this side, must not read
  */
-export function problemsOf(state, sentence, untold = null) {
+export function problemsOf(state, sentence, untold = null, tables = loadTables()) {
   if (sentence.recipe === SCRIPTS) return [];
   const { values } = sentence,
     gone = refsOfValues(values).filter((ref) => !exists(state, ref));
@@ -44,6 +55,8 @@ export function problemsOf(state, sentence, untold = null) {
     ...ofSides(state, sentence),
     ...ofZone(state, sentence),
     ...ofGroups(state, sentence),
+    ...ofTroops(state, sentence, tables),
+    ...ofLoad(state, sentence),
     ...ofNames(sentence, untold),
   ];
 }
@@ -53,10 +66,17 @@ function exists(state, { kind, id }) {
   return kind === 'target' ? state.meta.targets.some((t) => t.id === id) : zones(state).some((zone) => zone.id === id);
 }
 
+const apart = (zone, wanted) => ({
+  code: 'ZONE_APART',
+  params: { distanceM: distance(zone, wanted) },
+  refs: [{ kind: 'zone', id: zone.id }],
+});
+
 function outOfStep(state, sentence) {
   const { values, made, recipe } = sentence,
     found = [],
-    units = recipe === 'flightLanded' ? groupById(state, values.flightId).units.map((unit) => unit.id) : null;
+    isListed = ['flightLanded', 'troopsCarried'].includes(recipe) && made.unitIds,
+    units = isListed ? groupById(state, values.flightId).units.map((unit) => unit.id) : null;
   if (units && String(units) !== String(made.unitIds))
     found.push({ code: 'FLIGHT_CHANGED', params: {}, refs: [{ kind: 'group', id: values.flightId }] });
   const zone = made.zoneId && zones(state).find(({ id }) => id === made.zoneId),
@@ -64,16 +84,19 @@ function outOfStep(state, sentence) {
   if (zone && wanted.carrier && wanted.carrier.id !== zone.linkedTo)
     found.push({ code: 'ZONE_STAYS_BEHIND', params: {}, refs: [{ kind: 'zone', id: zone.id }] });
   else if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
-    found.push({ code: 'ZONE_APART', params: { distanceM: distance(zone, wanted) }, refs: [{ kind: 'zone', id: zone.id }] });
+    found.push(apart(zone, wanted));
+  const from = made.fromZoneId && zones(state).find(({ id }) => id === made.fromZoneId),
+    waits = from && fromZoneOfValues(state, values, made);
+  if (from && distance(from, waits) > NEAR_ENOUGH_M) found.push(apart(from, waits));
   return found;
 }
 
 /** A group that changes sides takes no sentence with it. */
 function ofSides(state, { recipe, values }) {
-  const { side, flightId } = values,
+  const { side, flightId, loadId } = values,
     named = values[ABOUT_AN_ENEMY[recipe]],
     enemyId = named?.kind ? named.kind === 'group' && named.id : named;
-  const flight = recipe === 'flightLanded' && groupById(state, flightId),
+  const flight = ['flightLanded', 'troopsCarried', 'loadDelivered'].includes(recipe) && groupById(state, flightId ?? loadId),
     enemy = enemyId && groupById(state, enemyId);
   if (flight && flight.side !== side) return [{ code: 'FLIGHT_OF_OTHER_SIDE', params: { side: flight.side }, refs: [refOf(flight)] }];
   return enemy && enemy.side === side ? [{ code: 'OWN_SIDE', params: { side: OTHER[side] }, refs: [refOf(enemy)] }] : [];
@@ -94,8 +117,8 @@ function ofNames(sentence, untold) {
 }
 
 /** Who is in the zone from the start? A group that waits for a trigger is not there. */
-function ofZone(state, { values: { flightId, aircraft, side, distanceM, around, groupId } }) {
-  if (!distanceM) return [];
+function ofZone(state, { values: { flightId, aircraft, side, distanceM, around, groupId, loadId } }) {
+  if (!distanceM || loadId) return [];
   const middle = placeOf(state, around ?? { kind: 'group', id: groupId });
   const kinds = aircraft ? [aircraft] : AIRCRAFT,
     watched = flightId ? [groupById(state, flightId)] : groups(state).filter((g) => g.side === side && kinds.includes(g.category));
@@ -124,8 +147,73 @@ function ofGroups(state, { recipe, values }) {
   if (spawnId && !groupById(state, spawnId).lateActivation) found.push(say('THERE_AT_ONCE', spawnId));
   if (spawnId && groupById(state, spawnId).players) found.push(say('PLAYERS_APPEAR_LATER', spawnId));
   if (isLeftLater(state, values)) found.push(say('ROLLS_LATER', middleOf(values).id));
+  if (watched && carriersOf(state, watched)) found.push(say('CARRIED_COUNTS_AS_DEAD', watched));
   if (recipe === 'convoyLeaves' && groupById(state, groupId).route.length < 2) found.push(say('NO_ROUTE', groupId));
   return found;
+}
+
+/** How many sentences take this group away as it climbs aboard? */
+const carriersOf = (state, id) =>
+  notesOf(state).filter((note) => note?.recipe === 'troopsCarried' && note.values?.troops?.includes(id)).length;
+
+const FAR_FROM_PICKUP_M = 500;
+const startsDown = (table) => String(get(pointsOf(table)[0], 'type')).startsWith('TakeOff');
+const tableOf = (state, id) => indexOf(state.docs.mission.root).groups.get(id).table;
+
+/** Does the AI have orders to take this group aboard? */
+function waitsForAi(state, id) {
+  return pointsOf(tableOf(state, id)).some((point) => entriesOf(point).some((entry) => jobOf(entry, 'vehicle') === 'waitForTransport'));
+}
+
+/** The men that a flight carries: where they wait, who they are, what they weigh. */
+function ofTroops(state, { recipe, values, made }, tables) {
+  if (recipe !== 'troopsCarried') return [];
+  const { troops, to, radiusM, manKg, flightId } = values,
+    from = fromZoneOfValues(state, values, made),
+    flight = groupById(state, flightId),
+    all = troops.map((id) => groupById(state, id)),
+    found = [];
+  const say = (code, refs, params = {}) => found.push({ code, params, refs: refs.map(refOf) });
+  const far = all.filter((group) => distance(group, from) > FAR_FROM_PICKUP_M + radiusM),
+    strangers = all.filter(({ side }) => side !== flight.side),
+    told = all.filter(({ id }) => waitsForAi(state, id)),
+    twice = all.filter(({ id }) => carriersOf(state, id) > 1),
+    late = all.filter(({ lateActivation }) => lateActivation),
+    riders = all.filter((group) => !isInfantry(tables, group));
+  const apartM = distance(from, to),
+    men = Math.max(...all.map(({ units }) => units.length));
+  if (apartM < 2 * radiusM) say('ZONES_TOUCH', [], { distanceM: apartM });
+  if (strangers.length) say('TROOPS_OF_OTHER_SIDE', strangers);
+  if (far.length) say('TROOPS_FAR', far, { distanceM: Math.max(...far.map((group) => distance(group, from))) });
+  if (told.length) say('WAITS_FOR_AI', told);
+  if (twice.length) say('CARRIED_TWICE', twice);
+  if (late.length) say('TROOPS_LATER', late);
+  if (riders.length) say('NOT_ALL_ON_FOOT', riders);
+  if (new Set(all.map(({ units }) => units.length)).size > 1) say('SQUADS_DIFFER', [], { men });
+  if (startsDown(tableOf(state, flightId)) && distance(flight, from) < radiusM) say('PARKED_IN_PICKUP', [flight]);
+  const heavy = toShed(tables, flight.category, tableOf(state, flightId), men * manKg);
+  if (heavy) {
+    const { type, overKg, weaponsKg, fuelShare, bareShare, mostKg } = heavy,
+      pct = (share) => Math.round(share * 100);
+    // the fuel first, which costs nothing; then the weapons with it; and when that is not enough, how many men it would take
+    const way =
+      fuelShare !== null
+        ? { fuelPct: pct(fuelShare) }
+        : bareShare !== null
+          ? { barePct: pct(bareShare) }
+          : { most: Math.max(0, Math.floor(mostKg / manKg)) };
+    say('TOO_HEAVY_WITH_MEN', [flight], { type, overKg, weaponsKg, ...way });
+  }
+  if (made.groupIds && !arrivalsInStep(state, { values, made })) say('MEN_CHANGED', []);
+  return found;
+}
+
+/** A load that is there already: nobody has seen whether DCS then counts it as delivered. */
+function ofLoad(state, { recipe, values: { loadId, to, distanceM } }) {
+  if (recipe !== 'loadDelivered') return [];
+  const load = groupById(state, loadId),
+    farM = distance(load, to);
+  return farM < distanceM ? [{ code: 'LOAD_ALREADY_THERE', params: { distanceM: farM }, refs: [refOf(load)] }] : [];
 }
 
 /**
@@ -136,7 +224,7 @@ function ofGroups(state, { recipe, values }) {
 export function sentenceProblems({ state, tables, untold }) {
   const isNew = ({ code, params }) => code !== 'REFERENCE_GONE' || ONLY_NOTED.includes(params.field);
   return sentencesOf(state, tables).flatMap((sentence) =>
-    problemsOf(state, sentence, untold)
+    problemsOf(state, sentence, untold, tables)
       .filter(isNew)
       .map(({ code, params, refs }) => ({ params: { sentenceId: sentence.id, code, ...params }, refs })),
   );

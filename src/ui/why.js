@@ -9,7 +9,7 @@ import { angleBetween } from '../engine/geometry.js';
 import { nearestPlace } from '../engine/place.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
-import { fromPlace } from './names.js';
+import { baseTitle, fromPlace } from './names.js';
 import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
@@ -171,7 +171,7 @@ export function drawnText({ role, code, params: own = {} }, pad) {
   return t(`draw.${code}${variant}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type), ...(params.served && { served: anyTypeName(params.served) }),
     ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
-    ...(isTooFar && params.base && { base: fromPlace(params.base) }),
+    ...(isTooFar && params.base && { base: fromPlace(baseTitle(params.base)) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
     ...(params.ship && { ship: anyTypeName(params.ship) }),

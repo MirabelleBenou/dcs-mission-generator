@@ -12,12 +12,14 @@ import { letterOf } from '../letters.js';
 import { chooseTemplate } from '../map/tools/template.js';
 import { sayRefusal } from '../refusals.js';
 import { refsTogether } from '../sets.js';
-import { groupOfRef, groupTitle, templateName } from '../titles.js';
+import { groupOfRef, groupTitle, shownName, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { giveSettings, lock } from '../several.js';
 import { sideLabel } from '../side.js';
+import { carriedSection, carrySection } from './carry.js';
 import { checksOf } from './checks.js';
+import { crateSection } from './crate.js';
 import { conductSection } from './equipment/conduct.js';
 import { fittingsSection } from './equipment/fittings.js';
 import { liverySection } from './equipment/livery.js';
@@ -35,6 +37,7 @@ import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
 import { triggersOfGroup } from './triggers/of_group.js';
 import { timelineOfFlight } from './timeline.js';
+import { truckSection } from './trucks.js';
 import { shipSection } from './ship.js';
 import { formationSection, unitsSection } from './units.js';
 import { reasonsOf } from '../way_there.js';
@@ -49,16 +52,20 @@ export function groupPanel(app, generator) {
     isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsOf(app.store, group))] }),
-    ...(isFlight ? [flightSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection, fittingsSection] : [])
+    ...(isFlight ? [flightSection, carriedSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection,
+      fittingsSection] : [])
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group, generator),
     category !== 'static' && tasksSection(app, group),
     category === 'ship' && shipSection(app, group),
     ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
+    category === 'vehicle' && carrySection(app, group),
+    category === 'static' && crateSection(app, group),
     category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
     triggersOfGroup(app, group),
+    category === 'static' && truckSection(app, group),
     category === 'static' && padSection(app, group),
     sideSection(app, group),
     actions(app, group, generator));
@@ -67,9 +74,10 @@ export function groupPanel(app, generator) {
 /** Back, the name, « Rétablir ». A name that is taken stays in the field, with one that is free. */
 function backRow(app, group) {
   const control = el('input', { type: 'text', name: 'group.name', class: 'mg-name', 'aria-label': t('group.name'), autocomplete: 'off' });
-  control.value = group.name;
+  const shown = shownName(group);
+  control.value = shown;
   const name = field({ label: t('group.name'), control, hideLabel: true });
-  control.addEventListener('change', () => name.refuse(control.value.trim()
+  control.addEventListener('change', () => control.value !== shown && name.refuse(control.value.trim()
     ? tryTo(app, 'set_group', { groupId: group.id, name: control.value.trim() }, 'op.rename') : t('group.name.empty')));
   return el('header', { class: 'mg-back' }, backButton(app), letterOf(app, group), name,
     canRestore(app.store.state, group.id) && button({ label: t('group.restore'), quiet: true,

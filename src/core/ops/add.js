@@ -12,6 +12,7 @@ import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
 import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
 import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
+import { crateRange, isLoad } from '../transport.js';
 import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
@@ -43,10 +44,10 @@ export function newNames(state, wanted, made, unitNames) {
 function standing(ctx, specs, names, { country, pos, headingDeg, layout, spacingM, road }) {
   const places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
   return specs.map((spec, i) => {
-    const { type, skill } = spec,
+    const { type, skill, livery } = spec,
       { x, y } = spec.pos ?? places[i];
     requireVehicle(ctx, { type, country, skill }, { x, y }, { road, index: i });
-    return { name: names[i], type, skill, x, y, headingDeg: spec.headingDeg ?? headingDeg };
+    return { name: names[i], type, skill, livery, x, y, headingDeg: spec.headingDeg ?? headingDeg };
   });
 }
 
@@ -128,11 +129,11 @@ export function addSeaGroup(ctx, state, input) {
     names = newNames(state, name, usualName(ctx.tables, specs[0].type), named),
     headingDeg = route.length ? headingTo(pos, route[0].pos) : (input.headingDeg ?? 0),
     places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
-  const built = specs.map(({ type, skill, pos: own, headingDeg: turned }, i) => {
+  const built = specs.map(({ type, skill, livery, pos: own, headingDeg: turned }, i) => {
     const { x, y } = own ?? places[i],
       place = { x, y, headingDeg: turned ?? headingDeg };
     requireShip(ctx, { type, country }, place, { index: i });
-    return { id: ids.unit + i, name: names.units[i], type, skill, ...place };
+    return { id: ids.unit + i, name: names.units[i], type, skill, livery, ...place };
   });
   requireApart(ctx.tables, built);
   const tasks = beacons ? beaconsOf(ctx, state, built) : [],
@@ -156,8 +157,9 @@ export function routed(ctx, group, table, route) {
 }
 
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
-export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, look: given, meta }) {
-  const look = requireStatic(ctx, { type, look: given }, pos),
+export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, look: given, massKg, meta }) {
+  const drawn = requireStatic(ctx, { type, look: given }, pos),
+    look = massKg === undefined ? drawn : { ...drawn, mass: massOf(ctx.tables, { type, look: drawn }, massKg) },
     ids = nextIds(state),
     used = usedNames(state);
   if (name !== undefined) checkName('group', name, used);
@@ -178,6 +180,14 @@ export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg 
   });
   const next = insertGroup(ctx, state, { side, country, category: 'static' }, fromJS(group), { source: 'placed', role: 'placed', ...meta });
   return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
+}
+
+/** The mass that somebody gives a crate. Refused: NOT_A_LOAD, and BAD_VALUE beyond what a crate of its type weighs. */
+export function massOf(tables, unit, massKg) {
+  const { minKg, maxKg } = crateRange(tables, unit.type);
+  if (!isLoad(unit)) throw new Refusal('NOT_A_LOAD', { type: unit.type });
+  if (massKg < minKg || massKg > maxKg) throw new Refusal('BAD_VALUE', { field: 'massKg', minimum: minKg, maximum: maxKg });
+  return massKg;
 }
 
 /** The state with a stock for a unit: DCS wants one for each depot and each pad. */
@@ -264,6 +274,9 @@ export const addShips = defineOp({
   },
 });
 
+const MASS = { type: 'number', minimum: 1 },
+  NOT_A_LOAD = { code: 'NOT_A_LOAD', when: 'a mass for a static that is no crate' };
+
 export const addStatic = defineOp({
   name: 'add_static',
   summary: 'Puts a building, or any static, on the map.',
@@ -276,9 +289,11 @@ export const addStatic = defineOp({
     'name?': NAME,
     'livery?': NAME,
     'dead?': YES_NO,
+    'massKg?': MASS,
     'meta?': META,
   }),
   refuses: [
+    NOT_A_LOAD,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
     REFUSALS.unknownCountry,
     REFUSALS.otherSide,

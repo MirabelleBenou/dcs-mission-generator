@@ -45,7 +45,7 @@ function fieldsOfType(ctx, { table, category, country }, unit, { type, skill, is
     requireShip(ctx, { type, country }, hullOf(unit));
     return { livery_id: undefined };
   }
-  if (category === 'static') return { shape_name: undefined, ...requireStatic(ctx, { type }, null) };
+  if (category === 'static') return { shape_name: undefined, mass: undefined, canCargo: undefined, ...requireStatic(ctx, { type }, null) };
   if (category === 'vehicle') {
     requireVehicle(ctx, { type, country, skill }, null);
     return { AddPropVehicle: undefined };

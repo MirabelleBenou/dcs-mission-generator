@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Nobody has flown a mission from the cockpit, and neither the Persian Gulf nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Players have flown some of its missions, with no complaint so far; neither the Persian Gulf nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -31,7 +31,9 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 - **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
 - **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
+- **Keep a whole base and place it again**: what stands in a circle of the map, with its zones, its drawings and its routes, shows before it is placed elsewhere, turned as you like. Twelve are ready: helicopter bases, fire bases, depots, headquarters, checkpoints, camps.
 - **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
+- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. None of what players do has been seen in DCS yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.

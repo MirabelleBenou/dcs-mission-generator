@@ -32,7 +32,7 @@ def test_a_building_put_here_has_its_name_in_the_language_of_the_page_until_it_i
     titles = mission.page.locator('.mg-item b')
     assert sorted(titles.all_inner_texts()) == ['Centre de commandement', 'Centre de commandement', 'Lanceur S-200 (SA-5)']
     assert sorted(mission.page.locator('.mg-item small').all_inner_texts()) == [
-        '1 × Centre de commandement', '1 × Lanceur S-200 (SA-5)', 'n° 1 · 1 × Centre de commandement']
+        '1 × Centre de commandement', '1 × Lanceur S-200 (SA-5)', 'n° 2 · 1 × Centre de commandement']
     mission.run('set_group', {'groupId': id, 'name': 'PC Nord'})
     assert [title.removesuffix(' ✎') for title in sorted(titles.all_inner_texts())] == [
         'Centre de commandement', 'Lanceur S-200 (SA-5)', 'PC Nord']

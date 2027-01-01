@@ -1,17 +1,16 @@
 /**
  * For every operation, an input that works, and for every refusal it declares, an input that brings it. The tests go through these lists,
- * so an
- * operation or a refusal that is added without a case fails.
+ * so an operation or a refusal that is added without a case fails.
  */
 import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
+import { CAMP, ENSEMBLE_REFUSED } from './ensemble-cases.js';
 import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
 import { RED_DOT as DOT } from './dots.js';
 
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
-const unit = (id) => ({ kind: 'unit', id });
-const zone = (id) => ({ kind: 'zone', id });
+const unit = (id) => ({ kind: 'unit', id }), zone = (id) => ({ kind: 'zone', id });
 const NOWHERE = at(0, 900000),
   LAKE = at(-12000, 52500),
   WOOD = at(-25500, 62000),
@@ -78,6 +77,7 @@ export const WORKS = {
   },
   add_static: { ...depot, headingDeg: 45, name: 'Depot 2', dead: true },
   place_template: site,
+  place_ensemble: CAMP,
   add_ships: { ...fleet, route: [{ pos: at(-340000, 60000) }], speedKmh: 45, name: 'Fleet', layout: 'wedge', spacingM: 2000 },
   duplicate_objects: { refs: [group(13), group(4), zone(2), group(6)], to: at(50000, 1000), count: 2 },
   move_objects: { refs: [group(3), unit(42), zone(1), group(6)], byBearingDeg: 90, byDistanceM: 250 },
@@ -583,7 +583,7 @@ export const REFUSED = [
   ['apply_batch', 'OPERATION_FAILED', { label: 'x', operations: [{ op: 'add_unit', input: { groupId: 999 } }] }],
   ['apply_batch', 'NESTED_BATCH', { label: 'x', operations: [{ op: 'apply_batch', input: { label: 'y', operations: [] } }] }],
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
-  ...EQUIPMENT_REFUSED,
+  ...EQUIPMENT_REFUSED, ...ENSEMBLE_REFUSED,
   ...TRIGGER_REFUSED,
 ];
 

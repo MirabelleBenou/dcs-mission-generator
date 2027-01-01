@@ -13,8 +13,9 @@ import { Refusal } from './refusal.js';
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
 
 /** A unit of a ground group. */
-export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average' }) {
-  return { unitId: id, name, type, skill, x, y, ...headingFields('vehicle', headingDeg), playerCanDrive: false, coldAtStart: false };
+export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average', livery }) {
+  const look = { ...headingFields('vehicle', headingDeg), ...(livery && { livery_id: livery }) };
+  return { unitId: id, name, type, skill, x, y, ...look, playerCanDrive: false, coldAtStart: false };
 }
 
 /** A ground group that stands at its first unit. */
@@ -44,8 +45,11 @@ export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lat
  */
 export function staticLook(tables, type, look) {
   const known = typeInfo(tables, 'static', type);
-  if (known)
-    return { category: known.category, ...(known.shape && { shape_name: known.shape }), rate: known.rate, ...padFields(known.category) };
+  if (known) {
+    const { category, shape, rate, massKg } = known,
+      load = massKg !== undefined && { mass: look?.mass ?? massKg, canCargo: look?.canCargo ?? true };
+    return { category, ...(shape && { shape_name: shape }), rate, ...load, ...padFields(category) };
+  }
   if (typeInfo(tables, 'plane', type)) return { category: 'Planes', rate: 100 };
   if (typeInfo(tables, 'helicopter', type)) return { category: 'Helicopters', rate: 100 };
   if (look) return { ...look, ...padFields(look.category) };
@@ -94,7 +98,7 @@ export function newStock(coalition) {
     unlimitedFuel: true,
     allowHotStart: false,
     dynamicSpawn: false,
-    dynamicCargo: false,
+    dynamicCargo: true, // as the DCS editor: what is in stock can be taken out as crates
     aircrafts: {},
     weapons: {},
     suppliers: {},

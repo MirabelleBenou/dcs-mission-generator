@@ -4,7 +4,8 @@ import { groupById, groups, zones } from '../../../core/views.js';
 import { language, t } from '../../i18n.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
-import { number } from '../../words.js';
+import { toMgrs } from '../../rp.js';
+import { listText, number } from '../../words.js';
 
 /** @typedef {{ text: string } | { field: string, text: string, missing?: boolean, isText?: boolean }} Part */
 
@@ -14,8 +15,8 @@ export const titleOfRecipe = name => recipeOf(name).title[language()];
 const same = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
 
 /** « Section SA-8 (AD-02) »: a title that others have too, and what tells this one from them. @param {Object} group */
-export function fullName(group) {
-  const after = nameAfterTitle(group);
+export function fullName(group, among) {
+  const after = nameAfterTitle(group, among);
   return after ? `${groupTitle(group)} (${after})` : groupTitle(group);
 }
 
@@ -25,7 +26,7 @@ export function nameOf(state, ref) {
   if (ref.kind === 'group') {
     const group = groupById(state, ref.id), title = group && groupTitle(group);
     if (!group) return null;
-    return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group);
+    return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group, { isOneOf: true });
   }
   if (ref.kind === 'spot') return ref.name;
   if (ref.kind === 'zone') return zones(state).find(({ id }) => id === ref.id)?.name ?? null;
@@ -33,17 +34,28 @@ export function nameOf(state, ref) {
   return target ? targetTitle(state, target) : null;
 }
 
+/** « 1 groupe », « 2 groupes ». */
+const countText = ({ counts }, value) => {
+  const [one, many] = counts[language()];
+  return `${value}\u00a0${value < 2 ? one : many}`;
+};
+
 const minutes = seconds => number(Math.round(seconds / 6) / 10);
 
 /** How each type of blank reads. What names a thing gives null when it is gone. */
 const READ = {
   group: (state, id) => nameOf(state, { kind: 'group', id }),
+  groups(state, ids) {
+    const names = ids.map(id => nameOf(state, { kind: 'group', id }));
+    return names.includes(null) ? null : listText(names);
+  },
+  point: (state, pos) => t('triggers.point', { place: toMgrs(pos) }),
   place: nameOf,
   target: nameOf,
   metres: (state, value, { shownIn }) => (shownIn === 'm' ? heightText : distanceText)(value),
   seconds: (state, value, { shownIn }) => (shownIn === 's' ? `${number(value)} s` : `${minutes(value)} min`),
   percent: (state, value, { bare }) => (bare ? number(value) : `${number(value)} %`),
-  number: (state, value) => number(value),
+  number: (state, value, blank) => (blank.counts ? countText(blank, value) : number(value)),
   text: (state, value) => t('triggers.quoted', { text: value }),
   choice: (state, value, { choices }) => choices[value][language()],
 };

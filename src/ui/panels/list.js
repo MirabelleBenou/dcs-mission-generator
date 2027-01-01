@@ -2,10 +2,12 @@
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
 import { inRanks, teamOf } from '../../core/team.js';
+import { standsFor } from '../../core/triggers/arrivals.js';
 import { clock, groups } from '../../core/views.js';
 import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
+import { baseTitle } from '../names.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section, showField } from '../kit.js';
 import { letterOf, lettersIn } from '../letters.js';
@@ -95,11 +97,12 @@ export function allGroups(app, { search, unfolded, met, generator }) {
 /** The head of the list: how many groups, and all those of a side at one touch. */
 function listHead(app, all) {
   const bySide = SIDES.map(side => [side, all.filter(group => group.side === side)]).filter(([, list]) => list.length);
+  const countOf = list => list.filter(group => !standsFor(group)).length, count = countOf(all);
   return el('div', { class: 'mg-list-head', role: 'group', 'aria-label': t('several.bySide') },
-    el('b', {}, `${number(all.length)} ${t('list.groups', { n: all.length })}`),
+    el('b', {}, `${number(count)} ${t('list.groups', { n: count })}`),
     ...bySide.map(([side, list]) => {
       const line = allButton(app, list, `side.${side}`, t('several.ofSide', { side: t(`side.${side}`) }));
-      line.replaceChildren(sideMark(side), ` ${number(list.length)}`);
+      line.replaceChildren(sideMark(side), ` ${number(countOf(list))}`);
       return line;
     }));
 }
@@ -127,12 +130,16 @@ function heading(app, { all, theirs, objective, onClose }) {
   const touched = theirs.filter(({ meta }) => meta?.touched).length;
   const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched })
     : t('list.untouched')];
+  const toCarry = app.store.run('list_triggers', {}).sentences.filter(({ recipe }) => CARRYING.includes(recipe)).length;
   const about = file ? file.join(' ') : !all.length ? t('mission.empty') : objective ? t('list.objective', { objective: objective.title })
-    : t('list.noObjective');
+    : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
   return el('header', { class: 'mg-heading' },
     el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')), el('p', {}, about)),
     button({ label: t('mission.close'), quiet: true, onClick: onClose }));
 }
+
+/** The sentences that give the crews something to do, without an objective. */
+const CARRYING = ['troopsCarried', 'loadDelivered'];
 
 const saidOfFile = new WeakMap();
 
@@ -217,7 +224,7 @@ function unposedFlights(state) {
 function unposedText(app, { flights, index, card }) {
   const { state } = app.store, refused = state.meta.generator.refused?.find(one => one.role === 'flight' && one.params?.type === card.type);
   const { airports = {} } = loadTables().theatres.theatres[state.theatre] ?? {};
-  const base = baseNameOf(app, card) ?? airports[card.airfieldId];
+  const base = baseNameOf(app, card) ?? (airports[card.airfieldId] && baseTitle(airports[card.airfieldId]));
   const why = refused?.code === 'NO_STAND' || !refused
     ? t(base ? 'list.unposed.full' : 'list.unposed.fullAll', base ? { atBase: spoken().at(base) } : {}) : drawnText(refused);
   return t('list.unposed.text', { flight: flightTitle(flights, index), what: whatOf(card) ?? '', why });
@@ -233,7 +240,8 @@ function changeBase(app, generator, { index, n }) {
 
 // ---- the numbers
 
-function facts(state, all, way) {
+function facts(state, groupsThere, way) {
+  const all = groupsThere.filter(group => !standsFor(group));       // men who get off are those who climbed aboard
   const players = all.filter(group => group.players > 0);
   const ground = all.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
   const last = [number(ground), t('list.groundUnits', { n: ground })];

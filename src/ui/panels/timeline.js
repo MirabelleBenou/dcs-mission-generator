@@ -3,10 +3,13 @@
  * under each flight those that are its support. It reads at a glance on a phone, and a touch on a bar chooses the flight and shows its
  * whole way.
  */
+import { carriedBy } from '../../core/carriage.js';
 import { withLetter } from '../../core/letters.js';
+import { loadTables } from '../../core/tables.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
+import { hourAt } from '../../export/carried.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
@@ -133,7 +136,8 @@ function line(app, member, { scale: { at }, hour }) {
   const there = atS === null ? `${hour(onStationS)} – ${hour(untilS)}` : hour(atS);
   const gap = isApart(member) && gapText(member);
   const what = served ? t(`serves.${role}`, { name: served.name }) : t(`order.role.${role}.short`);
-  const about = [what, composition(group), crew === 'ai' && t('order.crew.ai'), isOld && '✎'].filter(Boolean);
+  const about = [what, composition(group), crew === 'ai' && t('order.crew.ai'), isOld && '✎',
+    ...stopsOf(app.store.state, group).map(([key, seconds]) => t(key, { hour: hour(seconds) }))].filter(Boolean);
   const hours = t(atS === null ? 'timeline.station' : 'timeline.over',
     { start: hour(startS), takeOff: hour(takeOffS), from: hour(onStationS), to: hour(untilS), over: atS === null ? '' : hour(atS) });
   const isChosen = app.session.selection.get()?.id === group.id && app.session.selection.get().kind === 'group';
@@ -150,6 +154,11 @@ function line(app, member, { scale: { at }, hour }) {
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));
 }
+
+/** When a flight that carries men takes them, and puts them down, by the points of its route. */
+const stopsOf = (state, group) => carriedBy(state, loadTables(), group.id)
+  .flatMap(({ from, to }) => [['timeline.pickUp', from], ['timeline.dropOff', to]])
+  .map(([key, place]) => [key, place && hourAt(group.route, place)]).filter(([, seconds]) => seconds);
 
 /** What each part of a bar is, by its drawing. */
 const legend = () => el('p', { class: 'mg-time-legend', 'aria-hidden': 'true' }, ...['engines', 'way', 'there'].map(part =>

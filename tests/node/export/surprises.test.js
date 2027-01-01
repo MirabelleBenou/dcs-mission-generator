@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore } from '../../../src/core/store.js';
 import { NOTES_FILE } from '../../../src/core/triggers/notes.js';
+import { FROM_THE_MAP } from '../../../src/core/triggers/starts.js';
 import { startValues } from '../../../src/core/triggers/recipes.js';
 import { groups } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
@@ -28,7 +29,7 @@ const PLACE = near(5210.5, -9170.5);
 const SAM = ['Osa 9A33 ln', 'Strela-10M3'];
 
 const group = (id) => ({ kind: 'group', id });
-/** What each of the twelve sentences says of a group of the enemy, `id`. */
+/** What each of the sentences of the list says of a group of the enemy, `id`; those that start from the map have a test of their own. */
 const SAID = {
   groupDestroyed: ({ id }) => ({ target: group(id) }),
   playerNear: ({ id }) => ({ around: group(id), spawnId: id }),
@@ -68,9 +69,31 @@ function mission(kind, recipe, more = []) {
   return store;
 }
 
-test('the sentences of this test are the twelve of the table', () => {
+test('the sentences of this test are those of the table', () => {
   const ours = Object.keys(tables.triggerRecipes.recipes).filter((recipe) => recipe !== 'loadScripts');
-  assert.deepEqual(Object.keys(SAID).toSorted(), ours.toSorted());
+  assert.deepEqual([...Object.keys(SAID), ...Object.keys(FROM_THE_MAP)].toSorted(), ours.toSorted());
+});
+
+test('the men that the enemy carries, where they will get off and what hangs under its helicopters are told to nobody', () => {
+  const PLACES = [near(-9000, 9000), near(-9100, 9300)];
+  const store = mission(null, null, [
+    (m) => m.vehicles('red', PLACES[0], ['Infantry AK', 'Infantry AK'], { name: 'Zorro' }),
+    (m) => m.flight('red', 'Bernardo', 'Mi-8MT', 2, [PLACES[1]], { player: false, start: 'Turning Point', task: 'Transport' }),
+  ]);
+  const does = (op, input) => {
+    const done = store.run(op, input);
+    assert.ok(done.ok, `${op}: ${JSON.stringify(done.error)}`);
+    return done;
+  };
+  const red = { side: 'red', country: groups(store.state).find(({ name }) => name === 'Zorro').country };
+  const { groupId: loadId } = does('add_static', { ...red, name: 'Tornado', type: 'ammo_cargo', pos: PLACES[1] });
+  const write = (intel) => Object.entries(OUTPUTS).map(([what, told]) => [what, told(store.state, { intel, seed: 'a seed' })]);
+  const before = ['known', 'none'].map(write);
+  const to = near(-15000, 2000);
+  does('add_trigger', { recipe: 'loadDelivered', values: { loadId, to, text: 'x' } });
+  const values = { troops: [idOf(store.state, 'Zorro')], flightId: idOf(store.state, 'Bernardo'), to };
+  does('add_trigger', { recipe: 'troopsCarried', values });
+  ['known', 'none'].forEach((intel, i) => assert.deepEqual(write(intel), before[i], intel));
 });
 
 /** A package only has the flights of the players and who works with them: no level tells the enemy there. */

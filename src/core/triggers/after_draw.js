@@ -38,7 +38,7 @@ export function sentencesAfterDraw(before, after, tables) {
       return [{ id, recipe, name, fate: 'left', fields: ['spawnId'] }];
     const changed = refsOfValues(values).filter(({ field, ...ref }) => !isSame(old.values, field, ref));
     // the groups of a draw are new ones each time: it is only worth saying when the objective has gone elsewhere
-    const fields = changed.map(({ field }) => field);
+    const fields = [...new Set(changed.map(({ field }) => field))];
     return fields.length && from && to && distance(from, to) > 0 ? [{ id, recipe, name, fate: 'follows', fields }] : [];
   });
 }
@@ -49,10 +49,10 @@ function smokeOf({ meta: { generator } }) {
   return new Set(Array.isArray(signals) ? signals.map((signal) => signal?.sentenceId) : []);
 }
 
-const goneIn = (state, sentence) =>
-  problemsOf(state, sentence)
-    .filter(({ code }) => code === 'REFERENCE_GONE')
-    .map(({ params }) => params.field);
+function goneIn(state, sentence) {
+  const gone = problemsOf(state, sentence).filter(({ code }) => code === 'REFERENCE_GONE');
+  return [...new Set(gone.map(({ params }) => params.field))];
+}
 
 const isSame = (values, field, { kind, id }) =>
   refsOfValues(values).some((old) => old.field === field && old.kind === kind && old.id === id);

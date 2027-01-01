@@ -2,9 +2,11 @@
  * The blanks of a sentence: what each one takes, what stands in for one that is left out, and what it names in the mission. The table
  * `data/tables/trigger_recipes.json` says it all; nothing here knows one sentence from another.
  */
+import { centre } from '../geo.js';
 import { groupById, groups, zones } from '../views.js';
 import { problemWith } from '../schema.js';
 import { Refusal } from '../refusal.js';
+import { isInfantry, isLoad } from '../transport.js';
 import { resolveRef } from '../ops/refs.js';
 
 const SIDES = ['blue', 'red']; // DCS shows its messages and its menus to these two only
@@ -19,8 +21,12 @@ const refSchema = (kinds) => ({
   additionalProperties: false,
 });
 
+const ID = { type: 'integer', minimum: 1 },
+  COORDINATE = { type: 'number' };
 const SCHEMAS = {
-  group: () => ({ type: 'integer', minimum: 1 }),
+  group: () => ID,
+  groups: ({ most }) => ({ type: 'array', minItems: 1, maxItems: most, items: ID }),
+  point: () => ({ type: 'object', properties: { x: COORDINATE, y: COORDINATE }, required: ['x', 'y'], additionalProperties: false }),
   place: () => refSchema(PLACE_KINDS),
   target: () => refSchema(TARGET_KINDS),
   side: () => ({ enum: SIDES }),
@@ -55,9 +61,15 @@ export function startValues(tables, recipe, language) {
   return Object.fromEntries(starts.filter(([, value]) => value !== undefined));
 }
 
+/** The texts that say which place they are about, for a mission that has several: by the name of the blank. `mark`: its name on the map. */
+export function thereValues(tables, recipe, language, mark) {
+  const all = Object.entries(recipeOf(tables, recipe).fields).filter(([, { there }]) => there);
+  return Object.fromEntries(all.map(([name, { there }]) => [name, there[language].replace('{to}', () => mark)]));
+}
+
 /**
  * The values of a sentence with nothing left to guess: the usual ones filled in, each ref by its id, the side found.
- * Refused: BAD_VALUE, MISSING_FIELD, UNKNOWN_FIELD, NOT_FOUND, AMBIGUOUS_NAME, NOT_FOR_CATEGORY, KEPT_AS_IS.
+ * Refused: BAD_VALUE, MISSING_FIELD, UNKNOWN_FIELD, NOT_FOUND, AMBIGUOUS_NAME, NOT_FOR_CATEGORY, KEPT_AS_IS, NOT_ON_FOOT, NOT_A_LOAD.
  */
 export function completeValues({ state, tables }, recipeName, values) {
   const recipe = recipeOf(tables, recipeName),
@@ -68,10 +80,13 @@ export function completeValues({ state, tables }, recipeName, values) {
     const value = values[name] ?? field.default;
     if (value === undefined || value === '') continue;
     if (field.type === 'group') requireCategory(state, name, field, value);
+    if (field.type === 'groups') for (const id of value) requireCategory(state, name, field, id);
     complete[name] = field.type === 'place' || field.type === 'target' ? resolveRef(state, value) : value;
     if (field.type === 'place') requireStill(state, complete[name]);
   }
   if (complete.flightId) delete complete.aircraft; // one flight, or a kind of aircraft: the flight says more
+  if (complete.troops) requireTroops({ state, tables }, complete);
+  if (complete.loadId) requireLoad(state, complete.loadId);
   if (recipe.fields.side && !complete.side) complete.side = sideOf(state, complete);
   return complete;
 }
@@ -82,12 +97,30 @@ function requireCategory(state, field, { categories }, id) {
   if (!categories.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { kind, id, field, category, allowed: categories });
 }
 
-/** Whose sentence it is: that of the flight it watches, else that of the only side with players, else the one that faces what it names. */
-function sideOf(state, { flightId, groupId, target, around, at, spawnId }) {
+/** The men that a sentence carries, each group once; as many as there are is « all of them ». Refused: NOT_ON_FOOT. */
+function requireTroops({ state, tables }, complete) {
+  complete.troops = [...new Set(complete.troops)];
+  const strange = complete.troops.map((id) => groupById(state, id)).find((group) => !isInfantry(tables, group));
+  if (strange) throw new Refusal('NOT_ON_FOOT', { id: strange.id, type: strange.units[0].type });
+  if (complete.enough >= complete.troops.length) delete complete.enough;
+}
+
+/** Refuses a static that nobody can sling: NOT_A_LOAD. */
+function requireLoad(state, id) {
+  const [unit] = groupById(state, id).units;
+  if (!isLoad(unit)) throw new Refusal('NOT_A_LOAD', { id, type: unit.type });
+}
+
+/**
+ * Whose sentence it is: that of the flight it watches or of the load, else that of the only side with players, else the one that faces what
+ * it names.
+ */
+function sideOf(state, { flightId, loadId, groupId, target, around, at, spawnId }) {
+  const own = flightId ?? loadId;
   const facing = (id) => ({ blue: 'red', red: 'blue' })[groupById(state, id)?.side];
   const withPlayers = SIDES.filter((side) => groups(state).some((group) => group.side === side && group.players));
   const named = [groupId, ...[target, around, at].map((ref) => (ref?.kind === 'group' ? ref.id : undefined)), spawnId].find(Boolean);
-  const side = (flightId && groupById(state, flightId).side) ?? (withPlayers.length === 1 ? withPlayers[0] : facing(named));
+  const side = (own && groupById(state, own).side) ?? (withPlayers.length === 1 ? withPlayers[0] : facing(named));
   if (!SIDES.includes(side)) throw new Refusal('MISSING_FIELD', { field: 'values.side' });
   return side;
 }
@@ -96,6 +129,7 @@ function sideOf(state, { flightId, groupId, target, around, at, spawnId }) {
 export function refsOfValues(values) {
   return Object.entries(values).flatMap(([field, value]) => {
     if (field.endsWith('Id')) return [{ field, kind: 'group', id: value }];
+    if (field === 'troops') return value.map((id) => ({ field, kind: 'group', id }));
     return value?.kind ? [{ field, kind: value.kind, id: value.id }] : [];
   });
 }
@@ -146,6 +180,7 @@ export const rolls = ({ route }) => route.length > 1;
  * carries nothing.
  */
 export function zoneOfValues(state, { recipe, values }) {
+  if (values.to) return { ...values.to, radiusM: values.radiusM ?? values.distanceM, carrier: null };
   const middle = middleOf(values),
     place = middle && placeOf(state, middle);
   if (!place) return null;
@@ -154,11 +189,26 @@ export function zoneOfValues(state, { recipe, values }) {
   return { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M, carrier };
 }
 
+/** The men that a sentence carries. */
+export const menOfValues = (state, { troops }) => troops.flatMap((id) => groupById(state, id).units);
+
+/**
+ * The other zone of a sentence that carries troops, or null: beside the men who wait (`made.beside`), unless somebody says where. Its
+ * middle is where the crews have a mark on their map: nobody is to land on the men.
+ */
+export function fromZoneOfValues(state, values, { beside } = {}) {
+  const { from, troops, radiusM } = values;
+  if (!troops) return null;
+  const { x, y } = from ?? centre(menOfValues(state, values)),
+    step = from ? undefined : beside;
+  return { x: x + (step?.x ?? 0), y: y + (step?.y ?? 0), radiusM, carrier: null };
+}
+
 /**
  * The units and the zones that a sentence names without the user saying so. Refused: CANNOT_BE_SEEN, for what no condition of DCS sees
  * destroyed: a runway, or a target of the map that has no zone.
  */
-export function namedBy(state, { target, flightId }, recipe) {
+export function namedBy(state, { target, flightId, loadId, troops }, recipe) {
   if (target?.kind === 'target') {
     const { kind, zoneId } = targetOf(state, target.id);
     if (kind === 'runway' || !zoneId) throw new Refusal('CANNOT_BE_SEEN', { ...target, why: kind === 'runway' ? 'runway' : 'noZone' });
@@ -166,5 +216,22 @@ export function namedBy(state, { target, flightId }, recipe) {
   }
   const units = (id) => ({ unitIds: groupById(state, id).units.map((unit) => unit.id) });
   if (target) return groupById(state, target.id).category === 'static' ? units(target.id) : {}; // DCS names a static by its unit
+  if (loadId) return units(loadId);
+  if (troops) return { ...units(flightId), men: Math.max(...troops.map((id) => groupById(state, id).units.length)) };
   return recipe === 'flightLanded' ? units(flightId) : {};
+}
+
+const WORD = /\{(men|kg|s)\}/g;
+
+/** The texts of a sentence as the players read them, by the name of the field: with the men of a load, their mass and the wait in them. */
+export function textsOf({ triggerRecipes: { recipes } }, { recipe, values, made }) {
+  const waits = { boarding: values.boardS, leaving: values.leaveS },
+    { men, kg } = { men: made.men, kg: made.men * values.manKg };
+  const isText = ([, { type }]) => type === 'text',
+    said = (field) => values[field]?.replace(WORD, (word, name) => ({ men, kg, s: waits[field] })[name] ?? word);
+  return Object.fromEntries(
+    Object.entries(recipes[recipe]?.fields ?? {})
+      .filter(isText)
+      .map(([field]) => [field, made.men ? said(field) : values[field]]),
+  );
 }

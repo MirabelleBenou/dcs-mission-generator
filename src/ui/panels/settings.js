@@ -4,6 +4,7 @@ import { briefing, clock, countriesOfSides } from '../../core/views.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
+import { baseOption, baseTitle } from '../names.js';
 import { button, field, note, section, segmented, select, textField, whenTyped } from '../kit.js';
 import { sideLabel, sideMark } from '../side.js';
 import { sideOfPlayers } from '../titles.js';
@@ -72,12 +73,12 @@ function sidesSection(app, sides) {
 function basesSection(app) {
   const { airbases } = app.store.run('list_airbases', { limit: 1000 }), bases = airbases.sort((a, b) => a.name.localeCompare(b.name));
   if (!bases.length) return null;                              // the tables do not know the airfields of every theatre
-  const names = side => bases.filter(base => base.side === side).map(({ name }) => name);
+  const names = side => bases.filter(base => base.side === side).map(({ name }) => baseTitle(name));
   return section({ id: 'settings.bases', title: t('bases.title'), open: false,
     summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),
     body: [onSide('blue', names('blue')), onSide('red', names('red')), note(t('bases.text')),
       ...mover({ name: 'bases', label: t('bases.base'),
-        choices: bases.map(({ id, name, side }) => ({ value: String(id), label: name, side })),
+        choices: bases.map(({ id, name, side }) => ({ ...baseOption(String(id), name), side })),
         move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides'),
         more: id => [el('p', { class: 'mg-label' }, t('stock.title')), ...stockFields(app, { airbaseId: Number(id) })] })] });
 }

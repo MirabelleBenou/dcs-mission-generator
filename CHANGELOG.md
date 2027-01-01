@@ -13,6 +13,56 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.11.0 — 2027-01-01
+
+**Keep a whole base, and place it again elsewhere.**
+
+- Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with
+  their trucks and their radio, zones, drawings, and the routes of what moves. The page says what does not go in: flights, triggers and their
+  zones, what stands on a ship, and the tasks on a route. What a group is told where it starts is kept: a place to fire on, what it may fire
+  at, a radar that warns its side, the beacons of a ship. So is the mass of a crate.
+- A set shows on the map, or in 3D, **before it is placed**: each unit, the line around it, and what is wrong. Drag it, turn it by its handle
+  or by a number, choose its side and its country. Each thing keeps its place beside the others; the other side stays the other side.
+- What would fall in the water, in a wood, in a village, on a building, on a steep slope or on what is there already goes a little aside, 150 m
+  at most (1 km for ships), with its whole site. What finds no room is marked, and you choose: the closest place where it all fits, or as it is.
+- It is one step of undo. Names that are taken get a number. A route that does not go through there is left out, and that is said.
+- **Six sets for each side are ready to place**, beside the templates: a defended helicopter base, a fire base, a supply depot, a field
+  headquarters, a checkpoint on a road, a camp. They are made of our templates, so that the year, the country and the level change them too.
+- Your sets are kept on the device with your templates, and go out and come in by the same file. Files of templates from before still open; a
+  file that holds a set has a new format, which older pages do not read.
+- Vehicles and ships keep their livery when a set is placed.
+
+**Transport, by hand.**
+
+- **Transport.** In the settings of a group of infantry, "Transport" has it taken somewhere: choose a flight of players, one of the AI or a
+  new one, then touch the drop-off on the map. A flight of the AI gets its points and its orders; for players, a sentence of the triggers does
+  it, with no script and no menu: one lands at the pick-up, waits twenty seconds, and the same men appear at the drop-off. Any aircraft of
+  the flight takes the next group, an empty seat stops nothing, and the men of an aircraft that is lost are lost. Squads of eight, 100 kg a
+  man: both can be changed, and the page says what fuel or weapons must come off. A second group given to the same flight goes with the
+  first one, and success counts once; taken elsewhere, it has its own marks, and an aircraft never has both aboard. Men who are destroyed
+  before they are taken do not climb aboard. The mark of the pick-up is beside the men. **Nobody has seen this play in DCS yet.**
+- **The briefing tells the transport**: who waits and where, what the crews have to do and for how long, where the men get off, how many trips
+  it takes and when it is a success; the same for a crate, and for what a flight of the AI carries. A flight of players without a route gets
+  its two points in one touch. Where an aircraft cannot land, the closest place where it can is offered.
+- A flight that is too heavy with its men leaves with less fuel, or without its weapons, in one touch, beside the check as in the sentence.
+- **Crates to sling**, twenty-four of them, in the "Building" tool, with the mass that you want. "Deliver there…" writes the sentence "A load
+  is delivered", and changes it when it is touched again; the page says which helicopters can lift it, and that the limits of DCS are not known.
+- Only infantry can be told to wait for a helicopter: the DCS editor takes that away from a tank. For an aircraft in which nobody saw men
+  climb aboard, "Pick some troops up" says so.
+- In a new mission, the stocks let their goods out as crates, as the DCS editor sets them. A mission that you open keeps its own.
+
+**Known defects put right.**
+
+- The trucks of a FARP can be chosen, on a placed pad and in the order: the usual types of the year first, then the others with why.
+- A weapon reach of more than 60 km is drawn as a line only; a shorter one is hatched lightly and leaves the map readable.
+- On a short landscape screen, the templates show the filters, a long list and the chosen one side by side.
+- « Go by the tanker » is beside the check that says the fuel is short, for each flight that lacks some, and at the head of the route.
+- Airfields that DCS names by a code read as « Hospital 01 » or « Helipad 01 », with the name of DCS beside.
+- One length for the way of a flight, one family of units on the card of a tanker, and « Undo » says which setting of a circuit it takes back.
+- The 3D view of a flotilla opens close on its ships and can be recentred.
+- On a phone: the steppers of a circuit are no longer cut, the name of the map has more room, and small buttons are 44 px high.
+- The ship of a draw keeps its distance from every patch of land, however small: the two that were left out are land in DCS.
+
 ## MG-V0.10.0 — 2027-01-01
 
 **Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the

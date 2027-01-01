@@ -60,7 +60,7 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
 }
 
 /** The joint task force of a side owns every type. If the mission put it on the other side, the country with the most vehicles serves. */
-function countryOf(side, members, { countries }) {
+export function countryOf(side, members, { countries }) {
   const joint = DEFAULT_COUNTRY[side];
   const other = side === 'blue' ? 'red' : 'blue';
   if (!members[other].includes(countries.countries[joint].id)) return joint;

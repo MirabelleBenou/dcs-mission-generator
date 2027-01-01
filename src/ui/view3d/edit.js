@@ -2,17 +2,19 @@
  * What one changes in the view. The gestures, the refusals, the tools and the steps of undo are those of the map (src/ui/map): the view
  * only says which point of the ground is under the finger, and shows what they answer.
  */
+import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { createGestures } from '../map/gestures.js';
 import { canTurn } from '../map/handles.js';
 import { createHint } from '../map/hint.js';
 import { leave } from '../map/keys.js';
+import { laidInHand } from '../map/tools/ensemble.js';
 import { mode } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { toDcs, toView } from './ground.js';
 import { createHandles } from './handles.js';
-import { footOf } from './units.js';
+import { footOf, unitsOf } from './units.js';
 import { RADIANS } from './vectors.js';
 
 const HANDLE_M = 9;
@@ -30,7 +32,7 @@ export class Editing {
     const say = createHint(view.element);
     /** At the end of the ground that is shown, what is held goes no further: that is said, unless it cannot even stay there. */
     const hint = (spot, text, refused) => say(spot, this.isAtEdge && !refused ? t('view3d.edge') : text, refused);
-    Object.assign(this, { view, app: view.app, tapGround, hint, isAtEdge: false });
+    Object.assign(this, { view, app: view.app, tapGround, hint, isAtEdge: false, last: { shown: null, place: null, units: [] } });
     this.handles = createHandles({ hold: event => this.holdHandle(event), nudge: grip => this.gestures().nudge(grip),
       take: () => this.app.session.offer.get()?.take() });
   }
@@ -109,6 +111,26 @@ export class Editing {
     const point = this.view.pointAt(at);
     if (point) this.tapGround(point);
     return true;
+  }
+
+  /**
+   * The units of the ensemble in hand, where they would be put, those that cannot stand in another colour; the same list as long as nothing
+   * of it changes.
+   */
+  ghostUnits() {
+    const { app, view: { place } } = this, shown = this.isOn ? laidInHand(app) : null, { last } = this;
+    if (shown === last.shown && place === last.place) return last.units;
+    const groups = (shown?.laid.units ?? []).map((unit, i) => ({ id: -1 - i, category: unit.category, side: unit.why ? 'wrong' : unit.side,
+      route: [], units: [{ kind: null, linkedTo: null, ...unit, id: -1 - i }] }));
+    this.last = { shown, place, units: groups.length ? unitsOf(groups, loadTables(), place.centre, place.ground) : [] };
+    return this.last.units;
+  }
+
+  /** The tool in hand has changed, or what it holds. */
+  followTool() {
+    const { view } = this;
+    if (view.place && view.ghost !== this.ghostUnits()) view.followState(false);
+    view.redraw();
   }
 
   /** One thing at a time: the place that is offered, then the tool. @returns {boolean}  was there anything to leave? */

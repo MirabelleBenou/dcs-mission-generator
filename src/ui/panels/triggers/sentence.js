@@ -6,9 +6,11 @@ import { language, t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
 import { written } from '../../refusals.js';
 import { groupTitle } from '../../titles.js';
+import { act } from '../run.js';
 import { distanceText } from '../../units.js';
 import { firstText, sideName } from '../../words.js';
-import { blankField, sideField } from './blank.js';
+import { blankField, settingField, sideField } from './blank.js';
+import { settingsOf } from './settings.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
 import { change, changeAll, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
@@ -83,13 +85,16 @@ function details(app, sentence) {
     ...traps.map(trap => note(all[trap][language()])),
     (unseen || Object.keys(sentence.values).some(name => fields[name]?.unseen)) && note(t('triggers.unseen')),
     sentence.zoneId && note(aboutZone(app.store, sentence)),
+    ...settingsOf(sentence, (field, blank) => settingField(app, { sentence, field, blank, done: () => {},
+      set: value => change(app, sentence, field, value) })),
     el('div', { class: 'mg-row' }, button({ label: t('triggers.show'), icon: 'map', name: `trigger.${sentence.id}.show`,
       onClick: () => showSentence(app, sentence) })),
   ].filter(Boolean);
 }
 
 /** Its zone is the user's to move, unless it goes with a group: then it is said, and that nobody has seen it in DCS yet. */
-function aboutZone({ state }, { zoneId }) {
+function aboutZone({ state }, { zoneId, fromZoneId }) {
+  if (fromZoneId) return t('triggers.zonesMove');
   const { linkedTo } = zones(state).find(({ id }) => id === zoneId);
   return linkedTo === null ? t('triggers.zoneMoves') : t('triggers.zoneRolls', { name: groupTitle(groupOfUnit(state, linkedTo)) });
 }
@@ -101,6 +106,13 @@ const REPAIRS = {
   ZONE_APART: (app, sentence) => [t('triggers.fix.recentre'), () => writeAgain(app, sentence)],
   ZONE_STAYS_BEHIND: (app, sentence) => [t('triggers.fix.follow'), () => writeAgain(app, sentence)],
   FLIGHT_CHANGED: (app, sentence) => [t('triggers.fix.again'), () => writeAgain(app, sentence)],
+  MEN_CHANGED: (app, sentence) => [t('triggers.fix.men'), () => writeAgain(app, sentence)],
+  TOO_HEAVY_WITH_MEN(app, { values: { flightId } }, { params: { fuelPct, barePct } }) {
+    const load = more => act(app, 'set_payload', { groupId: flightId, ...more }, 'op.load');
+    if (fuelPct !== undefined) return [t('triggers.fix.fuel', { percent: fuelPct }), () => load({ fuelShare: fuelPct / 100 })];
+    return barePct === undefined ? null
+      : [t('triggers.fix.bare', { percent: barePct }), () => load({ pylons: {}, fuelShare: barePct / 100 })];
+  },
   THERE_AT_ONCE: (app, sentence) => [t('triggers.fix.wait'), () => holdAgain(app, sentence)],
   FLIGHT_OF_OTHER_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
   OWN_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
@@ -127,12 +139,20 @@ const REPAIRS = {
 const otherSide = (app, sentence, side) => [t('triggers.fix.side', { side: sideName(side).toLowerCase() }),
   () => change(app, sentence, 'side', side)];
 
-function problems(app, sentence) {
+/** What is wrong with a sentence, each with the gesture that puts it right; null when nothing is. */
+export function problems(app, sentence) {
   if (!sentence.problems.length) return null;
   return el('ul', { class: 'mg-warnings' }, ...sentence.problems.map(problem => {
-    const { code, params } = problem, repair = REPAIRS[code]?.(app, sentence, problem);
-    const text = firstText([`check.TRIGGER_TO_SEE.${code}`, 'check.TRIGGER_TO_SEE.wrong'], written(params));
-    return el('li', {}, text, repair && el('button', { type: 'button', class: 'mg-link', name: `trigger.${sentence.id}.${code}`,
-      onclick: repair[1] }, repair[0]));
+    const { code, params } = problem, text = firstText([`check.TRIGGER_TO_SEE.${code}`, 'check.TRIGGER_TO_SEE.wrong'], written(params));
+    return el('li', {}, text, tooMany(problem), ' ', repairButton(app, sentence, problem, `trigger.${sentence.id}.${code}`));
   }));
+}
+
+/** When neither the fuel nor the weapons are enough, how many men would do. */
+const tooMany = ({ params: { most } }) => most !== undefined && ` ${t('triggers.most', { n: most })}`;
+
+/** The gesture that puts a problem of a sentence right, or null. */
+export function repairButton(app, sentence, problem, name) {
+  const repair = REPAIRS[problem.code]?.(app, sentence, problem);
+  return repair && el('button', { type: 'button', class: 'mg-link', name, onclick: repair[1] }, repair[0]);
 }

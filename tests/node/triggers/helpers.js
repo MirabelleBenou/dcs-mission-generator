@@ -36,7 +36,26 @@ export const EXAMPLES = {
   threatSwitchedOff: { menuText: 'Cut it', groupId: TARGET },
   messageAtStart: { text: 'Good hunting.', side: 'blue' },
   endMission: { target: { kind: 'group', id: TARGET }, text: 'Over.' },
+  troopsCarried: { flightId: 17, troops: [15, 16], to: { x: 30000, y: 20000 }, text: 'All down.' },
+  loadDelivered: { loadId: 18, to: { x: 30000, y: 20000 }, text: 'Delivered.' },
 };
+
+const BLUE = { side: 'blue', country: 'CJTF Blue' };
+/** What the last two speak of, that the small mission has not: two squads, 15 and 16, two helicopters, 17, and a crate, 18. */
+export const CARRIED = [
+  ['add_group', { ...BLUE, name: 'MEN-1', pos: { x: 20000, y: 10000 }, units: [{ type: 'Soldier M4', count: 8 }], spacingM: 8 }],
+  ['add_group', { ...BLUE, name: 'MEN-2', pos: { x: 20080, y: 10000 }, units: [{ type: 'Soldier M4', count: 8 }], spacingM: 8 }],
+  ['add_flight', { ...BLUE, name: 'LIFT', type: 'UH-1H', count: 2, player: false, start: 'groundCold', pos: { x: 21000, y: 10000 } }],
+  ['add_static', { ...BLUE, name: 'CRATE', type: 'ammo_cargo', pos: { x: 20000, y: 10300 } }],
+  ['set_payload', { groupId: 17, pylons: {}, fuelShare: 0.8 }], // light enough for eight men
+];
+
+/** The kit, with the men, the helicopters and the crate in its mission. */
+export function withTroops(kit) {
+  for (const [op, input] of CARRIED) kit.does(op, input);
+  kit.store.replace(Object.freeze({ ...kit.store.state }), OPENED); // one more step: undoing goes back to here
+  return kit;
+}
 
 /** Triggers as another author would have written them: once with an event, each time, and one that the catalogue does not know. */
 export const FILE_RULES = [

@@ -193,3 +193,51 @@ test('a file from elsewhere is read with care: what is spoilt in it is left out 
   assert.deepEqual(readTemplates(JSON.stringify({ format: JSON.parse(templatesFile([good])).format, templates: [null] }), tables).broken
     .map(({ name }) => name), ['#1']);
 });
+
+// ---- ensembles, on the same shelf and in the same file
+
+const unit = (type, ahead, right) => ({ type, ahead, right, headingDeg: 90 });
+const ensemble = { id: 'own-9', kind: 'ensemble', name: 'Camp', side: 'red',
+  groups: [{ category: 'vehicle', name: 'Garde', site: 0, of: 'own', units: [unit('T-55', 0, 0), unit('T-55', 0, 40)],
+    route: [{ ahead: 500, right: 0, speedKmh: 20, formation: 'On Road' }], orders: { alarm: 2 } },
+  { category: 'static', name: 'Tente', site: 1, of: 'own', units: [unit('FARP Tent', 60, 0)] }],
+  zones: [{ ahead: 0, right: 0, name: 'Entrée', radiusM: 200 }], drawings: [] };
+
+test('a file with only templates keeps the format that the pages of before can open; with an ensemble it has the next one', () => {
+  const own = copyOf(ours('east-sa8'), named), formatOf = list => JSON.parse(templatesFile(list)).format;
+  assert.equal(formatOf([own]), 'dcs-mission-generator-templates-v1');
+  assert.equal(formatOf([own, ensemble]), 'dcs-mission-generator-templates-v2');
+  assert.deepEqual(readTemplates(templatesFile([own]), tables), { templates: [own], broken: [] });
+  assert.deepEqual(readTemplates(templatesFile([own, ensemble]), tables), { templates: [own, ensemble], broken: [] });
+});
+
+test('a file of the first format, as a page of before wrote it, is still read', () => {
+  const text = JSON.stringify({ format: 'dcs-mission-generator-templates-v1', templates: [{ id: 'own-old', name: 'Ancien', from: 'east-sa8',
+    role: 'samShort', level: 'hard', alarm: 2, dispersalS: 0, moving: false, units: [
+      { type: 'Osa 9A33 ln', part: 'site', ahead: 0, right: 0, headingDeg: 0 },
+      { type: 'FARP Tent', part: 'static', ahead: 40, right: 0, headingDeg: 0 }] }] });
+  const { templates: [old], broken } = readTemplates(text, tables);
+  assert.deepEqual([old.name, old.units.length, broken], ['Ancien', 2, []]);
+  assert.equal(groups(place(blank, workOut(asTemplate(old), { year, side: 'red' }, tables))).length, 2);
+});
+
+test('an ensemble that could not be placed is left out of its file, with the reason', () => {
+  const [group, tent] = ensemble.groups, broken = [
+    [{ ...ensemble, groups: [{ ...group, units: [unit('Char de 2050', 0, 0)] }] }, 'UNKNOWN_TYPE'],
+    [{ ...ensemble, groups: [{ ...tent, units: [unit('Tente de 2050', 0, 0)] }] }, 'UNKNOWN_SHAPE'],
+    [{ ...ensemble, groups: [{ ...group, script: 'os.exit()' }] }, 'BAD_TEMPLATE'],
+    [{ ...ensemble, groups: [{ ...tent, units: [unit('FARP Tent', 0, 0), unit('FARP Tent', 0, 30)] }] }, 'BAD_TEMPLATE'],
+    [{ ...ensemble, groups: [], zones: [] }, 'EMPTY_ENSEMBLE'],
+    [{ ...ensemble, groups: Array(5).fill({ ...group, units: Array(99).fill(unit('T-55', 0, 0)) }) }, 'ENSEMBLE_FULL'],
+  ];
+  const read = readTemplates(JSON.stringify({ format: 'dcs-mission-generator-templates-v2',
+    templates: [...broken.map(([one]) => one), ensemble] }), tables);
+  assert.deepEqual(read.templates, [ensemble]);
+  assert.deepEqual(read.broken.map(({ reason }) => reason.code), broken.map(([, code]) => code));
+});
+
+test('in the lists, an ensemble shows all of its units, whatever group they are in', () => {
+  const shown = asTemplate(ensemble), { units } = workOut(shown, { year, side: 'red' }, tables);
+  assert.deepEqual([shown.role, shown.ensemble, units.map(({ category }) => category)],
+    ['ensemble', ensemble, ['vehicle', 'vehicle', 'static']]);
+});

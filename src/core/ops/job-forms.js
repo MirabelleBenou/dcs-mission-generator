@@ -15,6 +15,7 @@ import { engageLike, speaksAsNato } from '../tasks.js';
 import { entriesOf, deedOf } from '../entries.js';
 import { problemWith } from '../schema.js';
 import { typeInfo } from '../tables.js';
+import { menRoom, sharedOut } from '../transport.js';
 import { airbaseSides } from '../views.js';
 import { hasFrequency } from '../fitness.js';
 import { Refusal } from '../refusal.js';
@@ -161,10 +162,14 @@ function troops(who, ids) {
   return ids;
 }
 
-/** Who goes in which helicopter: one after the other. */
-function shares(units, ids) {
-  const carriers = units.map((unit) => get(unit, 'unitId'));
-  return Object.fromEntries(carriers.map((unitId, i) => [unitId, ids.filter((_, k) => k % carriers.length === i)]));
+/** Who goes in which helicopter: by its room when somebody knows it, else one after the other. */
+function shares({ ctx: { state, tables }, placement }, ids) {
+  const roomOf = (unit) => ({ id: get(unit, 'unitId'), room: menRoom(tables, get(unit, 'type')) }),
+    carriers = list(get(placement.table, 'units')).map(roomOf);
+  return sharedOut(
+    carriers,
+    ids.map((id) => ({ id, men: list(get(findGroup(state, id).table, 'units')).length })),
+  );
 }
 
 const pause = (durationS) => ({ durationFlag: durationS !== undefined, duration: durationS ?? 300 });
@@ -291,7 +296,7 @@ export const FORMS = {
       ...pause(durationS),
       groupsForEmbarking: troops(who, groupIds),
       distributionFlag: false,
-      distribution: shares(list(get(who.placement.table, 'units')), groupIds),
+      distribution: shares(who, groupIds),
       onStartMission: false,
     }),
   },

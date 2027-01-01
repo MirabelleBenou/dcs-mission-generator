@@ -22,6 +22,8 @@ const NO_LETTERS = '    ';                     // the front is not the north
 const REACH_M = 0.37 * TABLE_M;                // from the middle of the group to its furthest unit, at most, on the table
 // the units of a battery stand together: their names go up in a stair, then under them
 const HEIGHTS_PX = [56, 84, 112, 140, 168, -16, -46, -76, -106];
+/** A flotilla is seen closer than a battery, and from its quarter: ships that are seen from astern are sticks. */
+const SEA_VIEW = { headingRad: 0.7, closer: 0.72 };
 const SEA = '#86a9ad';                         // the water of the view in 3D, without waves
 
 /** The units around the middle of the table, closer together when the table is too small for them; `scale`: by how much. */
@@ -63,7 +65,9 @@ export class Preview {
     this.stage = new Stage({ marks: () => NO_MARKS, onDrawn: () => this.drawn() });
     this.labels = createLabels(() => {});
     this.stage.canvas.setAttribute('aria-label', t('templates.in3d.canvas'));
-    this.box = el('div', { class: 'mg-plan-3d' }, this.stage.canvas, this.labels.element);
+    const recentre = el('button', { type: 'button', class: 'mg-plan-recentre', name: 'templates.recentre',
+      onclick: () => this.frame() }, t('templates.in3d.recentre'));
+    this.box = el('div', { class: 'mg-plan-3d' }, this.stage.canvas, this.labels.element, recentre);
     this.element = el('div', {}, this.box, this.said);
   }
 
@@ -73,16 +77,26 @@ export class Preview {
     const sea = units.length > 0 && units.every(unit => unit.category === 'ship'), table = onTable(units);
     this.scale = table.scale;
     if (sea !== this.sea) this.paint(sea);
-    const groups = ['vehicle', 'static', 'ship'].map(category => ({ side, category, route: [],
-      units: table.units.filter(unit => unit.category === category)
-        .map((unit, id) => ({ kind: null, ...unit, id: `${category} ${id}` })) }));
+    const sorts = [...new Set(table.units.map(unit => `${unit.category} ${unit.side ?? side}`))].map(sort => sort.split(' '));
+    const groups = sorts.map(([category, whose]) => ({ side: whose, category, route: [],
+      units: table.units.filter(unit => unit.category === category && (unit.side ?? side) === whose)
+        .map((unit, id) => ({ kind: null, ...unit, id: `${category} ${whose} ${id}` })) }));
     this.units = unitsOf(groups, loadTables(), HERE, this.ground);
     const colour = SIDE_COLOURS[side];
-    this.stage.renderer.setUnits(this.units, () => numbersOf(colour));
+    this.stage.renderer.setUnits(this.units, whose => numbersOf(SIDE_COLOURS[whose]));
     this.named = namesOf(this.units, table.units, sea).map(one => ({ ...one, id: one.unit.id, colour, rank: 0 }));
     this.labels.write([]);
     this.labels.write(this.named);
-    if (this.units.length) this.camera.seeUnits(this.units);
+    this.frame();
+  }
+
+  /** The eye goes back to where it sees all the units. */
+  frame() {
+    const { camera, units, sea } = this;
+    if (!camera || !units?.length) return;
+    camera.orbit.heading = sea ? SEA_VIEW.headingRad : 0;
+    camera.seeUnits(units);
+    if (sea) camera.orbit.distanceM *= SEA_VIEW.closer;
     this.stage.redraw();
   }
 

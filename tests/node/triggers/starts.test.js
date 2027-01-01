@@ -5,14 +5,15 @@ import { distance } from '../../../src/core/geo.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groupById, groups, zones } from '../../../src/core/views.js';
 import { proposalsFor } from '../../../src/core/triggers/proposals.js';
-import { CALLING, startOf, writingOf } from '../../../src/core/triggers/starts.js';
+import { CALLING, FROM_THE_MAP, startOf, writingOf } from '../../../src/core/triggers/starts.js';
 import { smallStore, tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 import { CONVOY, RESERVE, TARGET, inRealLua, playing } from './helpers.js';
 import { NEVER, firstWithin, placeAt, trackOf } from './moving.js';
 
-const RECIPES = Object.keys(tables.triggerRecipes.recipes);
+// those that carry something start from a group or a crate of the map, not from the list
+const RECIPES = Object.keys(tables.triggerRecipes.recipes).filter((recipe) => !FROM_THE_MAP[recipe]);
 const wish = { side: 'blue', language: 'fr' };
 const run = (state, op, input) => runOperation({ state, terrain: null, tables }, op, input);
 const written = (state, sentence) => run(state, 'apply_batch', { label: 'x', operations: writingOf(state, 'add_trigger', sentence) });

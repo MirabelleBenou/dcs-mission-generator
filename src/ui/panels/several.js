@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select, tick } from '../kit.js';
 import { showOnMap } from '../rp.js';
 import { isLocked } from '../sets.js';
+import { keepButton } from '../map/tools/choose.js';
 import { changeSideOfAll, chooseSeveral, copySettings, duplicateAll, groupsInHand, lock, movable, removeAll, turnAll } from '../several.js';
 import { sideLabel, sideMark } from '../side.js';
 import { groupTitle } from '../titles.js';
@@ -20,7 +21,7 @@ const ticked = new Set(['orders', 'skill']);
 /** @param {import('../app.js').App} app @param {{ search: { text: string }, unfolded: Set<string> }} kept  see allGroups() */
 export function severalPanel(app, kept) {
   const { session } = app, list = groupsInHand(session);
-  return el('div', {}, head(session, list), list.length ? el('div', {}, about(list), actions(session, list), turnSection(session),
+  return el('div', {}, head(session, list), list.length ? el('div', {}, about(list), actions(app, list), turnSection(session),
     sideSection(session, list), copySection(session, list)) : note(t('several.start')), ...allGroups(app, kept));
 }
 
@@ -38,13 +39,14 @@ function about(list) {
     el('span', {}, t('several.units', { n: units })), locked > 0 && el('span', {}, t('several.lockedAmong', { n: locked })));
 }
 
-function actions(session, list) {
-  const ids = list.map(({ id }) => id), locked = list.every(isLocked);
+function actions(app, list) {
+  const { session } = app, ids = list.map(({ id }) => id), locked = list.every(isLocked);
   return el('div', { class: 'mg-actions' },
     button({ label: t('several.show'), icon: 'overview', name: 'several.show', onClick: () => showOnMap(list) }),
     button({ label: t('group.duplicate'), icon: 'copy', name: 'several.duplicate', onClick: () => duplicateAll(session) }),
     button({ label: t(locked ? 'lock.off' : 'lock.on'), icon: locked ? 'lock' : 'unlock', pressed: locked, name: 'several.lock',
       onClick: () => lock(session, ids, !locked) }),
+    keepButton(app, 'several.keep'),
     button({ label: t('several.delete'), icon: 'trash', name: 'several.delete', onClick: () => removeAll(session) }));
 }
 

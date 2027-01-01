@@ -8,6 +8,7 @@
 import { asRead, assign, fromJS, get, list } from '../lua.js';
 import { asUntouched, freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
 import { heldAt, linkedTo } from '../links.js';
+import { stepBeside } from '../landing.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
 import { isCited } from '../references.js';
@@ -16,12 +17,14 @@ import { addZone } from '../ops/zones.js';
 import { meaningOf } from './compile.js';
 import { putRules, rulesOf } from './lists.js';
 import { notesOf, withNotes } from './notes.js';
-import { middleOf, namedBy, schemaOfValues, zoneOfValues } from './recipes.js';
+import { putArrivals, withoutArrivals } from './arrivals.js';
+import { fromZoneOfValues, menOfValues, middleOf, namedBy, schemaOfValues, textsOf, zoneOfValues } from './recipes.js';
 import { LOAD_AT, SCRIPTS, rulesOfSentence } from './sentences.js';
 import { putText } from './texts.js';
 
-const TEXT_USES = { text: 'ActionText', menuText: 'ActionRadioText' };
-const RE_OUR_FLAG = /^MG_(\d{1,9})$/;
+const TEXT_USES = { menuText: 'ActionRadioText' },
+  USUAL_USE = 'ActionText';
+const RE_OUR_FLAG = /^MG_(\d{1,9})(?:_|$)/;
 const ID = { type: 'integer', minimum: 1 };
 const FILE = {
   type: 'object',
@@ -41,8 +44,12 @@ const SENTENCE = {
       properties: {
         keys: { type: 'object', additionalProperties: { type: 'string' } },
         zoneId: ID,
+        fromZoneId: ID,
         targetZoneId: ID,
         unitIds: { type: 'array', items: ID, minItems: 1 },
+        groupIds: { type: 'array', items: ID, minItems: 1 },
+        men: ID,
+        beside: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
         late: { type: 'boolean' },
       },
       required: ['keys'],
@@ -59,11 +66,18 @@ function meaningOfRule(catalog, rule) {
   return meanings.get(rule);
 }
 
+/** A sentence that carries something names its zones, its units and a group for each that it carries. */
+function isWhole({ recipe, values, made: { zoneId, fromZoneId, unitIds, groupIds, men } }) {
+  if (recipe === 'loadDelivered') return Boolean(zoneId && unitIds);
+  return recipe !== 'troopsCarried' || Boolean(zoneId && fromZoneId && unitIds && men && groupIds?.length === values.troops?.length);
+}
+
 /** The notes, less what we could not have written: the file may come from anywhere. */
 function wellFormed({ triggerRecipes: { recipes } }, notes) {
   return notes.filter((note) => {
     if (problemWith(SENTENCE, note)) return false;
     if (note.recipe === SCRIPTS) return !problemWith(FILES, note.values);
+    if (!isWhole(note)) return false;
     return Object.hasOwn(recipes, note.recipe) && !problemWith(schemaOfValues(recipes[note.recipe]), note.values);
   });
 }
@@ -107,28 +121,38 @@ export function nextSentenceId(state, tables) {
  * @param {{ tables: object }} ctx
  * @param {Sentence & { places?: number[] }} draft  `values` complete; `made` may hold what is known already
  * @param {(Sentence & { places: number[] }) | null} old
- * @param {{ afresh?: boolean }} [how]  `afresh`: its zone goes back around what it names; otherwise it stays where the user put it, as long
- *   as the sentence names the same place
+ * @param {{ afresh?: boolean, moved?: number[] }} [how]  `afresh`: its zone goes back around what it names; otherwise it stays where the
+ *   user put it, as long as the sentence names the same place; `moved`: the groups of its own that have gone where they should already
  * @returns {{ state: object, sentence: Sentence }}
  */
-export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null, { afresh = false } = {}) {
-  const [worded, keys] = putTexts(state, values, old?.made.keys ?? {});
-  const stays = old && !afresh && isSamePlace(middleOf(old.values), middleOf(values));
-  const [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
-  const parts = { keys: { ...made?.keys, ...keys }, ...(zoneId && { zoneId }), ...namedBy(state, values, recipe) },
-    sentence = { id, recipe, name, values, made: parts };
-  const next = putRules(zoned, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
+export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null, { afresh = false, moved } = {}) {
+  const named = namedBy(state, values, recipe),
+    // the keys of the scripts are those of their files: whoever loads them writes them
+    texts = textsOf(ctx.tables, { recipe, values, made: named }),
+    [worded, keys] = recipe === SCRIPTS ? [state, {}] : putTexts(state, texts, old?.made.keys);
+  const stays = old && !afresh && !values.to && isSamePlace(middleOf(old.values), middleOf(values)),
+    [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
+  const beside = values.troops && !values.from && stepBeside(ctx, state, menOfValues(state, values), values.to, old?.made.beside),
+    from = fromZoneOfValues(state, values, { beside: beside || undefined }),
+    [ready, fromZoneId] = putCircle(ctx, zoned, { id: old?.made.fromZoneId }, name, from),
+    { state: peopled, groupIds } = from ? putArrivals(ctx, ready, values, old, from, moved) : { state: ready };
+  const own = { ...(zoneId && { zoneId }), ...(fromZoneId && { fromZoneId }), ...(groupIds && { groupIds }), ...(beside && { beside }) },
+    sentence = { id, recipe, name, values, made: { keys: { ...made?.keys, ...keys }, ...own, ...named } };
+  const next = putRules(peopled, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
   return holdGroup(old ? release(next, old) : next, sentence, old);
 }
 
 /** The state without a sentence, nor what was made for it. */
 export function removeSentence({ tables }, state, sentence) {
-  const { keys, zoneId } = sentence.made,
-    [unworded] = putTexts(state, {}, keys),
-    next = putRules(unworded, tables.triggerCatalog, sentence.places, []);
-  const zone = zoneId && zoneTable(next, zoneId),
-    cleared = zone && !isCited(next, 'zone', zoneId) ? putZone(next, zone, null) : next;
-  return withNotes(release(cleared, sentence), othersThan(state, sentence.id));
+  const { keys, zoneId, fromZoneId, groupIds = [] } = sentence.made,
+    [unworded] = sentence.recipe === SCRIPTS ? [state] : putTexts(state, {}, keys),
+    unruled = putRules(unworded, tables.triggerCatalog, sentence.places, []);
+  const cleared = [zoneId, fromZoneId].reduce((next, id) => {
+    const zone = id && zoneTable(next, id);
+    return zone && !isCited(next, 'zone', id) ? putZone(next, zone, null) : next;
+  }, unruled);
+  const left = groupIds.filter((id) => !isCited(cleared, 'group', id));
+  return withNotes(release(withoutArrivals(cleared, left), sentence), othersThan(state, sentence.id));
 }
 
 function othersThan(state, id) {
@@ -136,11 +160,11 @@ function othersThan(state, id) {
 }
 
 /** The state with the texts of a sentence, and their keys: a text that was there keeps its own, one that is empty has none. */
-function putTexts(state, values, oldKeys) {
+function putTexts(state, texts, oldKeys = {}) {
   let next = state;
   const keys = {};
-  for (const [field, use] of Object.entries(TEXT_USES)) {
-    const [changed, key] = putText(next, oldKeys[field], use, values[field]);
+  for (const field of new Set([...Object.keys(texts), ...Object.keys(oldKeys)])) {
+    const [changed, key] = putText(next, oldKeys[field], TEXT_USES[field] ?? USUAL_USE, texts[field]);
     next = changed;
     if (key) keys[field] = key;
   }
@@ -167,7 +191,11 @@ function putCircle(ctx, state, { id: oldId, stays }, name, circle) {
 }
 
 /** The zones that are those of our sentences. @returns {Set<number>} */
-export const ownZones = (state, tables) => new Set(sentencesOf(state, tables).flatMap(({ made }) => made.zoneId ?? []));
+export const ownZones = (state, tables) =>
+  new Set(sentencesOf(state, tables).flatMap(({ made }) => [made.zoneId, made.fromZoneId].filter(Boolean)));
+
+/** The sentence that a group belongs to, or undefined: those that appear where men get off are not the user's. */
+export const ownerOf = (state, tables, groupId) => sentencesOf(state, tables).find(({ made }) => made.groupIds?.includes(groupId));
 
 /** Makes the group that a sentence calls wait. Each of our sentences that calls it remembers that it did not wait before them. */
 function holdGroup(state, sentence, old) {
@@ -184,7 +212,9 @@ function holdGroup(state, sentence, old) {
 
 /** Is it a sentence that makes this group wait? A copy of it is called by nobody. @param {{ tables: object }} ctx */
 export function waitsForSentence({ tables }, state, groupId) {
-  return sentencesOf(state, tables).some(({ values, made }) => made.late && values.spawnId === groupId);
+  return sentencesOf(state, tables).some(
+    ({ values, made }) => (made.late && values.spawnId === groupId) || made.groupIds?.includes(groupId),
+  );
 }
 
 /** Lets a group that waited for a sentence start with the mission again, unless another trigger still calls it. */

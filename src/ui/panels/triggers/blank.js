@@ -1,4 +1,4 @@
-/** The choice that opens under a sentence when one of its blanks is touched. */
+/** The choice that opens under a sentence when one of its blanks is touched, and the fields of its settings. */
 import { distance } from '../../../core/geo.js';
 import { groups, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
@@ -8,6 +8,8 @@ import { sideLabel } from '../../side.js';
 import { objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightField, wayField } from '../../units.js';
 import { sideName } from '../../words.js';
+import { toMgrs } from '../../rp.js';
+import { groupTicks } from './settings.js';
 import { pickBlank } from './spot.js';
 import { choicesIn, fullName, recipeOf } from './words.js';
 import { changeAll, listed } from './write.js';
@@ -23,8 +25,15 @@ const NOBODY = '';
  * @returns {HTMLElement}
  */
 export function blankField(app, options) {
+  return el('div', { class: 'mg-filling' }, ...fieldsOf(app, options));
+}
+
+/** The field of a setting, which has no blank. @returns {HTMLElement} */
+export const settingField = (app, options) => fieldsOf(app, options)[0];
+
+function fieldsOf(app, options) {
   const { field, blank, sentence } = options, label = t(`triggers.blank.${field}`), name = `trigger.${field}`;
-  return el('div', { class: 'mg-filling' }, ...FIELDS[blank.type](app, { ...options, label, name, value: sentence.values[field] }));
+  return FIELDS[blank.type](app, { ...options, label, name, value: sentence.values[field] });
 }
 
 /** For a choice that is made in one touch: it closes. */
@@ -42,6 +51,9 @@ const inUnits = ({ unit, kept }, { label, name, value, blank: { min, max }, set 
 
 const FIELDS = {
   group: (app, options) => [groupList(app, options), onTheMap(app, options)],
+  groups: (app, options) => [groupTicks(app, options)],
+  point: (app, options) => [el('div', { class: 'mg-field' }, el('span', { class: 'mg-label' }, options.label),
+    el('span', { class: 'mg-data' }, toMgrs(options.value))), onTheMap(app, options)],
   place: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   target: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   metres: (app, options) => [options.blank.shownIn === 'm' ? inUnits(heightField(), options, 50) : inUnits(wayField(), options, 1)],
@@ -52,8 +64,10 @@ const FIELDS = {
   },
   percent: (app, { label, name, value, set, blank: { min, max } }) =>
     [slider({ label, name, value, min, max, says: percent => `${percent} %`, onChange: set })],
-  number: (app, { label, name, value, set, blank: { min, max } }) =>
-    [numberField({ label, name, value, min, max, step: 10, onChange: set })],
+  number(app, { label, name, sentence: { values: { troops } }, value = troops?.length, set, blank: { min, max, unit, counts } }) {
+    const bounds = counts ? { min, max: troops.length, step: 1 } : { min, max, step: 10 };
+    return [numberField({ label, name, value, unit, ...bounds, onChange: set })];
+  },
   text(app, { label, name, value = '', set, blank: { optional } }) {
     const check = typed => (typed.trim() ? set(typed.trim()) : optional ? set(null) : t('triggers.needsText'));
     return [textField({ label, name, value, lines: 2, check, onChange: () => {} })];

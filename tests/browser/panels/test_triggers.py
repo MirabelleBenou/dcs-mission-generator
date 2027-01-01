@@ -8,7 +8,7 @@ from user import open_miz
 
 SIZES = [(390, 844), (1024, 768), (1440, 900)]
 RECIPES = ['ambush', 'playerNear', 'reinforceAtTime', 'reinforceMaybe', 'convoyLeaves', 'reactToLosses', 'groupDestroyed',
-           'threatSwitchedOff', 'messageAtStart', 'radioCommand', 'flightLanded', 'endMission']
+           'threatSwitchedOff', 'troopsCarried', 'loadDelivered', 'messageAtStart', 'radioCommand', 'flightLanded', 'endMission']
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_a_first_trigger_in_three_touches_and_it_is_right(tab, size):
 
 
 @pytest.mark.parametrize('language', ['fr', 'en'])
-def test_the_twelve_read_whole_and_each_can_be_added_as_it_stands(tab, language):
+def test_they_all_read_whole_and_each_can_be_added_as_it_stands(tab, language):
     mission = tab(language=language, seed='TIR-3')
     click(mission, 'triggers.add')
     window = mission.page.locator('.mg-window')

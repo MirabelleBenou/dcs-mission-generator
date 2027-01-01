@@ -38,6 +38,9 @@ export async function smallMission(changes) {
   return openMiz(await mizOf(missionFiles(changes)));
 }
 
+/** Makes infantry of the reserve and of the convoy of the small mission: nobody else waits for a helicopter. */
+export const ON_FOOT = [51, 31, 32, 33].map((unitId) => ['set_unit', { unitId, type: 'Infantry AK' }]);
+
 /** The text of every document of a state. */
 export function textsOf({ docs }) {
   return Object.fromEntries(Object.entries(docs).map(([name, doc]) => [name, doc && serialize(doc)]));
@@ -53,6 +56,8 @@ export function changedLines(before, after) {
 
 const LAKE = { x: [-13000, -11000], y: [52000, 53000] };
 const WOOD = { x: [-26000, -25000], y: [60000, 66000] };
+/** A glade in the wood, wide enough for a pad and for nothing beside it. */
+const GLADE = { x: [-25540, -25460], y: [62960, 63040] };
 const inside = (box, { x, y }) => x >= box.x[0] && x <= box.x[1] && y >= box.y[0] && y <= box.y[1];
 
 /**
@@ -71,7 +76,7 @@ export function handMadeTerrain() {
     ground(point) {
       if (point.y > 400000) return 'outside';
       if (point.x < -300000 || inside(LAKE, point)) return 'water';
-      if (inside(WOOD, point)) return 'forest';
+      if (inside(WOOD, point) && !inside(GLADE, point)) return 'forest';
       return Math.hypot(point.x - 221470, point.y + 33250) < 800 ? 'airfield' : 'free';
     },
     slopeDeg: ({ x, y }) => (Math.hypot(x - 90000, y - 90000) < 500 ? 40 : 2),

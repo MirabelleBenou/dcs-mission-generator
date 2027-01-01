@@ -7,6 +7,7 @@ import { baseOfPlayers, groundOf, windWarnings } from '../../../core/weather-bas
 import { settingFor, windAt } from '../../../core/wind.js';
 import { el, icon } from '../../dom.js';
 import { t } from '../../i18n.js';
+import { baseOption } from '../../names.js';
 import { note, numberField, segmented, select } from '../../kit.js';
 import { warningText } from '../../refusals.js';
 import { sideOfPlayers } from '../../titles.js';
@@ -91,7 +92,7 @@ function line({ name, place, wind: { fromDeg, knots }, change }) {
 
 /** Which airfield the wind is for, as long as no player starts from one. */
 function fieldList(app) {
-  const fields = app.terrain.airfields.map(({ id, name }) => ({ value: String(id), label: name }))
+  const fields = app.terrain.airfields.map(({ id, name }) => baseOption(String(id), name))
     .sort((a, b) => a.label.localeCompare(b.label));
   return select({ label: t('weather.base.which'), name: 'wind.field', search: true, value: shown.field,
     options: [{ value: SEA, label: t('weather.sea') }, ...fields], onChange: value => {

@@ -7,7 +7,7 @@ import { storedEntry } from '../../../src/core/zip.js';
 import { NOTES_FILE, notesOf, withNotes } from '../../../src/core/triggers/notes.js';
 import { withRoot } from '../../../src/core/state.js';
 import { changedLines, textsOf } from '../core/helpers.js';
-import { CONVOY, EXAMPLES, RESERVE, TARGET, VIPER, reopened, storeWithTriggers, undoesToTheStart } from './helpers.js';
+import { CONVOY, EXAMPLES, RESERVE, TARGET, VIPER, reopened, storeWithTriggers, undoesToTheStart, withTroops } from './helpers.js';
 
 const group = (id) => ({ kind: 'group', id });
 const trigOf = (state, ...path) => get(state.docs.mission.root, 'trig', ...path);
@@ -16,7 +16,7 @@ const isLate = (state, id) => groupById(state, id).lateActivation;
 
 test('the triggers of the file come out to the byte when a sentence is added', async () => {
   for (const [recipe, values] of Object.entries(EXAMPLES)) {
-    const { store, does } = await storeWithTriggers(),
+    const { store, does } = withTroops(await storeWithTriggers()),
       before = textsOf(store.state);
     does('add_trigger', { recipe, values });
     const { gone, come } = changedLines(before.mission, textsOf(store.state).mission);
@@ -29,7 +29,7 @@ test('the triggers of the file come out to the byte when a sentence is added', a
 });
 
 test('add, change and take away: only the counter of the texts has moved', async () => {
-  const { store, does } = await storeWithTriggers(),
+  const { store, does } = withTroops(await storeWithTriggers()),
     before = textsOf(store.state);
   const ids = Object.entries(EXAMPLES).map(([recipe, values]) => does('add_trigger', { recipe, values }).sentenceId);
   assert.equal(new Set(ids).size, ids.length);
