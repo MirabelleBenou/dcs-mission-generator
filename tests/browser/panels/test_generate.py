@@ -5,7 +5,7 @@ import re
 import pytest
 
 from checks import OVERFLOW
-from user import HIND
+from user import HIND, open_miz
 
 
 def groups(mission):
@@ -53,6 +53,80 @@ def test_a_draw_that_breaks_says_so_and_changes_nothing(online):
     page.evaluate('() => { [Math.imul, console.error] = window.kept; }')
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
+
+
+STATE = 'missionGenerator.store.state'
+
+
+def places_of(mission):
+    return mission.page.evaluate("""() => missionGenerator.store.run('list_objects', { kind: 'group', limit: 200 }).items
+      .map(({ id }) => missionGenerator.store.run('get_object', { ref: { kind: 'group', id } }).object)
+      .map(({ id, name, units, route }) => [id, name, units.map(({ type, x, y }) => [type, x, y]),
+        route.map(({ x, y, type, etaS }) => [x, y, type, etaS])])""")
+
+
+@pytest.mark.parametrize('width,height,touch,side', [(800, 1090, True, 'blue'), (1280, 650, False, 'red'), (390, 844, True, 'red')])
+def test_a_mission_made_elsewhere_is_drawn_on_around_the_flights_of_its_author(online, small_miz, width, height, touch, side):
+    mission = online(width, height, touch=touch).with_terrain()
+    page = mission.page
+    open_miz(mission, small_miz())
+    page.evaluate(f'void (window.opened = {STATE})')
+    his = places_of(mission)
+    page.locator('.mg-foot [name=generate]').click()
+    mission.field(f'order.side={side}').click()
+    mission.unfold()
+    assert page.get_by_text(mission.text('order.flightsThere.text')).is_visible()
+    mission.button('order.generate').click()
+    page.wait_for_function(f'{STATE}.meta.generator')
+    flown, drawn = {'blue': 11, 'red': 14}[side], {one[0]: one for one in places_of(mission)}
+    for was in his:
+        now = drawn[was[0]]
+        # the helicopter had no way: it is given one, from where it is
+        assert now == was or (now[0] == flown == 14 and now[:3] == was[:3] and now[3][0] == was[3][0] and len(now[3]) > 2), was[1]
+    assert page.evaluate(f"{STATE}.meta.generator.order.players.flights") == [{'groupId': flown}]
+    page.evaluate('missionGenerator.store.undo()')
+    assert page.evaluate(f'{STATE} === window.opened')
+
+
+def test_a_draw_that_breaks_once_the_mission_is_changed_gives_it_back_as_it_was(online, small_miz):
+    mission = online(allow='broken on purpose').with_terrain()
+    page = mission.page
+    open_miz(mission, small_miz())
+    page.evaluate(f"""() => {{
+        window.opened = {STATE};
+        let isBroken = false;
+        missionGenerator.store.subscribe(() => {{
+            if (isBroken) return;
+            isBroken = true;
+            throw new Error('broken on purpose');
+        }});
+    }}""")
+    page.locator('.mg-foot [name=generate]').click()
+    mission.button('order.generate').click()
+    page.get_by_text(mission.text('order.broke')).wait_for()
+    assert page.evaluate(f'{STATE} === window.opened && !missionGenerator.store.canUndo')
+    assert mission.button('order.generate').is_visible(), 'the order is still there to be changed'
+    mission.button('order.generate').click()
+    page.wait_for_function(f'{STATE}.meta.generator')
+
+
+def test_a_first_draw_that_breaks_once_it_is_placed_leaves_no_mission_and_keeps_the_order(online):
+    mission = online(allow='broken on purpose').with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.genre=support').click()
+    mission.order('TIR-1')
+    page.evaluate("""() => {
+        const { fitBounds } = L.Map.prototype;
+        L.Map.prototype.fitBounds = function () { L.Map.prototype.fitBounds = fitBounds; throw new Error('broken on purpose'); };
+    }""")
+    mission.button('order.generate').click()
+    page.get_by_text(mission.text('order.broke')).wait_for()
+    assert page.evaluate('Boolean(missionGenerator.store)') is False
+    assert mission.field('order.genre=support').get_attribute('aria-checked') == 'true'
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    assert page.evaluate(f"{STATE}.meta.generator.order.seed") == 'TIR-1'
 
 
 SUCCESS = {'support': 'success.support.', 'interdiction': 'success.interdiction', 'airDefence': 'success.airDefence.'}
