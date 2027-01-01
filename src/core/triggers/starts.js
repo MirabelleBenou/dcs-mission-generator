@@ -63,7 +63,9 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     target = targets.find(({ id }) => id === objective?.target) ?? null;
   const enemies = all.filter((group) => group.side === OTHER[side]),
     players = all.filter((group) => group.side === side && group.players);
-  const taken = new Set([...spare, ...sentencesOf(state, tables).flatMap(({ values }) => [values.spawnId, values.groupId])]);
+  const sentences = sentencesOf(state, tables),
+    taken = new Set([...spare, ...sentences.flatMap(({ values }) => [values.spawnId, values.groupId])]),
+    carried = new Set(sentences.flatMap(({ values }) => values.troops ?? []));
   const middle = main ?? target ?? enemies.find(({ category }) => category === 'vehicle') ?? enemies[0] ?? players[0] ?? all[0] ?? null;
   const team = teamFor(state, all, side),
     lead = team?.members.find(({ isMain, crew, isOld }) => isMain && crew === 'players' && !isOld)?.group ?? null;
@@ -78,6 +80,7 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     enemies,
     players,
     taken,
+    carried,
     middle,
     team,
     lead,
@@ -113,10 +116,12 @@ function calledBy(scene, recipe, isNot) {
 
 /**
  * The objective, if a condition of DCS can see it destroyed; for a runway, what stands on its airfield. In a mission that has none, or
- * where it is ours to hold, the first enemy on the ground: the user says which one he means.
+ * where it is ours to hold, the first enemy on the ground: the user says which one he means. Never one that a sentence takes aboard: DCS
+ * counts it as destroyed from then on.
  */
-function destroyedIn({ main, target, enemies, middle, side }) {
-  if (main && main.side !== side) return refOf(main);
+function destroyedIn({ main, target, enemies: all, middle, side, carried }) {
+  const enemies = all.filter(({ id }) => !carried.has(id));
+  if (main && main.side !== side && !carried.has(main.id)) return refOf(main);
   if (target?.zoneId && target.kind !== 'runway') return { kind: 'target', id: target.id };
   const closest = (place, isOne) => enemies.filter(isOne).sort(byNearest(place))[0];
   const facing = () => closest(main, ({ category }) => ON_THE_GROUND.includes(category));
@@ -271,6 +276,7 @@ const STARTS = {
       (group) =>
         group &&
         ON_THE_GROUND.includes(group.category) &&
+        !scene.carried.has(group.id) &&
         group.id !== called.id &&
         !group.lateActivation &&
         (group === scene.main || !scene.taken.has(group.id)),

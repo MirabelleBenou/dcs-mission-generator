@@ -16,7 +16,8 @@ import { typeInfo } from './tables.js';
 import { teamOf } from './team.js';
 import { commonOf } from './team-radio.js';
 import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
-import { mayDo } from './jobs.js';
+import { indexOf } from './walk.js';
+import { mayDo, withoutRoom } from './jobs.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const flightsOf = (ours) => ours.filter((group) => isAircraft(group.category));
@@ -286,6 +287,22 @@ export function taskOutOfPlace({ state, ours }) {
       .filter(({ task }) => task && !mayDo(task, group.category, group.task))
       .map(({ index, task }) => ({ params: { index, task, has: group.task }, refs: [groupRef(group)] })),
   );
+}
+
+/** What a helicopter without a cabin is told all the same: DCS lets nobody aboard, and its editor takes the task away without a word. */
+export function noCabin({ state, tables }) {
+  return indexOf(state.docs.mission.root).all.flatMap((placement) => {
+    const found = withoutRoom(tables, placement);
+    if (!found.length) return [];
+    const [{ index, type }] = found,
+      // the last first: the others keep their places
+      operations = found.toReversed().map((one) => ({
+        op: 'remove_task',
+        input: { groupId: placement.id, index: one.index, taskIndex: one.taskIndex },
+      }));
+    const fix = { op: 'apply_batch', input: { label: 'op.fix', operations } };
+    return [{ params: { index, type, fix }, refs: [groupRef(placement)] }];
+  });
 }
 
 /** The tasks of DCS with which a flight attacks nobody by itself, and what gives it somebody. */

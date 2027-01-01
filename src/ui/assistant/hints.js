@@ -22,6 +22,7 @@ export const HINTS = {
   set_start: 'Without `airbaseId` or `padId`, only the engines change. list_airbases gives the ids.',
   move_objects: 'Give `to`, or `byBearingDeg` with `byDistanceM`.',
   delete_objects: 'A site is made of several groups: take all those that have the same part and the same beginning of name.',
-  carry_troops: '`flight` makes a new flight; the helicopter starts close to the men.',
+  carry_troops: '`flight` makes a new flight; the helicopter starts close to the men. A flight of the AI needs a cabin for men, as a '
+    + 'UH-1H, a Mi-8MT, a Mi-24P or a CH-47 has; an attack or a scout helicopter has none.',
   set_route: 'The start stays where it is: give the points after it.',
 };

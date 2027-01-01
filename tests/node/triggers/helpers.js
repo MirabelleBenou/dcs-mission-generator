@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compileRule } from '../../../src/core/triggers/compile.js';
-import { fromJS, setIn } from '../../../src/core/lua.js';
+import { fromJS, get, list, relist, setIn } from '../../../src/core/lua.js';
 import { withRoot } from '../../../src/core/state.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { smallStore, tables, textsOf } from '../core/helpers.js';
 
 const REAL_LUA = fileURLToPath(new URL('./real_lua.py', import.meta.url));
@@ -55,6 +56,14 @@ export function withTroops(kit) {
   for (const [op, input] of CARRIED) kit.does(op, input);
   kit.store.replace(Object.freeze({ ...kit.store.state }), OPENED); // one more step: undoing goes back to here
   return kit;
+}
+
+/** A mission where a flight has other aircraft, and its orders as they were: as a file may have them, and no operation leaves them. */
+export function withAircraft(state, groupId, type) {
+  const { path, table } = indexOf(state.docs.mission.root).groups.get(groupId),
+    units = get(table, 'units'),
+    changed = setIn(table, ['units'], relist(units, list(units).map((unit) => setIn(unit, ['type'], type))));
+  return withRoot(state, 'mission', setIn(state.docs.mission.root, path, changed));
 }
 
 /** Triggers as another author would have written them: once with an event, each time, and one that the catalogue does not know. */

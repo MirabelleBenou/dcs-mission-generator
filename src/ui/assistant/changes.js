@@ -100,7 +100,8 @@ function refusedText({ code, params = {} }, { terrain }) {
   if (code === 'OPERATION_FAILED') return refusedText(params, { terrain });
   const why = params.why === 'land' && terrain?.isLandlocked ? 'noSea' : params.why;
   if (code === 'BAD_GROUND' && hasText(`assistant.ground.${why}`)) return t(`assistant.ground.${why}`);
-  const isSaid = hasText(`refusal.${code}.${params.field}`) || (hasText(`refusal.${code}`) && !MISWRITTEN.includes(code));
+  const isSaid = hasText(`refusal.${code}.${params.field}`)
+    || (!MISWRITTEN.includes(code) && [`refusal.${code}`, `refusal.${code}.${params.why}`].some(hasText));
   return isSaid ? refusalText({ code, params }) : t('assistant.miswritten');
 }
 

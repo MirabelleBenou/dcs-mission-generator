@@ -36,12 +36,21 @@ export const writeAgain = (app, { id }) => say(run(app, 'set_trigger', { sentenc
 export const holdAgain = (app, { values: { spawnId } }) => say(run(app, 'set_group', { groupId: spawnId, lateActivation: true },
   'op.trigger'));
 
+const written = (app, { recipe, values }) =>
+  app.store.run(...write(app.store, 'add_trigger', { recipe, name: titleOfRecipe(recipe), values }, 'op.addTrigger'));
+
 /** @returns {boolean} was it written? */
-export function add(app, { recipe, values }, { open = true } = {}) {
-  const result = app.store.run(...write(app.store, 'add_trigger', { recipe, name: titleOfRecipe(recipe), values }, 'op.addTrigger'));
+export function add(app, sentence, { open = true } = {}) {
+  const result = written(app, sentence);
   if (!result.ok) return say(refusalText(result.error));
   if (open) setOpen(app, result.results.at(-1).sentenceId);
   return true;
+}
+
+/** Writes a sentence from elsewhere than its tab, where it stays closed. @returns {string} the reason of a refusal, or '' */
+export function whyNotAdded(app, sentence) {
+  const result = written(app, sentence);
+  return result.ok ? '' : refusalText(result.error);
 }
 
 export function removeSentence(app, { id }) {

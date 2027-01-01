@@ -79,6 +79,26 @@ once (4 and 5 MB), and each has its offline page.
 
 **A base without room is named.** « Not enough free stands at the chosen airfield » gives its name: it showed a key of the program.
 
+**Transport, as DCS was seen to do it.** The sentence "Carry troops", the flights of the AI that take men and the crates to sling were tried in
+DCS with helicopters of the AI: they work. Nobody has tried them with a player yet, and the page says so.
+
+- **A helicopter without a cabin takes nobody.** DCS lets no man aboard an Apache, a Cobra, a Gazelle, a Kiowa, a Tiger, a Mi-28 or a Ka-50:
+  "Pick some troops up" and "Drop some troops off" are refused for them, and the page says why. A mission that tells it to one of them
+  keeps it: a check says so, and takes these orders away in one touch. The triggers go on taking men aboard any helicopter of players.
+- **No more men than the cabin takes**: four in a SH-60B, three in a Ka-27, fourteen in a UH-1H. A group that is larger is split for it.
+  What each helicopter takes, which ones have a hook, and the limit of two of these hooks are now those of DCS, where the page said that it
+  did not know.
+- **A crate that stands where it is to be delivered is refused**: DCS would count it as delivered from the start, with its points.
+- **A group that a sentence takes aboard is no longer one whose end another sentence waits for**, whichever comes first: DCS counts it as
+  destroyed as soon as it climbs aboard. A mission that says so already keeps it, and a check says it.
+- **The hours of a flight of the AI that carries men count its approach and its time on the ground**, longer with more men: the timeline and the
+  briefing said that it put them down three to six minutes too early.
+- The shooters of portable missiles climb aboard too; those of their command posts do not.
+- The mass of a crate goes between the bounds of the DCS editor for its type; fifteen types have only one. Thirteen crates have another mass
+  than before when you put them.
+- "Stays on the ground" is gone from "Pick some troops up": DCS does not heed it. In a file that says it, it stays.
+- "A flight lands" near a ship that is under way says that it will not go off.
+
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.
 
