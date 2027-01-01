@@ -111,7 +111,8 @@ function summed({ state, terrain, tables }, { isFresh = false } = {}) {
     map: state.theatre, ground: terrain ? (terrain.isBare ? 'only the airfields of this map are known' : 'known') : 'not loaded',
     ...(isFresh && { empty: 'no mission is open: what is proposed will start one' }),
     title, ...dayOf(state), ...(situation && { situation: short(situation) }),
-    count: mission.groups, objective: objective && { ...objective.ref, where: whereabouts(terrain, objective) },
+    count: mission.groups, objective: objective && { ...objective.ref, title: objective.title, where: whereabouts(terrain, objective),
+      ...(objective.ref.kind === 'target' && { fixed: 'it is part of the map: nothing moves it, another draw chooses another one' }) },
     lastDraw: lastOrder(state, terrain, airports), sentences: mission.sentences,
     groups: all.length <= MOST_GROUPS ? all.map((group) => groupLine({ state, terrain, tables, held }, group))
       : `${all.length} groups: ask list_objects for those you need`,

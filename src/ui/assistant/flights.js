@@ -7,7 +7,7 @@ import { t } from '../i18n.js';
 import { readName } from '../names.js';
 import { settingOf } from '../panels/asked.js';
 import { SUPPORTS } from '../panels/cards.js';
-import { castOfSort } from '../panels/cast.js';
+import { castOfSort, isOfSide } from '../panels/cast.js';
 import { rank } from '../search.js';
 import { anyTypeName } from '../words.js';
 
@@ -71,17 +71,17 @@ export const notPlacedText = ({ index, card }) => t('assistant.notPlaced', { n: 
 function aircraftFor(wanted, role, isAi, setting, env) {
   const sort = SORTS.find((one) => wanted?.toLowerCase().replace(/s$/, '') === one);
   if (!wanted && !isAi) return { type: null };
-  if (wanted && !sort) return { type: aircraftNamed(wanted, { year: setting.year, isAi }, env) };
+  if (wanted && !sort) return { type: aircraftNamed(wanted, { year: setting.year, side: setting.side, isAi }, env) };
   const type = castOfSort(sort ?? 'plane', role, setting, env.tables);
   if (type) return { type, isCast: true };
   throw new Refusal('NOBODY_HAS_ONE', { aircraft: wanted ?? 'plane', side: setting.side, year: setting.year });
 }
 
 /**
- * The type that a name means: one that somebody can fly comes first, for it is the one that is meant; then those that flew that year, and
- * of these the last one.
+ * The type that a name means: one that somebody can fly comes first, for it is the one that is meant; then those that the side flew, those
+ * that flew that year, and of these the last one.
  */
-export function aircraftNamed(wanted, { year, isAi = false }, { tables, language }) {
+export function aircraftNamed(wanted, { year, side, isAi = false }, { tables, language }) {
   const { types } = tables.aircraft, canFly = (type) => isFlyable(tables, types[type].helicopter ? 'helicopter' : 'plane', type);
   const all = Object.keys(types).filter((type) => isAi || types[type].task);
   if (all.includes(wanted)) return wanted;
@@ -90,8 +90,10 @@ export function aircraftNamed(wanted, { year, isAi = false }, { tables, language
     .sort((a, b) => b.isFlown - a.isFlown || a.rank - b.rank);
   if (!found.length) throw new Refusal('TYPE_NOT_FOUND', { aircraft: wanted, canBeFlown: isAi ? undefined : all });
   const best = found.filter((one) => one.rank === found[0].rank && one.isFlown === found[0].isFlown).map(({ type }) => type);
-  const since = (type) => tables.serviceYears.aircraft[type]?.[1] ?? 0, flew = best.filter((type) => since(type) <= year);
-  return (flew.length ? flew : best).sort((a, b) => since(b) - since(a))[0];
+  const since = (type) => tables.serviceYears.aircraft[type]?.[1] ?? 0,
+    usual = (type) => isOfSide(type, side), flew = (type) => since(type) <= year;
+  const some = [usual, flew].reduce((list, test) => (list.some(test) ? list.filter(test) : list), best);
+  return some.sort((a, b) => since(b) - since(a))[0];
 }
 
 function airfieldNamed(name, { terrain, language }) {

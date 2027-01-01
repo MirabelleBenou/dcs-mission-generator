@@ -9,13 +9,14 @@
  */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { withEarlier } from '../../core/ops/registry.js';
 import { sentencesOf } from '../../core/triggers/ours.js';
 import { clock, groupById, groupOfUnit, groups } from '../../core/views.js';
-import { isDrawn, redrawnIn } from '../panels/asked.js';
+import { isDrawn, lastForm, redrawnIn } from '../panels/asked.js';
 import { wrongText } from '../panels/checks.js';
 import { countText } from '../panels/counted.js';
 import { textOf } from '../panels/triggers/words.js';
-import { refusalText } from '../refusals.js';
+import { refusalText, warningText } from '../refusals.js';
 import { groupTitle, objectiveOf } from '../titles.js';
 import { hasText, t } from '../i18n.js';
 import { distanceText } from '../units.js';
@@ -82,6 +83,7 @@ export function proposalOf(draft, env, refused = [], seen = draft) {
     changes: together([...day, ...lines]),
     fromFile: takenFromFile(base, state),
     notDone: [...(draw ? drawNotes(steps[last], state) : []), ...(isNewDraw ? sinceLast(seen.state, state, env) : []),
+      ...new Set(steps.filter((step) => !step.draw && !step.isAim).flatMap((step) => step.warnings).map((one) => warningText(one))),
       ...aside.filter(({ metres }) => metres >= ASIDE_FROM_M)
         .map(({ metres }) => t('assistant.aside', { distance: distanceText(metres) }))],
     refused: [...new Set(refused.map(({ op, error }) => `${labelOf(op)}${colon()}${refusalText(error)}`))],
@@ -110,8 +112,8 @@ function drawNotes({ draw: { refused, told } }, state) {
 /** A draw: what it is about and where, where the players leave from, and how much it puts. */
 function drawLines({ base, state }, env) {
   const objective = objectiveOf(state), near = objective && landmarkOf(env.terrain, objective);
-  const fresh = groups(state).filter((group) => isDrawn(group)
-    && redrawnIn(state)(group) && groupById(base, group.id)?.units !== group.units);
+  const column = lastForm(state)?.column?.groupId, isNew = (group) => groupById(base, group.id)?.units !== group.units;
+  const fresh = groups(state).filter((group) => (group.id === column || (isDrawn(group) && redrawnIn(state)(group))) && isNew(group));
   const bases = [...new Set(fresh.filter(({ players }) => players).map((group) => baseNameOf(state, env.tables, group))
     .filter(Boolean))];
   const count = countText(fresh), { name: place, ...way } = near ?? {}, moving = objective?.ref.kind === 'group' && wayOf({ state,
@@ -140,7 +142,8 @@ function changeLines({ operations, results, before }, { base, state }) {
     return group && groupTitle(group);
   };
   return operations.map(({ op, input }, i) => said(labelOf(op, input),
-    detailOf({ op, input, result: results[i] ?? {}, state, known, titleOf, sentences: () => sentencesOf(state, loadTables()) })));
+    detailOf({ op, input: withEarlier(input, results), result: results[i] ?? {}, state, known, titleOf,
+      sentences: () => sentencesOf(state, loadTables()) })));
 }
 
 const PUTS = ['add_group', 'add_ships', 'add_flight', 'add_farp', 'add_static', 'add_support'];

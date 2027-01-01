@@ -33,6 +33,8 @@ const FLOWN = {
     helicopter: { 'Mi-8MT': STILL, 'Mi-24P': STILL, 'Ka-50': STILL },
   },
 };
+/** Is it one of those that this side is expected to fly, whatever the year? */
+export const isOfSide = (type, side) => Object.values(FLOWN[side] ?? {}).some(line => type in line);
 /** Who escorts is who covers, and who supports the troops is who attacks. */
 const LIKE = { escort: 'cap', support: 'strike' };
 

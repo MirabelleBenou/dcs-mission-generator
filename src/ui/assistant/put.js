@@ -137,7 +137,8 @@ function prepared({ state }, { op, input }, env) {
   }
   const placed = withPoints(where, input);
   if (TAKES_AIRCRAFT.includes(op) && typeof placed.type === 'string')
-    placed.type = aircraftNamed(placed.type, { year: yearOf(state), isAi: !placed.player }, env);
+    placed.type = aircraftNamed(placed.type, { year: yearOf(state), isAi: !placed.player,
+      side: placed.side ?? groupById(state, placed.groupId)?.side }, env);
   if (FINDS_ROOM.includes(op)) placed.nearbyM ??= AROUND_M;
   return { op, input: withCountry(state, op, placed, env) };
 }

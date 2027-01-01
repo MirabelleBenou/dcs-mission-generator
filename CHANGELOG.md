@@ -24,10 +24,17 @@ T-72 by T-55 and make it rain », « further from the town ».
   meantime, the proposal follows, or says that it no longer holds.
 - It asks the generator for a whole mission, and retouches with the same operations and the same refusals as the page. It does not open or
   save anything, does not touch scripts, and leaves locked groups alone.
+- **Say where a column leaves from and where it goes**: « stop a convoy between Homs and Hama ». The card says where it really goes, and when
+  it gets there by the road.
+- **Nothing goes by in silence**: a flight given to the AI because it serves another one, a flight that has no place, a base, an aircraft or a
+  group that another draw changed are on the card.
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
   api.anthropic.com. You choose the model and the limit of a request; each answer says what it cost at most. **Without a key**, the page
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
+
+**A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
+in the evening.
 
 **Keep a whole base, and place it again elsewhere.**
 

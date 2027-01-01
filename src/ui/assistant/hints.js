@@ -8,7 +8,7 @@ export const HINTS = {
   add_task: '`index` is the point of the route, 0 is the start. A "raceTrack" orbit goes between its point and the next one; '
     + 'without `until` it never ends, and what comes after is not done. A plane that attacks a group needs the role cas or '
     + 'sead, not strike.',
-  add_trigger: '`endMission`: `afterS` is the earliest hour of the end, 600 when you leave it out: give 1 when nobody set a limit. A text '
+  add_trigger: '`endMission`: `afterS` is the earliest hour of the end, 600 when you leave it out: give 60 when nobody set a limit. A text '
     + 'that the person did not give: write a short one in the language of the person, and say that it is yours.',
   add_group: 'Vehicles of several types go in one group: one entry of `units` for each type, with its count. Infantry that is to be '
     + 'carried is alone in its group. A column: `route` with points of the formation "On Road", `onRoad` in its places.',
@@ -16,7 +16,9 @@ export const HINTS = {
   set_date_time: '`startS` is counted from midnight: 21600 is 06:00.',
   set_weather: 'For a plain sky, `{ "mode": "simple", "sky": "rain" }`. Fog and wind may be given alone. `later` changes '
     + 'the fog at an hour: fog that is there for the first hour has `"later": [{ "atS": 3600, "visibilityM": 100000, "thicknessM": 0 }]`.',
-  set_payload: '`loadout` is an id of list_equipment { type, what: "payloads" }.',
+  set_payload: '`loadout` is an id of list_equipment { type, what: "payloads" }. `pylons` is the whole load, by station '
+    + '(what: "weapons" gives the codes and their stations): a station that it leaves out is empty. Too heavy: '
+    + 'give the `fuelShare` of the refusal, and say so.',
   set_start: 'Without `airbaseId` or `padId`, only the engines change. list_airbases gives the ids.',
   move_objects: 'Give `to`, or `byBearingDeg` with `byDistanceM`.',
   delete_objects: 'A site is made of several groups: take all those that have the same part and the same beginning of name.',

@@ -21,6 +21,7 @@ const bomber = [['set_task', { groupId: 13, task: 'Ground Attack' }]];
 const channel = (n, mhz) => ({ unitIds: [111], radio: 1, channels: [{ channel: n, mhz }] });
 
 export const EQUIPMENT_WORKS = {
+  set_group_type: { groupId: 4, type: 'T-55' },
   add_task: {
     groupId: 13,
     index: 0,
@@ -41,6 +42,11 @@ export const EQUIPMENT_WORKS = {
 };
 
 export const EQUIPMENT_REFUSED = [
+  ['set_group_type', 'NOT_FOUND', { groupId: 999, type: 'T-55' }],
+  ['set_group_type', 'UNKNOWN_TYPE', { groupId: 4, type: 'T-1000' }],
+  ['set_group_type', 'TYPE_NOT_IN_COUNTRY', { groupId: 4, type: 'Hawk ln' }],
+  ['set_group_type', 'NOT_FOR_CATEGORY', { groupId: 11, type: 'F-15C' }],
+  ['set_group_type', 'NONE_OF_TYPE', { groupId: 4, type: 'T-55', from: 'Hawk ln' }],
   ['add_flight', 'PLAYER_TAKEN', { ...viper, seat: 'Player' }, [['add_flight', { ...hind, seat: 'Player' }]]],
   ['add_flight', 'WRONG_PAD', { ...onPad, padId: 61 }],
   ['add_flight', 'NO_ROOM_ON_PAD', onPad],

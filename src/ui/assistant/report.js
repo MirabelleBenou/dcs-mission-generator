@@ -54,9 +54,11 @@ function flightLine({ state, ...env }, summary, group) {
   const overS = hours.atS ?? summary.flights.find((one) => one.slot === slot)?.overS;
   const { where, ...line } = groupLine({ state, ...env }, group);
   const at = (name, seconds) => (Number.isFinite(seconds) ? { [name]: hourOf(startS + seconds) } : {});
+  const { minutes: flownMinutes } = summary.flights.find((one) => one.slot === slot) ?? {};
   return { place: Number(/\d+$/.exec(slot)[0]) - 1, ...line, crew: group.players ? 'players' : 'ai', ...(!line.base && { where }),
     ...(hours.role && { role: hours.role }), ...at('startsAt', hours.startS), ...at('takesOffAt', hours.takeOffS),
-    ...at('overObjectiveAt', overS), ...(overS === undefined && at('onStationFrom', hours.onStationS)),
+    ...at('overObjectiveAt', overS),
+    ...(flownMinutes && { flownMinutes }), ...(overS === undefined && at('onStationFrom', hours.onStationS)),
     ...(overS === undefined && at('onStationUntil', hours.untilS)) };
 }
 
@@ -65,10 +67,12 @@ export const changeReport = (before, done, env) => inEnglish(env, () => changedS
 
 function changedSaid(before, { draft, results, warnings, aside, spots }, env) {
   const isTold = ([key, value]) => !LEFT_OUT.includes(key) && !(Array.isArray(value) && !value.length);
+  // what was put, in the types that it really has, and where it stands
   const placeOf = (result, index) => {
-    const id = result.groupId ?? result.groupIds?.[0], group = spots[index] && id && groupById(draft.state, id);
-    return group ? { units: makeUp(group), where: whereabouts(env.terrain, group),
-      kmFromAskedPlace: awayFrom(spots[index], group).km } : {};
+    const id = result.groupId ?? result.groupIds?.[0], group = id && groupById(draft.state, id);
+    if (!group || groupById(before.state, id)) return {};
+    return { units: makeUp(group), where: whereabouts(env.terrain, group),
+      ...(spots[index] && { kmFromAskedPlace: awayFrom(spots[index], group).km }) };
   };
   const returned = results.map((result, index) => ({ index, ...Object.fromEntries(Object.entries(result).filter(isTold)),
     ...placeOf(result, index) })).filter((one) => Object.keys(one).length > 1);

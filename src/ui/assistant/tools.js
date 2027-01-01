@@ -12,6 +12,7 @@
  */
 import { fields } from '../../core/ops/define.js';
 import { listOperations, runOperation } from '../../core/ops/registry.js';
+import { weaponInfo } from '../../core/loadouts.js';
 import { Refusal } from '../../core/refusal.js';
 import { problemWith } from '../../core/schema.js';
 import { clock } from '../../core/views.js';
@@ -35,6 +36,7 @@ const MOST_OPERATIONS = 60;
 const LIST_TEMPLATES = { name: 'list_templates', summary: 'Lists the ready-made groups for `put_template`: id, name, side, role.',
   input: fields({ 'side?': { enum: ['blue', 'red'] }, 'year?': { type: 'integer' } }) };
 const reading = () => [...listOperations().filter(({ kind }) => kind === 'read'), LIST_TEMPLATES];
+const EQUIPS = ['payloads', 'weapons'];
 const FAMILY_SIDES = { east: 'red', nato: 'blue' };
 
 function templatesFor(state, { side, year = Number(clock(state).date.slice(0, 4)) }, { tables }) {
@@ -51,11 +53,22 @@ function read(draft, { question, input = {} }, env) {
     return templatesFor(draft.state, asked, env);
   }
   if (question === 'describe_mission') return missionSummary(where, { isFresh: draft.isFresh && !isChanged(draft) });
-  const { state: _, changed: __, warnings = [], ...answer } = runOperation(where, question, asked);
+  const { state: _, changed: __, warnings = [], ...found } = runOperation(where, question, asked);
+  const answer = question === 'list_equipment' && EQUIPS.includes(asked.what) ? withWeaponNames(found, env) : found;
   if (answer.items) answer.items = answer.items.map((item) => located(item, env));
   // who asks for « F-16 » most often means the one that somebody can fly
   if (answer.types) answer.types = answer.types.toSorted((a, b) => Boolean(b.flyable) - Boolean(a.flyable));
   return { ...inOneLanguage(withSentences(answer, env.tables)), ...(warnings.length && { toKnow: warnings.map(warningSaid) }) };
+}
+
+/** DCS calls a weapon by a code that says nothing: each of them once, with its name and, when stations were asked, those that take it. */
+function withWeaponNames(answer, { tables }) {
+  const { items } = answer, all = new Map(), nameOf = (code) => weaponInfo(tables, code)?.name ?? code;
+  for (const { station, weapons = [], pylons = {} } of items)
+    for (const code of [...weapons, ...Object.values(pylons)]) all.set(code, [...(all.get(code) ?? []), ...(station ? [station] : [])]);
+  if (!items.some(({ station }) => station))
+    return { ...answer, names: Object.fromEntries([...all.keys()].map((code) => [code, nameOf(code)])) };
+  return { weapons: Object.fromEntries([...all].map(([code, stations]) => [code, `${nameOf(code)}; stations ${stations.join(', ')}`])) };
 }
 
 /** The tables name things in both languages: one is enough. */

@@ -126,6 +126,14 @@ test('what is put says what it is, where it stands and how far that is from the 
 
 // ---- types
 
+test('a weapon has its name beside its code, in an answer that is not cut', () => {
+  const ask = (what) => run(blankDraft(), 'read_mission', { question: 'list_equipment', input: { type: 'F-16C_50', what } }).answer;
+  const { items, names } = ask('payloads');
+  assert.ok(items.every(({ pylons }) => Object.values(pylons).every((code) => names[code])), JSON.stringify(names).slice(0, 300));
+  const { weapons } = ask('weapons');
+  assert.ok(Object.values(weapons).every((text) => /^.+; stations \d/.test(text)) && JSON.stringify(weapons).length < 13000);
+});
+
 test('a name of an aircraft means one that somebody can fly', () => {
   const { answer } = run(blankDraft(), 'read_mission', { question: 'list_types', input: { category: 'plane', text: 'F-16' } });
   assert.deepEqual([answer.types[0].type, answer.types[0].flyable], ['F-16C_50', true]);
@@ -133,6 +141,8 @@ test('a name of an aircraft means one that somebody can fly', () => {
     route: [{ pos: { place: 'Hama' }, altM: 5000, speedKmh: 700 }, { pos: { place: 'Alep' }, altM: 5000, speedKmh: 700 }] };
   assert.equal(groups(change(blankDraft(), ['add_flight', patrol]).draft.state)[0].units[0].type, 'F-16C_50');
   const flights = [{ aircraft: 'plane' }, { aircraft: 'F-16', role: 'cap', serves: 0 }];
+  const typeOf = (side, type) => groups(change(blankDraft(), ['add_flight', { ...patrol, side, type }]).draft.state)[0].units[0].type;
+  assert.match(typeOf('red', 'MiG-29'), /^MiG-29[AS]$/, 'one that this side flew');
   const ofAi = run(blankDraft(), 'draw_mission', { period: 'modern', flights });
   assert.ok(ofAi.answer.flights.some(({ units, crew }) => units === '2 x F-16C_50' && crew === 'ai'), JSON.stringify(ofAi.answer.flights));
 });
@@ -158,6 +168,9 @@ test('what is taken out of a drawn mission has a name on the card, a unit or a g
   assert.ok(runOperation(ctx, 'describe_mission', {}).mission.units > 3 && clock(draft.state).startS);
   const gone = change(draft, ['delete_objects', { refs: [{ kind: 'group', id: first.id }], evenIfReferenced: true }]).draft;
   assert.match(proposalOf(gone, env).changes.join('\n'), /Supprimer\s: \S/);
+  const [flight] = groups(draft.state).filter(({ meta }) => meta.role === 'flight'), away = { groupId: flight.id, start: 'parkingCold' };
+  const joined = change(draft, ['set_start', { ...away, airbaseId: 21 }]).draft;
+  assert.match(proposalOf(joined, env).notDone.join('\n'), /passe au camp|rejoint|camp/, 'what an operation warns of is on the card');
   const fog = change(draft, ['set_weather', { fog: { visibilityM: 800, thicknessM: 200 } }]).draft;
   assert.match(proposalOf(fog, env).changes.join('\n'), /brouillard/);
 });
