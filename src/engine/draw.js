@@ -167,7 +167,11 @@ function compose(order, context, isAdvising) {
     tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
   if (isVoid) {
     // nothing stands there: nobody is promised that it will be destroyed, and no point is said to be left
-    if (!forces.airfield?.units.length) summary.success = { ...summary.success, nobody: true };
+    if (!forces.airfield?.units.length) {
+      summary.success = { ...summary.success, nobody: true };
+      // of a runway with nothing beside it, there is nothing for DCS to count
+      summary.objective = { ...summary.objective, why: summary.objective.why.filter(({ code }) => code !== 'RUNWAY_NOT_COUNTED') };
+    }
     summary.unspent = { ...summary.unspent, points: 0 };
   }
   const batch = [...kept.operations, noteDraw({ order, tries, refused: said, summary }, { operations: kept.operations, slots })];
