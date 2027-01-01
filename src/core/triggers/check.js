@@ -38,8 +38,8 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
  * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own
  * groups are no longer those that get off, and writing it again puts that right; CARRIED_TWICE, another sentence takes the same men;
- * TOO_HEAVY_WITH_MEN, what must come off, `fuelPct` being the fuel with which it would do. The others: what DCS does, or what nobody has
- * measured in it.
+ * TOO_HEAVY_WITH_MEN, what must come off: `fuelPct`, the fuel with which it would do; `barePct`, the same without its weapons; `most`, the
+ * men that it could take when neither is enough. The others: what DCS does, or what nobody has measured in it.
  * @param {object} state
  * @param {import('./sentences.js').Sentence} sentence
  * @param {Untold | null} [untold]
@@ -193,8 +193,16 @@ function ofTroops(state, { recipe, values, made }, tables) {
   if (startsDown(tableOf(state, flightId)) && distance(flight, from) < radiusM) say('PARKED_IN_PICKUP', [flight]);
   const heavy = toShed(tables, flight.category, tableOf(state, flightId), men * manKg);
   if (heavy) {
-    const { type, overKg, weaponsKg, fuelShare } = heavy;
-    say('TOO_HEAVY_WITH_MEN', [flight], { type, overKg, weaponsKg, ...(fuelShare !== null && { fuelPct: Math.round(fuelShare * 100) }) });
+    const { type, overKg, weaponsKg, fuelShare, bareShare, mostKg } = heavy,
+      pct = (share) => Math.round(share * 100);
+    // the fuel first, which costs nothing; then the weapons with it; and when that is not enough, how many men it would take
+    const way =
+      fuelShare !== null
+        ? { fuelPct: pct(fuelShare) }
+        : bareShare !== null
+          ? { barePct: pct(bareShare) }
+          : { most: Math.max(0, Math.floor(mostKg / manKg)) };
+    say('TOO_HEAVY_WITH_MEN', [flight], { type, overKg, weaponsKg, ...way });
   }
   if (made.groupIds && !arrivalsInStep(state, { values, made })) say('MEN_CHANGED', []);
   return found;

@@ -106,8 +106,8 @@ function goElsewhere(app) {
 
 /** What changes the words of the bar, for it to be written again. */
 export const ensembleWording = app => {
-  const shown = laidInHand(app), { country } = optionsOf(app);
-  return shown ? [shown.spot.headingDeg, country, ...shown.texts].join(' ') : `${country} none`;
+  const shown = laidInHand(app), options = optionsOf(app), whose = [options.side, countryNow(app.store.state, options)];
+  return [...whose, ...(shown ? [shown.spot.headingDeg, ...shown.texts] : ['none'])].join(' ');
 };
 
 export function ensembleOptions(app, chooseAnother) {

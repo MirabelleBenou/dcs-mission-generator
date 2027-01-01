@@ -7,7 +7,10 @@ import { get } from '../../../src/core/lua.js';
 import { rulesOf } from '../../../src/core/triggers/lists.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { groupById, zones } from '../../../src/core/views.js';
-import { tables } from '../core/helpers.js';
+import { groundProblem } from '../../../src/core/ground.js';
+import { closestLanding } from '../../../src/core/landing.js';
+import { standsFor } from '../../../src/core/triggers/arrivals.js';
+import { handMadeTerrain, smallStore, tables } from '../core/helpers.js';
 import { FIRST, LIFT, SECOND, away, carrying, noLua, onGround, playTold, ref, seat } from './carried-play.js';
 import { EXAMPLES, storeWithTriggers, withTroops } from './helpers.js';
 
@@ -185,4 +188,43 @@ test('men whom two sentences take, who come later, or who are no longer on foot 
   does('set_unit', { unitId: groupById(kit.store.state, FIRST).units[0].id, type: 'M-113' });
   assert.ok(codes(first).includes('NOT_ALL_ON_FOOT'));
   assert.ok(rulesOf(kit.store.state).every((rule) => get(rule, 'predicate')));
+});
+
+test('the closest place where an aircraft can land: out of the lake, and only one that will do', () => {
+  const ctx = { terrain: handMadeTerrain() },
+    lake = { x: -12000, y: 52500 };
+  return smallStore(ctx).then(({ store }) => {
+    const place = closestLanding(ctx, store.state, lake, () => true);
+    assert.ok(place && distance(place, lake) < 1000 && !groundProblem(ctx.terrain, 'static', place, { aircraft: true }));
+    const further = closestLanding(ctx, store.state, lake, (one) => one.y > lake.y && distance(one, lake) > distance(place, lake) + 1);
+    assert.ok(distance(further, lake) > distance(place, lake));
+    let asked = 0;
+    assert.equal(closestLanding(ctx, store.state, lake, () => (asked++, false)), null);
+    assert.ok(asked <= 12);
+  });
+});
+
+test('a group that appears says whom it stands for; one that somebody named so does not', async () => {
+  const { store, made, does } = await carrying();
+  assert.equal(standsFor(groupById(store.state, made.groupIds[0])), 'MEN-1');
+  assert.equal(standsFor(groupById(store.state, FIRST)), null);
+  const { groupId } = does('add_group', { side: 'red', country: 'USSR', name: 'X-ARR', pos: { x: 0, y: 0 }, units: [{ type: 'T-55' }] });
+  assert.equal(standsFor(groupById(store.state, groupId)), null);
+});
+
+test('with the weapons that it has by default, a flight is told to leave without them', async () => {
+  const { store, does } = withTroops(await storeWithTriggers([]));
+  const who = { side: 'blue', country: 'CJTF Blue', type: 'UH-1H', count: 1, player: true, start: 'groundCold' };
+  const { groupId } = does('add_flight', { ...who, pos: { x: 21000, y: 10300 } });
+  const { sentenceId } = does('carry_troops', { groupIds: [FIRST], flightId: groupId, to: DROP });
+  const heavy = () => does('list_triggers', {}).sentences.find(({ id }) => id === sentenceId).problems
+    .find(({ code }) => code === 'TOO_HEAVY_WITH_MEN');
+  const { weaponsKg, barePct, fuelPct } = heavy().params;
+  assert.ok(weaponsKg > 400 && barePct >= 90 && fuelPct === undefined, JSON.stringify(heavy().params));
+  does('set_payload', { groupId, pylons: {}, fuelShare: barePct / 100 });
+  assert.equal(heavy(), undefined);
+  does('set_trigger', { sentenceId, values: { manKg: 200 } });
+  const { most } = heavy().params;
+  assert.ok(most >= 5 && most < 8, `${most} men`);
+  assert.ok(store.state);
 });

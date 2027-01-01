@@ -4,9 +4,13 @@
  */
 import { carriageOf, carriedBy } from '../../core/carriage.js';
 import { distance } from '../../core/geo.js';
+import { closestLanding } from '../../core/landing.js';
+import { runOperation } from '../../core/ops/registry.js';
+import { Refusal } from '../../core/refusal.js';
 import { loadTables } from '../../core/tables.js';
 import { hasCabin, isInfantry, squadSizes } from '../../core/transport.js';
 import { ownerOf } from '../../core/triggers/ours.js';
+import { startValues } from '../../core/triggers/recipes.js';
 import { tooRecent } from '../../core/roles.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
@@ -14,13 +18,13 @@ import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, message, note, numberField, section, select } from '../kit.js';
 import { refusalText } from '../refusals.js';
-import { distanceText } from '../units.js';
+import { distanceText, wayText } from '../units.js';
 import { anyTypeName, listText, number } from '../words.js';
 import { pickOnMap } from './equipment/pick.js';
 import { typeChoices } from './order_card.js';
 import { act, sayWarnings } from './run.js';
 import { openById, problems } from './triggers/sentence.js';
-import { showSentence } from './triggers/on_map.js';
+import { showPlaces, showSentence } from './triggers/on_map.js';
 import { change, listed } from './triggers/write.js';
 import { fullName, nameOf } from './triggers/words.js';
 
@@ -78,7 +82,7 @@ function asking(app, group) {
     others && button({ label: t('carry.withOthers'), icon: 'target', primary: true, name: 'carry.withOthers',
       onClick: () => sayRefused(take(app, group)) }),
     button({ label: t(others ? 'carry.pick.elsewhere' : 'carry.pick'), icon: 'map', primary: !others, name: 'carry.pick',
-      onClick: () => pickDrop(app, pos => take(app, group, pos)) }),
+      onClick: () => pickDrop(app, taking(app, group)) }),
   ].filter(Boolean);
 }
 
@@ -111,19 +115,45 @@ const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
   numberField({ label: t('flight.count'), name: 'carry.count', value: chosen.count, min: 1, max: MOST_AIRCRAFT,
     onChange: count => again({ count }) }));
 
-/** The finger shows where they get off. `onPick` returns the reason of a refusal, or ''. */
-const pickDrop = (app, onPick) => pickOnMap(app, { text: t('carry.where'),
-  onTouch: ({ point: { x, y } }) => onPick({ x: Math.round(x), y: Math.round(y) }) });
+/**
+ * The finger shows where they get off; where an aircraft cannot land, the closest place where it can is proposed.
+ * @param {{ write: (to: Object) => string, op: string, inputAt: (to: Object) => Object }} what  `write` returns the reason of a refusal,
+ *   or ''; `op` and `inputAt`: the same, to try a place without writing anything
+ */
+const pickDrop = (app, { write, op, inputAt }) => pickOnMap(app, { text: t('carry.where'), onTouch: ({ point }) => {
+  const to = { x: Math.round(point.x), y: Math.round(point.y) }, why = write(to);
+  if (!why) return '';
+  const { store: { state, terrain } } = app, ctx = { state, terrain, tables: loadTables() };
+  const refusalAt = place => {
+    try {
+      runOperation(ctx, op, inputAt(place));
+      return null;
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return error.code;
+    }
+  };
+  const place = refusalAt(to) === 'BAD_GROUND' ? closestLanding(ctx, state, to, spot => !refusalAt(spot)) : null;
+  return place ? { text: `${why} ${t('ensemble.elsewhere.shown', { way: wayText(to, place) })}`,
+    action: { label: t('ensemble.elsewhere.do'), run: () => write(place) } } : why;
+} });
 
-/** Writes it all in one step; without `to`, where the flight takes others already. @returns {string} the reason of a refusal, or '' */
-function take(app, group, to) {
+/** What the chosen flight is asked to do; without `to`, it goes where it takes others already. Null when no country has the aircraft. */
+function inputFor(app, group, to) {
   const { state } = app.store, isNew = typeof chosen.who === 'string', type = isNew && typeOf(app, group);
   const country = isNew && countryOfType(state, group, type);
-  if (isNew && !country) return t('tool.noCountry', { side: t(`side.${group.side}`) });
+  if (isNew && !country) return null;
   const flight = isNew ? { flight: { type, count: chosen.count, player: chosen.who === NEW.players, country } } : { flightId: chosen.who };
-  return carry(app, { groupIds: [group.id], ...flight, ...(to && { to }), menEach: chosen.menEach,
-    ...(chosen.manKg !== null && { manKg: chosen.manKg }) });
+  return { groupIds: [group.id], ...flight, ...(to && { to }), menEach: chosen.menEach,
+    ...(chosen.manKg !== null && { manKg: chosen.manKg }) };
 }
+
+/** Writes it all in one step. @returns {string} the reason of a refusal, or '' */
+function take(app, group, to) {
+  const input = inputFor(app, group, to);
+  return input ? carry(app, input) : t('tool.noCountry', { side: t(`side.${group.side}`) });
+}
+const taking = (app, group) => ({ write: to => take(app, group, to), op: 'carry_troops', inputAt: to => inputFor(app, group, to) });
 
 function carry(app, input) {
   const result = app.store.run('carry_troops', { ...input, language: language() }, 'op.carry');
@@ -144,21 +174,35 @@ function saidOf(state, { flightId, troops, from, to }) {
 function carried(app, group, carriage) {
   const { state } = app.store, { sentenceId, flightId, troops } = carriage, flight = groupById(state, flightId);
   const sentence = sentenceOf(app, carriage);
-  const elsewhere = pos => (sentence ? change(app, sentence, 'to', pos)
-    : carry(app, { groupIds: troops, flightId, to: pos, menEach: WHOLE }));
+  const again = to => ({ groupIds: troops, flightId, to, menEach: WHOLE });
+  const elsewhere = sentence ? { write: to => change(app, sentence, 'to', to), op: 'set_trigger',
+    inputAt: to => ({ sentenceId, values: { to } }) } : { write: to => carry(app, again(to)), op: 'carry_troops', inputAt: again };
   const trips = Math.ceil(troops.length / flight.units.length);
   return [
     el('p', {}, saidOf(state, carriage)),
     trips > 1 && note(t(sentence ? 'carry.trips' : 'carry.trips.ai', { squads: troops.length, n: flight.units.length })),
-    sentence ? note(t('carry.unseen')) : unknownCabin(flight.units[0].type, true),
+    sentence ? note(t('carry.unseen')) : unknownCabin(flight.units[0].type, true) || note(t('carry.byAi')),
     sentence && problems(app, sentence),
     el('div', { class: 'mg-row' },
+      routeButton(app, flight),
       sentence && button({ label: t('carry.open'), icon: 'triggers', name: 'carry.open', onClick: () => openById(app, sentenceId) }),
-      sentence && button({ label: t('triggers.show'), icon: 'map', name: 'carry.show', onClick: () => showSentence(app, sentence) }),
+      button({ label: t('triggers.show'), icon: 'map', name: 'carry.show', onClick: () => (sentence ? showSentence(app, sentence)
+        : showPlaces(app, [carriage.from, carriage.to].filter(Boolean))) }),
       button({ label: t('carry.elsewhere'), icon: 'target', name: 'carry.elsewhere', onClick: () => pickDrop(app, elsewhere) }),
       button({ label: t('carry.leave'), icon: 'trash', name: 'carry.leave',
         onClick: () => act(app, 'leave_troops', { groupIds: [group.id] }, 'op.leave') })),
   ].filter(Boolean);
+}
+
+/** For players whose flight has no route: the two points that it needs, in one step. */
+function routeButton(app, flight) {
+  const { state } = app.store, one = carriedBy(state, loadTables(), flight.id).find(({ from, to }) => from && to);
+  if (!one || !flight.players || flight.route.length > 1) return null;
+  const words = { ...startValues(loadTables(), 'troopsCarried', language()), ...sentenceOf(app, one)?.values };
+  const points = [[one.from, words.fromMark], [one.to, words.toMark]].map(([pos, name], afterIndex) => ({ op: 'add_waypoint',
+    input: { groupId: flight.id, afterIndex, point: { pos: { x: pos.x, y: pos.y }, name: name.toUpperCase() } } }));
+  return button({ label: t('carry.route'), icon: 'flight', primary: true, name: 'carry.route',
+    onClick: () => act(app, 'apply_batch', { label: 'op.carryRoute', operations: points }, 'op.carryRoute') });
 }
 
 /** Whom a flight takes, each with the way to it; nothing when it takes nobody. */
@@ -168,7 +212,8 @@ export function carriedSection(app, flight) {
   if (!all.length) return null;
   const names = all.flatMap(({ troops }) => troops).map(id => nameOf(state, { kind: 'group', id }));
   return section({ id: 'flight.carry', title: t('carry.title'), summary: t('carry.takes', { troops: listText(names) }), body: () =>
-    all.flatMap(one => [el('p', {}, saidOf(state, one)), el('div', { class: 'mg-row' }, ...one.troops.map(id =>
-      button({ label: nameOf(state, { kind: 'group', id }), icon: 'target', name: `carry.group.${id}`,
-        onClick: () => app.session.selection.set({ kind: 'group', id }) })))]) });
+    [...all.flatMap(one => [el('p', {}, saidOf(state, one)), sentenceOf(app, one) && problems(app, sentenceOf(app, one)),
+      el('div', { class: 'mg-row' }, ...one.troops.map(id =>
+        button({ label: nameOf(state, { kind: 'group', id }), icon: 'target', name: `carry.group.${id}`,
+          onClick: () => app.session.selection.set({ kind: 'group', id }) })))]), routeButton(app, flight)].filter(Boolean) });
 }

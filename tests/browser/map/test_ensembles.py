@@ -284,6 +284,12 @@ def test_ours_are_beside_the_templates_and_follow_the_side_and_the_year(editor):
     editor.look(AWAY, 14)
     editor.tap(AWAY)
     assert editor.page.locator(SAID).count() == 1
+    # the country follows the side at once
+    country = editor.page.locator('.mg-tools [name="ensemble.country"]')
+    blue = country.input_value()
+    for side, there in (('red', lambda value: value != blue), ('blue', lambda value: value == blue)):
+        editor.page.locator('.mg-tools').get_by_role('radio', name=TEXTS[f'side.{side}']).click()
+        assert there(country.input_value()), side
     press(editor, 'place')
     groups = editor.groups()
     assert {group['side'] for group in groups} == {'blue'} and len(groups) > 10

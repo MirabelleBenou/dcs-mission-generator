@@ -33,7 +33,11 @@ export function frameSentence(app, sentence) {
 /** The map comes to the front on a phone, and goes there. */
 export function showSentence(app, sentence) {
   showZone(app, sentence);
+  showPlaces(app, pointsOf(app, sentence));
+}
+
+/** The same for some places. @param {{ x: number, y: number }[]} points */
+export function showPlaces(app, points) {
   if (!isWide()) app.show('map');
-  const points = pointsOf(app, sentence);
   if (points.length) showOnMap(points, NEAREST_ZOOM);
 }

@@ -38,3 +38,30 @@ export function stepBeside(ctx, state, men, to, was) {
   const place = [...kept, ...placesBeside(men, to)].find((one) => fitsAt(ctx, one, there, CLEAR_M));
   return place ? { x: Math.round(place.x - x), y: Math.round(place.y - y) } : { x: 0, y: 0 };
 }
+
+const RINGS_M = [50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1250, 1500, 1750, 2000, 2500, 3000],
+  STEP_M = 200,
+  LEAST_WAYS = 8,
+  /** What is asked of a place costs a whole operation: not of every place. */
+  MOST_TRIES = 12;
+
+/**
+ * The closest place to this one where an aircraft can land and that will do, within 3 km, or null.
+ * @param {(place: { x: number, y: number }) => boolean} isGood  asked of a few places only, of which the ground is right
+ */
+export function closestLanding(ctx, state, to, isGood) {
+  const there = onTheGround(state).filter((unit) => distance(unit, to) < RINGS_M.at(-1) + CLEAR_M);
+  let tries = 0;
+  for (const farM of RINGS_M) {
+    const count = Math.max(LEAST_WAYS, Math.round((2 * Math.PI * farM) / STEP_M));
+    for (let i = 0; i < count; i++) {
+      const { x, y } = offset(to, (360 * i) / count, farM),
+        place = { x: Math.round(x), y: Math.round(y) };
+      if (!fitsAt(ctx, place, there, CLEAR_M)) continue;
+      if (isGood(place)) return place;
+      tries += 1;
+      if (tries >= MOST_TRIES) return null;
+    }
+  }
+  return null;
+}

@@ -244,6 +244,69 @@ def test_a_crate_has_a_mass_a_place_and_helicopters_that_can_lift_it_or_not(onli
     assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
 
 
+def test_the_briefing_tells_the_transport_and_the_route_is_offered(men):
+    mission = men(800, 1090)
+    flight = {'type': 'UH-1H', 'count': 1, 'player': True}
+    flown = mission.ask('carry_troops', groupIds=[mission.men], flight=flight, to=DROP, language='fr')['flightId']
+    mission.ask('set_group', groupId=flown, name='LIFT')
+    mission.tab('briefing')
+    said = mission.page.locator('.mg-briefing').inner_text().translate(SPACE)
+    assert '8 fantassins attendent un hélicoptère' in said and 'LIFT : emmener 8 fantassins jusqu’à la dépose' in said
+    assert 'attendez 20 s' in said and 'vers la prise' not in said and 'à côté de la prise' in said
+    assert 'Aucun objectif' not in said and 'La mission ne désigne' not in said and 'reste à tracer' not in said
+    mission.unfold()
+    assert 'MG_1_DELIVERED' in mission.page.locator('.mg-sheet').input_value()
+
+    mission.tab('mission')
+    mission.select_nothing()
+    assert mission.text('list.toCarry.one', n=1) in mission.page.locator('.mg-panel .mg-heading').inner_text()
+    facts = mission.page.locator('.mg-panel .mg-facts').inner_text()
+    assert '8' in facts.split() and '16' not in facts.split()
+    listed = mission.page.locator('.mg-panel .mg-list').inner_text()
+    assert 'HOM-1, à la dépose' in listed and '-ARR' not in listed
+
+    mission.select('group', flown)
+    mission.unfold()
+    mission.step_in('mission', lambda: mission.field('carry.route').click(), 'op.carryRoute')
+    assert [point['name'] for point in mission.group(flown)['route'][1:]] == ['PRISE', 'DÉPOSE']
+    mission.unfold()
+    assert mission.field('carry.route').count() == 0
+
+
+def test_a_flight_with_its_usual_weapons_leaves_without_them_in_one_touch_beside_the_check(men):
+    mission = men(flight={'count': 1})
+    mission.ask('carry_troops', groupIds=[mission.men], flightId=mission.flight, to=DROP, language='fr')
+    assert 'TOO_HEAVY_WITH_MEN' in problems(mission)
+    mission.select_nothing()
+    mission.unfold()
+    fix = mission.field('check.fix.TOO_HEAVY_WITH_MEN')
+    assert fix.inner_text().startswith('Partir sans armes, avec ')
+    mission.step_in('mission', fix.click, 'op.load')
+    assert 'TOO_HEAVY_WITH_MEN' not in problems(mission)
+
+
+def test_a_drop_off_in_the_water_is_refused_and_the_closest_place_is_offered(men):
+    mission = men(800, 1090, flight={})
+    lake = {'x': 40400, 'y': 2400}
+    mission.field('carry.pick').click()
+    page = mission.page
+    page.locator('.mg-pick').wait_for()
+    x, y = page.evaluate("""({ x, y }) => {
+      const { lat, lon } = RPMM.dcsToLl('Syria', x, y), map = RPMM.map();
+      map.setView([lat, lon], 13, { animate: false });
+      const at = map.latLngToContainerPoint([lat, lon]), box = map.getContainer().getBoundingClientRect();
+      return [box.x + at.x, box.y + at.y];
+    }""", lake)
+    page.touchscreen.tap(x, y)
+    rather = page.locator('.mg-pick [name="pick.rather"]')
+    rather.wait_for()
+    assert 'La place la plus proche' in page.locator('.mg-pick').inner_text() and mission.ask('list_triggers')['sentences'] == []
+    mission.step(rather.click, 'op.carry')
+    [sentence] = mission.ask('list_triggers')['sentences']
+    to = sentence['values']['to']
+    assert 20 < ((to['x'] - lake['x']) ** 2 + (to['y'] - lake['y']) ** 2) ** .5 < 3000
+
+
 @pytest.mark.parametrize('size', SIZES)
 def test_the_tool_of_the_buildings_puts_a_crate_of_the_mass_that_one_wants(online, size):
     mission = online(*size, touch=True).with_terrain()

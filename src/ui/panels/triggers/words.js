@@ -15,8 +15,8 @@ export const titleOfRecipe = name => recipeOf(name).title[language()];
 const same = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
 
 /** « Section SA-8 (AD-02) »: a title that others have too, and what tells this one from them. @param {Object} group */
-export function fullName(group) {
-  const after = nameAfterTitle(group);
+export function fullName(group, among) {
+  const after = nameAfterTitle(group, among);
   return after ? `${groupTitle(group)} (${after})` : groupTitle(group);
 }
 
@@ -26,7 +26,7 @@ export function nameOf(state, ref) {
   if (ref.kind === 'group') {
     const group = groupById(state, ref.id), title = group && groupTitle(group);
     if (!group) return null;
-    return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group);
+    return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group, { isOneOf: true });
   }
   if (ref.kind === 'spot') return ref.name;
   if (ref.kind === 'zone') return zones(state).find(({ id }) => id === ref.id)?.name ?? null;

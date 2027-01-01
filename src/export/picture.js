@@ -38,13 +38,14 @@
  *   winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
  *   speedKmh: number }[],
  *   objective: Objective | null, story: Told | null, team: TeamTold | null, wing: WingTold[], threats: Threat[], seen: Seen[],
- *   fighters: string[], friends: Seen[],
+ *   fighters: string[], friends: Seen[], transports: import('./carried.js').Transport[], loads: import('./carried.js').Load[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
  *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
  *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
  *   `exact` alone; `fighters`: the types that may come, for `known` alone; `weather`: the one that everybody reads, as the mission has it,
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
+import { carriageOf } from '../core/carriage.js';
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset, headingTo } from '../core/geo.js';
@@ -54,6 +55,7 @@ import { commonOf } from '../core/team-radio.js';
 import { heldOf, surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights, routeOf } from './flights.js';
+import { loadsOf, transportsOf } from './carried.js';
 import { carriersOf, withoutGuards } from './carriers.js';
 import { supportsToldOf, withoutSupport } from './support.js';
 import { padsOf } from './pads.js';
@@ -140,6 +142,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
   );
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
+  const transports = transportsOf(context, side, (point) => atMark(context, point));
   const objective = site && objectiveOf(context, site, story),
     team = teamToldOf(context, all, side, { placed, site }),
     secrets = {
@@ -172,13 +175,15 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     team: ways.team,
     wing: wingToldOf(context, withoutSupport(state, withoutGuards(all)), side, { placed, site }),
     carriers: carriersOf(context, all, side, (point) => placeOf({ ...context, intel: 'exact' }, point)),
-    support: supportsToldOf(context, all, side, (point) => ({ ...point, ...named(context.theatre, point, 3) })),
+    support: supportsToldOf(context, all, side, (point) => ({ ...point, ...atMark(context, point) })),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
     friends: friendsOf(context, all, side, objective)
-      .filter(({ id }) => id !== story?.friends?.id)
+      .filter(({ id }) => id !== story?.friends?.id && !isCarried(context, id))
       .map(({ seen }) => seen),
+    transports,
+    loads: loadsOf(context, side, (point) => atMark(context, point)),
     flights: ways.flights,
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
@@ -344,6 +349,9 @@ function circleAround(context, point) {
     [least, most] = OFF_CENTRE_M;
   return placeOf(context, offset(point, dice() * 360, least + dice() * (most - least)));
 }
+
+/** To the hundred metres, at every level: what the crews have on their map in DCS, or hear on the radio. */
+const atMark = ({ theatre }, point) => named(theatre, point, 3);
 
 /** Our own troops are told where they are, for nobody is to fire at them; without intelligence, to the kilometre. */
 const placeOfOurs = (context, point) => (context.intel === 'none' ? placeOf(context, point) : named(context.theatre, point, 3));
@@ -546,6 +554,9 @@ function warnOtherFlights(enemy, warnings) {
 }
 
 /** The friendly ground groups around the objective, the nearest first. They are told as they are: what matters is not to fire at them. */
+/** Men whom somebody takes away are told with what takes them. */
+const isCarried = ({ state, tables }, id) => carriageOf(state, tables, id) !== undefined;
+
 function friendsOf(context, all, side, objective) {
   if (!objective) return [];
   return all

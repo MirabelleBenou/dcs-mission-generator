@@ -117,8 +117,9 @@ export function massLeft(tables, unit) {
 /**
  * What must come off a flight for each of its aircraft to take this much, or null when it can, or when nobody knows.
  * @param {object} table  that of the group
- * @returns {{ type: string, overKg: number, weaponsKg: number, fuelShare: number | null } | null}  `fuelShare`: that of the internal tanks
- *   with which it would do, its weapons as they are; null when no share would, or when it would leave less than a third
+ * @returns {{ type: string, overKg: number, weaponsKg: number, fuelShare: number | null, bareShare: number | null, mostKg: number } | null}
+ *   `fuelShare`: that of the internal tanks with which it would do, its weapons as they are; null when it would leave less than a third;
+ *   `bareShare`: the same without its weapons; `mostKg`: what it could take without them and with a third of its fuel
  */
 export function toShed(tables, category, table, cargoKg) {
   const over = list(get(table, 'units'))
@@ -128,8 +129,16 @@ export function toShed(tables, category, table, cargoKg) {
   if (!over) return null;
   const type = get(over.unit, 'type'),
     tankKg = typeInfo(tables, category, type)?.fuelKg,
-    overKg = cargoKg - over.mass.leftKg,
-    share = tankKg ? Math.floor(((over.mass.fuelKg - overKg) / tankKg) * 100) / 100 : 0;
-  return { type, overKg: Math.ceil(overKg), weaponsKg: Math.round(over.mass.weaponsKg), fuelShare: share >= LEAST_FUEL ? share : null };
+    { leftKg, fuelKg, weaponsKg } = over.mass,
+    overKg = cargoKg - leftKg;
+  const shareWithout = (kg) => {
+    const share = tankKg ? Math.floor(((fuelKg - Math.max(0, kg)) / tankKg) * 100) / 100 : 0;
+    return share >= LEAST_FUEL ? share : null;
+  };
+  return {
+    ...{ type, overKg: Math.ceil(overKg), weaponsKg: Math.round(weaponsKg) },
+    ...{ fuelShare: shareWithout(overKg), bareShare: weaponsKg > 0 ? shareWithout(overKg - weaponsKg) : null },
+    mostKg: Math.floor(leftKg + weaponsKg + Math.max(0, fuelKg - LEAST_FUEL * (tankKg ?? 0))),
+  };
 }
 const LEAST_FUEL = 1 / 3;

@@ -12,6 +12,16 @@ import { placeOf } from '../kinds.js';
 import { pointsOf, putRoute } from '../route.js';
 import { groupById } from '../views.js';
 
+const RE_ARRIVAL = /^(.+)-ARR(?:-\d+)?$/s;
+
+/**
+ * The name of the group that this one stands for, or null: it is one of those that appear where men get off. Its name alone tells, so that
+ * a list of a thousand groups need not look for the sentences.
+ * @param {import('../views.js').GroupView} group
+ */
+export const standsFor = ({ name, lateActivation, meta }) =>
+  (meta?.source === 'placed' && lateActivation && RE_ARRIVAL.exec(name)?.[1]) || null;
+
 /** No closer to the middle of the drop-off than this: an aircraft sits there. */
 const CLEAR_M = 60,
   FURTHER_M = [0, 15, 30, 50, 75, 100],

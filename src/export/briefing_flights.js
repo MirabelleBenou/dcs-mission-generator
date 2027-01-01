@@ -3,6 +3,7 @@ import { SHIP_POINT } from '../core/session.js';
 import { carrierFrequencies } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { baseWindLines } from './briefing_weather.js';
+import { carriedByAi, stopHours, wayToStops } from './briefing_carried.js';
 import { supportFrequencies, supportLines } from './support.js';
 import { legsOf, together } from './legs.js';
 
@@ -71,16 +72,16 @@ export function targetText(words, { role, target, aim, atS, isOld }) {
 
 export function executionLines(picture, words) {
   const { flights } = picture;
-  const ways = flights.length ? wayLines(flights, words) : withoutFlights(picture, words);
+  const ways = flights.length ? wayLines(picture, words) : withoutFlights(picture, words);
   const wires = flights.some(({ route }) => route.some(isAmongWires)) ? [['execution.wires', words.say('execution.wires')]] : [];
   return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...wires];
 }
 
-function wayLines(flights, words) {
-  return together(flights, isLow).flatMap((group) => {
+function wayLines(picture, words) {
+  return together(picture.flights, isLow).flatMap((group) => {
     const [{ id }] = group,
       legs = legsOf(group[0].route);
-    if (!legs) return [[`execution.${id}.out`, words.say('execution.toDraw', { flights: namesOf(words, group) })]];
+    if (!legs) return stillLines(picture, words, group);
     const lines = [[`execution.${id}.out`, outText(words, group, legs)]];
     if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs, group.some(({ attacks }) => attacks))]);
     const low = lowText(words, group[0].route);
@@ -88,6 +89,16 @@ function wayLines(flights, words) {
     const ship = shipText(words, group[0]);
     return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)], ...(ship ? [[`execution.${id}.ship`, ship]] : [])];
   });
+}
+
+/** Flights without a route: those that carry somebody know where to go all the same. */
+function stillLines(picture, words, group) {
+  const ways = new Map(group.map((flight) => [flight, wayToStops(picture, words, flight, startText(words, flight))])),
+    others = group.filter((flight) => !ways.get(flight));
+  return [
+    ...group.filter((flight) => ways.get(flight)).map((flight) => [`execution.${flight.id}.out`, ways.get(flight)]),
+    ...(others.length ? [[`execution.${others[0].id}.out`, words.say('execution.toDraw', { flights: namesOf(words, others) })]] : []),
+  ];
 }
 
 /** Where the ship will be by then, when the route has a point for it: it has not waited where they left it. */
@@ -127,21 +138,24 @@ function waveLines({ flights, story }, words) {
 }
 
 /** What the AI does on our side, one sentence a flight; those that work with the players are told with them. */
-function wingLines({ wing, team, startS }, words) {
+function wingLines(picture, words) {
+  const { wing, team } = picture;
   const others = wing.filter(({ id }) => !team?.members.some((member) => member.id === id)),
     left = others.length - MOST_WING;
-  const lines = others.slice(0, MOST_WING).map((flight) => [`execution.${flight.id}.ai`, wingText(words, flight, startS)]);
+  const lines = others.slice(0, MOST_WING).map((flight) => [`execution.${flight.id}.ai`, wingText(picture, words, flight)]);
   return left > 0 ? [...lines, ['execution.ai', words.say(`wing.more.${words.plural(left)}`, { n: left })]] : lines;
 }
 
 /** « RHINO (2 F-4E, IA) attaque l’objectif à 6 h 25. Départ de Hama. 305,000 MHz AM. » */
-function wingText(words, flight, startS) {
-  const { name, models, doing, isLate, aim, target, escorted, base, frequencyMhz, modulation } = flight,
+function wingText(picture, words, flight) {
+  const { startS } = picture, { name, models, doing, isLate, aim, target, escorted, base, frequencyMhz, modulation } = flight,
     at = target?.place.mgrs ? words.say('at', { mgrs: target.place.mgrs }) : '',
     other = target ? words.ofThing(target.thing, 'the', { system: target.system }) : words.say('wing.other');
+  const aircraft = words.list(models.map(({ model, count }) => `${count} ${model}`)),
+    carries = !isLate && carriedByAi(picture, words, flight, aircraft);
   const parts = [
-    words.say(isLate ? 'wing.later' : `wing.${doing}`, {
-      ...{ flight: name, aircraft: words.list(models.map(({ model, count }) => `${count} ${model}`)), at },
+    carries || words.say(isLate ? 'wing.later' : `wing.${doing}`, {
+      ...{ flight: name, aircraft, at },
       ...{ target: aim === 'objective' ? words.say('team.objective') : other, escorted: escorted ?? words.say('wing.another') },
       when: busyText(words, flight, startS, doing === 'attack' && at),
     }),
@@ -252,13 +266,15 @@ function parkedText(words, flight) {
 /** The flights that go the same way at the same hours: as many minutes, that is what is told. */
 export const togetherInTime = (flights, words) => together(flights, (point) => words.time(point.etaS));
 
-export function timingLines({ flights, startS, story, team }, words) {
+export function timingLines(picture, words) {
+  const { flights, startS, story, team } = picture;
   const lines = [['timings.start', words.say('timings.start', { time: words.time(startS) })]];
   const enginesAt = (flight) => team?.members.find((member) => member.id === flight.id && !member.isOld)?.startS;
   for (const group of togetherInTime(flights, words)) {
     const engines = enginesAt(group[0]),
       ready = engines === undefined ? [] : [words.say('timings.engine', { time: words.time(startS + engines) })],
-      hours = [...ready, ...hoursOf(words, group[0], startS)],
+      stops = stopHours(picture, words, group[0], startS),
+      hours = [...ready, ...stops.map(({ text }) => text), ...hoursOf(words, group[0], startS, stops)],
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
@@ -275,8 +291,11 @@ function waitMin({ route: [start, first] }) {
   return Math.floor((first.etaS - start.etaS - (distance(start, first) / 1000 / first.speedKmh) * 3600) / 60);
 }
 
-/** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */
-function hoursOf(words, { route, landsAt, landsOnPad }, startS) {
+/**
+ * The hours of the points that matter: the one before the objective, the objective, the end unless it is one of `stops`, which are told
+ * already. A route without hours has none to tell.
+ */
+function hoursOf(words, { route, landsAt, landsOnPad }, startS, stops = []) {
   const legs = legsOf(route),
     time = (point) => words.time(startS + point.etaS);
   if (!legs) return [];
@@ -284,7 +303,7 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS) {
     hours = [];
   if (attack?.from.etaS) hours.push(words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
   if (target?.etaS) hours.push(words.say('timings.target', { time: time(target) }));
-  if (end.etaS && end !== target) {
+  if (end.etaS && end !== target && !stops.some(({ etaS }) => etaS === end.etaS)) {
     const at = { point: end.name, time: time(end) };
     hours.push(words.say(landsAt || landsOnPad ? 'timings.landing' : 'timings.point', at));
   }

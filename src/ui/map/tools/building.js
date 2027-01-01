@@ -4,9 +4,15 @@ import { t } from '../../i18n.js';
 import { massField } from '../../panels/crate.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
 import { buildingCategories } from '../../sorts.js';
+import { sideOfPlayers } from '../../titles.js';
 
 const START = { side: 'red', type: '.Command Center' };
-const now = ({ session }) => ({ ...START, ...session.tool.get().options });
+const isCrate = type => loadTables().statics.types[type]?.massKg !== undefined;
+/** A building is most often the enemy's; a crate is for the players to lift, until somebody says otherwise. */
+function now(app) {
+  const given = { ...START, ...app.session.tool.get().options };
+  return !given.sideByHand && isCrate(given.type) ? { ...given, side: sideOfPlayers(app) ?? 'blue' } : given;
+}
 
 /** What a crate of this type is put with: what somebody gave it, else its usual mass; undefined for a building. */
 function massOf({ type, mass }) {

@@ -73,8 +73,12 @@ test('eight men are too many for a Huey with full tanks: what must come off is s
     { leftKg } = massLeft(tables, list(get(table, 'units'))[0]);
   assert.equal(Math.round(leftKg), 796); // 4 310 − 2 883 − 631
   assert.equal(toShed(tables, 'helicopter', table, 700), null);
-  assert.deepEqual(toShed(tables, 'helicopter', table, 800), { type: 'UH-1H', overKg: 4, weaponsKg: 0, fuelShare: 0.99 });
-  assert.equal(toShed(tables, 'helicopter', table, 1300).fuelShare, null);
+  const light = toShed(tables, 'helicopter', table, 800);
+  assert.deepEqual(light, { type: 'UH-1H', overKg: 4, weaponsKg: 0, fuelShare: 0.99, bareShare: null, mostKg: light.mostKg });
+  // a third of its fuel is 210 kg: the other two thirds may come off for the men
+  assert.ok(light.mostKg > 1200 && light.mostKg < 1230, `${light.mostKg} kg`);
+  const heavy = toShed(tables, 'helicopter', table, 1300);
+  assert.deepEqual([heavy.fuelShare, heavy.bareShare], [null, null]);
   does('set_payload', { groupId, fuelShare: 0.99 });
   assert.equal(toShed(tables, 'helicopter', tableOf(store.state, groupId), 800), null);
   assert.equal(toShed(tables, 'vehicle', tableOf(store.state, 5), 800), null);

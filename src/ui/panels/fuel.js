@@ -50,13 +50,14 @@ const mayRefuel = (state, { category, route, units: [{ type } = {}], id }) =>
   category === 'plane' && route.length > 1 && isRefuelled(loadTables(), type) && !supportKind(state, { id });
 
 /**
- * Beside the check that says a flight lacks fuel: the way to send it by the tanker of its side, or that it goes by it already. Nothing
- * for a flight that no tanker serves.
+ * Beside what the check says of a flight that lacks fuel: the way to send it by the tanker of its side, or that it goes by it already.
+ * Nothing for a flight that no tanker serves.
+ * @param {{ why: string }} said  what the check found of this flight
  * @returns {{ text: string | null, action: Element | null }}
  */
-export function fuelAtCheck(app, { code, params }, groupId) {
+export function fuelAtCheck(app, { why }, groupId) {
   const none = { text: null, action: null };
-  if (code !== 'TOO_FAR' || params.found?.[0]?.why !== 'fuel') return none;
+  if (why !== 'fuel') return none;
   const { state } = app.store, group = groups(state).find(({ id }) => id === groupId);
   if (!group || !mayRefuel(state, group)) return none;
   if (refuelIndex(state, group) >= 0) return { ...none, text: t('check.TOO_FAR.byTanker') };

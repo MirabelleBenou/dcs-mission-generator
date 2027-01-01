@@ -12,7 +12,7 @@ import { letterOf } from '../letters.js';
 import { chooseTemplate } from '../map/tools/template.js';
 import { sayRefusal } from '../refusals.js';
 import { refsTogether } from '../sets.js';
-import { groupOfRef, groupTitle, templateName } from '../titles.js';
+import { groupOfRef, groupTitle, shownName, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { giveSettings, lock } from '../several.js';
@@ -74,9 +74,10 @@ export function groupPanel(app, generator) {
 /** Back, the name, « Rétablir ». A name that is taken stays in the field, with one that is free. */
 function backRow(app, group) {
   const control = el('input', { type: 'text', name: 'group.name', class: 'mg-name', 'aria-label': t('group.name'), autocomplete: 'off' });
-  control.value = group.name;
+  const shown = shownName(group);
+  control.value = shown;
   const name = field({ label: t('group.name'), control, hideLabel: true });
-  control.addEventListener('change', () => name.refuse(control.value.trim()
+  control.addEventListener('change', () => control.value !== shown && name.refuse(control.value.trim()
     ? tryTo(app, 'set_group', { groupId: group.id, name: control.value.trim() }, 'op.rename') : t('group.name.empty')));
   return el('header', { class: 'mg-back' }, backButton(app), letterOf(app, group), name,
     canRestore(app.store.state, group.id) && button({ label: t('group.restore'), quiet: true,

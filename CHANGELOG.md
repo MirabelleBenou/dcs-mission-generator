@@ -39,6 +39,10 @@ Between two releases, the page shows its build number at the foot of the panel �
   man: both can be changed, and the page says what fuel or weapons must come off. A second group given to the same flight goes with the
   first one, and success counts once; taken elsewhere, it has its own marks, and an aircraft never has both aboard. Men who are destroyed
   before they are taken do not climb aboard. The mark of the pick-up is beside the men. **Nobody has seen this play in DCS yet.**
+- **The briefing tells the transport**: who waits and where, what the crews have to do and for how long, where the men get off, how many trips
+  it takes and when it is a success; the same for a crate, and for what a flight of the AI carries. A flight of players without a route gets
+  its two points in one touch. Where an aircraft cannot land, the closest place where it can is offered.
+- A flight that is too heavy with its men leaves with less fuel, or without its weapons, in one touch, beside the check as in the sentence.
 - **Crates to sling**, twenty-four of them, in the "Building" tool, with the mass that you want. "Deliver there…" writes the sentence "A load
   is delivered", and changes it when it is touched again; the page says which helicopters can lift it, and that the limits of DCS are not known.
 - Only infantry can be told to wait for a helicopter: the DCS editor takes that away from a tank. For an aircraft in which nobody saw men
@@ -50,7 +54,7 @@ Between two releases, the page shows its build number at the foot of the panel �
 - The trucks of a FARP can be chosen, on a placed pad and in the order: the usual types of the year first, then the others with why.
 - A weapon reach of more than 60 km is drawn as a line only; a shorter one is hatched lightly and leaves the map readable.
 - On a short landscape screen, the templates show the filters, a long list and the chosen one side by side.
-- « Go by the tanker » is beside the check that says the fuel is short, and at the head of the route.
+- « Go by the tanker » is beside the check that says the fuel is short, for each flight that lacks some, and at the head of the route.
 - Airfields that DCS names by a code read as « Hospital 01 » or « Helipad 01 », with the name of DCS beside.
 - One length for the way of a flight, one family of units on the card of a tanker, and « Undo » says which setting of a circuit it takes back.
 - The 3D view of a flotilla opens close on its ships and can be recentred.

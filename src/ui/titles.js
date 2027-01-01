@@ -1,5 +1,6 @@
 /** What things are called on the screen: the mission, its groups, its targets, its objective. */
 import { loadTables } from '../core/tables.js';
+import { standsFor } from '../core/triggers/arrivals.js';
 import { briefing, groupById, groupOfUnit, groups } from '../core/views.js';
 import { t } from './i18n.js';
 import { localName, targetName, typeName } from './names.js';
@@ -17,21 +18,38 @@ export function templateName(id) {
 
 /**
  * What a group is: « Section SA-8 » when it comes from a template, « Centre de commandement » when it still has the name that DCS gives its
- * type; otherwise its name.
+ * type; « HOM-1, à la dépose » for the men who appear where those get off; otherwise its name.
  */
 export function groupTitle(group) {
+  const source = standsFor(group);
+  if (source) return t('carry.atDrop', { name: groupTitle(asNamed(group, source)) });
   if (group.meta?.slot === 'friends') return t('list.ourTroops');
   const { name, category, meta, units: [first] } = group, own = meta?.template && templateName(meta.template);
   return own || (isNamedByType(group) ? typeName(loadTables(), category, first.type) : name);
 }
 
+/** The same group under the name of the one that it stands for. */
+const asNamed = (group, name) => ({ ...group, name, lateActivation: false });
+
 const isNamedByType = ({ name, units: [first] }) => first && [name, name.replace(/-\d+$/, '')].includes(first.type.replace(/^\./, ''));
 
-/** What a line says after the title of a group: its name, or only its number when DCS named it by its type; '' when that says no more. */
-export function nameAfterTitle(group) {
+/**
+ * What a line says after the title of a group: its name, or only its number when DCS named it by its type; '' when that says no more.
+ * @param {{ isOneOf?: boolean }} [among]  `isOneOf`: there are others of this title, so the first one has its number too
+ */
+export function nameAfterTitle(group, { isOneOf = false } = {}) {
+  const source = standsFor(group);
+  if (source) return nameAfterTitle(asNamed(group, source), { isOneOf });
   if (!isNamedByType(group)) return groupTitle(group) === group.name ? '' : group.name;
+  // the first one has no number in the file, and the second one is its « -1 »
   const [, number] = /-(\d+)$/.exec(group.name.slice(group.units[0].type.replace(/^\./, '').length)) ?? [];
-  return number ? t('cited.number', { id: number }) : '';
+  return number || isOneOf ? t('cited.number', { id: Number(number ?? 0) + 1 }) : '';
+}
+
+/** The name that the field of a group shows: what DCS made of its type is read as on the rest of the screen. */
+export function shownName(group) {
+  if (!standsFor(group) && !isNamedByType(group)) return group.name;
+  return [groupTitle(group), nameAfterTitle(group)].filter(Boolean).join(' ');
 }
 
 /** « Piste de Hama », « Pont ». @param {Object} state @param {Object} target  one of `state.meta.targets` */

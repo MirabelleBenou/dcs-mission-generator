@@ -4,7 +4,8 @@
  */
 import { loadTables } from '../../../core/tables.js';
 import { surprisesOf } from '../../../core/triggers/surprises.js';
-import { groups, tasksAt } from '../../../core/views.js';
+import { flagOf } from '../../../core/triggers/sentences.js';
+import { groupById, groups, tasksAt } from '../../../core/views.js';
 import { f10Drawings } from '../../../export/f10.js';
 import { wantsMaps } from '../../../export/in_dcs.js';
 import { storyOf } from '../../../export/story.js';
@@ -13,7 +14,7 @@ import { language, t } from '../../i18n.js';
 import { button, message, note, section } from '../../kit.js';
 import { groupTitle, titleOf } from '../../titles.js';
 import { toldWith } from '../../told.js';
-import { firstText, sideName } from '../../words.js';
+import { firstText, number, sideName } from '../../words.js';
 import { checksOf, wrongText } from '../checks.js';
 import { isSeen, sentenceOf } from '../equipment/words.js';
 import { recipeOf, textOf, titleOfRecipe } from '../triggers/words.js';
@@ -40,8 +41,19 @@ export function sheetOf(app) {
       side: sideName(sentence.values.side).toLowerCase() })),
     ...menus.filter(Boolean).map(text => t('sheet.commandOfFile', { text })),
   ];
-  return [['alone', alone], ['commands', commands], ['unsure', unsureOf(app, sentences)]].map(([name, lines]) => ({
+  const men = sentences.filter(({ recipe }) => recipe === 'troopsCarried').map(sentence => menText(state, sentence)).filter(Boolean);
+  const parts = [['alone', alone], ...(men.length ? [['men', men]] : []), ['commands', commands], ['unsure', unsureOf(app, sentences)]];
+  return parts.map(([name, lines]) => ({
     title: t(`sheet.${name}`), lines: lines.filter(Boolean).length ? [...new Set(lines.filter(Boolean))] : [t('sheet.nothing')] }));
+}
+
+/** Who is taken, in how many trips, and the flags of DCS that count them: to follow it, or to add triggers of one's own. */
+function menText(state, { id, values: { flightId, troops, manKg } }) {
+  const flight = groupById(state, flightId), squads = troops.map(one => groupById(state, one)).filter(Boolean);
+  if (!flight || !squads.length) return null;
+  const each = Math.max(...squads.map(({ units }) => units.length)), flag = flagOf(id), kg = number(each * manKg);
+  return [t('sheet.men.who', { flight: groupTitle(flight), groups: t('count.groups', { n: squads.length }), each, kg }),
+    t('sheet.men.trips', { n: Math.ceil(squads.length / flight.units.length) }), t('sheet.men.flags', { flag })].join(' ');
 }
 
 const bare = text => text.replace(/\.$/, '');
