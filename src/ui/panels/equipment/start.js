@@ -180,7 +180,8 @@ function basesFor({ store }, flight) {
   const { side, category, route: [first] } = flight;
   const { airbases } = store.run('list_airbases', { limit: 1000 }), far = place => (place.x === undefined ? 0 : distance(place, first));
   const fields = airbases.filter(base => base.side === side || base.side === 'neutrals')
-    .map(base => ({ ...baseOption(`base ${base.id}`, base.name), side: base.side, far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
+    .map(base => ({ ...baseOption(`base ${base.id}`, base.name), side: base.side,
+      far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
   const pads = category !== 'helicopter' ? [] : groups(store.state)
     .filter(group => group.category === 'static' && group.side === side)
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(unit =>

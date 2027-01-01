@@ -309,3 +309,6 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
     display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* two steppers with their units do not fit side by side on a phone: the number would be cut */
+@media (max-width: 430px) { .mg-two.mg-steps { grid-template-columns: minmax(0, 1fr); } }

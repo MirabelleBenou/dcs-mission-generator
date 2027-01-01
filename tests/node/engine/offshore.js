@@ -74,9 +74,10 @@ export function offshoreOf(terrain, group, mostM = 20000) {
   const ways = waysOfGroup(group), all = ways.flat(), found = { coastM: mostM, speckM: mostM };
   const box = (key) => [Math.min(...all.map((p) => p[key])) - mostM - MARGIN_M, Math.max(...all.map((p) => p[key])) + mostM + MARGIN_M];
   for (const { x, y, isSpeck } of landIn(terrain, box('x'), box('y'))) {
-    for (const key of isSpeck ? ['speckM', 'coastM'] : ['coastM']) for (const way of ways) for (let i = Math.min(1, way.length - 1); i < way.length; i++) {
+    const keys = isSpeck ? ['speckM', 'coastM'] : ['coastM'];
+    for (const way of ways) for (let i = Math.min(1, way.length - 1); i < way.length; i++) {
       const metres = toLeg({ x, y }, way[Math.max(0, i - 1)], way[i]);
-      if (metres < found[key]) found[key] = metres;
+      for (const key of keys) found[key] = Math.min(found[key], metres);
     }
   }
   return found;

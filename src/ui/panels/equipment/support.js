@@ -81,7 +81,7 @@ function circuitFields(circuit, set) {
   if (!circuit.to) return [note(t(pattern === 'loop' ? 'support.loop' : 'support.circle')), pattern !== 'loop' && button({ label:
     t('support.toOval'), name: 'support.toOval', onClick: () => set({ lengthM: 60000 }) })];
   return [
-    el('div', { class: 'mg-two' },
+    el('div', { class: 'mg-two mg-steps' },
       numberField({ label: t('support.axis'), name: 'support.axis', value: Math.round(headingDeg) % 360, min: 0, max: 359, step: 10,
         unit: '°', says: bearing, onChange: deg => set({ headingDeg: deg }) }),
       numberField({ label: t('support.length'), name: 'support.length', value: shown(lengthM), min: Math.ceil(SHORTEST_M / kept(1)),
@@ -98,7 +98,7 @@ function levelFields(type, circuit, set, now) {
   const isBeyond = post && (altM > post.topM || knots < post.hold[0] || knots > post.hold[1]);
   const fast = speedField(), ofKnots = value => fast.shown(value * KMH_PER_KT);
   return [
-    el('div', { class: 'mg-two' },
+    el('div', { class: 'mg-two mg-steps' },
       numberField({ label: t('support.height'), name: 'support.height', value: shown(altM), min: shown(500), max: shown(13000), step, unit,
         onChange: typed => set({ altM: kept(typed), speedKmh: trueKmh(indicatedKt(now().speedKmh, now().altM), kept(typed)) }) }),
       numberField({ label: t('support.speed'), name: 'support.speed', value: fast.shown(knots * KMH_PER_KT), min: ofKnots(FIRST_KT),

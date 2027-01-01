@@ -78,7 +78,9 @@
   }
   .mg-templates > :first-child > * { grid-column: 1; }
   .mg-templates > :first-child > .mg-template-list { grid-column: 2; grid-row: 1 / -1; max-height: none; margin-top: 0; }
-  .mg-templates > :first-child > .mg-template-filters { grid-auto-rows: max-content; align-content: start; min-height: 0; overflow-y: auto; }
+  .mg-templates > :first-child > .mg-template-filters {
+    grid-auto-rows: max-content; align-content: start; min-height: 0; overflow-y: auto;
+  }
   .mg-templates > .mg-template-detail { grid-auto-rows: max-content; }
   .mg-templates .mg-air { margin-bottom: 8px; }
   .mg-template-filters .mg-seg button { padding-inline: 4px; }
