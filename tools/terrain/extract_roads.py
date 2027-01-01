@@ -43,6 +43,8 @@ SIDE = 40                   # tiles along a side of the squares worked at a time
 def network(lines):
     """Edges (a, b, line, True) between numbered nodes; ends closer than SAME_NODE are one node."""
     lines = [line for line in lines if len(line) > 1]
+    if not lines:
+        return []
     ends = np.array([p for line in lines for p in (line[0], line[-1])], float)
     node = groups(len(ends), cKDTree(ends).query_pairs(SAME_NODE, output_type='ndarray'))
     edges = [(int(node[2 * i]), int(node[2 * i + 1]), line, True) for i, line in enumerate(lines)]
@@ -398,7 +400,7 @@ def tile_parser(description):
 def write_lines(path, lines, zones, source, main=None, spans=()):
     """The lines, and the zones they were read in, one after the other."""
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
-    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines],
+    np.savez_compressed(path, points=np.concatenate([np.zeros((0, 2)), *lines]).round(2), counts=[len(line) for line in lines],
                         zone=np.concatenate(zones), zone_counts=[len(zone) for zone in zones], source=source,
                         **({} if main is None else {'main': main}), **({'spans': spans} if len(spans) else {}))
 

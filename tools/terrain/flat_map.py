@@ -243,6 +243,62 @@ def _green_contours(image):
     return ((green <= -4) & (blue <= -4) & (red <= 6) | (red >= 4) & (green <= -2)) & (np.abs(beyond).max(2) <= 40)
 
 
+def _island_wood(image):
+    """The jungle, dark or darker, and each tree that stands alone: on these maps the grass is a lighter green."""
+    red, green, blue = channels(image)
+    return (red <= 66) & (green <= 95) & (green - blue >= 30) & (green - red >= 20)
+
+
+def _island_wet(image):
+    red, green, blue = channels(image)
+    return (blue - red >= 30) & (green >= blue - 26) & drawn(image)
+
+
+def _island_ink(image):
+    """The names and the numbers of the stands."""
+    red, green, blue = channels(image)
+    return (blue - red >= 20) & (green < blue - 26)
+
+
+def _island_dark(image):
+    """The buildings, and the decks: purple today, brown in 1944."""
+    red, green, blue = channels(image)
+    brown = (image[:, :, :3].max(2) <= 112) & (red - green >= 5) & (red - green <= 24) & (blue >= 50) & drawn(image)
+    return brown & (cv2.dilate(_island_ink(image).astype(np.uint8), np.ones((3, 3), np.uint8)) == 0)
+
+
+def _island_roads(image):
+    red, green, blue = channels(image)
+    core, sure = near(image, ORANGE, 12), (red - green >= 80) & (blue <= 50)
+    likely = (red - green >= 36) & (red - blue >= 88) & (blue <= 90)
+    return sure * np.uint8(SURE) | (likely | sure) * np.uint8(LIKELY) | core * np.uint8(CORE)
+
+
+def _cream(image):
+    """The roads of 1944, and the sand of the beaches, that is wider than any of them."""
+    red, green, blue = channels(image)
+    pale = (red >= 130) & (green >= red - 14) & (green <= red + 16) & (blue >= 84) & (red - blue >= 44)
+    pale |= (red >= 200) & (red - green <= 32) & (red - blue >= 44) & (red - blue < GOLD)       # over the bare earth
+    sand = cv2.morphologyEx(pale.astype(np.uint8), cv2.MORPH_OPEN, np.ones((SAND_LEAST, SAND_LEAST), np.uint8))
+    return pale & (cv2.dilate(sand, np.ones((5, 5), np.uint8)) == 0)
+
+
+def _old_island_roads(image):
+    """A line of the same colour follows the shore."""
+    red, green, _ = channels(image)
+    cream = _cream(image) & (cv2.dilate(near(image, ISLE.water).astype(np.uint8), np.ones((7, 7), np.uint8)) == 0)
+    core = near(image, CREAM, 14)
+    return cream * np.uint8(LIKELY) | (cream & (red >= 200) & (green >= 180)) * np.uint8(SURE) | (core & cream) * np.uint8(CORE)
+
+
+def _sugar_rails(image):
+    """The railways of the sugar mills are of a darker gold than the roads."""
+    red, green, blue = channels(image)
+    gold = (red >= 185) & (red - green >= 15) & (red - green <= 48) & (red - blue >= GOLD)
+    broad = cv2.morphologyEx(gold.astype(np.uint8), cv2.MORPH_OPEN, np.ones((SAND_LEAST, SAND_LEAST), np.uint8))
+    return gold & (broad == 0)
+
+
 def _nothing(image):
     return np.zeros(image.shape[:2], bool)
 
@@ -271,6 +327,9 @@ class Drawing:
 
 
 AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
+ORANGE, CREAM = np.array([209, 85, 1]), np.array([252, 243, 168])
+SAND_LEAST = 7              # pixels: no road of 1944 is that wide
+GOLD = 98                   # red less blue: the roads and the bare earth have 90 at most, and so do all their blends
 BLACK = 60                  # the grey of the buildings is above 70
 BLACK_IN_DESERT = 82
 TRACK, PART_OF_TRACK = np.array([65, 59, 45]), 0.38
@@ -298,7 +357,14 @@ MEADOW = replace(GREEN, roads=_meadow_roads, wet=_meadow_wet, ink=_meadow_ink, a
                  heights=MEADOW_HEIGHTS)
 # its patches of shade have the colours of a higher ground
 DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck, track=_desert_track, heights=DESERT_HEIGHTS)
-DRAWINGS = {'Caucasus': GREEN, 'Nevada': DESERT, 'Normandy': MEADOW, 'PersianGulf': SAND}
+# no altitude can be read on the two maps of islands: one colour for each sort of ground, and no contour line
+ISLE = Drawing(village=np.array([169, 171, 118]), water=np.array([25, 108, 126]), concrete=np.array([157, 161, 151]), wood=_island_wood,
+               wet=_island_wet, dark=_island_dark, deck=_island_dark, track=_nothing, marks=_nothing, roads=_island_roads, coast=False,
+               turn=0.7, decked=False, wires=False, contours=_nothing, ink=_island_ink)
+# in 1944 the yards have the brown of the bare earth: only the houses tell a village
+OLD_ISLE = replace(ISLE, village=np.array([255, 0, 255]), track=_sugar_rails, roads=_old_island_roads)
+DRAWINGS = {'Caucasus': GREEN, 'MarianaIslands': ISLE, 'MarianaIslandsWWII': OLD_ISLE, 'Nevada': DESERT, 'Normandy': MEADOW,
+            'PersianGulf': SAND}
 
 
 def drawing_of(theatre):
