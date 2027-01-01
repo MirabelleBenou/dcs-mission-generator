@@ -24,10 +24,14 @@ const FROM_PAD_M = 80, // DCS looks for the trucks up to 150 m, and a rotor is w
   BETWEEN_M = 15,
   ENEMY_M = 3000; // the first ground group that comes this close takes the pad
 
-/** The trucks that this country has, in the year of the mission when the table of the years knows them. */
-function trucksOf({ state, tables }, country) {
-  const year = Number(clock(state).date.slice(0, 4)),
-    years = tables.serviceYears?.vehicles ?? {},
+/** Is this one of the trucks without which a pad gives nothing? */
+export const isServiceTruck = (type) => Object.values(SERVICES).some((types) => types.includes(type));
+
+const trucksOf = ({ state, tables }, country) => trucksIn(tables, country, Number(clock(state).date.slice(0, 4)));
+
+/** The trucks that this country has, in a year when the table of the years knows them. */
+export function trucksIn(tables, country, year) {
+  const years = tables.serviceYears?.vehicles ?? {},
     fits = (type) => countryHas(tables, country, 'vehicle', type) && (years[type]?.[0] ?? 0) <= year;
   return Object.entries(SERVICES).map(([role, types]) => ({ role, type: types.find(fits) ?? null }));
 }

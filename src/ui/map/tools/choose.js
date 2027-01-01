@@ -7,16 +7,18 @@ import { endsOf, isOnBase } from '../../bases.js';
 import { el } from '../../dom.js';
 import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
-import { button, message } from '../../kit.js';
+import { button, message, numberField } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { landOn, padUnder } from '../../pads.js';
 import { isLocked, isSiteLocked, setOf } from '../../sets.js';
+import { LEAST_RADIUS_M, MOST_RADIUS_M, circleOf, inHandText, setCircle, startCircle } from '../../ensembles.js';
 import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
 import { pickBase } from '../bases.js';
 import { COVERED_PX, canTurn } from '../handles.js';
 import { refuseAndOffer } from '../offer.js';
 import { tapText } from '../place.js';
+import { openKeep } from '../../panels/templates/keep.js';
 import { ROOM_M } from '../room.js';
 import { pixelsPerMetre } from '../where.js';
 
@@ -27,7 +29,7 @@ export const chooseTool = {
   id: 'choose',
   in3d: true,
   icon: 'choose',
-  wording: ({ addPoints, several }) => `${addPoints} ${several}`,
+  wording: ({ addPoints, several, circle }) => `${addPoints} ${several} ${Boolean(circle)} ${circle?.radiusM}`,
   options(app) {
     const { session, store } = app, chosen = session.selection.get();
     if (isSeveral(session)) return severalOptions(app);
@@ -52,15 +54,40 @@ const severalButton = session => {
     onClick: () => chooseSeveral(session, !several) });
 };
 
+/** « Dans un cercle »: what it holds is in hand, and can be kept as an ensemble. */
+const circleButton = session => {
+  const circle = circleOf(session);
+  return button({ label: t('ensemble.circle'), icon: 'circle', name: 'choose-circle', pressed: Boolean(circle),
+    onClick: () => (circle ? setCircle(session, null) : startCircle(session)) });
+};
+
+/** « Garder en ensemble… » */
+export const keepButton = (app, name) => button({ label: t('ensemble.keep'), icon: 'template', name, onClick: () => openKeep(app,
+  ({ id, side }) => app.session.tool.set('template', { template: id, side: side === 'red' ? 'red' : 'blue', spot: null, isTurned: false })) });
+
+function circleOptions(app, circle) {
+  const { session } = app;
+  return [
+    el('b', { class: 'mg-tool-name', role: 'status' }, inHandText(session)),
+    severalButton(session), circleButton(session),
+    numberField({ label: t('ensemble.radius'), name: 'ensemble.radius', value: circle.radiusM, min: LEAST_RADIUS_M, max: MOST_RADIUS_M, step: 50,
+      unit: 'm', onChange: radiusM => setCircle(session, { ...circle, radiusM }) }),
+    tapText(t('ensemble.circle.text')), details(app), keepButton(app, 'choose-keep'),
+  ];
+}
+
 function severalOptions(app) {
-  const { session } = app, { state } = session.store, ids = session.many.get(), n = ids.length;
-  if (!n) return [severalButton(session), tapText(t('several.start'))];
+  const { session } = app, { state } = session.store, ids = session.many.get(), n = ids.length, circle = !app.view3d && circleOf(session);
+  if (circle) return circleOptions(app, circle);
+  if (!n) return [severalButton(session), tapText(t('several.start')), !app.view3d && circleButton(session)];
   const allLocked = ids.every(id => isLocked(groupById(state, id)));
   return [
     el('b', { class: 'mg-tool-name', role: 'status' }, t('several.chosen', { n })),
     severalButton(session),
     tapText(t(movable(session).groups.length ? 'several.drag' : 'several.allStay')),
+    !app.view3d && circleButton(session),
     details(app),
+    keepButton(app, 'choose-keep'),
     button({ label: t('choose.duplicate'), name: 'choose-duplicate', onClick: () => duplicateAll(session) }),
     button({ label: t(allLocked ? 'lock.off' : 'lock.on'), icon: allLocked ? 'lock' : 'unlock', name: 'choose-lock', pressed: allLocked,
       onClick: () => lock(session, ids, !allLocked) }),

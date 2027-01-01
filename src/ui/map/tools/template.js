@@ -1,4 +1,4 @@
-/** The tool that puts a ready-made group: a missile site, a column, a depot. */
+/** The tool that puts a ready-made group: a missile site, a column, a depot; and an ensemble, which shows before it is put (ensemble.js). */
 import { normalDeg } from '../../../core/geo.js';
 import { freeName, usedNames } from '../../../core/edit.js';
 import { loadTables } from '../../../core/tables.js';
@@ -7,12 +7,14 @@ import { openLeg } from '../../../core/deck-wind.js';
 import { columnOf, unitsOnPath } from '../../../engine/column.js';
 import { isFlotilla, templateInput, workOut } from '../../../engine/templates.js';
 import { t } from '../../i18n.js';
+import { startCircle } from '../../ensembles.js';
 import { button, tick } from '../../kit.js';
 import { localName } from '../../names.js';
 import { templateById } from '../../panels/templates/shelf.js';
 import { openTemplates } from '../../panels/templates/window.js';
 import { countryOf, facing, inARowButton, put, setOption, sideField, tapText } from '../place.js';
 import { roadSpots } from '../room.js';
+import { ensembleInHand, ensembleOptions, ensembleWording, forgetInHand, showEnsemble } from './ensemble.js';
 import { takeSupport } from './support.js';
 
 const START = { side: 'red', template: null, level: 'normal', layout: 'A', rescue: true };
@@ -32,9 +34,10 @@ export const templateTool = {
   id: 'template',
   in3d: true,
   icon: 'template',
-  wording: ({ template, inARow }) => `${template} ${inARow}`,
+  wording: ({ template, inARow }, app) => `${template} ${inARow} ${ensembleInHand(app) ? ensembleWording(app) : ''}`,
   take: app => inHand(app) || chooseTemplate(app),
   options(app) {
+    if (ensembleInHand(app)) return ensembleOptions(app, () => chooseTemplate(app));
     const { side } = now(app), template = inHand(app);
     const label = template ? t('tool.template.change', { name: localName(template.name) }) : t('tool.template.choose');
     return [
@@ -49,6 +52,7 @@ export const templateTool = {
   tap(app, pos) {
     const { side, level, layout } = now(app), template = inHand(app), tables = loadTables(), { state } = app.store;
     if (!template) return void chooseTemplate(app);
+    if (ensembleInHand(app)) return void showEnsemble(app, pos);
     if (isFlotilla(template)) return void putFlotilla(app, pos, template);
     const country = countryOf(app, tables, { side, category: 'vehicle', types: [] });
     if (!country) return;
@@ -100,7 +104,10 @@ function onRoad({ terrain }, column, { path, headM }) {
 /** Opens the window; what is chosen there is then in hand. @param {{ template?: string, side?: string }} [asked]  to begin with */
 export function chooseTemplate(app, asked = {}) {
   const { side, template, level, layout, sideByHand } = { ...now(app), ...asked };
-  const onChoose = chosen => app.session.tool.set('template', chosen);
+  const onChoose = chosen => {
+    forgetInHand();
+    app.session.tool.set('template', { ...chosen, spot: null, isTurned: false });
+  };
   openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose,
-    onAir: kind => takeSupport(app, kind) });
+    onAir: kind => takeSupport(app, kind), onCircle: app.view3d ? null : () => startCircle(app.session) });
 }

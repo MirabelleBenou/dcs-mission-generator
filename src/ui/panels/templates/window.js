@@ -1,8 +1,11 @@
 /** The window where a template is chosen: ours, which never change, and those of the user, which are made here. */
 import { loadTables } from '../../../core/tables.js';
 import { copyOf, emptyTemplate, isOwnId, readTemplates } from '../../../core/templates-own.js';
+import { isEnsemble } from '../../../core/ensembles.js';
+import { findEnsemble } from '../../../engine/ensembles.js';
 import { LEVELS, everyTemplate, inUse, isFlotilla, resolveTemplate, workOut } from '../../../engine/templates.js';
 import { el, rewrite } from '../../dom.js';
+import { ensembleFrom, isEnsembleTemplate } from '../../ensembles.js';
 import { bytesOf, chooseFile } from '../../files.js';
 import { t } from '../../i18n.js';
 import { nothingFound } from '../../lists.js';
@@ -13,10 +16,12 @@ import { templateName } from '../../titles.js';
 import { composition } from '../../words.js';
 import { airRow } from './air.js';
 import { Editor, giveTemplates, planUnits } from './editor.js';
+import { ourEnsembleDetail, ownEnsembleDetail } from './ensemble_detail.js';
 import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf, wordsOfTemplates } from './filters.js';
 import { planOf } from './plan.js';
 import { Preview } from './preview.js';
 import { keepOwn, newOwn, ownTemplates, takeIn } from './shelf.js';
+import { ensembleUnits } from './units.js';
 import { categoryBar, firstCategory } from '../../categories.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
@@ -28,12 +33,13 @@ const narrow = matchMedia('(max-width: 719.98px)');
  */
 
 /** @param {Choice & { year: number, side: 'blue'|'red', onChoose: (chosen: Choice) => void,
- *   onAir?: (kind: 'awacs'|'tanker') => void }} options  `onAir`: takes a radar aircraft or a tanker instead */
+ *   onAir?: (kind: 'awacs'|'tanker') => void, onCircle?: () => void }} options  `onAir`: takes a radar aircraft or a tanker instead;
+ *   `onCircle`: goes to the map, where a circle gathers what an ensemble is made of */
 export const openTemplates = options => new Templates(options);
 
 class Templates {
-  constructor({ template, level, layout, year, side, sideByHand, onChoose, onAir }) {
-    Object.assign(this, { year, side, sideByHand, onChoose, tables: loadTables(), draft: null, preview: null, in3d: false });
+  constructor({ template, level, layout, year, side, sideByHand, onChoose, onAir, onCircle }) {
+    Object.assign(this, { year, side, sideByHand, onChoose, onCircle, tables: loadTables(), draft: null, preview: null, in3d: false });
     this.wanted = { period: 'year', year, role: '', text: '' };
     this.chosen = { template, level, layout };
     this.family = this.familyOf(template) ?? FAMILY_OF_SIDE[side];
@@ -59,7 +65,7 @@ class Templates {
 
   familyOf(id) {
     if (!id) return null;
-    return isOwnId(id) ? 'own' : everyTemplate(this.tables).find(template => template.id === id)?.family;
+    return isOwnId(id) ? 'own' : (everyTemplate(this.tables).find(template => template.id === id) ?? findEnsemble(id, this.tables))?.family;
   }
 
   // ---- what there is
@@ -119,7 +125,7 @@ class Templates {
 
   /** Shows one of the user; what is new is kept as soon as it has a unit. */
   openOwn(own) {
-    if (own.units.length) keepOwn(own);
+    if (isEnsemble(own) || own.units.length) keepOwn(own);
     else this.draft = own;
     Object.assign(this.wanted, { role: '', text: '' });
     this.chosen.template = own.id;
@@ -187,6 +193,10 @@ class Templates {
     rewrite(this.mine, !own ? [] : [
       button({ label: t('templates.new'), icon: 'plus', name: 'templates.new',
         onClick: () => this.openOwn(emptyTemplate(newOwn(t('templates.new.name')))) }),
+      this.onCircle && button({ label: t('templates.fromMap'), icon: 'map', name: 'templates.fromMap', onClick: () => {
+        this.window.close();
+        this.onCircle();
+      } }),
       button({ label: t('templates.openFile'), icon: 'folder', name: 'templates.openFile', onClick: () => this.openFile() }),
       kept.length > 1 && button({ label: t('templates.exportAll'), name: 'templates.exportAll',
         onClick: () => giveTemplates(kept, t('templates.title')) }),
@@ -232,7 +242,9 @@ class Templates {
   }
 
   unitsOf(template, level, layout) {
-    return workOut(template, { level, layout, year: this.year, side: this.side }, this.tables).units;
+    const { year, side } = this;
+    if (isEnsembleTemplate(template)) return ensembleUnits(ensembleFrom(template, { level, year, side }), side);
+    return workOut(template, { level, layout, year, side }, this.tables).units;
   }
 
   moveInList(event) {
@@ -244,10 +256,12 @@ class Templates {
 
   drawDetail() {
     const { template } = this.chosen, own = template && isOwnId(template) && this.owns().find(({ id }) => id === template);
-    this.place.disabled = !template || Boolean(own && !own.units.length);
+    const ours = template && !own && findEnsemble(template, this.tables);
+    this.place.disabled = !template || Boolean(own && !isEnsemble(own) && !own.units.length);
     const back = button({ label: t('templates.toList'), icon: 'back', quiet: true, onClick: () => this.toList() });
     back.classList.add('mg-template-back');
-    const shown = !template ? null : own ? this.ownDetail(own) : this.ourDetail(template);
+    const shown = !template ? null : ours ? this.ourEnsemble(ours) : isEnsemble(own) ? this.ownEnsemble(own)
+      : own ? this.ownDetail(own) : this.ourDetail(template);
     rewrite(this.detail, !shown ? []
       : [back, ...shown.settings, this.viewField(), this.in3d ? this.previewBox() : shown.plan(), ...shown.below]);
     if (shown && this.in3d) this.preview.show(shown.units, this.side);
@@ -271,6 +285,17 @@ class Templates {
   previewBox() {
     this.preview ??= new Preview();
     return this.preview.element;
+  }
+
+  ourEnsemble(ours) {
+    const { year, side, in3d } = this;
+    return ourEnsembleDetail(ours, { level: this.chosen.level, year, side, in3d, onLevel: level => this.set({ level }) });
+  }
+
+  ownEnsemble(own) {
+    const { side, in3d } = this;
+    return ownEnsembleDetail(own, { side, in3d, onOpen: next => this.openOwn(next), onChange: () => this.drawAll(),
+      onGone: () => this.show('own') });
   }
 
   ownDetail(own) {

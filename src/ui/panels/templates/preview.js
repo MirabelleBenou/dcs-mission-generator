@@ -73,12 +73,13 @@ export class Preview {
     const sea = units.length > 0 && units.every(unit => unit.category === 'ship'), table = onTable(units);
     this.scale = table.scale;
     if (sea !== this.sea) this.paint(sea);
-    const groups = ['vehicle', 'static', 'ship'].map(category => ({ side, category, route: [],
-      units: table.units.filter(unit => unit.category === category)
-        .map((unit, id) => ({ kind: null, ...unit, id: `${category} ${id}` })) }));
+    const sorts = [...new Set(table.units.map(unit => `${unit.category} ${unit.side ?? side}`))].map(sort => sort.split(' '));
+    const groups = sorts.map(([category, whose]) => ({ side: whose, category, route: [],
+      units: table.units.filter(unit => unit.category === category && (unit.side ?? side) === whose)
+        .map((unit, id) => ({ kind: null, ...unit, id: `${category} ${whose} ${id}` })) }));
     this.units = unitsOf(groups, loadTables(), HERE, this.ground);
     const colour = SIDE_COLOURS[side];
-    this.stage.renderer.setUnits(this.units, () => numbersOf(colour));
+    this.stage.renderer.setUnits(this.units, whose => numbersOf(SIDE_COLOURS[whose]));
     this.named = namesOf(this.units, table.units, sea).map(one => ({ ...one, id: one.unit.id, colour, rank: 0 }));
     this.labels.write([]);
     this.labels.write(this.named);

@@ -1,6 +1,7 @@
 /** Which templates the list shows. Pure: the tests run it in Node. */
 import { asTemplate } from '../../../core/templates-own.js';
-import { categoryOfPart, everyTemplate, inUse } from '../../../engine/templates.js';
+import { everyEnsemble } from '../../../engine/ensembles.js';
+import { categoryOfPart, everyTemplate, findTemplate, inUse } from '../../../engine/templates.js';
 import { language, t } from '../../i18n.js';
 import { localName, typeName } from '../../names.js';
 import { found } from '../../search.js';
@@ -11,26 +12,30 @@ export const PERIODS = ['year', 'coldWar', 'modern'];
 
 /** All that a template can be found by: its name, what it is for, the vehicles in it. */
 function wordsIn(template, tables) {
-  return [nameOf(template), roleOf(template), ...typesIn(template).flatMap(([type, category]) => [type, typeName(tables, category, type)])]
+  return [nameOf(template), roleOf(template), ...typesIn(template, tables).flatMap(([type, category]) => [type, typeName(tables, category, type)])]
     .filter(Boolean).join(' ; ');
 }
 
 const nameOf = ({ name }) => localName(name);
 const roleOf = ({ role }) => (role ? t(`role.${role}`) : '');
 
-/** « [type, category] », once each. */
-function typesIn({ layouts }) {
-  const types = new Map(layouts.flatMap(({ units }) => units.map(unit => [unit[1], categoryOfPart(unit[5])])));
-  return [...types];
+/** « [type, category] », once each. One of our ensembles has those of the templates that it is made of. */
+function typesIn({ layouts, pieces = [] }, tables) {
+  const rows = layouts ? layouts.flatMap(({ units }) => units) : pieces.flatMap(({ template, units = [] }) => (
+    template ? findTemplate(template, tables).layouts.flatMap(layout => layout.units) : units));
+  return [...new Map(rows.map(unit => [unit[1], categoryOfPart(unit[5])]))];
 }
 
 /** What a search among templates can be: their names, their roles and their vehicles. */
 export const wordsOfTemplates = (templates, tables) => [templates.map(nameOf), templates.map(roleOf),
-  templates.flatMap(template => typesIn(template).map(([type, category]) => typeName(tables, category, type)))];
+  templates.flatMap(template => typesIn(template, tables).map(([type, category]) => typeName(tables, category, type)))];
 
-/** @param {'east'|'nato'|'own'} family @param {import('../../../core/templates-own.js').OwnTemplate[]} own  those of the user */
+/**
+ * The templates and the ensembles of a family.
+ * @param {'east'|'nato'|'own'} family @param {import('../../../core/templates-own.js').OwnTemplate[]} own  those of the user
+ */
 export const templatesOf = (family, tables, own) => (family === 'own' ? own.map(asTemplate)
-  : everyTemplate(tables).filter(template => template.family === family));
+  : [...everyTemplate(tables), ...everyEnsemble(tables)].filter(template => template.family === family));
 
 /**
  * @param {Object[]} templates  from templatesOf

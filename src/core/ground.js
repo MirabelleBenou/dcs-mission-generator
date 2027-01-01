@@ -50,6 +50,18 @@ export function requireGround(terrain, category, point, how, who = {}) {
   if (why) throw new Refusal('BAD_GROUND', { ...who, why, x, y });
 }
 
+/**
+ * The same ground, for whoever was told what is wrong with a place and wants his things there all the same: it takes them anywhere on the
+ * map.
+ */
+export function takesAnything(terrain, category) {
+  if (!terrain) return terrain;
+  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free'),
+    own = { isBare: false, ground, slopeDeg: () => 0 };
+  const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
+  return new Proxy(terrain, { get: read });
+}
+
 /** Refuses a place outside of the map, for what is not on the ground. */
 export function requireInside(terrain, { x, y }) {
   if (terrain?.ground({ x, y }) === 'outside') throw new Refusal('OUTSIDE_THEATRE', { x, y });

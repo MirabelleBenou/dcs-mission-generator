@@ -36,7 +36,7 @@ export function fitOnOneLine(line) {
   const [name, text] = ['.mg-tool-name', '.mg-tool-text'].map(one => line.querySelector(`:scope > ${one}`));
   if (name && text) name.title = text.textContent;
   if (!isTooLong()) return;
-  const last = [...line.children].filter(child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true])')), menu = menuOf();
+  const last = [...line.children].filter(child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true], .mg-primary)')), menu = menuOf();
   line.append(menu.element);
   while (isTooLong() && last.length) menu.list.prepend(last.pop());
   if (!isTooLong() && menu.list.children.length) return;

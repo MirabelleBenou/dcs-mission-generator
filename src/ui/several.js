@@ -52,7 +52,7 @@ function inHand({ store: { state }, many, selection }) {
 export function chooseSeveral(session, on, options = {}) {
   if (on) session.many.set(inHand(session));
   else session.many.set([]);
-  session.tool.set('choose', { several: on, addPoints: false, source: null, ...options });
+  session.tool.set('choose', { several: on, addPoints: false, source: null, circle: null, ...options });
 }
 
 /** Starts to choose the groups that will take the settings of this one. */

@@ -285,3 +285,10 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   }
   body[data-mg-view="panel"] #toast { bottom: calc(var(--mg-foot-height, 0px) + var(--mg-bottom) + 12px) !important; }
 }
+
+/* ---------- an ensemble: the circle that gathers it, and where it would stand before it is put ---------- */
+.mg-puck-hollow { background: var(--mg-paper); color: var(--mg-ink); border-color: var(--mg-ink); outline-color: var(--mg-paper); font-size: 24px; }
+.mg-puck-edge { height: 32px; font-size: 13px; white-space: nowrap; cursor: ew-resize; }
+[data-grip="ghost"], [data-grip="circle"] { cursor: move; }
+.mg-ensemble-said.mg-wrong { color: var(--mg-text); font-weight: 500; }
+.mg-ensemble-said.mg-wrong::before { content: '⚠ '; }

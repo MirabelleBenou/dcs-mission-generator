@@ -11,6 +11,7 @@
  *   dispersalS: number, moving: boolean, units: OwnUnit[] }} OwnTemplate  `from`: the id of the template of ours that it was made from;
  *   `level`: that of its crews; `moving`: one group in a file, as on a road
  */
+import { isEnsemble, problemOfEnsemble, requireEnsemble } from './ensembles.js';
 import { distance, normalDeg, offset } from './geo.js';
 import { MAX_VEHICLES, MIN_SPACING_M } from './layout.js';
 import { LOOK } from './looks.js';
@@ -18,7 +19,8 @@ import { Refusal } from './refusal.js';
 import { problemWith } from './schema.js';
 import { typeInfo } from './tables.js';
 
-const FORMAT = 'dcs-mission-generator-templates-v1';
+/** The second one holds ensembles too. A file without any keeps the first, which the pages of before can open. */
+const FORMATS = ['dcs-mission-generator-templates-v1', 'dcs-mission-generator-templates-v2'];
 export const PARTS = ['site', 'support', 'guard', 'radar'];
 const FURTHEST_M = 5000, MOST_UNITS = 400, MOST_IN_FILE = 500;
 const NEW_APART_M = 15;                        // a unit that comes leaves room around it
@@ -45,7 +47,7 @@ const TEMPLATE = {
 };
 const FILE = {
   type: 'object',
-  properties: { format: { enum: [FORMAT] }, templates: { type: 'array', minItems: 1, maxItems: MOST_IN_FILE } },
+  properties: { format: { enum: FORMATS }, templates: { type: 'array', minItems: 1, maxItems: MOST_IN_FILE } },
   required: ['format', 'templates'],
 };
 
@@ -161,21 +163,32 @@ export function addUnit(own, { type, part }, tables, near = 0) {
  * The same thing in the form of data/tables/templates.json, for who works out and places a template. `own` says that its vehicles were
  * chosen one by one: neither the year nor the country changes them. The level only changes its crews, and an easy one is not on alert.
  */
-export function asTemplate({ id, name, role, level: made, alarm, dispersalS, moving, units }) {
+export function asTemplate(own) {
+  if (isEnsemble(own)) return asOneGroup(own);
+  const { id, name, role, level: made, alarm, dispersalS, moving, units } = own;
   const levels = Object.fromEntries(['easy', 'normal', 'hard'].map(level => [level, { alarm: level === 'easy' ? 0 : alarm, dispersalS }]));
   const rows = units.map(({ type, ahead, right, headingDeg, part, look }) => (
     [0, type, ahead, right, headingDeg, part, ...(look && part === 'static' ? [look] : [])]));
   return { id, name, role, family: 'own', own: true, level: made, eras: [], levels, layouts: [{ id: 'A', moving, units: rows }] };
 }
 
-/** What is wrong with a template that comes from outside, or null. */
-export const problemOf = template => problemWith(TEMPLATE, template);
+/** An ensemble in the same form, for the lists, their search and their pictures: who places one goes by `ensemble`, which is all of it. */
+function asOneGroup(ensemble) {
+  const rows = ensemble.groups.flatMap(({ category, units }) => units.map(({ type, ahead, right, headingDeg, look }) => (
+    [0, type, ahead, right, headingDeg, category === 'vehicle' ? PARTS[0] : category, ...(look ? [look] : [])])));
+  const level = { alarm: 0, dispersalS: 0 }, { id, name } = ensemble;
+  return { id, name, role: 'ensemble', family: 'own', own: true, level: 'normal', eras: [],
+    levels: { easy: level, normal: level, hard: level }, layouts: [{ id: 'A', moving: false, units: rows }], ensemble };
+}
 
-/** The text of a file that holds these templates. @param {OwnTemplate[]} templates */
-export const templatesFile = templates => `${JSON.stringify({ format: FORMAT, templates }, null, 1)}\n`;
+/** What is wrong with a template or an ensemble that comes from outside, or null. */
+export const problemOf = template => (isEnsemble(template) ? problemOfEnsemble(template) : problemWith(TEMPLATE, template));
+
+/** The text of a file that holds these templates and these ensembles. @param {(OwnTemplate | import('./ensembles.js').Ensemble)[]} list */
+export const templatesFile = list => `${JSON.stringify({ format: FORMATS[list.some(isEnsemble) ? 1 : 0], templates: list }, null, 1)}\n`;
 
 /**
- * The templates of a file. One that cannot be placed is left out, and does not take the others with it.
+ * The templates and the ensembles of a file, of the two formats. One that cannot be placed is left out, and does not take the others with it.
  * @param {string} text
  * @returns {{ templates: OwnTemplate[], broken: { name: string, reason: Refusal }[] }}  `broken`: those that are left out; one without a
  *   name has its place in the file. Refused: NOT_TEMPLATES
@@ -202,6 +215,7 @@ export function readTemplates(text, tables) {
 
 /** Refuses what could not be kept or placed: BAD_TEMPLATE, UNKNOWN_TYPE, UNKNOWN_SHAPE, GROUP_FULL. @returns {OwnTemplate}  the same */
 function requireUsable(template, tables) {
+  if (isEnsemble(template)) return requireEnsemble(template, tables);
   const problem = problemOf(template);
   if (problem) throw new Refusal('BAD_TEMPLATE', { field: problem.params.field });
   const { role, units } = template;

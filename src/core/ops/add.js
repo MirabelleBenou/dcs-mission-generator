@@ -43,10 +43,10 @@ export function newNames(state, wanted, made, unitNames) {
 function standing(ctx, specs, names, { country, pos, headingDeg, layout, spacingM, road }) {
   const places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
   return specs.map((spec, i) => {
-    const { type, skill } = spec,
+    const { type, skill, livery } = spec,
       { x, y } = spec.pos ?? places[i];
     requireVehicle(ctx, { type, country, skill }, { x, y }, { road, index: i });
-    return { name: names[i], type, skill, x, y, headingDeg: spec.headingDeg ?? headingDeg };
+    return { name: names[i], type, skill, livery, x, y, headingDeg: spec.headingDeg ?? headingDeg };
   });
 }
 
@@ -128,11 +128,11 @@ export function addSeaGroup(ctx, state, input) {
     names = newNames(state, name, usualName(ctx.tables, specs[0].type), named),
     headingDeg = route.length ? headingTo(pos, route[0].pos) : (input.headingDeg ?? 0),
     places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
-  const built = specs.map(({ type, skill, pos: own, headingDeg: turned }, i) => {
+  const built = specs.map(({ type, skill, livery, pos: own, headingDeg: turned }, i) => {
     const { x, y } = own ?? places[i],
       place = { x, y, headingDeg: turned ?? headingDeg };
     requireShip(ctx, { type, country }, place, { index: i });
-    return { id: ids.unit + i, name: names.units[i], type, skill, ...place };
+    return { id: ids.unit + i, name: names.units[i], type, skill, livery, ...place };
   });
   requireApart(ctx.tables, built);
   const tasks = beacons ? beaconsOf(ctx, state, built) : [],

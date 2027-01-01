@@ -13,12 +13,14 @@ import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
+import { circleLayer, holdCircle, nudgeCircle } from './circle.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { deckLayer } from './decks.js';
 import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
 import { createGestures } from './gestures.js';
+import { ghostLayer } from './ghost.js';
 import { groupLayer, leadsOf } from './groups.js';
 import { handleLayer } from './handles.js';
 import { listenToHands } from './hands.js';
@@ -36,8 +38,9 @@ import { threatLayer } from './threats.js';
 import { zoneLayer } from './zone.js';
 import { thingsOf } from './things.js';
 import { createTouch, foldedUnder } from './touch.js';
+import { holdEnsemble, nudgeEnsemble } from './tools/ensemble.js';
 import { closeEnough, unitLayer } from './units.js';
-import { where } from './where.js';
+import { movedOnScreen, where } from './where.js';
 
 const touch = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 1023.98px)');
@@ -76,7 +79,7 @@ export function drawMission(app, tapGround) {
     planned = true;
   };
   layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), groupLayer(), unitLayer(), labelLayer(),
-    handleLayer(), zoneLayer(), offerLayer());
+    handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -106,8 +109,11 @@ export function drawMission(app, tapGround) {
   const drawFrame = createFrame(corners => groupsInFrame(scene, corners));
   const choosing = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
   const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);
+  const isGhost = grip => grip.startsWith('ghost'), isCircle = grip => grip.startsWith('circle');
   listenToHands({
     hold(grip, from) {
+      if (isGhost(grip)) return holdEnsemble(app, grip, from, hint);
+      if (isCircle(grip)) return holdCircle(app.session, grip, from, hint);
       if (!choosing() || grip === 'offer') return null;
       const things = foldedUnder(scene, grip), gestures = createGestures(app, hint);
       const several = createSeveralGestures(app.session, gestures.stay, hint);
@@ -121,6 +127,8 @@ export function drawMission(app, tapGround) {
       return drawFrame(from, ids => (ids.length ? add(session, ids) : message(t('several.none'))));
     },
     nudge(grip) {
+      if (isGhost(grip)) return nudgeEnsemble(app, grip, movedOnScreen);
+      if (isCircle(grip)) return nudgeCircle(app.session, grip, movedOnScreen);
       if (!choosing() || grip === 'offer') return null;
       const gestures = createGestures(app, hint);
       return (grip.startsWith('several') ? createSeveralGestures(app.session, gestures.stay, hint) : gestures).nudge(grip);
