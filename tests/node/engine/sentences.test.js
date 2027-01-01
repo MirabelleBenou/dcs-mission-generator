@@ -130,10 +130,11 @@ test('the hour that a sentence took from the routes is that of the new ones, the
   }
 });
 
-test('the smoke of a draw is its own, and nobody is told of it', () => {
+test('the smoke of a draw and the fight that waits are its own, and nobody is told of them', () => {
   const order = orderWith({ genre: 'support', seed: 'A' });
   const { after: state } = play(order, flatland), { after } = play({ ...order, seed: 'B' }, flatland, state);
-  assert.ok(listed(state).length === 1 && listed(after).length === 1);
+  const recipes = (one) => listed(one).map(({ recipe }) => recipe).sort();
+  assert.deepEqual([state, after].map(recipes), [['fightWaits', 'radioCommand'], ['fightWaits', 'radioCommand']]);
   assert.deepEqual(sentencesAfterDraw(state, after, tables), []);
 });
 

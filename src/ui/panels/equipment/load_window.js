@@ -169,7 +169,8 @@ class LoadWindow {
   // ---- around the aircraft
 
   topFields() {
-    const { group, loads, app, unitId } = this, isOneType = group.units.every(({ type }) => type === this.type);
+    const { group, loads, app, unitId, load } = this, isOneType = group.units.every(({ type }) => type === this.type);
+    const ready = readyMade(this.type, load);
     const names = group.units.map(({ id }, i) => ({ value: String(id), label: String(i + 1) }));
     const one = group.units.find(({ id }) => id === unitId), hasTwins = this.stations.some(({ station }) => this.twinOf(station));
     return [
@@ -180,7 +181,7 @@ class LoadWindow {
           this.draw();
         } }),
       this.fromField(),
-      readyMade(type, load)?.notAboard && note(`${notAboardText(readyMade(type, load))}.`),
+      ready?.notAboard && note(`${notAboardText(ready)}.`),
       hasTwins && tick({ label: t('load.window.symmetric'), name: 'load.symmetric', value: isSymmetric, onChange: on => {
         isSymmetric = on;
         this.drawPoints();

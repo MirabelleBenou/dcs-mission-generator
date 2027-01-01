@@ -35,6 +35,8 @@ test('each genre has its own objectives: a bridge is no close support, and a gen
   assert.equal(refusal(genreOf('intercept')).code, 'GENRE_NOT_YET');
 });
 
+/** Of the speed that is written, what DCS holds on the roads of a map. */
+const HELD_ON_ROAD = { Syria: 0.95, GermanyCW: 0.85 }[flatland.theatre] ?? 0.9;
 /** Before the missiles that tanks fire, ours may go to theirs. */
 const OF_1970 = { date: '1970-06-15' };
 
@@ -153,7 +155,7 @@ test('interdiction: the players meet a column of the user where it will be; one 
   const state = apply(blank(), both, flatland);
   const [rolls, stands] = groups(state);
   const { result: { summary } } = play(genreOf('interdiction', { objective: { groupId: rolls.id } }), flatland, state);
-  const drivenM = summary.meeting.atS * 0.95 * 40 / 3.6;
+  const drivenM = summary.meeting.atS * HELD_ON_ROAD * 40 / 3.6;
   assert.ok(Math.abs(metres(rolls, summary.objective) - drivenM) < 200, 'at what DCS holds of 40 km/h, from its start');
   assert.deepEqual([summary.end.x, summary.end.y].map(Math.round), [60000, -30000]);
   assert.deepEqual(refusal(genreOf('interdiction', { objective: { groupId: stands.id } }), state),
@@ -168,7 +170,7 @@ test('interdiction: a column that is at the end of its way before the players is
   assert.equal(summary.success.code, 'DESTROY_OBJECTIVE');
   assert.ok(refused.some((r) => r.code === 'COLUMN_ARRIVES_FIRST'));
   assert.deepEqual([summary.objective.x, summary.objective.y].map(Math.round), [60000, 44000], 'they go where it halts');
-  assert.ok(Math.abs(summary.end.atS - 568) < 2, 'six kilometres at 40 km/h, of which DCS holds 95 % in Syria');
+  assert.ok(Math.abs(summary.end.atS - 540 / HELD_ON_ROAD) < 2, 'six kilometres at what DCS holds of 40 km/h');
 });
 
 test('interdiction: our troops that stand on every road are not sent the column, and that is said', () => {

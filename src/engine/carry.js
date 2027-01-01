@@ -103,7 +103,7 @@ export function carried(state, { terrain, tables, around }) {
   const wasOf = new Map([...ids.group].map(([was, is]) => [is, was]));
 
   const stays = groups(made).filter((g) => !flights.some((f) => f.groupId === g.id));
-  const isOurs = ({ recipe }) => recipe !== SCRIPTS;
+  const isOurs = ({ recipe }) => recipe !== SCRIPTS, isOfDraw = ({ id }) => summary?.signals?.some(({ sentenceId }) => sentenceId === id);
   return {
     state: made, flights, isKnown: placesOf([...leaving.flatMap(standsAt), ...ours.flatMap(goesBy)]),
     restore: (next) => withMeta(next, { groups: { ...next.meta.groups, ...notesBack(next, state, { flights, stays, wasOf }) } }),
@@ -118,7 +118,7 @@ export function carried(state, { terrain, tables, around }) {
       files: made.files.filter(({ name }) => name.startsWith(RESOURCE_FOLDER) && !/\.lua$/i.test(name) && !DOCUMENTS.test(name)).length,
     },
     left: {
-      sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
+      sentences: sentencesOf(state, tables).filter((one) => isOurs(one) && !isOfDraw(one)).length,
       aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned && !f.isChosen).length,
       triggers: triggersGone, scripts: told,
       goals: list(get(state.docs.mission.root, 'goals')).length,

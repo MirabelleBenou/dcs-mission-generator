@@ -4,7 +4,7 @@
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { teamOf } from '../../../src/core/team.js';
-import { WAY, startMinAt } from './judge.js';
+import { WAY, startMinAt, startMinOf } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const MIN = 60;
@@ -49,7 +49,9 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
   const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category)).map(metAt);
   const rangeOf = (g) => Math.max(0, ...g.units.map((u) => tables.threatWeights.units[u.type]?.rangeM ?? 0));
   const circles = enemies.filter((g) => rangeOf(g) > 3000).map((g) => ({ x: g.x, y: g.y, reachM: rangeOf(g) }));
-  const context = { before, after, order, team, members, all, circles, told, tables, terrain, say };
+  // what a large airfield adds to the engines of one of them puts everybody back, and the session was shared out without it
+  const taxiMin = Math.max(0, ...members.map(({ group }) => startMinAt(group, { after, terrain }) - startMinOf(group)));
+  const context = { taxiMin, before, after, order, team, members, all, circles, told, tables, terrain, say };
 
   // the route of its author is as it was: only the hours that are told of it are ours
   const isKept = (m) => refused.some((r) => r.code === 'ROUTE_KEPT' && r.params.groupId === m.group.id);
@@ -118,7 +120,7 @@ function stationOf({ at }, hour) {
   return best.away <= DOUBT_S ? best.i : -1;
 }
 
-function checkClock(member, { team, after, order, told, say, terrain }) {
+function checkClock(member, { team, after, order, told, say, terrain, taxiMin }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
   const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[category][route[0].type])
@@ -146,7 +148,7 @@ function checkClock(member, { team, after, order, told, say, terrain }) {
   }
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
-  const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
+  const isLate = homeS > (order.sessionMin + taxiMin) * MIN + 2 * DOUBT_S;
   const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
