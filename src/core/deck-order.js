@@ -1,9 +1,12 @@
 /**
- * Where DCS is expected to put the aircraft that start from a ship. It reads no number of the file (`parking`, `parking_id`): the aircraft
- * of a sort, helicopters or planes, take its first places of the plan, in the order of the mission file, group after group. Seen in DCS
- * with one country, starts at the start of the mission and no player on a network: `unseen` says what of a deck goes beyond.
+ * Where DCS is expected to put the aircraft that start from a ship. The aircraft of a sort, helicopters or planes, take places in an order
+ * of the ship (`tables.decks.order`), in the order of the mission file, group after group, whatever number (`parking`, `parking_id`) the
+ * file holds for them, as long as the deck has this number: a group where somebody has another one was left off the deck. Past the places
+ * that were seen taken, nobody knows. Seen with one country, starts at the start of the mission and no player on a network: `unseen` says
+ * what of a deck
+ * goes beyond.
  */
-import { planOfDeck } from './deck-places.js';
+import { hasStood, planOfDeck } from './deck-places.js';
 import { offset } from './geo.js';
 import { shipInfo } from './hulls.js';
 import { isAircraft } from './kinds.js';
@@ -13,23 +16,29 @@ const ON_DECK = ['parkingCold', 'parkingHot', 'runway'];
 /** @typedef {{ spot: string, x: number, y: number, number: string | null, headingDeg: number | null }} DeckSpot  `x`: ahead, `y`: right */
 
 /**
- * The aircraft that start from a ship, in the order of the file, each with its expected place: null on a ship without a plan, past the last
- * place of the plan, and for a plane that a catapult takes.
+ * The aircraft that start from a ship, in the order of the file, each with its expected place, or null. On a ship with a plan,
+ * `isUnverified` says that nobody saw where this one goes: past the places that were seen taken, or a plane that a catapult takes.
+ * `place` is null without it for an aircraft that DCS leaves off the deck.
  * @param {import('./views.js').GroupView[]} all  the groups, in the order of the file
  * @param {{ id: number, type: string }} ship  its unit
- * @returns {{ group: import('./views.js').GroupView, unit: import('./views.js').UnitView, index: number, place: DeckSpot | null }[]}
+ * @returns {{ group: import('./views.js').GroupView, unit: import('./views.js').UnitView, index: number, place: DeckSpot | null,
+ *   isUnverified: boolean }[]}
  */
 export function deckOrder(all, ship, tables) {
   const plan = planOfDeck(tables, ship.type), isCatapult = shipInfo(tables, ship.type)?.deck === 'catapult', taken = {};
   const aboard = all.filter(({ category, route }) => isAircraft(category) && route[0]?.padUnitId === ship.id
     && ON_DECK.includes(route[0].type));
+  const lacks = (category, { type, stand }) => stand !== null && hasStood(tables, ship.type, type)
+    && !plan[category].some(([, , , number]) => String(number) === stand);
   return aboard.flatMap((group) => group.units.map((unit, index) => {
-    const { category, route: [{ type }] } = group;
-    if (category === 'plane' && type === 'runway' && isCatapult) return { group, unit, index, place: null };
-    const rank = taken[category] ?? 0, spot = plan?.[category][rank];
+    const { category, route: [{ type }] } = group, one = { group, unit, index, place: null, isUnverified: Boolean(plan) };
+    if (!plan || (category === 'plane' && type === 'runway' && isCatapult)) return one;
+    if (group.units.some((other) => lacks(category, other))) return { ...one, isUnverified: false };
+    const rank = taken[category] ?? 0, seen = tables.decks.order[ship.type]?.[category][rank];
     taken[category] = rank + 1;
-    const [name, x, y, number, headingDeg = null] = spot ?? [];
-    return { group, unit, index, place: spot ? { spot: name, x, y, number: number === null ? null : String(number), headingDeg } : null };
+    const [name, x, y, number, headingDeg = null] = plan[category].find(([spot]) => spot === seen) ?? [];
+    if (name === undefined) return one;
+    return { ...one, isUnverified: false, place: { spot: name, x, y, number: number === null ? null : String(number), headingDeg } };
   }));
 }
 

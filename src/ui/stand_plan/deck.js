@@ -18,10 +18,13 @@ const standsIn = (plan, category) => plan[category].map(([spot, x, y, number]) =
 
 const orderOn = ({ state, tables }, flight) => deckOrder(groups(state), shipUnder(state, flight), tables);
 
-/** The expected place of each aircraft of the flight, or null. @returns {(import('../../core/deck-order.js').DeckSpot | null)[]} */
+/**
+ * The expected place of each aircraft of the flight, as `deckOrder` says it.
+ * @returns {{ place: import('../../core/deck-order.js').DeckSpot | null, isUnverified: boolean }[]}
+ */
 export const expectedOf = (ctx, flight) => {
   const order = orderOn(ctx, flight);
-  return flight.units.map(({ id }) => order.find(({ unit }) => unit.id === id)?.place ?? null);
+  return flight.units.map(({ id }) => order.find(({ unit }) => unit.id === id) ?? { place: null, isUnverified: false });
 };
 
 /**
@@ -45,19 +48,22 @@ export function placesSeen(ctx, flight, index) {
 }
 
 /**
- * What else there is to say of a deck: the places of the other flights, the numbers of the file that say otherwise than the expected places
- * (DCS reads none), and what was never tried.
- * @returns {{ others: { group: object, spots: string[] }[], unused: { n: number, number: string }[], unseen: string[] }}
+ * What else there is to say of a deck: the places of the other flights (null: not verified), the aircraft of this one whose place is not
+ * verified, the numbers of the file that say otherwise than the expected places, and what was never tried.
+ * @returns {{ others: { group: object, spots: (string | null)[] }[], unverified: number[], unused: { n: number, number: string }[],
+ *   unseen: string[] }}
  */
 export function deckNotes(ctx, flight) {
   const order = orderOn(ctx, flight), expected = expectedOf(ctx, flight);
   const others = new Map();
-  for (const { group, place } of order) {
-    if (group.id !== flight.id && place) others.set(group, [...(others.get(group) ?? []), place.spot]);
+  for (const { group, place, isUnverified } of order) {
+    if (group.id !== flight.id && (place || isUnverified)) others.set(group, [...(others.get(group) ?? []), place?.spot ?? null]);
   }
   return {
     others: [...others].map(([group, spots]) => ({ group, spots })),
-    unused: flight.units.flatMap(({ stand }, i) => (stand !== null && stand !== expected[i]?.number ? [{ n: i + 1, number: stand }] : [])),
+    unverified: expected.flatMap(({ isUnverified }, i) => (isUnverified ? [i + 1] : [])),
+    unused: flight.units.flatMap(({ stand }, i) => (expected[i].place && stand !== null && stand !== expected[i].place.number
+      ? [{ n: i + 1, number: stand }] : [])),
     unseen: unseen(order),
   };
 }

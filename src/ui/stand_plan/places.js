@@ -45,7 +45,9 @@ function fieldPlace(store, { route: [{ airbaseId }] }) {
 export function deckCautions(notes) {
   const unused = notes.unused.map(({ n, number }) => t('deckPlan.unused.one', { n, number })).join(', ');
   const never = notes.unseen.map(one => t(`deckPlan.unseen.${one}`)).join(', ');
-  return [unused && t('deckPlan.unused', { list: unused }), never && t('deckPlan.unseen', { list: never })].filter(Boolean);
+  const unverified = notes.unverified.join(', ');
+  return [unverified && t('deckPlan.unverified', { list: unverified }), unused && t('deckPlan.unused', { list: unused }),
+    never && t('deckPlan.unseen', { list: never })].filter(Boolean);
 }
 
 function deckPlace(store, flight) {
@@ -54,11 +56,13 @@ function deckPlace(store, flight) {
   return { title: planName(name), words: 'deck', input: { padId },
     map: { top: t('deckPlan.bow'), nearM: AROUND_M, namesK: 0, opens: 'all', quiet: ['next'] },
     isStill: ({ route: [start] }) => start.padUnitId === padId,
-    standsOf: (ctx, now) => expectedOf(ctx, now).map(place => place?.spot ?? null),
+    standsOf: (ctx, now) => expectedOf(ctx, now)
+      .map(({ place }) => place?.spot ?? null),
     seen: placesSeen, plan: async () => drawn, credit: () => t('standPlan.credit'),
     more: (ctx, now) => {
       const notes = deckNotes(ctx, now);
-      const others = notes.others.map(({ group, spots }) => `${groupTitle(group)} (${spots.join(', ')})`).join(', ');
+      const spotsOf = spots => [...new Set(spots.map(spot => spot ?? t('deckPlan.unverified.short')))].join(', ');
+      const others = notes.others.map(({ group, spots }) => `${groupTitle(group)} (${spotsOf(spots)})`).join(', ');
       return [others && t('deckPlan.others', { list: others }), ...deckCautions(notes)].filter(Boolean).join(' ');
     } };
 }

@@ -46,11 +46,16 @@ test('two flights on one ship have places of their own, those where DCS is expec
     const seen = shown(), deck = seen.filter(one => ids.includes(one.group.id)), { x, z, shape } = seen.find(one => one.id === padId);
     assert.equal(deck.length, 4 * i);
     assert.equal(new Set(deck.map(one => `${Math.round(one.x)} ${Math.round(one.z)}`)).size, 4 * i, `${i} flights`);
-    for (const [k, one] of deck.filter(({ group }) => group.route[0].type === 'parkingCold').entries()) {
+    // the first flight is parked, the places of its planes are known; the others leave from the catapults, and nobody knows where
+    const parked = deck.filter(({ group }) => group.route[0].type === 'parkingCold');
+    for (const [k, one] of parked.entries()) {
       const [, ahead, right] = plane[k], from = Math.hypot(one.x - x, one.z - z);
       assert.ok(Math.abs(from - Math.hypot(ahead, right)) < 0.01, `${plane[k][0]}: ${from}`);
     }
-    for (const one of deck) {
+    for (const [k, one] of deck.entries()) {
+      const near = deck.slice(k + 1).filter(other => !(parked.includes(one) && parked.includes(other))
+        && Math.hypot(one.x - other.x, one.z - other.z) <= 20);
+      assert.deepEqual(near.map(({ id }) => id), [], `${i} flights: ${one.id}`);
       assert.ok(Math.hypot(one.x - x, one.z - z) < 0.45 * 2 * shape.radiusM, `${one.id} is over the sea`);
     }
   }

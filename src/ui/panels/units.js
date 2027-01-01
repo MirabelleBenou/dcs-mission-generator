@@ -188,8 +188,9 @@ function standNote(app, group, unit) {
   const ship = padUnitId && groupOfUnit(app.store.state, padUnitId);
   if (ship?.category !== 'ship') return unit.stand && note(t('units.stand', { stand: unit.stand }));
   const order = deckOrder(groups(app.store.state), ship.units.find(({ id }) => id === padUnitId), loadTables());
-  const place = order.find(one => one.unit.id === unit.id)?.place;
-  return place && note(t('units.deck', { stand: place.spot }));
+  const { place, isUnverified } = order.find(one => one.unit.id === unit.id) ?? {};
+  if (place) return note(t('units.deck', { stand: place.spot }));
+  return isUnverified && note(t('units.deck.unverified'));
 }
 
 function unitSettings(app, group, unit) {

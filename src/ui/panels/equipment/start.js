@@ -229,7 +229,8 @@ function deckFields(app, group) {
   const { route: [{ padUnitId }] } = group, ship = groupOfUnit(app.store.state, padUnitId).units.find(({ id }) => id === padUnitId);
   const ctx = { state: app.store.state, tables: loadTables() };
   const said = expectedOf(ctx, group)
-    .map((place, i) => t(place ? 'start.deck.place' : 'start.deck.none', { n: i + 1, stand: place?.spot })).join(' · ');
+    .map(({ place, isUnverified }, i) => t(place ? 'start.deck.place' : isUnverified ? 'start.deck.unverified' : 'start.deck.none',
+      { n: i + 1, stand: place?.spot })).join(' · ');
   return el('div', {}, note(said), ...deckCautions(deckNotes(ctx, group)).map(text => note(text)), planButton(app, group, ship.name));
 }
 
