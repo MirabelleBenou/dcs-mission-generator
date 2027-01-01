@@ -30,6 +30,7 @@ PARTS = ['''
     test_hand_over.py
     test_offline.py
     test_open_in_mission_plan.py
+    test_prepare.py
     test_parts.py
     view3d/test_flotilla.py view3d/test_preview.py view3d/test_slide.py
 ''', '''

@@ -6,6 +6,7 @@ import { followText } from '../languages.js';
 import { mission, sideOfCountry } from '../edit.js';
 import { briefing, clock, groups } from '../views.js';
 import { countryInfo } from '../tables.js';
+import { EVENT } from '../meta.js';
 import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { LONG_TEXT, NAME, REFUSALS, SIDE, TEXT, TITLE, defineOp, fields } from './define.js';
@@ -75,6 +76,15 @@ export const setCountrySide = defineOp({
       : root;
     const joined = append(isTable(members(side)) ? members(side) : fromJS({}), info.id)[0];
     return { state: withRoot(state, 'mission', setIn(without, ['coalitions', side], joined)), changed: [{ kind: 'mission', id: 'sides' }] };
+  },
+});
+
+export const setEvent = defineOp({
+  name: 'set_event',
+  summary: 'Attaches the mission to an event of a Ready Room, or detaches it with null: nothing for DCS.',
+  input: fields({ event: { ...EVENT, type: ['object', 'null'] } }),
+  run({ state }, { event }) {
+    return { state: withMeta(state, { event }), changed: [{ kind: 'mission', id: 'event' }] };
   },
 });
 

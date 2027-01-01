@@ -19,6 +19,7 @@ import { redo, stepName, undo } from './undo.js';
  * @property {import('./finish.js').Output[]} outputs
  * @property {{ element: HTMLElement, render: () => void }[]} status  lines above the panel, empty when all is well: each redraws itself
  * @property {Command[]} commands
+ * @property {(app: import('./app.js').App) => HTMLElement} [handIn]  what « Save… » offers to give to the Ready Room
  */
 
 /**

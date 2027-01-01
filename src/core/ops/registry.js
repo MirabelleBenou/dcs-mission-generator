@@ -38,7 +38,7 @@ import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWa
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
 import { setBriefingMaps } from './maps.js';
-import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator } from './frame.js';
+import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setEvent, setGenerator } from './frame.js';
 import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
@@ -200,6 +200,7 @@ const registry = new Map(
     setBriefingLine,
     setBriefingMaps,
     setGenerator,
+    setEvent,
     setDrawings,
     showDrawings,
     writeDrawings,

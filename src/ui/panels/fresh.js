@@ -8,11 +8,11 @@ const DAWN_S = 5 * 3600 + 40 * 60;
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 let last = null;
 
-/** @param {'coldWar' | 'modern'} period */
-export function freshMission(period) {
-  const key = `${theatre()} ${period}`;
+/** @param {'coldWar' | 'modern'} period @param {string} [map]  that of the page when it is not said */
+export function freshMission(period, map = theatre()) {
+  const key = `${map} ${period}`;
   // a state never changes: the form asks for it each time that it is drawn
-  if (last?.key !== key) last = { key, state: blankMission(loadTables(), { theatre: theatre(), date: partsOf(USUAL_DATES[period]),
+  if (last?.key !== key) last = { key, state: blankMission(loadTables(), { theatre: map, date: partsOf(USUAL_DATES[period]),
     startS: DAWN_S, sides: period }) };
   return last.state;
 }

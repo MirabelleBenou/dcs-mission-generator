@@ -1,7 +1,7 @@
 /**
  * What DCS has no place for: how a group came here, the targets that are already on the map, the objective, the order given to the
  * generator, what is drawn on the map of the page, what of it was written on the F10 map (`f10`), and what the players were told of the
- * enemy when somebody wrote a line of the briefing (`briefingLevels`).
+ * enemy when somebody wrote a line of the briefing (`briefingLevels`), and the event that the mission was prepared for (`event`).
  * Saved in the .miz as mission_generator.json, so it is read back with the same care as any file from outside.
  */
 import { problemWith } from './schema.js';
@@ -71,6 +71,22 @@ export const DRAWINGS = {
     required: ['id', 'items'],
   },
 };
+
+/** The event of a Ready Room that the mission was prepared for. */
+export const EVENT = {
+  type: 'object',
+  properties: {
+    event_id: { type: 'string', minLength: 1 },
+    occ_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+    titre: { type: 'string', minLength: 1 },
+    debut: { type: 'string', minLength: 1 },
+  },
+  required: ['event_id', 'occ_date', 'titre', 'debut'],
+  additionalProperties: false,
+};
+
+/** The event of a meta, or null. It may come from a file: what does not hold is none, and the rest of the meta stays. */
+export const eventOf = ({ event }) => (event && !problemWith(EVENT, event) && Number.isFinite(Date.parse(event.debut)) ? event : null);
 
 export const VIEWERS_OF_LAYER = ['blue', 'red', 'all', 'nobody'];
 

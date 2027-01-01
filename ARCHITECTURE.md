@@ -128,7 +128,9 @@ meta = {
   briefingLevels: { [key]: level },      // what the players were told of the enemy when a line was typed: `known`, `exact` or `none`
   drawings: [layer],                     // what is drawn by hand on the map of the page, as the layers of Mission Plan, each with
                                          // `to`: 'blue' | 'red' | 'all' | 'nobody', or null until the user says it
-  f10: [form]                            // what `write_drawings` put on the F10 map the last time, to find it again by its value
+  f10: [form],                           // what `write_drawings` put on the F10 map the last time, to find it again by its value
+  event: { event_id, occ_date, titre, debut } | null   // the event of a Ready Room that the mission is prepared for; read by `eventOf`,
+                                         // which gives none for a value that does not hold. Never the list of those signed up
 }
 ```
 
@@ -159,7 +161,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_event`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
@@ -575,6 +577,15 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 | `--mg-side-red`, `-blue`, `-neutrals` | the marks of a side in the panels, by day those of the map; the NATO symbols keep their own colours |
 
 The title of a list is never paler than its lines. An icon has one meaning (`src/ui/dom.js`): a new notion takes a new drawing, on the grid of 24, with a line of 1.75 and round ends. The fonts of the two Archives themes are in the page of Mission Plan, not in the Route Planner: the build takes them from the clone (`ARCHIVES_FONTS`), and their licences are in `assets/fonts/`. `tests/browser/panels/test_dress.py` measures all this in the eight themes. The front views of the aircraft come from the clone too (`views_data`): each drawing as it is, packed alone, 0.4 MB in all. They are packed once, by `tools/pack_views.py`, into `assets/views/drawings.json`: two builds of zlib do not give the same bytes, so the build never compresses. It unpacks each one and stops unless names and bytes are those of the clone. They are Goldwolf's, outside the licence of the repository: his name is in the window, in « About » and in the README, and the build stops if `LICENSE.md` of the clone is no longer `assets/views/LICENSE.md`.
+
+**Served by a Squadron Ready Room.** `ready_room.js` (no DOM) holds what is asked of it. The page is in one when its path is
+`/outils/mission-generator/` and `/api/me` answers 200; anywhere else no request is made and `?event=…&occ=…` is only taken out of the
+address. With it, `event.js` reads `GET /api/events/<event>/occurrences/<occ>/contexte` (`dcs-mission-context-v1`) once the work of the
+tab is back: without a work in progress it opens a blank mission with its name and `meta.event` and fills the order; with one it asks;
+the kept work of the same event is opened again. `hand_in.js`, in « Save… », gives to `POST …/depots?kind=…&nom=…`: `travail` (the file of
+`workOf`), `paquet` (one per flight, written over with `PUT /api/depots/<id>`), and `mission` (the `.miz`) only when the context says
+`peut_deposer_mission: true`. The list of deposits is read before anything is replaced. What goes out is what the files say, so it keeps to
+the level of what the players are told.
 
 **The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
 

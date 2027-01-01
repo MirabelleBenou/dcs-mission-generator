@@ -13,6 +13,12 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+**Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
+name, the map and the length, and gives one flight of players for each aircraft type that those present have ticked. Nothing is drawn by
+itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
+the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
+asked of the network for it.
+
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 
