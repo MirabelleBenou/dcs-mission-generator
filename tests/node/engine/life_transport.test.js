@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
+import { LANDS } from '../../../src/core/route.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
@@ -23,7 +24,7 @@ const near = (pieces, points, metres) => points.filter((p) => pieces.some(({ uni
 function ofTransport(state) {
   const all = groups(state), men = all.filter((g) => g.meta?.slot === 'pickup').flatMap((g) => g.units);
   const marks = sentencesOf(state, tables).flatMap(({ values }) => (values.to ? [values.to] : []));
-  const isOutside = (p) => p.airbaseId === null && p.padUnitId === null && (p.tasks > 0 || p.type === 'landing');
+  const isOutside = (p) => p.airbaseId === null && p.padUnitId === null && (p.tasks > 0 || LANDS.includes(p.type));
   const points = all.filter((g) => g.category === 'helicopter').flatMap(({ route }) => route.slice(1).filter(isOutside));
   return { men, places: [...marks, ...points] };
 }

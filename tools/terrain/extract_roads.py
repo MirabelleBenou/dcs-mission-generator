@@ -35,6 +35,7 @@ TOLERANCE_M = 7
 DECK_LONGEST = 420          # 2.5 km
 DECK_REACH = 6              # between the end of the road and the deck
 BESIDE_END = 8              # between the end of the road, that fades, and that of its bridge, drawn alone
+AHEAD_OF_END, DECKED = 2, 0.5        # pixels beside the way from one end to the other; least share of it that is dark under a bridge
 UNDER = 7                   # a road that passes under a bridge is drawn over it, and cuts it
 MAIN_SHARE = 0.6
 SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
@@ -87,10 +88,11 @@ def close_gaps(edges, flat=False, ford=None):
     return edges + added, [e for i, e in enumerate(ends) if i not in taken]
 
 
-def across_decks(edges, deck, flat=None):
+def across_decks(edges, deck, flat=None, winding=True):
     """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first.
 
-    On a flat map, `flat` being its drawing, the decks are wide and clean: where the straight way stays on the deck, it is the way.
+    On a flat map, `flat` being its drawing, the decks are wide and clean: where the straight way stays on the deck, it is the way; and with
+    `winding` false, the only one.
     """
     ends = dead_ends(edges)
     label = cv2.connectedComponents(cv2.dilate(deck, np.ones((UNDER, UNDER), np.uint8)), connectivity=8)[1]
@@ -113,7 +115,7 @@ def across_decks(edges, deck, flat=None):
         if i in taken or j in taken:
             continue
         path = _straight_path(deck, ends[i][1], ends[j][1]) if flat else None
-        path = _deck_path(deck, ends[i][1], ends[j][1]) if path is None else path
+        path = _deck_path(deck, ends[i][1], ends[j][1]) if path is None and winding else path
         if path is not None:
             taken |= {i, j}
             added.append((ends[i][0], ends[j][0], path, True))
@@ -290,21 +292,36 @@ class Fords:
 
     def __init__(self, square):
         flat = square.tiles.flat
-        self.water, self.ends = np.zeros(square.frame.shape, bool), np.zeros(square.frame.shape, np.uint8)
+        self.water, ends, self.dark = (np.zeros(square.frame.shape, np.uint8) for _ in range(3))
         for y, x, image in square.images():
-            self.water[y:y + TILE, x:x + TILE] = flat.wet(image)
-            self.ends[y:y + TILE, x:x + TILE] = flat.abutments(image)
-        self.ends = cv2.dilate(self.ends, np.ones((2 * BESIDE_END + 1,) * 2, np.uint8)) > 0
+            part = np.s_[y:y + TILE, x:x + TILE]
+            self.water[part], ends[part], self.dark[part] = flat.wet(image), flat.abutments(image), flat.dark(image)
+        self.dark = cv2.dilate(self.dark, np.ones((3, 3), np.uint8))
+        # a road may fade before its bridge: the mark is beside its end, or further on the way to the water
+        self.beside, self.ahead = (cv2.dilate(ends, np.ones((2 * reach + 1,) * 2, np.uint8)) for reach in (BESIDE_END, AHEAD_OF_END))
+
+    def _along(self, mask, start, end):
+        column, row = np.linspace(start, end, int(np.abs(np.subtract(end, start)).max()) + 1).round().astype(int).T
+        return mask[row, column] > 0
 
     def is_wet(self, start, end):
-        column, row = np.linspace(start, end, int(np.abs(np.subtract(end, start)).max()) + 1).round().astype(int).T
-        return self.water[row, column].any()
+        return self._along(self.water, start, end).any()
+
+    def is_decked(self, start, end):
+        """Is the most of what is over the water, from one bank to the other, as dark as a deck?"""
+        dark, over = (self._along(mask, start, end) for mask in (self.dark, self.water))
+        river = np.flatnonzero(dark | over)
+        return dark[river[0]:river[-1] + 1].mean() >= DECKED if len(river) else False
 
     def is_span(self, start, end):
-        return self.is_wet(start, end) and all(self.ends[int(round(row)), int(round(column))] for column, row in (start, end))
+        wet = np.flatnonzero(self._along(self.water, start, end))
+        if not len(wet):
+            return False
+        ahead, beside = (self._along(mask, start, end) for mask in (self.ahead, self.beside))
+        return bool((beside[0] or ahead[:wet[0] + 1].any()) and (beside[-1] or ahead[wet[-1]:].any()))
 
     def __call__(self, start, end):
-        return self.is_wet(start, end) and not self.is_span(start, end)
+        return self.is_wet(start, end) and not self.is_span(start, end) and not self.is_decked(start, end)
 
 
 def road_edges(square, wide, spans):
@@ -325,7 +342,7 @@ def road_edges(square, wide, spans):
     joined = close_gaps(edges, flat, ford)[0]
     if ford:
         spans += [line + square.offset for _, _, line, _ in joined[len(edges):]
-                  if ford.is_span(*line) and square.owns(line.mean(0)[None])[0]]
+                  if ford.is_span(*line) and not ford.is_decked(*line) and square.owns(line.mean(0)[None])[0]]
     edges = across_decks(joined, flat_map.deck_mask(square) if flat else deck_mask(square), flat)
     if flat:                    # there a road is drawn over the trees
         return touching(edges, dead_ends(edges))

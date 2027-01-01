@@ -5,16 +5,17 @@
 import { get, list } from './lua.js';
 import { mapUnits } from './edit.js';
 import { isAircraft } from './kinds.js';
+import { LANDS } from './route.js';
 import { groups } from './views.js';
 
-const LANDS = ['Landing', 'LandingReFuAr'];
+const LANDINGS = ['Landing', 'LandingReFuAr']; // the actions of DCS that LANDS names
 
 /** The fields of an aircraft that goes to this stand, and those of one that goes where DCS sends it. */
 export const landsOn = (stand) => ({ parking_landing: String(stand.id), parking_landing_id: stand.name });
 export const LANDS_ANYWHERE = { parking_landing: undefined, parking_landing_id: undefined };
 
 /** The airfield where a route comes down for the last time, or undefined. @param {object[]} points the tables of its points */
-export const landsAt = (points) => get(points.findLast((point, i) => i > 0 && LANDS.includes(get(point, 'action'))), 'airdromeId');
+export const landsAt = (points) => get(points.findLast((point, i) => i > 0 && LANDINGS.includes(get(point, 'action'))), 'airdromeId');
 
 /** The table of a flight without its stands, when it has some. */
 export const withoutLandingStands = (table) => (list(get(table, 'units')).some((unit) => get(unit, 'parking_landing') !== undefined)
@@ -22,7 +23,7 @@ export const withoutLandingStands = (table) => (list(get(table, 'units')).some((
 
 /** The airfield where a flight lands for good, from its view, or null. @param {import('./views.js').GroupView} group */
 export const endsAt = ({ category, route }) => (isAircraft(category)
-  ? route.findLast(({ type }, i) => i > 0 && (type === 'land' || type === 'landRefuelRearm'))?.airbaseId ?? null : null);
+  ? route.findLast(({ type }, i) => i > 0 && LANDS.includes(type))?.airbaseId ?? null : null);
 
 /**
  * The stands of an airfield that are kept for whoever lands there: a Map from the id of a stand, as a text, to that of its flight.

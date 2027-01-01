@@ -163,7 +163,8 @@ test('a trigger that looks at the whole side keeps the traffic out of its zone',
   assert.ok(crosses(through, zone));
   const watched = apply(state, [{ op: 'add_group', input: { side: 'red', country: 'USSR', pos: clearNear({ x: FIRST.x + 9000, y: FIRST.y }),
     name: 'RESERVE', lateActivation: true, units: [{ type: 'Ural-375' }] } },
-  { op: 'add_trigger', input: { recipe: 'playerNear', values: { side: 'red', distanceM: zone.radiusM, around: { kind: 'point', x: zone.x, y: zone.y },
+  { op: 'add_zone', input: { name: 'GATE', pos: { x: zone.x, y: zone.y }, radiusM: 500 } },
+  { op: 'add_trigger', input: { recipe: 'playerNear', values: { side: 'red', distanceM: zone.radiusM, around: { kind: 'zone', id: '$1.zoneId' },
     spawnId: '$0.groupId' } } }], terrain);
   const kept = trafficOf(give(watched));
   assert.ok(kept.length > 0 && kept.every((one) => !crosses(one, zone)));
