@@ -77,6 +77,16 @@ test('what he thinks goes back as it came as long as the request lasts, and no f
   assertWhole(sent.at(-1).json.messages);
 });
 
+test('a text without a word does not go back: the service would refuse it', async () => {
+  const blank = (text) => answer(words(text), use('find_place', { name: 'Homs' }), words('\n'));
+  const { talk, sent, wrong } = talkWith(blank(''), blank('\n\n'), answer(words('Voilà.')), answer(words('Bonsoir.')));
+  const { say, spent } = await ask(talk);
+  await ask(talk);
+  assert.deepEqual([say, spent.turns, wrong, sent.length], ['Voilà.', 3, [], 4]);
+  const texts = sent.flatMap(({ json }) => json.messages.flatMap(({ content }) => content)).filter(({ type }) => type === 'text');
+  assert.ok(texts.every(({ text }) => text.trim()));
+});
+
 test('a request that only thought, or that ends on a call, leaves a conversation that goes on', async () => {
   const thought = { status: 200, body: { content: [{ type: 'thinking', thinking: '', signature: 'x' }], stop_reason: 'max_tokens' } };
   const calls = answer(use('find_place', { name: 'Homs' }));
@@ -122,6 +132,12 @@ test('what the service refuses is told apart, and nothing is left of the request
     await ask(talk);
     assert.equal(sent.at(-1).json.messages.length, 1, 'the conversation is as it was before');
   }
+});
+
+test('a key of a whole organization is told apart from an account without money', async () => {
+  const body = { error: { type: 'invalid_request_error', message: 'This request must include the anthropic-workspace-id header.' } };
+  const { talk } = talkWith({ status: 400, body }, { status: 400, body: { error: { message: 'Your credit balance is too low.' } } });
+  assert.deepEqual([await codeOf(ask(talk)), await codeOf(ask(talk))], ['NO_WORKSPACE', 'BAD_REQUEST']);
 });
 
 test('a service that is busy is asked again, later and later, then given up', async () => {

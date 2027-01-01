@@ -69,7 +69,7 @@ export function claudeService({ fetch: call, keyOf, modelId, wait, onWait = () =
     } catch {
       throw new ServiceError(signal?.aborted ? 'STOPPED' : 'NETWORK');
     }
-    if (!response.ok) throw new ServiceError(BY_STATUS[response.status] ?? (response.status >= 500 ? 'BUSY' : 'BAD_REQUEST'),
+    if (!response.ok) throw new ServiceError(await codeOf(response),
       { status: response.status, afterS: Number(response.headers.get('retry-after')) || null });
     try {
       return read(await response.json());
@@ -94,6 +94,13 @@ export function claudeService({ fetch: call, keyOf, modelId, wait, onWait = () =
       }
     },
   };
+}
+
+/** A key that holds for a whole organization has to say for which workspace it asks: only the text of the service tells it apart. */
+async function codeOf(response) {
+  const { status } = response;
+  if (status === 400 && /workspace/i.test(await response.text().catch(() => ''))) return 'NO_WORKSPACE';
+  return BY_STATUS[status] ?? (status >= 500 ? 'BUSY' : 'BAD_REQUEST');
 }
 
 /** What comes before is the same at the next call: the service keeps it, and reads it again for less. */

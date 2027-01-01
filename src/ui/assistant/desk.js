@@ -211,19 +211,23 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     tell();
   }
 
-  /** An undo that goes back to the mission of before takes what was applied away with it; a redo brings it back. */
+  /**
+   * An undo that goes back to the mission of before takes what was applied away with it; a redo brings it back, whatever became of it
+   * meanwhile: taken again, it has nothing to wait for any more.
+   */
   function followUndo() {
     const { state } = app.store;
     const isHere = ({ status, nth: n }) => {
       const { before, after } = applied.get(n) ?? {};
       return applied.has(n) && state === (status === 'applied' ? before : after);
     };
+    if (thread.some((entry) => entry.status === 'waiting' && isHere(entry))) propose(null);
     if (!thread.some(isHere)) return;
     thread = thread.map((entry) => {
       if (!isHere(entry)) return entry;
       const status = entry.status === 'applied' ? 'undone' : 'applied';
       fates.set(applied.get(entry.nth).draft, status === 'applied' ? 'applied' : 'dropped');
-      return { ...entry, status };
+      return { ...entry, status, why: undefined };
     });
     tell();
   }
@@ -233,7 +237,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     const made = applied.get(n);
     if (!made || working || draft) return;
     const held = onMission(made.draft, app.store.state, env());
-    const renew = (entry) => { thread = thread.map((one) => (one.nth === n ? { ...one, nth: undefined, ...entry } : one)); };
+    const renew = (entry) => { thread = thread.map((one) => (one.nth === n ? { ...one, ...entry } : one)); };
     if (held.ok) {
       about = made.about;
       const { refused, seen } = about;

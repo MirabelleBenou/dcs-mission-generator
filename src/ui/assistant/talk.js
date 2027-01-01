@@ -64,8 +64,8 @@ export function createTalk(service) {
       spent.turns = turn;
       if (stopReason === 'refusal') throw new ServiceError('REFUSED');
       const calls = content.filter(({ type }) => type === 'tool_use'), say = wordsIn(content), isCut = stopReason === 'max_tokens';
-      // all of it goes back as it came
-      own.push({ role: 'assistant', content: content.length ? content : SAID_NOTHING });
+      const back = worthSaying(content);
+      own.push({ role: 'assistant', content: back.length ? back : SAID_NOTHING });
       if (!calls.length || isLast) {
         // a call that nobody answers would make the next request a wrong one
         if (calls.length) own.push({ role: 'user', content: calls.map((call) => resultOf(call, { stopped: true }, true)) });
@@ -138,6 +138,17 @@ function withinReach(exchanges, holds) {
 /** What it thinks, in clear or not. */
 const THOUGHTS = ['thinking', 'redacted_thinking'];
 const SAID_NOTHING = [{ type: 'text', text: '…' }];
+const isThought = (block) => THOUGHTS.includes(block?.type), isBlank = ({ type, text }) => type === 'text' && !text.trim();
+
+/**
+ * All that he said, as it came, but a text without a word: the service gives some before a call, and refuses them when they come back.
+ * Between two thoughts nothing moves, for they hold one after the other.
+ */
+function worthSaying(content) {
+  const isInside = (i) => isThought(content.slice(0, i).findLast((block) => !isBlank(block)))
+    && isThought(content.slice(i + 1).find((block) => !isBlank(block)));
+  return content.filter((block, i) => !isBlank(block) || isInside(i));
+}
 
 /**
  * A request that is over, as it goes out with the next one: without what the model thought, which only holds for the same tools, the same
@@ -146,7 +157,7 @@ const SAID_NOTHING = [{ type: 'text', text: '…' }];
 function finished(messages) {
   const whole = messages.map(({ role, content }) => {
     if (role !== 'assistant') return { role, content };
-    const said = content.filter(({ type, text }) => !THOUGHTS.includes(type) && (type !== 'text' || text.trim()));
+    const said = content.filter((block) => !isThought(block) && !isBlank(block));
     return { role, content: said.length ? said : SAID_NOTHING };
   });
   return whole.at(-1).role === 'assistant' ? whole : [...whole, { role: 'assistant', content: SAID_NOTHING }];

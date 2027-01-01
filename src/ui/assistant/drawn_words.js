@@ -13,7 +13,7 @@ import { baseTitle, typeName } from '../names.js';
 import { groupTitle, objectiveOf, templateName } from '../titles.js';
 import { hasText, t } from '../i18n.js';
 import { composition, listText } from '../words.js';
-import { baseNameOf } from './summary.js';
+import { baseNameOf, roleInDraw } from './summary.js';
 import { fromBase } from './wording.js';
 
 const says = (name, params) => t(`assistant.says.${name}`, params);
@@ -71,7 +71,8 @@ const madeOf = (site) => [...new Map(site.map((group) => [group.category, site.f
 
 /** « 4 × OH-58D, attaque, de Minakh ». */
 function flightText(state, group, { form, isThere, tables }) {
-  const card = form.flights.find(({ placed }) => placed === group.id), role = card && roleFor(card, settingOf(state, form), tables);
+  const card = form.flights.find(({ placed }) => placed === group.id);
+  const role = roleInDraw(state, group, card && roleFor(card, settingOf(state, form), tables));
   const from = baseNameOf(state, tables, group);
   return [composition(group), role && t(`order.role.${role}.short`), from && fromBase(baseTitle(from)),
     !group.players && t('order.crew.ai'), isThere && says('there')].filter(Boolean).join(', ');
@@ -81,7 +82,8 @@ function flightText(state, group, { form, isThere, tables }) {
 function foesText(state, sites, isAbout) {
   const around = sites.filter(([{ meta }]) => AROUND.includes(meta.role)), goal = objectiveOf(state);
   const arms = armsOf([...around, ...sites.filter((site) => isAbout(site) && !around.includes(site))].flat());
-  const rest = sites.filter((site) => !isAbout(site) && !(around.includes(site) && armsOf(site).n));
+  // without an objective there is nothing to defend: each site is said for itself
+  const rest = goal ? sites.filter((site) => !isAbout(site) && !(around.includes(site) && armsOf(site).n)) : sites;
   const first = goal && [goal.title, arms.n ? says('defended', { n: arms.n, arms: listText(arms.names) }) : says('undefended')].join(', ');
   return [first, ...rest.map((site) => {
     const own = armsOf(site), [{ meta }] = site;

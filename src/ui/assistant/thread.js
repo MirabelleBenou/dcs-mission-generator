@@ -27,7 +27,7 @@ export function entryView(entry, actions) {
 const askView = ({ text }) => el('p', { class: 'mg-a-ask' }, text);
 
 /** What one puts right in the settings: another key, another model. */
-const OF_THE_SETTINGS = ['NO_KEY', 'BAD_KEY', 'NOT_ALLOWED', 'NO_MODEL', 'BAD_REQUEST', 'LIMIT_TOO_LOW'];
+const OF_THE_SETTINGS = ['NO_KEY', 'BAD_KEY', 'NOT_ALLOWED', 'NO_MODEL', 'BAD_REQUEST', 'NO_WORKSPACE', 'LIMIT_TOO_LOW'];
 
 function errorText({ code, params }) {
   if (code !== 'LIMIT_TOO_LOW') return t(`assistant.error.${code}`);
@@ -47,7 +47,9 @@ function answerView(entry, { apply, drop, again, takeAgain, canTake, isHeld, isW
   const { say, proposal, status, why, short, spent, request } = entry;
   const words = [say && el('p', { class: 'mg-a-say' }, say),
     short && el('p', { class: 'mg-a-short' }, t(`assistant.short.${short}`, { n: MOST_TURNS }))];
-  const cost = spent && spentNote(spent);
+  const cost = spent && spentNote(spent), askAgain = () => el('div', { class: 'mg-a-actions' },
+    button({ label: t('assistant.again'), name: 'assistant.again', disabled: isHeld, onClick: () => again({ request }) }));
+  if (!say && !short && !proposal && !status) words.push(el('p', { class: 'mg-a-short' }, t('assistant.noWord')), request && askAgain());
   if (!proposal && !status) return el('div', { class: 'mg-a-answer' }, ...words, cost);
   const isWaiting = status === 'waiting';
   return el('section', { class: 'mg-a-card', 'data-status': status ?? 'none', 'aria-label': t('assistant.proposal') },
@@ -55,8 +57,7 @@ function answerView(entry, { apply, drop, again, takeAgain, canTake, isHeld, isW
       el('span', {}, t(status ? `assistant.proposal.${status}` : 'assistant.nothing'))),
     ...words,
     status === 'lost' && el('p', { class: 'mg-a-short' }, why),
-    status === 'lost' && request && el('div', { class: 'mg-a-actions' },
-      button({ label: t('assistant.again'), name: 'assistant.again', disabled: isHeld, onClick: () => again({ request }) })),
+    status === 'lost' && request && askAgain(),
     canTake(entry) && el('div', { class: 'mg-a-actions' }, button({ label: t('assistant.takeAgain'),
       name: 'assistant.takeAgain', disabled: isHeld || isOtherWaiting, onClick: () => takeAgain(entry) })),
     proposal && parts(proposal),
