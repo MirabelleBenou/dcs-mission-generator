@@ -6,7 +6,7 @@
   "families: what a country was equipped with; the others, in the west.",
   "aircraft: by country, then `west` and `east` for the others: type, sort, first and last year in which it was common there (null: still in 2020). From public histories of the air forces; a type stands for its family.",
   "gear: what stands beside an aircraft, by sort: types, of which side (`west`, `east`, or any), first year, how far it goes around its middle in metres. trucks and men: the same, by what they are for.",
-  "camps, and around a pad `posts`: pieces as [sort, ahead, right, heading], in metres from the middle; the heading in degrees, from that of the camp."
+  "camps in the open, `yards` that hold on a stand, and around a pad `posts`: pieces as [sort, ahead, right, heading], in metres from the middle; the heading in degrees, from that of the camp."
  ],
  "levels": {
   "light": {"statics": 40, "bases": 1, "aircraft": 4, "objects": 8, "camps": 0, "helicopters": 2},
@@ -346,6 +346,11 @@
   {"id": "crews", "pieces": [["tent", 0, -10, 90], ["tent", 0, 10, 90], ["truck", 26, -12, 0], ["truck", 26, -6, 0], ["car", 25, 2, 10], ["box", -20, -12, 90], ["box", -20, -6, 90], ["pallet", -18, 2, 0], ["pallet", -18, 5, 15], ["drums", -17, 9, 0], ["drums", -16.2, 9.9, 0], ["man", 13, -3, 200], ["man", 14, -2, 20], ["man", 12, 7, 110], ["light", 16, 14, 45]]},
   {"id": "stores", "pieces": [["box", 0, -15, 0], ["box", 0, -9, 0], ["box", 0, -3, 0], ["box", 12, -15, 0], ["tent", 2, 14, 0], ["pallet", 13, -8, 0], ["pallet", 13, -5, 0], ["pallet", 15.5, -6.5, 20], ["fuelTruck", -16, -10, 90], ["truck", -16, 4, 90], ["truck", 24, -4, 85], ["man", 18, -3, 150], ["man", 19, -5, 330], ["man", -9, -6, 60], ["drums", 8, 3, 0], ["drums", 8.9, 3.4, 0], ["drums", 8.2, 4.5, 0]]},
   {"id": "fire", "pieces": [["fireTruck", 0, -8, 0], ["fireTruck", 0, -1, 0], ["car", -1, 6, 0], ["tent", -20, -4, 90], ["box", -19, 11, 0], ["extinguisher", 6, -12, 0], ["extinguisher", 6, -10.5, 0], ["man", 8, -5, 30], ["man", 8.5, -3.5, 240], ["man", -8, 2, 180], ["power", -6, 17, 0], ["drums", -10, 16, 0]]}
+ ],
+ "yards": [
+  {"id": "motors", "pieces": [["truck", 4, -5.4, 180], ["truck", 4, -1.5, 180], ["fuelTruck", 3.6, 2.4, 180], ["car", 5.5, 5.7, 180], ["pallet", -5.5, -4.6, 0], ["pallet", -5.5, -2.4, 10], ["drums", -6, 0.6, 0], ["drums", -5.9, 1.5, 0], ["drums", -5.2, 1, 0], ["man", -2.6, -0.6, 190], ["man", -2.9, 0.7, 300], ["extinguisher", -6.4, 4.6, 0]]},
+  {"id": "stores", "pieces": [["box", 6, -5, 90], ["box", 2.6, -5, 90], ["box", -0.8, -5, 90], ["pallet", 5.8, -1.6, 0], ["pallet", 3.9, -1.6, 0], ["pallet", 5.7, 0.4, 15], ["truck", -3.6, 2.8, 0], ["man", 1.2, 0.6, 90], ["man", 1.3, 2, 260], ["drums", -6.6, -4.8, 0], ["drums", -6.6, -3.9, 0], ["light", 6, 4.6, 200]]},
+  {"id": "works", "pieces": [["power", 5.6, -4, 90], ["tug", 3, -0.6, 10], ["tools", 1.6, 2.6, 0], ["tools", 0.7, 3.1, 80], ["ladder", -1.6, 4.4, 90], ["ladder", -3.4, 4.4, 90], ["cone", 7.2, 0.6, 0], ["cone", 7.2, 2, 0], ["box", -5.6, -4.4, 0], ["pallet", -5.6, -0.9, 5], ["car", -5.2, 4.2, 180], ["man", 1.2, 1.2, 160], ["man", 2.8, 2.1, 250]]}
  ],
  "posts": [
   {"id": "tents", "pieces": [["tent", 0, -10, 90], ["tent", 0, 10, 90], ["extinguisher", 11, -1, 0], ["man", 13, 2, 10], ["man", 14, 3.2, 200], ["man", -11, 0, 180], ["man", 12, -9, 300]]},

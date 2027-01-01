@@ -393,3 +393,13 @@ p.mg-label { margin-top: 14px; }
 /* where to go for what a list does not hold */
 .mg-elsewhere { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; }
 .mg-elsewhere .tbm-cat { min-height: 44px; }
+
+/* ---------- the life of the bases ---------- */
+.mg-life { padding: 4px 18px 14px; border-bottom: 1px solid var(--mg-line); }
+.mg-life .mg-set-line { align-items: center; }
+.mg-life .mg-item { flex: 1; padding-left: 0; }
+.mg-life .mg-set-pieces .mg-item { padding-left: 14px; }
+.mg-life-there { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding-bottom: 8px; }
+.mg-life-plan { margin-top: 12px; }
+.mg-life-plan p { margin: 0; }
+.mg-life-base { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }

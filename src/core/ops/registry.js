@@ -43,7 +43,7 @@ import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
 import { setBriefingMaps } from './maps.js';
 import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setEvent, setGenerator } from './frame.js';
-import { setLife } from './life.js';
+import { setLifeWith } from './life.js';
 import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
@@ -64,24 +64,7 @@ const applyBatch = defineOp({
   ],
   returns: { results: 'what each operation returned', diff: 'the ids of the groups added, changed and removed' },
   run(ctx, { operations, dryRun = false }) {
-    const results = [],
-      changed = [],
-      warnings = [];
-    let { state } = ctx;
-    operations.forEach(({ op, input }, index) => {
-      if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
-      if (registry.get(op)?.kind === 'file') throw new Refusal('NOT_IN_A_BATCH', { index, op });
-      const {
-        state: next,
-        changed: refs,
-        warnings: said,
-        ...returned
-      } = attempt(() => runOperation({ ...ctx, state }, op, withEarlier(input, results)), { index, op });
-      state = next;
-      changed.push(...refs);
-      warnings.push(...said);
-      results.push(returned);
-    });
+    const { state, changed, warnings, results } = runAll(ctx, operations);
     return {
       state: dryRun ? ctx.state : state,
       changed: dryRun ? [] : distinct(changed),
@@ -91,6 +74,35 @@ const applyBatch = defineOp({
     };
   },
 });
+
+/**
+ * Operations one after the other, each on what the last one gave. `$0` in an input is the first of them. `put` runs some of them its own
+ * way: it gives what the operation does, or null for the others.
+ */
+function runAll(ctx, operations, put = () => null) {
+  const results = [],
+    changed = [],
+    warnings = [];
+  let { state } = ctx;
+  operations.forEach(({ op, input }, index) => {
+    if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
+    if (registry.get(op)?.kind === 'file') throw new Refusal('NOT_IN_A_BATCH', { index, op });
+    const now = { ...ctx, state };
+    const done = attempt(() => {
+      // the pieces of a life count from the first of them, not from that of the batch
+      const ready = op === 'set_life' ? input : withEarlier(input, results);
+      return put(now, op, ready) ?? runOperation(now, op, ready);
+    }, { index, op });
+    const { state: next, changed: refs, warnings: said = [], ...returned } = done;
+    state = next;
+    changed.push(...refs);
+    warnings.push(...said);
+    results.push(returned);
+  });
+  return { state, changed, warnings, results };
+}
+
+const setLife = setLifeWith(runAll);
 
 function attempt(run, where) {
   try {

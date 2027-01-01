@@ -26,6 +26,8 @@ const PLACES = ['players', 'side', 'chosen'];
 /** A finger that falls that close to a base means it. */
 const NEAR_M = 4000;
 const MOST_FREE = 40;
+/** As close as the map goes to show a base: its things are then apart. */
+const CLOSE_ZOOM = 17;
 
 const fresh = app => ({ ...usualLife(KINDS_READY), side: sideOfPlayers(app) ?? 'blue', seed: newSeed() });
 const askedIn = app => viewOf(app)?.asked ?? lifeOf(app.store.state)?.asked ?? fresh(app);
@@ -88,7 +90,7 @@ export function lifePart(app, { unfolded, redraw }) {
   const settings = button({ label: t('life.settings'), name: 'life.settings', quiet: true, onClick: () => openLife(app) });
   if (!all.length) {
     const give = () => (put(app, askedIn(app)) ? undefined : openLife(app));
-    return el('section', { class: 'mg-part mg-life' }, el('h3', {}, t('life.title')), el('div', { class: 'mg-row' },
+    return el('section', { class: 'mg-life' }, el('div', { class: 'mg-row' },
       button({ label: t('life.give'), icon: 'life', name: 'life.give', onClick: give }), settings), note(t('life.give.text')));
   }
   const isOpen = unfolded.has('life'), toggle = () => {
@@ -104,8 +106,7 @@ export function lifePart(app, { unfolded, redraw }) {
       app.show(app.panel);
     } });
   const told = lifeTold(app.store.state);
-  return el('section', { class: 'mg-part mg-life' }, el('h3', {}, t('life.title')),
-    el('div', { class: 'mg-set-line' }, line, eye),
+  return el('section', { class: 'mg-life', 'aria-label': t('life.title') }, el('div', { class: 'mg-set-line' }, line, eye),
     isOpen && el('div', { class: 'mg-set-pieces' }, ...lifeByBase(app.store).map(base => baseRow(base)),
       told.length > 0 && el('ul', { class: 'mg-warnings' }, ...told.map(text => el('li', {}, text)))),
     el('div', { class: 'mg-row' }, button({ label: t('life.remove'), icon: 'trash', name: 'life.remove', onClick: () => takeAway(app) }),
@@ -113,7 +114,7 @@ export function lifePart(app, { unfolded, redraw }) {
 }
 
 const baseRow = ({ site, name, list }) => el('button', { type: 'button', class: 'mg-item', name: `life.${site}`,
-  onclick: () => showOnMap(list) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
+  onclick: () => showOnMap(list, CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
   { n: list.length }))));
 
 // ---- the panel
@@ -126,15 +127,17 @@ export function lifePanel(app) {
   };
   return el('div', { class: 'mg-life-panel' },
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('life.title')), el('p', {}, t('life.text')))),
-    has > 0 && note(t('life.there', { n: has, bases: basesText(lifeByBase(app.store)) })),
+    el('div', { class: 'mg-pad' }, has > 0 && el('div', { class: 'mg-life-there' }, note(t('life.there', { n: has,
+      bases: basesText(lifeByBase(app.store)) })), button({ label: t('life.remove'), icon: 'trash', name: 'life.remove',
+      onClick: () => takeAway(app) })),
     segmented({ label: t('life.level'), name: 'life.level', value: asked.level, onChange: level => set({ level }),
       options: LIFE_LEVELS.map(value => ({ value, label: t(`life.level.${value}`) })) }),
     ...KINDS_READY.flatMap(kind => kindRow(app, kind, asked, set)),
     sideRow(app, plan, asked, set),
-    previewOf(app, plan, asked),
+    previewOf(app, plan, asked)),
     section({ id: 'life.settings', title: t('life.settings.title'), open: asked.where === 'chosen' || !plan.bases.length,
       summary: t(`life.where.${asked.where}`), body: settingsOf(app, asked, set) }),
-    note(t('life.unseen')));
+    el('div', { class: 'mg-pad' }, note(t('life.unseen'))));
 }
 
 /** A kind that has nowhere to go says why, and cannot be ticked. */
@@ -235,19 +238,19 @@ function pickBase(app) {
   } });
 }
 
-/** Back, then what is done: it stays on the screen, to see what came of it. */
+/** Back, then one thing to do: put it, put it in the place of what is there, or draw again what is there as it was asked. */
 export function lifeFoot(app) {
   const asked = askedIn(app), plan = planFor(app, asked), has = lifeIn(app.store.state).length > 0;
+  const isThere = has && JSON.stringify(asked) === JSON.stringify(lifeOf(app.store.state)?.asked);
   const again = () => {
     const next = { ...asked, seed: newSeed() };
     views.set(app.session, { isOpen: true, asked: next });
     if (!put(app, next)) app.show('mission');
   };
   return [button({ label: t('life.back'), name: 'life.back', onClick: () => closeLife(app) }),
-    has && button({ label: t('life.remove'), icon: 'trash', name: 'life.remove', onClick: () => takeAway(app) }),
-    has && button({ label: t('life.again'), icon: 'dice', name: 'life.again', onClick: again }),
-    button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
-      onClick: () => put(app, asked) })].filter(Boolean);
+    isThere ? button({ label: t('life.again'), icon: 'dice', primary: true, name: 'life.again', onClick: again })
+      : button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
+        onClick: () => put(app, asked) })];
 }
 
 /** « Peupler cette base », on the card of one. @param {{ airbaseId?: number, padId?: number, shipId?: number }} base */

@@ -7,6 +7,7 @@ import { objectiveOf } from '../titles.js';
 import { drawnText } from '../why.js';
 import { notPlaced, notPlacedText } from './flights.js';
 import { hourOf } from './hours.js';
+import { lifeSaid } from './life.js';
 import { sortOf } from './order.js';
 import { awayFrom, whereabouts } from './places.js';
 import { checkSaid, inEnglish, warningSaid, withSentences } from './said.js';
@@ -32,6 +33,7 @@ function drawnSaid(before, draft, env) {
     ...filled('otherwise', draw.told.map(({ key, params }) => t(key, params))),
     ...filled('sinceLastDraw', sinceLast(before.state, state, env)),
     others: drawn.filter((group) => !isFlight(group) && group.category !== 'static').map((group) => groupLine(where, group)),
+    ...(lifeSaid(where) && { lifeOfTheBases: lifeSaid(where) }),
     notDone: draw.refused.map((one) => ({ code: one.code, says: drawnText(one) })), newChecks: newChecks(before, draft, env) };
 }
 
@@ -76,7 +78,8 @@ function changedSaid(before, { draft, results, warnings, aside, spots }, env) {
   };
   const returned = results.map((result, index) => ({ index, ...Object.fromEntries(Object.entries(result).filter(isTold)),
     ...placeOf(result, index) })).filter((one) => Object.keys(one).length > 1);
-  return { done: true, ...(returned.length && { returned: withSentences(returned, env.tables) }),
+  const life = results.some(({ put }) => put !== undefined) && lifeSaid({ state: draft.state, ...env });
+  return { done: true, ...(life && { lifeOfTheBases: life }), ...(returned.length && { returned: withSentences(returned, env.tables) }),
     ...filled('movedAside', aside.map((one) => ({ ...one, why: 'the ground there did not take it' }))),
     ...filled('warnings', warnings.map(warningSaid)), newChecks: newChecks(before, draft, env) };
 }

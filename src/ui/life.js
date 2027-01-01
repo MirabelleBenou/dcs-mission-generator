@@ -23,13 +23,12 @@ export const lifeIn = state => groups(state).filter(isLife);
  */
 export function lifeByBase({ state, terrain }) {
   const all = groups(state), pads = all.filter(isPad), bySite = Map.groupBy(all.filter(isLife), siteOfLife);
-  const ships = new Map(all.filter(({ category }) => category === 'ship').flatMap(({ units }) => units.map(({ id, name }) => [id, name])));
   const nearest = (places, at, withinM) => places.map(place => ({ place, metres: distance(place, at) }))
     .filter(({ metres }) => metres < withinM).sort((a, b) => a.metres - b.metres)[0]?.place;
+  const known = lifeOf(state)?.sites ?? {};
   return [...bySite].map(([site, list]) => {
-    const at = middle(list), ship = ships.get(list[0].units[0]?.linkedTo);
-    if (ship) return { site, list, ...at, name: ship };
-    const pad = nearest(pads, at, PAD_M), field = pad ? null : nearest(terrain?.airfields ?? [], at, AIRFIELD_M);
+    if (known[site]) return { site, list, ...middle(list), name: baseTitle(known[site]) };
+    const at = middle(list), pad = nearest(pads, at, PAD_M), field = pad ? null : nearest(terrain?.airfields ?? [], at, AIRFIELD_M);
     return { site, list, ...at, name: pad ? groupTitle(pad) : field ? baseTitle(field.name) : site };
   });
 }
@@ -45,7 +44,10 @@ export const lifeTold = state => toldTexts(lifeOf(state)?.told ?? []);
 export const basesText = bases => listText(bases.map(({ name }) => baseTitle(name)));
 
 const KEY = 'life_hidden_v1';
+const heard = [];
 let hidden = null;
+/** The map hears of it. @param {() => void} fn */
+export const onLifeShown = fn => heard.push(fn);
 /** Does the map show it? Kept on the device; for as long as the page is open when it keeps nothing. */
 export function isLifeShown() {
   if (hidden === null) {
@@ -64,4 +66,5 @@ export function showLife(isShown) {
   } catch {
     // the page remembers it
   }
+  heard.forEach(fn => fn());
 }

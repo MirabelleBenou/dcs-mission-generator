@@ -41,7 +41,7 @@ const NOTHING = { statics: 0, flights: 0, bases: 0, ships: 0 };
 const added = (a, b) => Object.fromEntries(Object.keys(NOTHING).map((name) => [name, a[name] + (b[name] ?? 0)]));
 
 /**
- * The operations that take the life of the mission away and put another one. The same thing asked of the same mission gives the same life.
+ * The one operation that takes the life of the mission away and puts another one. The same thing asked of the same mission gives the same.
  * @param {Asked} asked
  * @param {{ state: object, terrain: object|null, tables: object }} context
  * @returns {Life}
@@ -50,7 +50,9 @@ export function lifeFor(asked, { state, terrain, tables }) {
   const bare = runOperation({ state, terrain, tables }, 'set_life', { asked: null }).state;
   const level = tables.life.levels[asked.level], { bases, told } = basesFor(asked, { state: bare, terrain, tables, level });
   const world = { state: bare, terrain, tables, year: Number(clock(bare).date.slice(0, 4)), level, bases,
-    room: { statics: level.statics, flights: level.flights ?? 0 }, put: putter(bare, bases) };
+    room: { statics: level.statics, flights: level.flights ?? 0 }, put: null };
+  const { put, sites, countOf } = putter(bare, bases);
+  world.put = put;
   let life = { operations: [], told, count: NOTHING };
   for (const kind of LIFE_KINDS.filter((one) => asked.kinds.includes(one) && Object.hasOwn(MAKERS, one))) {
     const made = MAKERS[kind](asked, world, createRandom(asked.seed, 'life', kind));
@@ -58,14 +60,14 @@ export function lifeFor(asked, { state, terrain, tables }) {
       count: added(life.count, made.count) };
     world.room = { statics: world.room.statics - made.count.statics, flights: world.room.flights - made.count.flights };
   }
-  const first = { op: 'set_life', input: { asked, count: life.count, told: life.told } };
-  return { ...life, operations: [first, ...shifted(life.operations, 1)],
-    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: world.put.of(base) })) };
+  const said = { asked, count: life.count, told: life.told, sites };
+  return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],
+    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: countOf(base) })) };
 }
 
 const EARLIER = /^\$(\d+)\./;
-/** Operations that come after `by` others in a batch: what one says of an earlier one (`$0.groupId`) follows. */
-export function shifted(operations, by) {
+/** Operations that come after `by` others: what one says of an earlier one (`$0.groupId`) follows. */
+function shifted(operations, by) {
   const moved = (value) => {
     if (Array.isArray(value)) return value.map(moved);
     if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, moved(v)]));
@@ -74,7 +76,10 @@ export function shifted(operations, by) {
   return by ? operations.map(({ op, input }) => ({ op, input: moved(input) })) : operations;
 }
 
-/** Names the pieces base by base, around those that stay from before. */
+/**
+ * Names the pieces base by base, around those that stay from before.
+ * @returns {{ put: LifeWorld['put'], sites: Object<string, string>, countOf: (base: object) => number }}
+ */
 function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
   const old = new Set([...held, ...touched].map(siteOfLife)), sites = new Map(), last = new Map();
@@ -87,5 +92,6 @@ function putter(state, bases) {
     return { op: 'add_static', input: { side: base.side, country: base.country, ...input, name, hidden: true,
       meta: { source: 'life', role, site, ...meta } } };
   };
-  return Object.assign(put, { of: (base) => last.get(sites.get(base)) ?? 0 });
+  const named = Object.fromEntries([...sites].map(([{ name }, site]) => [site, name]));
+  return { put, sites: named, countOf: (base) => last.get(sites.get(base)) ?? 0 };
 }

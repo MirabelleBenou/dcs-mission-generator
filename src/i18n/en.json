@@ -3702,5 +3702,8 @@
  "onDeck.note": "Twelve metres at least stay free around the places where a flight leaves or comes back, more for a big aircraft. Never seen in DCS: to be tried before a session.",
  "building.crew": "Deck crew",
  "check.DECK_IN_THE_WAY": "Objects in the way on a deck",
- "check.DECK_IN_THE_WAY.wrong": "“{name}”, on {ship}, is in the way at {spot}: {names}."
+ "check.DECK_IN_THE_WAY.wrong": "“{name}”, on {ship}, is in the way at {spot}: {names}.",
+ "group.source.life": "Life of the bases",
+ "assistant.says.the.life": "the life of the bases",
+ "refusal.NOTHING_TO_FILL": "No base to fill, or no room left there."
 }

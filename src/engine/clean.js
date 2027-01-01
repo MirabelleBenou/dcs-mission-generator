@@ -4,7 +4,7 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
-import { sortLife } from '../core/life.js';
+import { hasLife } from '../core/life.js';
 import { tankerOf } from '../core/refuel-point.js';
 import { guardsOf } from '../core/rescue.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
@@ -53,7 +53,7 @@ export function heldSites(state, isNamed = () => false) {
 export function clearLastDraw(before, order, { terrain, tables }) {
   const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
   // the life of the bases goes first: nothing is drawn around it, and it comes back around what is drawn
-  const lively = sortLife(before).gone.length || before.meta.life ? [{ op: 'set_life', input: { asked: null } }] : [];
+  const lively = hasLife(before) ? [{ op: 'set_life', input: { asked: null } }] : [];
   const state = lively.reduce((from, { op, input }) => run(from, op, input), before);
   const all = groups(state);
   const last = notesOf(state);

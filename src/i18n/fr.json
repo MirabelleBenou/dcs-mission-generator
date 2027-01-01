@@ -3702,5 +3702,8 @@
  "onDeck.note": "Douze mètres au moins restent libres autour des places où un vol part ou revient, davantage pour un gros appareil. Jamais vu dans DCS : à essayer avant une séance.",
  "building.crew": "Hommes de pont",
  "check.DECK_IN_THE_WAY": "Objets dans le chemin sur un pont",
- "check.DECK_IN_THE_WAY.wrong": "« {name} », sur {ship}, gêne en {spot} : {names}."
+ "check.DECK_IN_THE_WAY.wrong": "« {name} », sur {ship}, gêne en {spot} : {names}.",
+ "group.source.life": "Vie des bases",
+ "assistant.says.the.life": "la vie des bases",
+ "refusal.NOTHING_TO_FILL": "Aucune base à peupler, ou plus de place."
 }

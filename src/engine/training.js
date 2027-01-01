@@ -4,6 +4,7 @@
  */
 
 import { distance } from '../core/geo.js';
+import { lifeOf } from '../core/life.js';
 import { runOperation } from '../core/ops/registry.js';
 import { withMeta } from '../core/state.js';
 import { briefing, groups } from '../core/views.js';
@@ -109,7 +110,7 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order, front,
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
   const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES, { kinds } = GENRES[order.genre];
   const objective = given || { ...order.objective, near, ...(front && { behindM }), ...(isLoose && { kind: pick(random, kinds) }) };
-  const asked = { ...order, seed, objective };
+  const life = lifeOf(state)?.asked, asked = { ...order, seed, objective, ...(life && { life }) };
   const result = draw(asked, { terrain, state: empty, tables, namesFrom: numbersFrom(state) });
   if (!result.summary) return { problem: result.refused[0] };
   const routed = new Set(result.summary.routes?.map((r) => r.groupId));

@@ -56,9 +56,11 @@ export const LIFE_TOLD = {
     additionalProperties: false,
   },
 };
+/** The name of each base, by its code: `{ 'AMB-01': 'Hama' }`. */
+export const LIFE_SITES = { type: 'object', additionalProperties: { type: 'string' } };
 const LIFE = {
   type: 'object',
-  properties: { asked: LIFE_ASKED, count: LIFE_COUNT, told: LIFE_TOLD },
+  properties: { asked: LIFE_ASKED, count: LIFE_COUNT, told: LIFE_TOLD, sites: LIFE_SITES },
   required: ['asked', 'count'],
   additionalProperties: false,
 };
@@ -73,6 +75,9 @@ export const lifeSite = (n) => `AMB-${String(n).padStart(2, '0')}`;
 
 /** @param {import('./views.js').GroupView} group */
 export const isLife = ({ name, meta }) => meta?.source === 'life' || (meta?.source === undefined && NAMED.test(name));
+
+/** Is there anything of it in a mission, or anything asked? */
+export const hasLife = (state) => Boolean(state.meta.life) || groups(state).some(isLife);
 
 /** The code of the base that a piece belongs to. */
 export const siteOfLife = ({ name, meta }) => meta?.site ?? NAMED.exec(name)?.[1] ?? name;
@@ -106,8 +111,8 @@ export function makesWay(state, groupId) {
   return isLife(group) && !heldGroups(state).has(groupId);
 }
 
-/** This close to the middle of a stand, a piece is on it, whatever it is. */
-const IN_THE_WAY_M = 14;
+/** This close to the middle of a stand, a piece is on it, whatever it is: that of stands.js. The next stand may be three metres further. */
+const IN_THE_WAY_M = 10;
 
 /**
  * The pieces that stand where an aircraft of these groups starts, each with its scene: they go away, and nobody is asked.

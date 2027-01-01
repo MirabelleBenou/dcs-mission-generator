@@ -4,7 +4,7 @@
  */
 import { runOperation } from '../../core/ops/registry.js';
 import { lifeOf, usualLife } from '../../core/life.js';
-import { KINDS_READY, lifeFor, shifted } from './index.js';
+import { KINDS_READY, lifeFor } from './index.js';
 
 /**
  * What is asked of the life by an order, or null: an order that says nothing of it keeps what the mission was asked last, `life: null` is
@@ -25,5 +25,5 @@ export function withLife(drawn, order, { state, terrain, tables }) {
   if (!asked || !drawn.operations.length) return drawn;
   const after = runOperation({ state, terrain, tables }, 'apply_batch', { label: 'Draw', operations: drawn.operations }).state;
   const { operations, told, count } = lifeFor(asked, { state: after, terrain, tables });
-  return { ...drawn, operations: [...drawn.operations, ...shifted(operations, drawn.operations.length)], life: { told, count, asked } };
+  return { ...drawn, operations: [...drawn.operations, ...operations], life: { told, count, asked } };
 }

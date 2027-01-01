@@ -6,10 +6,10 @@ import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf } from '../../core/stands.js';
 import { stockView } from '../../core/stocks.js';
 import { airbaseSides, groups } from '../../core/views.js';
-import { angleBetween, distanceToPath, roundDeg, travel } from '../geometry.js';
+import { angleBetween, distanceToPath, roundDeg } from '../geometry.js';
 import { pick } from '../random.js';
-import { campsBeside } from './camps.js';
-import { roomAround } from './room.js';
+import { campsBeside, takesYard, yardOn } from './camps.js';
+import { axisOf, roomAround, toRunwayM } from './room.js';
 import { sceneAround } from './scenes.js';
 import { FIGHTS, aircraftOf, flownAs } from './things.js';
 
@@ -23,6 +23,9 @@ const ROW_M = 90;
 /** A stand as wide as that is for the big ones. */
 const WIDE_M = 36, BIG_M = 28;
 const SORTS = 3;
+/** The aircraft are chosen for the stands that come first: so many for each that is wanted. */
+const NEARLY = 2;
+const VARIED = 0.85, NEARLY_ALL = 0.8;
 
 /**
  * @param {import('./index.js').Asked} asked @param {import('./index.js').LifeWorld} world @param {() => number} random
@@ -35,10 +38,21 @@ export function standsLife(asked, world, random) {
     const parked = parkOn(asked, world, random, base, room, left());
     for (const one of parked.aircraft) addScene(operations, world, base, one, room, { random, left, objects: parked.objects });
     if (parked.said) told.push(parked.said);
-    const { level: { camps } } = world;
-    const eye = eyeOf(base) ?? parked.aircraft[0]?.stand ?? base;
-    const made = campsBeside(world, random, { base, room, eye, count: camps, left: left(), kind: 'stands', from: operations.length });
-    operations.push(...made);
+    const { level: { camps } } = world, eye = eyeOf(base) ?? parked.aircraft[0]?.stand ?? base, used = new Set();
+    let yards = 0;
+    for (const stand of parked.spare) {
+      if (yards >= Math.ceil(camps / 2)) break;
+      if (!takesYard(stand) || !parked.reserve.canTake(stand) || !room.isClear(stand, 0)) continue;
+      const made = yardOn(world, random, { base, room, stand, headingDeg: headingOn(base.field, stand), left: left(),
+        from: operations.length, used });
+      if (!made.length) continue;
+      yards++;
+      parked.reserve.take(stand);
+      room.take(stand, stand.widthM / 2);
+      operations.push(...made);
+    }
+    operations.push(...campsBeside(world, random, { base, room, eye, count: camps - yards, left: left(), kind: 'stands',
+      from: operations.length }));
     if (operations.length > before) count.bases++;
   }
   return { operations, told, count: { ...count, statics: operations.length } };
@@ -55,7 +69,7 @@ function addScene(operations, world, base, one, room, { random, left, objects })
   objects.scenes--;
   for (const { type, pos, headingDeg: turned, radiusM } of sceneAround(world, random, { stand, headingDeg, aircraft, country: base.country,
     most })) {
-    if (!room.isFarFromDepartures(pos, radiusM)) continue;
+    if (!room.isOutOfTheWay(pos, radiusM)) continue;
     objects.left--;
     operations.push(world.put(base, 'stands', { type, pos, headingDeg: turned, meta: { set: `$${main}.groupId` } }));
   }
@@ -71,28 +85,31 @@ function eyeOf({ flights }) {
 /**
  * Which aircraft goes on which stand.
  * @returns {{ aircraft: { stand: object, headingDeg: number, aircraft: object }[], objects: { left: number, scenes: number },
- *   said?: { code: string, params: object } }}
+ *   spare: object[], reserve?: ReturnType<typeof reserveOf>, said?: { code: string, params: object } }}  `spare`: the stands that nobody
+ *   has, the nearest to the players first
  */
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
-  const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 } };
-  const free = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && room.isClear(stand, 0));
+  const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
+  const free = field.stands.filter((stand) => !stand.sheltered && !holders.get(stand.id).length && room.isClear(stand, 0)
+    && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
-  const cast = castFor(tables, base, free, year, random);
   const params = { base: base.name };
   if (!free.length) return { ...nobody, said: { code: 'BASE_FULL', params } };
+  // where the AI lands, nobody knows yet whether it goes around a static: half as many, as far from the runway as there is
+  const isMet = landing.some(({ ai }) => ai), wanted = isMet ? Math.ceil(level.aircraft / 2) : level.aircraft;
+  const eye = eyeOf(base) ?? busiest(free), usable = inRows(isMet ? farFromRunway(field, free) : free, eye, Boolean(base.players));
+  const cast = castFor(tables, base, usable.slice(0, wanted * NEARLY), year, random);
   if (!cast.length) return { ...nobody, said: { code: 'NO_AIRCRAFT', params: { ...params, year } } };
   const isOpen = airbaseIsOpen(state, field.id), keepFree = asked.keepFree ?? (base.players || isOpen ? KEPT_FREE : 0);
   const open = field.stands.filter((stand) => !holders.get(stand.id).length);
   const reserve = reserveOf(tables, open, landing, keepFree);
-  // where the AI lands, nobody knows yet whether it goes around a static: half as many, as far from the runway as there is
-  const isMet = landing.some(({ ai }) => ai), wanted = isMet ? Math.ceil(level.aircraft / 2) : level.aircraft;
-  const eye = eyeOf(base) ?? busiest(free), usable = isMet ? farFromRunway(field, free) : free;
-  const chosen = clustersOn(inRows(usable, eye, Boolean(base.players)), { cast, wanted: Math.min(wanted, left), reserve, random });
+  const chosen = clustersOn(usable, { cast, wanted: Math.min(wanted, left), reserve, random });
   const aircraft = chosen.map(({ stand, aircraft: type }) => ({ stand, aircraft: type, headingDeg: headingOn(field, stand) }));
   const objects = { left: Math.round(level.objects * aircraft.length / level.aircraft), scenes: aircraft.length };
-  if (aircraft.length >= wanted) return { aircraft, objects };
-  return { aircraft, objects, said: { code: aircraft.length ? 'FEWER_AIRCRAFT' : 'BASE_FULL',
+  const taken = new Set(chosen.map(({ stand }) => stand)), spare = usable.filter((stand) => !taken.has(stand));
+  if (aircraft.length >= wanted) return { aircraft, objects, spare, reserve };
+  return { aircraft, objects, spare, reserve, said: { code: aircraft.length ? 'FEWER_AIRCRAFT' : 'BASE_FULL',
     params: { ...params, placed: aircraft.length, wanted } } };
 }
 
@@ -133,18 +150,20 @@ function castFor(tables, base, free, year, random) {
   const flown = [...base.flights].sort((a, b) => b.players - a.players).map((flight) => flownAs(tables, flight)).filter(Boolean);
   const own = flown.filter(isHere).slice(0, 1), year0 = aircraftOf(tables, base.country, year).filter(isHere);
   const others = year0.filter(({ type }) => !flown.some((one) => one.type === type));
-  const cast = [...own], ofSorts = (sorts) => others.filter((one) => sorts.includes(one.sort) && !cast.includes(one));
-  const standsOf = ({ category, sizeM }) => free.filter((stand) => fits(stand, category, sizeM)).length;
-  // one that hardly any stand takes would leave the rows to a single type
+  const cast = [...own], isOn = (stand, { category, sizeM }) => fits(stand, category, sizeM);
+  // a stand that two of them could take is never in a row of one type: whoever brings that to the most stands is wanted first
   const choose = (...sorts) => {
-    const some = ofSorts(sorts), most = Math.max(...some.map(standsOf));
-    if (some.length && cast.length < SORTS) cast.push(pick(random, some.filter((one) => standsOf(one) >= most / 2)));
+    const poor = free.filter((stand) => cast.filter((one) => isOn(stand, one)).length < 2);
+    const left = others.filter((one) => !cast.includes(one)), among = poor.length > free.length * (1 - VARIED) ? poor : free;
+    const gains = new Map(left.map((one) => [one, among.filter((stand) => isOn(stand, one)).length]));
+    const good = left.filter((one) => gains.get(one) >= Math.max(...gains.values()) * NEARLY_ALL);
+    const wished = good.filter(({ sort }) => sorts.includes(sort));
+    if (good.length && cast.length < SORTS) cast.push(pick(random, wished.length ? wished : good));
   };
-  if (own[0]?.category === 'helicopter') choose('helicopter');
-  else choose(...FIGHTS);
-  choose(...(own[0]?.category === 'helicopter' ? [...FIGHTS, 'transport'] : ['helicopter', 'transport']));
-  choose(...FIGHTS);
-  choose('helicopter', 'transport', ...FIGHTS);
+  const isOfRotors = own[0]?.category === 'helicopter';
+  if (!own.length) choose(...FIGHTS);
+  choose(...(isOfRotors ? ['helicopter'] : FIGHTS));
+  choose(...(isOfRotors ? [...FIGHTS, 'transport'] : ['helicopter', 'transport']));
   return cast;
 }
 
@@ -154,13 +173,8 @@ const busiest = (stands) => stands.reduce((best, stand) => {
   return around > best.around ? { around, stand } : best;
 }, { around: -1, stand: null }).stand;
 
-function farFromRunway({ runways }, stands) {
-  const known = runways.filter(({ lengthM }) => lengthM);
-  if (!known.length) return stands;
-  const awayM = (stand) => Math.min(...known.map((runway) => distanceToPath(stand, endsOf(runway))));
-  return [...stands].sort((a, b) => awayM(b) - awayM(a)).slice(0, Math.ceil(stands.length / 2));
-}
-const endsOf = (runway) => [0, 180].map((way) => travel(runway, runway.headingDeg + way, runway.lengthM / 2));
+const farFromRunway = (field, stands) => [...stands].sort((a, b) => (toRunwayM(field, b) - toRunwayM(field, a)) || a.id - b.id)
+  .slice(0, Math.ceil(stands.length / 2));
 
 /** The stands one after the other along their rows, from the nearest to the players that is not under their nose. */
 function inRows(stands, eye, hasPlayers) {
@@ -189,7 +203,12 @@ function clustersOn(stands, { cast, wanted, reserve, random }) {
   // a wide stand is for the big ones, as long as there are others
   const isWasted = (stand, { sizeM }) => stand.widthM >= WIDE_M && Math.max(...sizeM.slice(0, 2)) < BIG_M;
   const many = stands.filter(({ widthM }) => widthM < WIDE_M).length > wanted;
-  let now = 0, left = pick(random, CLUSTER), isGap = false;
+  // each in its turn, and never the last one again as long as another fits; what the players fly comes every other time
+  let now = cast[0], last = null, left = pick(random, CLUSTER), isGap = false;
+  const nextOf = () => {
+    const others = cast.filter((one) => one !== last);
+    return others.includes(cast[0]) && random() < 0.5 ? cast[0] : others.length ? pick(random, others) : last;
+  };
   for (const stand of stands) {
     if (chosen.length >= wanted) break;
     if (isGap) {
@@ -197,17 +216,15 @@ function clustersOn(stands, { cast, wanted, reserve, random }) {
       continue;
     }
     if (!reserve.canTake(stand)) continue;
-    const order = cast.map((_, i) => cast[(now + i) % cast.length]);
+    const order = [now, ...cast.filter((one) => one !== now && one !== last), ...(last && last !== now ? [last] : [])];
     const aircraft = order.find((one) => isFor(stand, one) && !(many && isWasted(stand, one)));
     if (!aircraft) continue;
-    if (aircraft !== cast[now % cast.length]) [now, left] = [cast.indexOf(aircraft), pick(random, CLUSTER)];
+    if (aircraft !== now) [now, left] = [aircraft, pick(random, CLUSTER)];
     chosen.push({ stand, aircraft });
     reserve.take(stand);
     if (--left === 0) {
-      // what the players fly comes back every other time
-      now = now % cast.length === 0 && cast.length > 1 ? 1 + Math.floor(random() * (cast.length - 1)) : 0;
-      left = pick(random, CLUSTER);
-      isGap = true;
+      last = now;
+      [now, left, isGap] = [nextOf(), pick(random, CLUSTER), true];
     }
   }
   return chosen;
@@ -256,7 +273,7 @@ function rowOf(stands, stand, beside) {
 function towardsRunway({ runways }, place) {
   const known = runways.filter(({ lengthM }) => lengthM);
   if (!known.length) return null;
-  const nearest = known.map((runway) => ({ runway, awayM: distanceToPath(place, endsOf(runway)) }))
+  const nearest = known.map((runway) => ({ runway, awayM: distanceToPath(place, axisOf(runway)) }))
     .sort((a, b) => a.awayM - b.awayM)[0].runway;
   const across = [90, 270].map((way) => nearest.headingDeg + way), to = headingTo(place, nearest);
   return angleBetween(across[0], to) < angleBetween(across[1], to) ? across[0] : across[1];
