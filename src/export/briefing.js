@@ -299,12 +299,12 @@ function heldText(picture, words) {
 
 /** Those that the players help. */
 function troopLines(picture, words) {
-  const { troops, holdsMin, stance } = picture.story ?? {};
+  const { troops, isUrgent, stance } = picture.story ?? {};
   if (!troops) return [];
   const values = { bearing: bearingOf(picture, words, troops.place), at: atOf(words, troops.place), counts: membersText(words, troops) };
   return [
     ['situation.troops', words.say(`situation.troops.${stance}`, values)],
-    ...(holdsMin ? [['situation.holds', words.say('situation.holds', { minutes: holdsMin })]] : []),
+    ...(isUrgent ? [['situation.holds', words.say('situation.holds')]] : []),
   ];
 }
 

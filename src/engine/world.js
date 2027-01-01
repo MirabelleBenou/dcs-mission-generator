@@ -40,7 +40,8 @@ const ROOM = 1.3;
  * @property {'plane'|'helicopter'} category
  * @property {number} kmh the pace of the slowest: see `paceKmh`
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
- * @property {number} startUpMin until the last of them is in the air
+ * @property {number} startUpMin until the last of them is in the air, as long as nobody knows from where
+ * @property {(base: object) => number} leavingFrom the same, from a base
  * @property {boolean} canSuppress somebody can hunt a radar
  */
 
@@ -87,13 +88,15 @@ export function createWorld(order, cleared, { terrain, tables }) {
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: withinFleet(order, reachOf(paces, leftMin, category, waitsUntilMin)),
-      startUpMin: Math.max(...paces.map((f) => startUpMinOf(f) + (f.opensS ?? 0) / 60)),
+      startUpMin: leaveMin(paces, null), leavingFrom: ({ airfield = null }) => leaveMin(paces, airfield),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },
     budgetAt: (point) => Math.max(0, budget - mission.threatPointsAround(point)),
   };
 }
+
+const leaveMin = (paces, airfield) => Math.max(...paces.map((f) => startUpMinOf(f, airfield) + (f.opensS ?? 0) / 60));
 
 /** From a ship of the draw, the objective is no further than the ship was placed for. */
 const withinFleet = ({ fleet }, reach) => (fleet ? { ...reach, minM: Math.max(reach.minM, fleet.reachM[0]),

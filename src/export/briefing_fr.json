@@ -207,7 +207,7 @@
     "situation.column.somewhere": "Une colonne adverse roule vers le front{where}.",
     "situation.troops.holds": "Elles tiennent une ligne{bearing}{at} : {counts}.",
     "situation.troops.advances": "Elles s’arrêteront{bearing}{at} : {counts}.",
-    "situation.holds": "Sans appui, elles tiendraient environ {minutes} min : c’est une estimation.",
+    "situation.holds": "Sans appui, elles ne tiendront pas longtemps.",
     "ship.kind.carrier": "porte-avions",
     "ship.kind.helicopters": "porte-hélicoptères",
     "ship.kind.amphibious": "navire amphibie",

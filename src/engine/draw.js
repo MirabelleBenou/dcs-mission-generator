@@ -42,6 +42,7 @@ import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, wi
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
+import { withWake } from './waiting.js';
 import { firstOnItsWay, onTheWayIn } from './way-in.js';
 import { createWorld } from './world.js';
 
@@ -50,6 +51,8 @@ const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, f
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
 /** At its usual pace, a column is then further than one looks around a waypoint. */
 const COLUMN_PASSED_MIN = 4;
+/** Two minutes after the first shot, the weaker force is gone: 97 s, twice out of twice in DCS. */
+const GONE_MIN = 2;
 /** Nobody of the enemy stands on the road of his own column. */
 const ROAD_SIDE_M = 40;
 /** Each time the players meet a column further on, their way is a little longer again. */
@@ -132,10 +135,11 @@ function compose(order, context, isAdvising) {
   const { forces, met, routed } = again && again.met.story.meeting.atS < drawn.met.story.meeting.atS ? again : drawn;
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
-  const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
-  const timed = timeFlights(world, scene, routed.flights);
+  const known = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
+  const timed = timeFlights(world, known, routed.flights);
   const flights = world.players.isTeam
-    ? withoutTheirFlight(world, scene.objective, pastTheHunters(timed, everyCircle(world, scene, forces))) : timed;
+    ? withoutTheirFlight(world, known.objective, pastTheHunters(timed, everyCircle(world, known, forces))) : timed;
+  const scene = withWake(world, known, flights);
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
   // once everybody of the enemy has his place
   const { posts, refused: withoutPost } = placePosts(random, world,
@@ -558,7 +562,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
     ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
-    ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
+    ...said(contact && !contact.waits && lateMin >= GONE_MIN, 'flight', 'FRIENDS_GONE', { minutes: lateMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
     ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),
     ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
@@ -569,7 +573,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
   ];
 }
 
-const leastStartUp = (flights) => Math.min(...flights.map(startUpMinOf));
+const leastStartUp = (flights) => Math.min(...flights.map((f) => startUpMinOf(f, f.base?.airfield)));
 
 function summarize(world, scene, forces, flights) {
   const { objective, base, kind, story } = scene;
@@ -593,6 +597,6 @@ function summarize(world, scene, forces, flights) {
       ...(overS !== undefined && { overS }),
     })),
     ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }), ...(start && { start }),
-    ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
+    startUpMin: leastStartUp(flights.length ? flights : [world.players]),
   };
 }

@@ -257,7 +257,7 @@ export const isBackToShip = ({ base, category }) => Boolean(base.airfield?.isDec
 
 /** About where the ship is when they come back from there, before anybody has a route. */
 function shipAt(flight, objective) {
-  const { base: { airfield: deck }, kmh, category } = flight, startUpMin = startUpMinOf(flight);
+  const { base: { airfield: deck }, kmh, category } = flight, startUpMin = startUpMinOf(flight, deck);
   const thereMin = comesInMin({ startUpMin, kmh, category }, deck, objective);
   return whereAt(deck, (2 * thereMin - startUpMin + SESSION[category].overMin) * 60);
 }

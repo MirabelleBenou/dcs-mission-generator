@@ -1,7 +1,8 @@
 /** How far a flight may go in a session. The generator draws by this rule and the checks judge by it: they never contradict each other. */
 
 import { distance, pathLength } from './geo.js';
-import { CLIMB, HELICOPTER_START, LOOP, SESSION } from './limits.js';
+import { CLIMB, HELICOPTER_START, LARGE_FIELD_M, LOOP, SESSION } from './limits.js';
+import { longestRunwayM } from './runways.js';
 
 const ROUND_MIN = 5;
 
@@ -17,12 +18,16 @@ export const paceKmh = ({ category, cruiseKmh }) => Math.round(SESSION[category]
 
 /**
  * Minutes from a cold start to the wheels of the last aircraft of a flight in the air; those of one or two usual helicopters, or of planes,
- * when nobody knows who flies.
+ * when nobody knows who flies. How far one goes in a session is reckoned without the place, which is only known later.
  * @param {{ category: 'plane'|'helicopter', type?: string, count?: number }} who
+ * @param {{ isDeck?: boolean, runways?: { lengthM: number }[] }|null} [place] the airfield or the ship that they leave from
  */
-export function startUpMinOf({ category, type, count = 1 }) {
-  const { startUpMin } = SESSION[category], { typesMin, asOne, perMoreMin } = HELICOPTER_START;
-  return category === 'plane' ? startUpMin : (typesMin[type] ?? startUpMin) + Math.max(0, count - asOne) * perMoreMin;
+export function startUpMinOf({ category, type, count = 1 }, place = null) {
+  const { startUpMin } = SESSION[category], { typesMin, asOne, perMoreMin, largeFieldMin, shipMin } = HELICOPTER_START;
+  if (category === 'plane') return startUpMin;
+  if (place?.isDeck) return typesMin[type] ?? shipMin;
+  const usualMin = (typesMin[type] ?? startUpMin) + Math.max(0, count - asOne) * perMoreMin;
+  return place?.runways && longestRunwayM(place) >= LARGE_FIELD_M ? Math.max(usualMin, largeFieldMin) : usualMin;
 }
 
 /** What a plane loses on the way while it climbs. */
@@ -71,8 +76,13 @@ export function fromMiddle(route) {
   return Number.isInteger(start.airbaseId) && start.airbaseId === end.airbaseId ? [end, ...route.slice(1)] : route;
 }
 
-/** The AI goes as soon as it is there: with its engines running, or on the runway, it is in the air so soon. Not seen in DCS. */
-export const HOT_START_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
+/**
+ * With its engines running, a flight is in the air so soon, and from the runway sooner still. Seen in DCS at the end of 2026 from a parking
+ * place: helicopters in 41 to 78 s, F-14A in 176 to 209, F/A-18C in 130 to 219. Neither open ground nor a runway has been seen.
+ */
+const HOT_START_MIN = { helicopter: { parkingHot: 1, groundHot: 1, runway: 1 }, plane: { parkingHot: 3, groundHot: 3, runway: 1 } };
+/** Those minutes, or undefined for a flight that starts cold, or in the air. @param {string} [type] that of its first point */
+export const hotStartMinOf = ({ category }, type) => HOT_START_MIN[category][type];
 
 /** How much longer than its leg an aircraft may take before one says that it waits: roundings, and the turns that DCS counts. */
 const WAITS_FROM = 1.05;

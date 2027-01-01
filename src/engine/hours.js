@@ -5,7 +5,7 @@
 
 import { distance } from '../core/geo.js';
 import { LOOP, SESSION } from '../core/limits.js';
-import { HOT_START_MIN, comesInMin, startUpMinOf } from '../core/session.js';
+import { comesInMin, hotStartMinOf, startUpMinOf } from '../core/session.js';
 import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
@@ -42,7 +42,7 @@ export function beforeMin(flight, sessionMin) {
 
 /** Minutes from the start of the mission until H, for one flight to be in its place by then: it has no route yet. */
 export const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sessionMin) + (flight.opensS ?? 0) / 60
-  + comesInMin({ startUpMin: startUpMinOf(flight), kmh: flight.kmh, category: flight.category }, from, objective);
+  + comesInMin({ startUpMin: startUpMinOf(flight, from.airfield), kmh: flight.kmh, category: flight.category }, from, objective);
 
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
@@ -51,7 +51,7 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = (flight) => (
-  (flight.crew === 'ai' && HOT_START_MIN[flight.group?.route[0]?.type]) || startUpMinOf(flight)) * 60;
+  (flight.crew === 'ai' && hotStartMinOf(flight, flight.group?.route[0]?.type)) || startUpMinOf(flight, flight.base?.airfield)) * 60;
 /** A way there and back that hardly parts is this much longer than the straight line. */
 const LEAST_LOOP = 1.07;
 /** Home so much after the end of the session is still in time. */

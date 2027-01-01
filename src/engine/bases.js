@@ -50,12 +50,16 @@ export function reachOf(paces, sessionMin, category, waitsUntilMin) {
 export const isInSession = ({ players: { reach, flights } }, point, base) => (flights.length
   ? flights.every((f) => distance(point, f.base ?? base) <= f.farthestM) : distance(point, base) <= reach.mostM);
 
-/** Has this airfield room for all these flights at once, whichever stands the first ones take? */
+/**
+ * Has this airfield room for all these flights at once, whichever stands the first ones take? On a ship, planes and helicopters have places
+ * of their own, as `roomOnPad` counts them: DCS had two F-14 and two UH-1H together on a Forrestal.
+ */
 export function hasRoom(world, airfield, flights) {
-  let taken = 0;
+  const taken = {};
   return flights.every((f) => {
-    taken += f.count;
-    return placesFor(world, airfield, f) >= taken;
+    const sort = airfield.isDeck ? f.category : 'any';
+    taken[sort] = (taken[sort] ?? 0) + f.count;
+    return placesFor(world, airfield, f) >= taken[sort];
   });
 }
 

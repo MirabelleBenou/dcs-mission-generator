@@ -34,22 +34,24 @@ export const FRONT_M = 150000;
 export const START_UP_MIN = 10;
 /**
  * What a cold start of helicopters takes until the last of them has left: more than the usual for some types, and for each one after the
- * second. Seen in DCS on 31 December 2026: two Mi-24P in 7 to 9 minutes and four in 11 to 13, in four missions; two Mi-8MT in 14 to 16, in
- * two. Two F-4E took 13 to 14, in one: the fifteen of a plane hold them. No other type, nor four planes, has been seen.
+ * second. Where they start counts as much: they taxi to the runway, and a ship has none. Seen in DCS at the end of 2026: two Mi-24P in 7 to
+ * 9 minutes on runways of 2,400 m; on those of 2,600 m and more, four in 11 to 13 and two in 12 to 15; 4 to 6 on a ship, four as well as
+ * two; two Mi-8MT in 14 to 16, in two missions. Two F-4E took 8 to 9 and 13 to 14: the fifteen of a plane hold them. No other type, nor
+ * four planes, has been seen on land.
  */
-export const HELICOPTER_START = { typesMin: { 'Mi-8MT': 16 }, asOne: 2, perMoreMin: 1.5 };
-/** The first shots are fired this long before the players come: they arrive in a fight, not before it, nor once it is over. */
-export const CONTACT_LEAD_MIN = 5;
+export const HELICOPTER_START = { typesMin: { 'Mi-8MT': 16 }, asOne: 2, perMoreMin: 1.5, largeFieldMin: 14, shipMin: 6 };
+/** From this length of its longest runway, an airfield is a large one: so much further to taxi. */
+export const LARGE_FIELD_M = 2600;
 /** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
 export const ROUND_ABOUT_MIN = 4;
 /**
- * What vehicles hold of the speed that is written, from their start to a place. On the road, the eight columns of three missions held 88 to
- * 97 % of it until the first shot; across the fields, the tanks of the only fight that was seen took 2,240 s for 1,778: they form up first,
- * and do not go straight. Seen in DCS on 31 December 2026.
+ * What vehicles hold of the speed that is written, from their start to a place. On the road, by map: 96 to 98 % of it in Syria, 83 % over
+ * 25 km in the north of Germany, 88 to 97 % elsewhere, until the first shot. Across the fields, 99 % for light armour, twice; the tanks of
+ * the only fight that was seen took 2,240 s for 1,778: they form up first, and do not go straight. Seen in DCS at the end of 2026.
  */
-export const HELD_SHARE = { road: 0.9, fields: 0.8 };
-/** What a force has to stand without help, whatever the players do. */
-export const HOLDS_AT_LEAST_MIN = 10;
+export const HELD_SHARE = { road: 0.9, roadOf: { Syria: 0.95, GermanyCW: 0.85 }, fields: 0.8, lightOnFields: 0.95 };
+/** On the roads of a map. @param {string} theatre */
+export const heldOnRoad = (theatre) => HELD_SHARE.roadOf[theatre] ?? HELD_SHARE.road;
 /**
  * What a session holds, by kind of aircraft: the minutes before the wheels leave the ground, those spent around the objective, and the rest
  * on the way, at `kmh` or at a share of the cruise speed of the type. Nobody flies at his cruise speed from one end to the other, and a

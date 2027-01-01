@@ -18,7 +18,7 @@
  * @typedef {{ thing: string, system: string | null, airfield: string | null, place: Place, radiusM: number, moves: boolean, ours: boolean,
  *   counts: Record<string, number>, types: string[], defences: import('./systems.js').System[],
  *   size: { headingDeg: number | null, lengthM: number | null, widthM: number | null } | null }} Objective  `radiusM`: it is within
- * @typedef {{ genre: string, stance: 'holds' | 'advances' | null, atS: number | null, holdsMin: number | null, troops: Seen | null,
+ * @typedef {{ genre: string, stance: 'holds' | 'advances' | null, atS: number | null, isUrgent: boolean, troops: Seen | null,
  *   end: { place: Place, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
@@ -425,7 +425,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }, story
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
 function toldOf(context, story) {
-  const { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin } = story;
+  const { genre, friends, stance, atS, isUrgent, end, signal, stops, waves, startUpMin } = story;
   const { state, intel, tables } = context,
     hour = (seconds) => toldHour({ genre }, seconds, { startS: clock(state).startS, intel }),
     isTold = genre !== 'interdiction' || intel !== 'none';
@@ -433,7 +433,7 @@ function toldOf(context, story) {
     genre,
     stance,
     atS: atS === null || !isTold ? null : hour(atS),
-    holdsMin,
+    isUrgent,
     troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,
     signal: signal && { colour: signal.colour, menuText: signal.menuText },

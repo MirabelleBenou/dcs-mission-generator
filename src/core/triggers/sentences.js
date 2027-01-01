@@ -55,6 +55,9 @@ function near({ flightId, side, aircraft }, { zoneId: zone }) {
   return types.map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
 }
 
+/** The same for several flights that one waits for: the first of them is enough. */
+const nearOne = ({ flights, side }, made) => (flights ? flights.flatMap((flightId) => near({ flightId }, made)) : near({ side }, made));
+
 function menuItem(side, key, flag) {
   const item = { predicate: 'a_add_radio_item_for_coalition', coalitionlist: side, radiotext: key, KeyDict_radiotext: key };
   return once([after(1)], [{ ...item, flag, value: CHOSEN }]);
@@ -92,6 +95,11 @@ const WRITERS = {
     once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
+  fightWaits: (values, made) => {
+    const both = [values.groupId, values.otherId],
+      switched = (predicate) => both.map((group) => ({ predicate, group }));
+    return [once([after(1)], switched('a_group_off')), once(anyOf(fromSecond2(nearOne(values, made))), switched('a_group_on'))];
+  },
   flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
     once(anyOf(unitIds.map((unit) => landedIn(unit, zoneId))), message(side, keys.text)),
   ],
