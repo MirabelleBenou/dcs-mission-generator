@@ -95,7 +95,7 @@ export const flatland = {
   ground,
   slopeDeg: () => 1,
   freeShare: (p) => (ground(p) === 'free' ? 1 : 0),
-  roads: { nearest: nearestRoad, path, coverage },
+  roads: { nearest: nearestRoad, passesBy: (p, withinM) => nearestRoad(p, withinM) !== null, path, coverage },
   bridges: BRIDGES,
   buildings: { near: buildingsNear },
   airfields: AIRFIELDS,

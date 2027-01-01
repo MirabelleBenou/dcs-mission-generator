@@ -55193,7 +55193,7 @@ function createGround(terrain, { airfields, helicopterBases, standing, keptSites
 
   return {
     /** May these units stand here: this ground, these neighbours, no railway, no road? The roads come last: they take longer. */
-    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
+    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.passesBy(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
     isClear: (point, gapM) => !points.anyWithin(point, gapM),
@@ -55240,17 +55240,19 @@ function placeUnits(units, origin, headingDeg) {
 function createPointIndex(cellM = CELL_M) {
   const cells = new Map();
   const key = (i, j) => i * 100003 + j;
+  let mostExtraM = 0;
   return {
     add(p, extraM, tag) {
       const k = key(Math.floor(p.x / cellM), Math.floor(p.y / cellM));
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push({ x: p.x, y: p.y, extraM, tag });
+      mostExtraM = Math.max(mostExtraM, extraM);
     },
     anyWithin(p, radiusM, wanted = () => true) {
-      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / cellM);
-      const [ci, cj] = [Math.floor(p.x / cellM), Math.floor(p.y / cellM)];
-      for (let i = ci - reach; i <= ci + reach; i++) {
-        for (let j = cj - reach; j <= cj + reach; j++) {
+      // only the squares that the circle touches: for a short distance, one or two instead of nine
+      const reachM = radiusM + mostExtraM, at = (metres) => Math.floor(metres / cellM);
+      for (let i = at(p.x - reachM); i <= at(p.x + reachM); i++) {
+        for (let j = at(p.y - reachM); j <= at(p.y + reachM); j++) {
           const cell = cells.get(key(i, j));
           if (cell && cell.some((q) => distance(p, q) < radiusM + q.extraM && wanted(q.tag))) return true;
         }
@@ -55303,18 +55305,22 @@ const UNDER_LINE_M = 3;
 
 /** Do two places on the ground see each other, as far as the heights, the woods and the houses that we know can tell? */
 function sees(terrain, a, b) {
-  // asked for every pair of vehicles: no list is made of the places in between
-  const metres = distance(a, b);
+  // asked for every pair of vehicles: neither a list nor an object is made of the places in between
+  const metres = distance(a, b), p = { x: 0, y: 0 };
   const looks = terrain.ground ? Math.max(1, Math.ceil(metres / (SIGHT_STEP_M / 2))) : 0;
   for (let k = ENDS; k <= looks - ENDS; k++) {
-    if (COVER.includes(terrain.ground({ x: a.x + (b.x - a.x) * k / looks, y: a.y + (b.y - a.y) * k / looks }))) return false;
+    p.x = a.x + (b.x - a.x) * k / looks;
+    p.y = a.y + (b.y - a.y) * k / looks;
+    if (COVER.includes(terrain.ground(p))) return false;
   }
   const [from, to] = [terrain.altitudeM?.(a) ?? null, terrain.altitudeM?.(b) ?? null];
   if (from === null || to === null) return true;
   const count = Math.ceil(metres / SIGHT_STEP_M);
   for (let i = 1; i < count; i++) {
     const share = i / count;
-    const ground = terrain.altitudeM({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share }) ?? from;
+    p.x = a.x + (b.x - a.x) * share;
+    p.y = a.y + (b.y - a.y) * share;
+    const ground = terrain.altitudeM(p) ?? from;
     if (ground > from + (to - from) * share + EYE_M - UNDER_LINE_M) return false;
   }
   return true;
@@ -55414,12 +55420,19 @@ function findSite(random, world, resolved, area, rules) {
 const viewScore = (terrain, point, towards) => heightAbove(terrain, point) - 100 * maskTowards(terrain, point, towards);
 
 const isOpen = (terrain, point, radiusM) => terrain.freeShare(point, OPEN_WITHIN_M) >= OPEN_SHARE
-  && !terrain.roads.nearest(point, radiusM / 2);
+  && !terrain.roads.passesBy(point, radiusM / 2);
+
+/** The towns of a map that are towns, by its list: every reason of a draw asks for them. */
+const townsOf = new WeakMap();
+function realTowns(towns) {
+  if (!townsOf.has(towns)) townsOf.set(towns, towns.filter(isTown));
+  return townsOf.get(towns);
+}
 
 /** What a pilot can find on his map, for the reader of the reasons: the nearest town or airfield. The map also names barracks and dams. */
 function nearestPlace({ towns, airfields }, point) {
   let best = null;
-  [...towns.filter(isTown), ...airfields].forEach(({ name, x, y }) => {
+  [...realTowns(towns), ...airfields].forEach(({ name, x, y }) => {
     const distanceM = distance({ x, y }, point);
     if (!best || distanceM < best.distanceM) best = { name, distanceM, headingDeg: headingTo({ x, y }, point) };
   });
@@ -74090,9 +74103,17 @@ const GUNS_BEHIND_M = 1500;
 function meetFriends(world, random, base) {
   const { terrain } = world;
   const isHolding = random() < HOLDING_SHARE;
+  // the force that answers a template is the same at every site where that one is tried
+  const answers = new Map();
+  const answerTo = (template) => {
+    if (!answers.has(template)) {
+      const friends = friendsAgainst(world, template.units, template.level);
+      answers.set(template, { friends, strength: friends && compared(world, friends.units, template.units, template.level) });
+    }
+    return answers.get(template);
+  };
   return (site, template) => {
-    const friends = friendsAgainst(world, template.units, template.level);
-    const strength = friends && compared(world, friends.units, template.units, template.level);
+    const { friends, strength } = answerTo(template);
     if (!friends || !standsAgainst(strength.own, strength.foe)) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
@@ -74238,7 +74259,7 @@ function metresToFight(units, to, foes, rangeM) {
 function lineBetween(terrain, a, b) {
   const between = samplesOf([a, b], LANE.everyM).slice(3, -3);
   if (between.some((p) => terrain.ground(p) === 'water')) return 'water';
-  return between.some((p) => terrain.roads.nearest(p, LINE_ROAD_M)) ? 'road' : null;
+  return between.some((p) => terrain.roads.passesBy(p, LINE_ROAD_M)) ? 'road' : null;
 }
 
 /**
@@ -74253,7 +74274,7 @@ function keepsApart({ terrain, means: { tables } }, { x, y, units, friends, adva
   return [middles, places].some((ends) => {
     const isWet = samplesOf(ends, WATER.everyM).map((p) => terrain.ground(p) === 'water');
     return isWet.some((_, i) => isWet.slice(i, i + WATER.inARow).filter(Boolean).length === WATER.inARow)
-      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.nearest(p, 2 * LINE_ROAD_M));
+      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.passesBy(p, 2 * LINE_ROAD_M));
   });
 }
 
@@ -74297,9 +74318,10 @@ function startOf(world, random, roll, place, foe, side, base) {
     if (distance(from, base) < FOREIGN_AIRFIELD_M || others.some((g) => distance(g, from) < FARTHEST_M)) continue;
     if (!isHome(from) || !isOpenLane(world, from, place, roll.radiusM + LANE.clearM)) continue;
     const start = siteAt(world, roll, from, { side, face: place });
-    if (!start || !fits(terrain, start.units, place, foe.units)) continue;
+    // whether they see each other from there is asked last: it costs the most
+    if (!start || apartM(start.units, foe.units) < outOfRangeM) continue;
     const fightM = metresToFight(start.units, place, foe.units, rangeM);
-    if (apartM(start.units, foe.units) < outOfRangeM || fightM < ADVANCE.leastM) continue;
+    if (fightM < ADVANCE.leastM || !fits(terrain, start.units, place, foe.units)) continue;
     const [slowest, fastest] = ADVANCE.kmh, heldKmh = fightM / (ADVANCE.minutes * 60) * 3.6;
     const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / held)) * 10) / 10;
     return { from: { x: from.x, y: from.y }, to: { x: place.x, y: place.y }, units: start.units, radiusM: roll.radiusM, speedKmh };
@@ -103416,6 +103438,23 @@ class CellIndex {
   }
 
   /**
+   * Does any item filed within a radius of a point pass the test? It stops at the first one. What lies past the edge of the map is filed in
+   * the last squares before it: these are looked at from there.
+   * @param {(item: number) => boolean} test
+   */
+  some(point, radiusM, test) {
+    const [dx, dy] = [point.x - this.minX, point.y - this.minY];
+    const lastI = this.#column(dx + radiusM, this.across), lastJ = this.#column(dy + radiusM, this.along);
+    for (let i = this.#column(dx - radiusM, this.across); i <= lastI; i++) {
+      for (let j = this.#column(dy - radiusM, this.along); j <= lastJ; j++) {
+        const cell = i * this.along + j;
+        for (let k = this.first[cell]; k < this.first[cell + 1]; k++) if (test(this.items[k])) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Looks around a point, one ring of squares after the other, until nothing nearer can be left.
    * @param {(item: number) => void} visit
    * @param {() => number} bestM the distance of the nearest thing met so far
@@ -104073,6 +104112,11 @@ class Roads {
     const { x, y, edgeOf } = this.network;
     const degrees = (Math.atan2(y[k] - y[k - 1], x[k] - x[k - 1]) * 180) / Math.PI;
     return { ...this.#project(point, k), headingDeg: (degrees + 360) % 180, ...this.#rankOf(edgeOf[k]) };
+  }
+
+  /** Does a road or a track pass within so many metres? The same answer as `nearest`, for much less where the distance is short. */
+  passesBy(point, withinM) {
+    return this.segments.some(point, withinM, (k) => this.#project(point, k).distanceM <= withinM);
   }
 
   /**

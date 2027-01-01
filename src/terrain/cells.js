@@ -61,6 +61,23 @@ export class CellIndex {
   }
 
   /**
+   * Does any item filed within a radius of a point pass the test? It stops at the first one. What lies past the edge of the map is filed in
+   * the last squares before it: these are looked at from there.
+   * @param {(item: number) => boolean} test
+   */
+  some(point, radiusM, test) {
+    const [dx, dy] = [point.x - this.minX, point.y - this.minY];
+    const lastI = this.#column(dx + radiusM, this.across), lastJ = this.#column(dy + radiusM, this.along);
+    for (let i = this.#column(dx - radiusM, this.across); i <= lastI; i++) {
+      for (let j = this.#column(dy - radiusM, this.along); j <= lastJ; j++) {
+        const cell = i * this.along + j;
+        for (let k = this.first[cell]; k < this.first[cell + 1]; k++) if (test(this.items[k])) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Looks around a point, one ring of squares after the other, until nothing nearer can be left.
    * @param {(item: number) => void} visit
    * @param {() => number} bestM the distance of the nearest thing met so far
