@@ -129,7 +129,7 @@ function prepared({ state }, { op, input }, env) {
   const wrong = NOT_HIS_FIELDS.find((name) => Object.hasOwn(input, name));
   if (wrong) throw new Refusal('NOT_FOR_ASSISTANT', { op, field: wrong });
   requireNoScript(state, op, input);
-  const where = { state, terrain: env.terrain, language: env.language };
+  const where = { state, terrain: env.terrain, language: env.language, aims: env.aims };
   if (op === PUT_TEMPLATE.name) {
     const problem = problemWith(own.input, withoutPoint(input));
     if (problem) throw new Refusal(problem.code, problem.params);

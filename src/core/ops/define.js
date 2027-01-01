@@ -54,7 +54,8 @@ export const TITLE = { type: 'string', pattern: '^[^\\u0000-\\u0008\\u000a-\\u00
 export const LONG_TEXT = { type: 'string', pattern: '^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f\\ud800-\\udfff]*$' };
 export const NAME = { type: 'string', minLength: 1 };
 export const YES_NO = { type: 'boolean' };
-export const METRES = { type: 'number', minimum: 0 };
+/** No map is as wide as that: past it, nothing could be drawn. */
+export const METRES = { type: 'number', minimum: 0, maximum: 3000000 };
 export const DEGREES = { type: 'number' };
 /** An hour, in seconds from the start of the mission. */
 export const SECONDS = { type: 'number', minimum: 0 };

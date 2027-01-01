@@ -1,5 +1,5 @@
 /** Who answers, which model, and how much a request may cost: what the device remembers of them. Never the key. No DOM. */
-import { MODELS, dollarsOf, modelOf } from './claude.js';
+import { MODELS } from './claude.js';
 
 const PLACE = 'assistant_v1';
 export const WAYS = ['key', 'paste'];
@@ -32,10 +32,4 @@ export function createChoices(storage) {
       }
     },
   };
-}
-
-/** Is a request at its limit? It then concludes with what it has. @param {{ model: string, limit: number }} choices */
-export function isTooMuch({ model, limit }, { input, output, largest }) {
-  const dollars = modelOf(model).price && dollarsOf(model, { input, output }, largest);
-  return dollars === null ? input + output >= MOST_TOKENS : dollars >= limit;
 }

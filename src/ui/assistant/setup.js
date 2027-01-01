@@ -9,29 +9,36 @@ import { MOST_TURNS } from './talk.js';
 import { dollarsText } from './thread.js';
 
 /**
- * @param {{ keyring: ReturnType<typeof import('./key.js').createKeyring>, choices: Object, spentInAll: number, onChange: () => void }} desk
+ * @param {{ keyring: ReturnType<typeof import('./key.js').createKeyring>, choices: Object, spentInAll: { dollars: number, tokens: number },
+ *   onChange: () => void, onWay: () => void }} desk  `onWay`: another way was chosen
  */
-export function setupSection({ keyring, choices, spentInAll, onChange }) {
+export function setupSection({ keyring, choices, spentInAll, onChange, onWay }) {
   const now = choices.get(), set = (changes) => {
     choices.set(changes);
     onChange();
   };
   const isKey = now.way === 'key';
   return el('section', { class: 'mg-a-setup' },
-    segmented({ label: t('assistant.how'), name: 'assistant.how', value: now.way, onChange: (way) => set({ way }),
+    segmented({ label: t('assistant.how'), name: 'assistant.how', value: now.way, onChange(way) {
+      choices.set({ way });
+      onWay();
+    },
       options: WAYS.map((way) => ({ value: way, label: t(`assistant.how.${way}`) })) }),
     note(t(`assistant.how.${now.way}.text`)),
-    isKey && (keyring.has() ? keyInPlace(keyring, onChange) : keyField(keyring, onChange)),
     note(t('assistant.sends')),
+    isKey && (keyring.has() ? keyInPlace(keyring, onChange) : keyField(keyring, onChange)),
     ...(isKey ? [
       select({ label: t('assistant.model'), name: 'assistant.model', value: now.model, onChange: (model) => set({ model }),
         options: MODELS.map(({ id, name }) => ({ value: id, label: name })) }), note(priceText(modelOf(now.model))),
-      ...limitOf(now, set), spentInAll > 0 && note(t('assistant.spent.all', { dollars: dollarsText(spentInAll) }))] : []));
+      ...limitOf(now, set),
+      spentInAll.dollars > 0 && note(t('assistant.spent.all', { dollars: dollarsText(spentInAll.dollars) })),
+      spentInAll.tokens > 0 && note(t('assistant.spent.unpriced', { tokens: spentInAll.tokens }))] : []));
 }
 
 const amount = (dollars) => spoken().number(dollars, Number.isInteger(dollars) ? 0 : 2);
-const priceText = ({ price }) => (price ? t('assistant.model.price', { input: amount(price.input), output: amount(price.output) })
-  : t('assistant.model.noPrice'));
+const pricesText = (key, { input, output, tokens }) => t(key, { input: amount(input), output: amount(output), tokens });
+const priceText = ({ price }) => (price ? [pricesText('assistant.model.price', price),
+  price.beyond && pricesText('assistant.model.beyond', price.beyond)].filter(Boolean).join(' ') : t('assistant.model.noPrice'));
 
 const limitOf = ({ model, limit }, set) => (modelOf(model).price ? [
   select({ label: t('assistant.limit'), name: 'assistant.limit', value: String(limit), onChange: (value) => set({ limit: Number(value) }),

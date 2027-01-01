@@ -71,10 +71,15 @@ export function placeNamed(where, name) {
   if (/^(the )?objective$/i.test(text)) {
     const objective = objectiveOf(state);
     if (!objective) throw new Refusal('NO_OBJECTIVE');
+    where.aims?.push('objective', `${objective.ref.kind} ${objective.ref.id}`);
     return { name: 'objective', kind: objective.ref.kind, id: objective.ref.id, x: objective.x, y: objective.y };
   }
   const [, kind, which] = RE_THING.exec(text) ?? [];
-  if (kind) return thingNamed(state, kind.toLowerCase(), which.replace(/^["'«“]\s*|\s*["'»”]$/g, ''));
+  if (kind) {
+    const thing = thingNamed(state, kind.toLowerCase(), which.replace(/^["'«“]\s*|\s*["'»”]$/g, ''));
+    where.aims?.push(`${thing.kind} ${thing.id}`);
+    return thing;
+  }
   const [, lat, lon] = RE_LAT_LON.exec(text) ?? [];
   if (lat !== undefined && hasProjection(state.theatre)) {
     return { name: text, kind: 'town', ...fromLatLon(state.theatre, { lat: Number(lat), lon: Number(lon) }) };
@@ -86,6 +91,7 @@ export function placeNamed(where, name) {
   const chosen = exact[0] ?? best;
   if (rivals.length && (!exact.length || exact.length > 1))
     throw new Refusal('PLACE_NOT_SURE', { place: text, found: [chosen, ...rivals].map((one) => told(where, one)) });
+  if (['group', 'zone'].includes(chosen.kind)) where.aims?.push(`${chosen.kind} ${chosen.id}`);
   return chosen;
 }
 

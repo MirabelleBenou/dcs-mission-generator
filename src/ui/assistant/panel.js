@@ -33,7 +33,10 @@ function storageOf() {
  * @returns {{ render: () => void }}  writes everything again, after a change of language
  */
 export function buildAssistant(app, terrain) {
-  const keyring = createKeyring(storageOf()), choices = createChoices(storageOf());
+  const keyring = createKeyring(storageOf(), { hear: (listener) => addEventListener('storage', listener), onForgotten() {
+    desk.stop();
+    render();
+  } }), choices = createChoices(storageOf());
   const desk = createDesk(app, { keyring, choices, fetch: (...what) => fetch(...what), pause, wait,
     terrainReady: terrainReady(app, terrain), freshState: freshMission,
     show(draft) {
@@ -52,10 +55,11 @@ export function buildAssistant(app, terrain) {
   const thread = el('div', { class: 'mg-a-thread', role: 'log', 'aria-live': 'polite' });
   const typed = el('textarea', { rows: 2, name: 'assistant.ask', onkeydown: sendByKey, oninput: grow });
   // the field stays where it is, with what is being typed in it, whatever is drawn again around it
+  const sends = el('p', { class: 'mg-note mg-a-sends' });
   const deed = el('div', { class: 'mg-a-deed' }), foot = el('form', { class: 'mg-a-foot', onsubmit: (event) => {
     event.preventDefault();
     send(typed.value);
-  } }, typed, deed);
+  } }, sends, typed, deed);
   const head = el('header', { class: 'mg-a-head' });
   const sheet = el('aside', { class: 'mg-assistant mg-helper', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
     head, el('div', { class: 'mg-a-body' }, thread), foot);
@@ -82,6 +86,7 @@ export function buildAssistant(app, terrain) {
   function send(text) {
     const request = text.trim();
     if (!request || desk.working || !isReady()) return;
+    isSetup = false;
     typed.value = '';
     grow();
     if (!touch.matches) typed.focus({ preventScroll: true });
@@ -123,7 +128,8 @@ export function buildAssistant(app, terrain) {
       } })));
   }
 
-  const actions = { apply: desk.apply, drop: desk.drop, retry: desk.retry, paste: desk.paste, setup() {
+  const actions = { get isHeld() { return Boolean(desk.working); }, apply: desk.apply, drop: desk.drop, retry: desk.retry, again: desk.again,
+    paste: desk.paste, setup() {
     isSetup = true;
     render();
     thread.scrollIntoView({ block: 'start' });
@@ -138,7 +144,11 @@ export function buildAssistant(app, terrain) {
 
   function drawThread() {
     const wasAtEnd = thread.childElementCount, setup = (isSetup || !isReady())
-      && setupSection({ keyring, choices, spentInAll: desk.spentInAll, onChange: render });
+      && setupSection({ keyring, choices, spentInAll: desk.spentInAll, onChange: render, onWay() {
+        // what was just chosen is explained there: it stays open
+        isSetup = true;
+        render();
+      } });
     thread.replaceChildren(...[
       !desk.thread.length && note(t('assistant.intro')), setup, ...desk.thread.map(viewOf), desk.working && workingView(desk.working),
       !desk.thread.length && !desk.working && examples()].filter(Boolean));
@@ -152,6 +162,9 @@ export function buildAssistant(app, terrain) {
     const isPaste = choices.get().way === 'paste', label = t(desk.isWaiting ? 'assistant.ask.reply' : 'assistant.ask.hint');
     Object.assign(typed, { placeholder: label, disabled: !isReady() });
     typed.setAttribute('aria-label', t('assistant.ask'));
+    // said where one sends, until the first request
+    sends.hidden = isPaste || !isReady() || desk.thread.length > 0;
+    sends.textContent = t('assistant.sends.short');
     rewrite(deed, [desk.working
       ? button({ label: t('assistant.stop'), icon: 'close', name: 'assistant.stop', onClick: desk.stop })
       : button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
@@ -165,8 +178,9 @@ export function buildAssistant(app, terrain) {
     if (!desk.isWaiting) return band.replaceChildren();
     return rewrite(band, [icon('assistant'), el('p', {}, el('b', {}, t('assistant.banner')), ' ', t('assistant.banner.text')),
       !isOpen && button({ label: t('assistant.banner.open'), name: 'draft.open', onClick: open }),
-      !isOpen && button({ label: t('assistant.drop'), name: 'draft.drop', onClick: desk.drop }),
-      !isOpen && button({ label: t('assistant.apply'), name: 'draft.apply', primary: true, onClick: desk.apply })]);
+      !isOpen && button({ label: t('assistant.drop'), name: 'draft.drop', disabled: Boolean(desk.working), onClick: desk.drop }),
+      !isOpen && button({ label: t('assistant.apply'), name: 'draft.apply', primary: true, disabled: Boolean(desk.working),
+        onClick: desk.apply })]);
   }
 
   /** The hands have nothing to take in a proposal: the map is only read, and goes back to its mode afterwards. */

@@ -192,6 +192,10 @@ const DOING_READ = { describe_mission: 'assistant.does.mission', check_mission: 
 /** What changes the draft: a refusal there is worth telling the user. */
 const CHANGES = ['draw_mission', 'change_mission'];
 
+/** The steps that are new remember what their places were measured from: if it moves, they are no longer where they were asked. */
+const aimedAt = (next, draft, aims) => (next === draft || !aims.length ? next : Object.freeze({ ...next,
+  steps: Object.freeze(next.steps.map((step) => (draft.steps.includes(step) ? step : Object.freeze({ ...step, aims: [...new Set(aims)] })))) }));
+
 /** The tools as an API takes them. @param {import('./order.js').Env} env */
 export const toolList = (env) => Object.entries(TOOLS).map(([name, { description, input }]) => (
   { name, description: description(), input_schema: input(env) }));
@@ -211,6 +215,6 @@ export function runTool(draft, { name, input }, env) {
     { key: 'assistant.does.unknown', params: {} });
   const problem = problemWith(tool.input(env), asked);
   if (problem) return no(problem, { key: 'assistant.does.wrong', params: {} });
-  const done = attempt(() => tool.run(draft, asked, env)), doing = tool.doing(asked);
-  return done.error ? no(done.error, doing) : { ...done, isError: false, doing, refused: null };
+  const aims = [], done = attempt(() => tool.run(draft, asked, { ...env, aims })), doing = tool.doing(asked);
+  return done.error ? no(done.error, doing) : { ...done, draft: aimedAt(done.draft, draft, aims), isError: false, doing, refused: null };
 }

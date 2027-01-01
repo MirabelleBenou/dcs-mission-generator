@@ -12,20 +12,32 @@
  * @property {true} [isAim]        it only says what the next draw is about
  * @property {{ index: number, metres: number }[]} [aside]  what stands that far from the place that was asked
  *
+ * @property {string[]} [aims]     the things of the mission that its places were measured from, as `differences.js` calls them
+ *
  * @typedef {Object} Draft
  * @property {object} base         the mission that it starts from
  * @property {boolean} isFresh     no mission was open: `base` is an empty one
+ * @property {number | null} floor   what it puts is numbered above that: never as something that is put in the mission meanwhile
  * @property {object} state        the same with all the steps
  * @property {Step[]} steps
  */
+import { distance } from '../../core/geo.js';
 import { heldGroups } from '../../core/locks.js';
+import { highestNumber } from '../../core/edit.js';
 import { runOperation } from '../../core/ops/registry.js';
 import { Refusal } from '../../core/refusal.js';
+import { withFloor } from '../../core/state.js';
 import { groupById } from '../../core/views.js';
 import { indexOf } from '../../core/walk.js';
+import { differences, effectOf } from './differences.js';
+import { requireNoScript } from './scripts.js';
 
-/** @returns {Draft} @param {object} state @param {boolean} [isFresh] */
-export const draftOn = (state, isFresh = false) => Object.freeze({ base: state, isFresh, state, steps: Object.freeze([]) });
+/** Nobody puts as many things by hand while a proposal waits. */
+const ROOM = 1000;
+
+/** @returns {Draft} @param {object} state @param {boolean} [isFresh] @param {number | null} [floor]  that of the draft that it takes up again */
+export const draftOn = (state, isFresh = false, floor = isFresh ? null : highestNumber(state) + ROOM) => (
+  Object.freeze({ base: state, isFresh, floor, state, steps: Object.freeze([]) }));
 
 export const isChanged = (draft) => draft.state !== draft.base;
 
@@ -43,18 +55,20 @@ export function attempt(run) {
 }
 
 /**
- * A batch on the draft: all of it, or nothing.
+ * A batch on the draft: all of it, or nothing. No script goes through, whatever the operations say.
  * @param {Draft} draft @param {{ terrain: object | null, tables: object }} ctx @param {{ op: string, input: object }[]} operations
  * @param {{ holdsLocked?: boolean, notes?: object }} [how]  `holdsLocked`: nothing of a locked group changes, not even its settings
  * @returns {{ ok: true, draft: Draft, results: object[], warnings: object[] } | { ok: false, error: object }}
  */
 export function withBatch(draft, { terrain, tables }, operations, { holdsLocked = true, notes = {} } = {}) {
   return attempt(() => {
-    const done = runOperation({ state: draft.state, terrain, tables }, 'apply_batch', { label: 'assistant', operations });
-    if (holdsLocked) requireUntouched(draft.state, done.state);
+    const from = withFloor(draft.state, draft.floor);
+    const done = runOperation({ state: from, terrain, tables }, 'apply_batch', { label: 'assistant', operations });
+    if (holdsLocked) requireUntouched(from, done.state);
+    requireNoScript(from, done.state);
+    if (done.state === from) return { ok: true, draft, results: done.results, warnings: done.warnings };
     const step = Object.freeze({ operations, results: done.results, warnings: done.warnings, before: draft.state, ...notes });
-    const next = done.state === draft.state ? draft
-      : Object.freeze({ ...draft, state: done.state, steps: Object.freeze([...draft.steps, step]) });
+    const next = Object.freeze({ ...draft, state: withFloor(done.state), steps: Object.freeze([...draft.steps, step]) });
     return { ok: true, draft: next, results: done.results, warnings: done.warnings };
   });
 }
@@ -68,12 +82,36 @@ function requireUntouched(before, after) {
   }
 }
 
+/** Closer than that, what the proposal puts and what was put meanwhile would be one in the other. */
+const TOUCHING_M = 12;
+
 /**
- * The same steps on a mission that has changed since: what was proposed still holds, or the first refusal says why not.
+ * The same steps on a mission that has changed since. They have to do the very same thing there, value by value, to things that nobody
+ * touched meanwhile; in doubt, the proposal no longer holds: losing one is less than moving what somebody else put. Refused: what an
+ * operation refuses, or CHANGED_SINCE, with the things that changed (`keys`, as `differences.js` calls them).
  * @param {Draft} draft @param {object} state
  */
 export function onMission(draft, state, ctx) {
   if (state === draft.base) return { ok: true, draft };
-  return draft.steps.reduce((done, { operations, results, warnings, before, ...notes }) => (done.ok
-    ? withBatch(done.draft, ctx, operations, { holdsLocked: !notes.draw, notes }) : done), { ok: true, draft: draftOn(state) });
+  const again = draft.steps.reduce((done, { operations, results, warnings, before, ...notes }) => (done.ok
+    ? withBatch(done.draft, ctx, operations, { holdsLocked: !notes.draw, notes }) : done),
+  { ok: true, draft: draftOn(state, false, draft.floor) });
+  const theirs = differences(draft.base, state).map(({ key }) => key), lost = (keys) => ({ ok: false,
+    error: { code: 'CHANGED_SINCE', params: { keys } } });
+  const wanted = effectOf(draft.base, draft.state), aims = draft.steps.flatMap((step) => step.aims ?? []);
+  if (!again.ok) return { ...again, theirs: theirs.filter((key) => wanted.has(key) || aims.includes(key)) };
+  const made = effectOf(state, again.draft.state), touched = theirs.filter((key) => wanted.has(key) || made.has(key) || aims.includes(key));
+  const isOther = wanted.size !== made.size || [...wanted].some(([key, said]) => made.get(key) !== said);
+  if (touched.length || isOther) return lost(touched);
+  const inTheWay = touching(again.draft.state, theirs, [...made.keys()]);
+  return inTheWay.length ? lost(inTheWay) : again;
+}
+
+/** The groups that somebody put or moved where the proposal puts or moves others. */
+function touching(state, theirs, ours) {
+  const groupsOf = (some) => some.filter((key) => key.startsWith('group ')).map((key) => [key, groupById(state, Number(key.slice(6)))])
+    .filter(([, group]) => group);
+  const own = groupsOf(ours.filter((key) => !theirs.includes(key))).flatMap(([, { units }]) => units);
+  return groupsOf(theirs).filter(([, { units }]) => units.some((unit) => own.some((other) => distance(unit, other) < TOUCHING_M)))
+    .map(([key]) => key);
 }

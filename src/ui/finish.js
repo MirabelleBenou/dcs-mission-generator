@@ -45,7 +45,7 @@ export function openFinish(app, { build, outputs, handIn }) {
   // drawn once: what it has read and said stays when the rest of the window is drawn again
   const toMission = handIn?.(app);
   const draw = () => body.replaceChildren(...[
-    el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
+    app.draft && note(t('finish.withoutDraft')), el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
     toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
     note(t('output.miz.text')), toMission,
     el('h3', {}, t('finish.files')), cards(undefined),

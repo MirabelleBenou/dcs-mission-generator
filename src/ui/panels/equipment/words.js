@@ -47,11 +47,11 @@ export const pointName = ({ route }, index) => route[index]?.name || (index ? t(
 export const minutesText = seconds => t('task.minutes', { minutes: Math.round(seconds / 6) / 10 });
 
 /** What the sentence of a task names. */
-function named(state, group, { params: p }) {
+function named(state, group, { params: p }, placeOf) {
   return {
     target: p.targetId !== undefined ? groupName(state, p.targetId) : p.unitId !== undefined ? unitName(state, p.unitId)
       : p.airbaseId !== undefined ? airbaseName(state, p.airbaseId) : (p.groupIds ?? []).map(id => groupName(state, id)).join(', '),
-    place: p.pos ? toMgrs(p.pos) : '',
+    place: p.pos ? placeOf(p.pos) : '',
     height: p.altM === undefined ? '' : heightText(p.altM),
     distance: p.radiusM === undefined ? '' : distanceText(p.radiusM),
     kinds: targetsText(p.targets ?? []),
@@ -61,12 +61,15 @@ function named(state, group, { params: p }) {
   };
 }
 
-/** « Escorter FLT-02 »; an option by its name and its value; what we do not know by its name in DCS. @returns {string} */
-export function sentenceOf(state, group, entry) {
+/**
+ * « Escorter FLT-02 »; an option by its name and its value; what we do not know by its name in DCS. `placeOf`: how a point is written.
+ * @returns {string}
+ */
+export function sentenceOf(state, group, entry, placeOf = toMgrs) {
   if (entry.option) return `${optionText(entry.option)}: ${optionValueText(entry.option, entry.value)}`;
   if (!entry.task) return unknownText(entry.dcs);
   const key = [`job.${entry.task}.${entry.params.pattern}`, `job.${entry.task}`].find(hasText);
-  return t(key, named(state, group, entry));
+  return t(key, named(state, group, entry, placeOf));
 }
 
 /** What we do not write: an option is a number in the file, and only some of them have a name here. */

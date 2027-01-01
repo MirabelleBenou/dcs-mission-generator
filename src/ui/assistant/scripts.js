@@ -1,0 +1,81 @@
+/**
+ * No script goes in, out or through by the assistant. What is looked at is the mission that came out, whatever the operations were: what
+ * may be written is a short list, and anything else has to be what was there already, in the same group. No DOM.
+ */
+import { JOB_NAMES, dcsNameOf } from '../../core/jobs.js';
+import { get, isTable, keys, list, toJS } from '../../core/lua.js';
+import { Refusal } from '../../core/refusal.js';
+import { CATEGORIES } from '../../core/state.js';
+import { loadTables } from '../../core/tables.js';
+import { NOTES_FILE } from '../../core/triggers/notes.js';
+import { sentencesOf } from '../../core/triggers/ours.js';
+import { SCRIPTS } from '../../core/triggers/sentences.js';
+import { translated } from '../../core/dictionary.js';
+import { groupById } from '../../core/views.js';
+import { indexOf } from '../../core/walk.js';
+
+const SCRIPT = 'runScript';
+/** What a group may be told, by the names of DCS: our jobs but the script, what wraps them, the options, what its editor puts itself. */
+const WRAPS = ['ComboTask', 'ControlledTask', 'WrappedAction', 'Option', 'EPLRS', 'EWR', 'SetInvisible', 'SetImmortal', 'NoTask'];
+const MAY = new Set([...WRAPS, ...JOB_NAMES.filter((job) => job !== SCRIPT)
+  .flatMap((job) => CATEGORIES.map((category) => dcsNameOf(job, category))).filter(Boolean)]);
+/** A Lua text that DCS runs to know whether a task begins or ends. */
+const CONDITION = 'condition';
+
+
+/** All that a group holds and that the list does not know: scripts, and what nobody here can vouch for. Each as a text. */
+function strangeIn(table, found = []) {
+  if (!isTable(table)) return found;
+  const id = get(table, 'id'), lua = get(table, CONDITION);
+  if (typeof id === 'string' && isTable(get(table, 'params')) && !MAY.has(id)) found.push(JSON.stringify(toJS(table)));
+  if (typeof lua === 'string' && lua.trim()) found.push(lua);
+  for (const key of keys(table)) strangeIn(get(table, key), found);
+  return found;
+}
+const known = new WeakMap();
+function strangeOf(table) {
+  if (!known.has(table)) known.set(table, strangeIn(table).sort());
+  return known.get(table);
+}
+
+/** Does this group of a mission hold a script, or something that we cannot read? */
+export const hasScript = ({ docs }, groupId) => {
+  const placement = indexOf(docs.mission.root).groups.get(groupId);
+  return Boolean(placement && strangeOf(placement.table).length);
+};
+
+/**
+ * Refused: NOT_FOR_ASSISTANT, when a script came, went, was copied or changed: in a group that stays, in a trigger, among the files. A
+ * group that goes away whole takes its own with it: the card names it.
+ * @param {object} before @param {object} after  two states
+ */
+export function requireNoScript(before, after) {
+  const [was, is] = [before, after].map(({ docs }) => indexOf(docs.mission.root));
+  for (const { id, table } of is.all) {
+    const old = was.groups.get(id)?.table;
+    if (old === table) continue;
+    if (strangeOf(table).join('\n') !== (old ? strangeOf(old).join('\n') : '')) no('script', groupById(after, id).name);
+  }
+  requireSameTriggers(before, after);
+  const files = ({ files: all }) => all.filter(({ name }) => name !== NOTES_FILE), [old, now] = [before, after].map(files);
+  if (old.length !== now.length || old.some((file) => !now.includes(file))) no('file');
+  for (const key of ['initScript', 'initScriptFile']) {
+    if (get(before.docs.mission.root, key) !== get(after.docs.mission.root, key)) no('script');
+  }
+}
+
+const no = (why, name = '') => { throw new Refusal('NOT_FOR_ASSISTANT', { why, name }); };
+
+/** A new trigger says what one of our sentences says; one that goes away was one of ours. Those that load a script are the user's. */
+function requireSameTriggers(before, after) {
+  const rulesIn = (state) => get(state.docs.mission.root, 'trigrules');
+  if (rulesIn(before) === rulesIn(after)) return;
+  const others = [before, after].map((state) => {
+    const ours = sentencesOf(state, loadTables()).filter(({ recipe }) => recipe !== SCRIPTS).flatMap(({ places }) => places);
+    return list(rulesIn(state)).filter((_, i) => !ours.includes(i + 1)).map((rule) => read(state, rule)).sort();
+  });
+  if (others[0].join('\n') !== others[1].join('\n')) no('script');
+}
+
+/** A rule with its texts in full: their keys may change. */
+const read = (state, rule) => JSON.stringify(toJS(rule), (_, value) => (typeof value === 'string' ? translated(state, value) : value));
