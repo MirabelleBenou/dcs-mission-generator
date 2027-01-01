@@ -43,3 +43,7 @@ export const GENRES = {
     defends: { close: false, medium: false, convoy: false, second: false },
   },
 };
+
+/** The genres that have a place on a map: among the jungle of some islands, two forces never see each other on open ground. */
+export const genresOn = (theatre, { theatres }) =>
+  Object.keys(GENRES).filter((genre) => !theatres.theatres[theatre]?.without?.includes(genre));

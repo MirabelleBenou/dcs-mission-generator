@@ -14,7 +14,6 @@ is never said flatter than that.
 Against the relief of the game, on the Persian Gulf: 17 m off in the middle, 83 m for one place in ten.
 """
 import argparse
-import json
 
 import cv2
 import numpy as np
@@ -23,6 +22,7 @@ from basemap import Basemap, features
 from ground import read_cover, sea_cells
 from projection import from_pixels
 from slope import unseen
+from stands import stand_cells
 from theatres import CELL_M, GRIDS
 
 LAYER, ALTITUDE = 'courbes', 'alt'
@@ -30,7 +30,6 @@ BETWEEN_M = 25              # from a contour line to the next
 SIDE, MARGIN = 2000, 250    # cells of a square, and of what it shares with the next
 SCALES = (1.0, 2.0, 4.0, 8.0)   # cells: how far around the lines are counted, as far as it takes to have ENOUGH of them
 ENOUGH = 2
-STAND_M = 150               # around a stand: the cells of which the middle is so near are level
 SEEN_M, LEAST_M = 400, 60   # metres of pixel rows in a cell, out of some 1,300: with fewer, the cell says nothing; the least that is
                             # counted around it, so that a line seen between two houses makes no mountain
 REAL, OPEN_SEA, COLOUR, MOST = 1.5, 50, 2, 0.05     # what is worth a line of the real world, the sea, a change of colour; its most
@@ -114,20 +113,6 @@ def relief(read, real, is_real, sea, lake):
         out = surface(wanted, weight, *(rise * np.tanh(3 * way / (rise / 2 + usual)) for rise, way in ((east, to_east), (south, to_south))))
     out[sea] = 0
     return np.maximum(out, 0), steep
-
-
-def stand_cells(path, grid):
-    """The cells around the stands of the airfields. What is drawn there has the colour of a line and is none: the numbers of the stands,
-    the edges of the taxiways, the pads beside them."""
-    with open(path, encoding='utf-8') as f:
-        stands = [(s['x'], s['z']) for a in json.load(f)['airdromes'] for s in a['stands']]
-    out, reach = np.zeros((grid.rows, grid.columns), bool), int(np.ceil(STAND_M / CELL_M)) + 1
-    for x, y in stands:
-        row, column = (grid.north - x) / CELL_M - 0.5, (y - grid.west) / CELL_M - 0.5
-        rows, columns = np.ogrid[max(0, int(row) - reach):int(row) + reach + 2, max(0, int(column) - reach):int(column) + reach + 2]
-        rows, columns = rows[rows[:, 0] < grid.rows], columns[:, columns[0] < grid.columns]
-        out[rows, columns] |= np.hypot(rows - row, columns - column) * CELL_M <= STAND_M
-    return out
 
 
 def real_lines(path, theatre):

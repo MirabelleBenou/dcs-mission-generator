@@ -11,13 +11,15 @@ import { MOST_GROUPS, STOP_S, inTrips } from './lift.js';
 import { JUST_AHEAD_M, isBetween } from './line.js';
 import { findSite } from './place.js';
 import { between } from './random.js';
-import { drawPoint, hasSide, isKnown, isPossible } from './search.js';
+import { drawPoint, drawWithin, hasSide, isKnown, isPossible } from './search.js';
 import { typesForSquad } from './squads.js';
 import { findTemplate, inUse, resolverFor } from './templates.js';
 
 /** Each aircraft has so much open ground around it, and stands so far from the next one; the ground is nearly flat. */
 export const OPEN_GROUND_M = 60;
 const ROOM = { clearM: OPEN_GROUND_M, apartM: 60, slopeDeg: 7 };
+/** The side of a cell of the ground on most maps: none lies between two looks. */
+const CELL_M = 100;
 const LOOK = { ringsM: [30, 60], deg: Array.from({ length: 8 }, (_, i) => i * 45) };
 /** Two flights do not land on the same mark: the circles around them do not touch. */
 const MARKS_APART_M = 330;
@@ -71,6 +73,8 @@ function isOpenAround({ terrain, ground }, place) {
   const isFree = (p) => terrain.ground(p) === 'free';
   return isFree(place) && terrain.slopeDeg(place) <= ROOM.slopeDeg
     && LOOK.ringsM.every((metres) => LOOK.deg.every((deg) => isFree(travel(place, deg, metres))))
+    // a ground with finer cells has trees between two looks: all of them are read
+    && !(terrain.groundCellM < CELL_M && terrain.freeShare(place, ROOM.clearM + terrain.groundCellM * 0.75) < 1)
     && ground.isClear(place, ROOM.clearM) && !isNearRail(terrain, place, ROOM.clearM)
     && !terrain.roads.nearest(place, ROOM.clearM);
 }
@@ -123,7 +127,7 @@ function drawDrop(random, progress, world, base) {
   const near = line && progress < 0.6 ? line.fightsFrom(base).filter(({ awayM }) => awayM <= reach.maxM && awayM >= leastM) : [];
   const close = near.filter(({ awayM }) => awayM <= mostM), places = close.length ? close : near;
   if (places.length) return travel(places[Math.floor(random() * places.length)], random() * 360, random() * AT_LINE_M);
-  return travel(base, random() * 360, between(random, leastM, world.isTooFar ? mostM * 2 : mostM));
+  return drawWithin(random, world.terrain, base, [leastM, world.isTooFar ? mostM * 2 : mostM]);
 }
 
 /** Where the enemy comes from, seen from the drop-off: across the line, or away from the base. */

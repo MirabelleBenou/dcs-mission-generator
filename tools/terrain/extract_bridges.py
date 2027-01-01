@@ -106,7 +106,7 @@ def read_lines(path, theatre, frame):
     with np.load(path) as f:
         columns, rows = to_pixels(theatre, *f['points'].T, frame.zoom)
         points = np.stack([columns, rows], 1) - np.array([frame.left, frame.top]) * TILE - 0.5
-        return np.split(points, np.cumsum(f['counts'])[:-1])
+        return np.split(points, np.cumsum(f['counts'])[:-1]) if len(points) else []
 
 
 def spans_of(path):

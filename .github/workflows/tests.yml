@@ -73,6 +73,26 @@ jobs:
       - name: Generator tests on ${{ matrix.theatre }} (Node)
         run: MG_THEATRE=${{ matrix.theatre }} node --test 'tests/node/engine/*.test.js'
 
+  node-islands:
+    name: Generator tests on ${{ matrix.theatre }} (Node)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        theatre: [MarianaIslands, MarianaIslandsWWII]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # what islands have of their own: the ships, the genres that find a place, the prints. The other tests want four genres and a dozen
+      # large airfields
+      - name: Generator tests on ${{ matrix.theatre }} (Node)
+        run: MG_THEATRE=${{ matrix.theatre }} node --test tests/node/engine/{islands,decks,front}.test.js tests/node/engine/fleet*.test.js
+
   build:
     name: Build and tests without the browser
     runs-on: ubuntu-24.04
