@@ -5,6 +5,7 @@
  */
 import { distance, headingTo, offset, pathLength } from '../../core/geo.js';
 import { hotStartMinOf } from '../../core/session.js';
+import { hasGround } from '../../core/ground.js';
 import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf, standRef } from '../../core/stands.js';
 import { endsAt, keptForLanding } from '../../core/landing-stands.js';
@@ -44,6 +45,7 @@ const FINAL_AGL_M = 600, OVER_GROUND_M = 900, HOME_STEP_M = 10000;
  * one comes down as soon as it can.
  */
 const ON_RUNWAY_S = 60, FIRST_S = [ON_RUNWAY_S, 300], FIRST = ['base', 'in'];
+const BEYOND_FIELDS_M = 150000;
 const TRIES = { hours: 6, ways: 6, places: 4 };
 const FUEL = { short: 0.5, long: 0.8 };
 /** What is drawn first is not always possible: the others then take its place. */
@@ -153,7 +155,7 @@ function crewFor(scene, random, kind, places) {
       .filter((one, i) => i < SORTS || one.sort === 'transport'));
     casts.set(key, some);
   }
-  const can = casts.get(key).filter((one) => places.every((place) => takes(place, one, tables)));
+  const can = casts.get(key).filter((one) => kind === 'past' || places.every((place) => takes(place, one, tables)));
   const sorts = shuffledByWeight(random, FLIES_AS[kind].map((sort) => [sort, 1])),
     sort = sorts.find((one) => can.some((c) => c.sort === one));
   if (!sort) return null;
@@ -161,9 +163,10 @@ function crewFor(scene, random, kind, places) {
   return { ...chosen, kmh: kmh.types[chosen.type] ?? kmh.sorts[sort], count: IN_PAIRS.includes(sort) && scene.most >= 4 ? 2 : 1 };
 }
 
-/** Has an airfield a runway and a stand for this type? */
+/** Has an airfield a runway and a stand for this type? One whose length nobody knows is taken at its word. */
 function takes({ field, known }, { type, category, sizeM }, tables) {
-  if (!known.has(type)) known.set(type, hasRunwayFor(field, { type, category }, tables) && field.stands.some((stand) => !stand.sheltered
+  const isEnough = hasRunwayFor(field, { type, category }, tables) || field.runways.some(({ lengthM }) => !lengthM);
+  if (!known.has(type)) known.set(type, isEnough && field.stands.some((stand) => !stand.sheltered
     && fits(stand, category, sizeM)));
   return known.get(type);
 }
@@ -206,7 +209,7 @@ function wayBetween(scene, crew, { from, to, lands, leaves, altM, asideM = 0 }) 
 /** Does this way do, for the map, for our own ground, for the enemy, for the players and for the triggers? The code of what it meets. */
 function whyNot(scene, crew, route, bases) {
   const { world: { terrain }, played, side, isHomeGround } = scene;
-  if (samplesOf(route, HOME_STEP_M).some((p) => terrain.ground(p) === 'outside' || !isHomeGround(p))) return 'TRAFFIC_NO_WAY';
+  if (samplesOf(route, HOME_STEP_M).some((p) => isOff(terrain, p) || !isHomeGround(p))) return 'TRAFFIC_NO_WAY';
   if (played.isWatched(side, crew.category, route)) return 'TRAFFIC_WATCHED';
   if (!played.isFarFromEnemy(route)) return 'TRAFFIC_ENEMY_NEAR';
   return isClearOf(played.ways, route, bases) ? null : 'TRAFFIC_NO_WAY';
@@ -335,10 +338,14 @@ function aroundHome(scene, random, at, atS, say) {
   return null;
 }
 
+/** Beyond the map; where nobody knows its edge, beyond all its airfields. */
+const isOff = (terrain, p) => terrain.ground(p) === 'outside' || (!hasGround(terrain)
+  && terrain.airfields.every((field) => distance(field, p) > BEYOND_FIELDS_M));
+
 /** How far one goes that way before the edge of the map, at most `mostM`. */
 function toEdgeM({ world: { terrain } }, from, headingDeg, mostM) {
   for (let metres = 10000; metres <= mostM; metres += 5000) {
-    if (terrain.ground(offset(from, headingDeg, metres)) === 'outside') return metres - 10000;
+    if (isOff(terrain, offset(from, headingDeg, metres))) return metres - 10000;
   }
   return mostM;
 }

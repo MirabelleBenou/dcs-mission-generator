@@ -136,8 +136,9 @@ export function inTheWayOf(state, changed) {
   const taken = new Set(coming.flatMap((group) => [...group.units.map(({ standId }) => [group.route[0].airbaseId, standId]),
     ...group.units.map(({ landingStandId }) => [endsAt(group), landingStandId])]).filter(([base, id]) => base && id).map(String));
   const isKept = (piece) => piece.units.some(({ landingStandId }) => landingStandId && taken.has(String([endsAt(piece), landingStandId])));
-  const isHit = (piece) => isKept(piece) || units.some((unit) => piece.route[0]?.type !== 'turningPoint'
-    && piece.units.some((one) => distance(unit, one) < IN_THE_WAY_M));
+  const isUp = ({ category, route }) => isAircraft(category) && route[0].type === 'turningPoint';
+  const isHit = (piece) => isKept(piece) || (!isUp(piece) && units.some((unit) => piece.units
+    .some((one) => distance(unit, one) < IN_THE_WAY_M)));
   const hit = new Set(pieces.filter(isHit).map(({ id }) => siteKey(notes, id)));
   return pieces.filter(({ id }) => hit.has(siteKey(notes, id))).map(({ id }) => id);
 }

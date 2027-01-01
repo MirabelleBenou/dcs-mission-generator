@@ -19,8 +19,9 @@ import { createRandom, pick } from '../../../src/engine/random.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { exportPackage } from '../../../src/export/packages.js';
-import { textsOf } from '../core/helpers.js';
 import { tooRecent } from './judge_life.js';
+import { bareTerrain } from '../../../src/terrain/bare.js';
+import { textsOf } from '../core/helpers.js';
 import { beside, judgeSky, skyOfMission } from './judge_sky.js';
 import { THEATRE, apply, blank, orderWith, tables } from './mission_kit.js';
 import { clearNear, largeBases, terrain } from './theatre.js';
@@ -189,4 +190,41 @@ test('a mission with it is written and read again, its stands at landing too', a
   assert.ok(standsOf(lived).some(([, name]) => name));
   assert.deepEqual(standsOf(again), standsOf(lived));
   assert.deepEqual(airbaseSides(again), airbaseSides(lived));
+});
+
+test('a flight that comes to the stand where one of these would land takes it, and that one goes', () => {
+  const lived = give(emptyMap(FIRST, { neighbours: 4 }), { level: 'rich' });
+  const one = skyOfMission(lived).find(({ units }) => units[0].landingStandId), { airbaseId } = one.route.at(-1);
+  const { state, warnings } = runOperation({ state: lived, terrain, tables }, 'add_flight', { side: 'red', country: one.country,
+    type: one.units[0].type, count: 1, start: 'parkingCold', airbaseId, stands: [`#${one.units[0].landingStandId}`], player: false });
+  assert.ok(!groups(state).some(({ id }) => id === one.id));
+  assert.ok(warnings.some(({ code }) => code === 'LIFE_MADE_WAY'));
+});
+
+test('once the DCS editor has thrown our notes away, all of it is still known, and goes; a flight of players with such a name stays',
+  () => {
+  const plain = emptyMap(FIRST), lived = give(plain, { level: 'rich' }), { life, ...meta } = lived.meta;
+  const [flight] = groups(lived).filter(({ players }) => players > 0), ctx = { terrain, tables };
+  assert.ok(life);
+  const bare = { ...lived, meta: { ...meta, groups: {} } };
+  const named = runOperation({ ...ctx, state: bare }, 'set_group', { groupId: flight.id, name: 'AMB-01-99', touch: false }).state;
+  const left = groups(runOperation({ ...ctx, state: named }, 'set_life', { asked: null }).state);
+  assert.deepEqual(left.map(({ name }) => name), ['AMB-01-99']);
+});
+
+test('on a map without its ground there is traffic between its airfields, and smoke alone', async () => {
+  const bare = bareTerrain('Kola', tables), large = ({ stands }) => stands.length > 30, [at, other] = bare.airfields.filter(large);
+  const ctx = { terrain: bare, tables }, run = (state, op, input) => runOperation({ ...ctx, state }, op, input).state;
+  let plain = runOperation({ state: blank(), terrain: null, tables }, 'new_mission',
+    { theatre: 'Kola', date: '1985-06-15', startS: 0 }).state;
+  for (const { id } of [at, other]) plain = run(plain, 'set_airbase', { airbaseId: id, side: 'red' });
+  plain = run(plain, 'add_flight', { side: 'red', country: 'USSR', type: 'MiG-21Bis', count: 2, start: 'parkingCold', airbaseId: at.id,
+    player: true });
+  const { operations, told: saidOfIt, count } = lifeFor({ ...ASKED, level: 'rich' }, { state: plain, ...ctx });
+  const lived = run(plain, 'apply_batch', { label: 'life', operations }), sky = skyOfMission(lived);
+  assert.ok(count.flights > 2 && count.statics > 0, JSON.stringify([count, saidOfIt]));
+  assert.ok(sky.every(({ category }) => category !== 'vehicle') && saidOfIt.some(({ code }) => code === 'BATTLE_NO_GROUND'));
+  assert.ok(sky.filter(flies).every(({ route }) => route.every(({ altM, altRef, type }) => type !== 'turningPoint' || altRef === 'AGL'
+    || altM > 2000)));
+  assert.deepEqual(textsOf(run(await openMiz(await saveMiz(lived)), 'set_life', { asked: null })), textsOf(plain));
 });

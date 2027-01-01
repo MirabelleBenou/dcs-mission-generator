@@ -13,7 +13,7 @@ import { groups } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { draw } from '../../../src/engine/draw.js';
-import { KINDS_READY, lifeFor } from '../../../src/engine/life/index.js';
+import { KINDS_USUAL, lifeFor } from '../../../src/engine/life/index.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { headingOn, reserveOf, underTheSky } from '../../../src/engine/life/stands.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
@@ -100,7 +100,7 @@ function atBase({ state = blank(), at = field, type = 'Mi-24P', country = 'USSR'
   return apply(state, [{ op: 'set_date_time', input: { date: '1985-06-15' } }, { op: 'add_flight', input: { side, country, type, count,
     start: 'parkingCold', airbaseId: at.id, player: true, ...more } }], terrain);
 }
-const ASKED = { level: 'normal', kinds: KINDS_READY, where: 'players', seed: 'A' };
+const ASKED = { level: 'normal', kinds: KINDS_USUAL, where: 'players', seed: 'A' };
 const give = (state, asked = {}, on = terrain) => apply(state,
   lifeFor({ ...ASKED, ...asked }, { state, terrain: on, tables }).operations, on);
 

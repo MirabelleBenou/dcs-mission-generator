@@ -16,8 +16,8 @@ export const OTHER_SIDE = { blue: 'red', red: 'blue' };
 /** How long one plays when neither a draw nor a route says it. */
 const USUAL_SESSION_S = 90 * 60;
 const LONGEST_SESSION_S = 4 * 3600;
-/** Nothing moves on the base of the players so long before the first of them leaves. */
-export const BEFORE_PLAYERS_S = 10 * 60;
+/** Nothing moves on the base of the players in the ten minutes before the first of them leaves; his hour is known to a minute. */
+const BEFORE_PLAYERS_S = 11 * 60;
 /** Nor so near in time to any of theirs that leaves or comes back, where there is more than one runway. */
 const BESIDE_PLAYERS_S = 4 * 60;
 /** After the last of them is down, he still has to leave the runway. */

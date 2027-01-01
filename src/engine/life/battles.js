@@ -148,13 +148,14 @@ function roomNear(scene, spot, aheadM, arm, count, playersM) {
 }
 
 /** Columns of smoke around the middle, each on the side of whoever was hit, off those who fight. */
-function addSmokes(operations, { world }, random, spot, teams) {
-  const { level: { fight }, terrain } = world, others = [...spot.guns, ...spot.tanks], put = [];
+function addSmokes(operations, scene, random, spot, teams) {
+  const { world } = scene, { level: { fight }, terrain } = world, others = [...spot.guns, ...spot.tanks], put = [];
   for (let i = 0; i < TRIES.smokes && put.length < fight.smokes; i++) {
     const team = teams[put.length % 2], p = offset(spot, spot.axisDeg, team.way * between(random, ...SMOKES_M),
       between(random, -1, 1) * SMOKES_M[1]);
     const at = { x: Math.round(p.x), y: Math.round(p.y) };
-    if (!isLand({ world }, at) || (hasGround(terrain) && groundProblem(terrain, 'static', at))) continue;
+    if (!isLand(scene, at) || !isApart(scene, at, { playersM: FROM_M.players })
+      || (hasGround(terrain) && groundProblem(terrain, 'static', at))) continue;
     if ([...others, ...put].some((one) => distance(one, at) < SMOKE_APART_M)) continue;
     const { name, meta } = world.named(spot, 'battles');
     operations.push({ op: 'add_static', input: { side: team.side, country: team.country, type: 'big_smoke', pos: at, name, meta,
@@ -184,7 +185,7 @@ function armOf({ world, year }, team, arm) {
 /** A group of each side, that waits for its hour, fires a little at a place where nobody is, and waits again, until the end. */
 function addArms(operations, scene, spot, teams, arm) {
   const { world, played: { endS } } = scene, armed = teams.map((team) => armOf(scene, team, arm));
-  const everyS = arm === 'guns' ? SALVO_S : BURST_S, salvos = Math.max(1, Math.floor((endS - FIRST_S) / everyS));
+  const everyS = arm === 'guns' ? SALVO_S : BURST_S, salvos = Math.max(1, Math.ceil((endS - FIRST_S - everyS / 2) / everyS));
   const rounds = Math.max(2, Math.floor(SHELLS[arm] / salvos));
   teams.forEach((team, i) => {
     if (!armed[i]) return;
