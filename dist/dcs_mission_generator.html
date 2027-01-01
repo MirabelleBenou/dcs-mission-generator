@@ -70994,6 +70994,134 @@ function climbed(points, key, kmh, altM) {
 return { altitudeOf, withClimb };
 })();
 
+/* src/engine/nothing.js */
+const $src_engine_nothing = (() => {
+const { DEFENCES, FAMILY_OF, OBJECTIVES } = $src_engine_kinds;
+const { findTemplate, inUse } = $src_engine_templates;
+const { PATROL_TYPES } = $src_core_patrols;
+/** A year that the catalogue has nothing for: nothing is put against anybody, and that is the one reason that is said. */
+
+
+
+
+
+/** Has this family of equipment anything at all that year, on the ground or to keep its sky? */
+function hasNothing(family, { year, tables }) {
+  const lists = [DEFENCES[family], ...Object.values(OBJECTIVES).map((kind) => kind[family] ?? [])].flatMap((list) => Object.values(list));
+  // a list of templates, one for each period, or a template by itself
+  const templates = lists.flatMap((one) => (Array.isArray(one) || typeof one === 'string' ? one : Object.values(one).flat()));
+  const fighters = Object.values(PATROL_TYPES[family]).flat();
+  return !templates.some((id) => inUse(findTemplate(id, tables), year))
+    && !fighters.some((type) => tables.serviceYears.aircraft[type][0] <= year);
+}
+
+/** What cannot be there when a family has nothing: the enemy, and our troops when ours has nothing either. */
+const OF_THE_ENEMY = ['objective', 'close', 'medium', 'short', 'guns', 'light', 'airDefence', 'earlyWarning', 'fighters', 'patrol',
+  'convoy', 'decoy', 'escort', 'second'];
+const LACKING = ['BUDGET_SPENT', 'NOT_IN_SERVICE', 'NO_PLACE', 'NO_ROAD'];
+
+const nothingIn = ({ means }) => ({ code: 'NOTHING_IN_CATALOGUE', params: { year: means.year } });
+
+/** The reasons of such a draw: this one, and those that it does not explain. */
+function onlyWhy(refused, world) {
+  const ours = hasNothing(FAMILY_OF[world.order.side], world.means) ? ['friendly', 'friends'] : [];
+  const isOfIt = ({ role, code }) => LACKING.includes(code) && (OF_THE_ENEMY.includes(role) || ours.includes(role));
+  return [{ role: 'order', ...nothingIn(world) }, ...refused.filter((one) => !isOfIt(one))];
+}
+return { hasNothing, nothingIn, onlyWhy };
+})();
+
+/* src/engine/order.js */
+const $src_engine_order = (() => {
+const { FLIGHT_ROLES } = $src_core_roles;
+const { GENRES } = $src_engine_genres;
+const { LEVELS } = $src_engine_templates;
+/** Reads the order: every field has a value to start from, and what makes no sense is named. */
+
+
+
+
+
+const ONE_OF = {
+  period: ['coldWar', 'modern'],
+  side: ['blue', 'red'],
+  difficulty: LEVELS,
+  lang: ['fr', 'en'],
+};
+/** Below, nobody would have the time to come back. */
+const SESSION_MIN = { least: 45, most: 360, usual: 120 };
+/** From this year on, each genre has an enemy to compose, for both sides: before, the templates have hardly anything in service. */
+const FIRST_YEAR = 1961;
+const PERIODS = {
+  coldWar: { from: 1960, to: 1991, usual: '1985-06-15' },
+  modern: { from: 1992, to: Infinity, usual: '2008-05-12' },
+};
+const FLIGHT_SIZE = 4;
+const CREWS = ['players', 'ai'];
+const MOST_PLAYERS = 100;
+
+/**
+ * @param {object} order as the screen gives it; see ARCHITECTURE.md, section 8
+ * @param {{ date: string, startS: number }} clock those of the mission: they hold when the order says nothing and the period agrees
+ * @returns {{ order: object }|{ problem: { code: string, params?: object } }}
+ */
+function readOrder(order, clock) {
+  const wrong = Object.keys(ONE_OF).find((field) => order[field] !== undefined && !ONE_OF[field].includes(order[field]));
+  if (wrong) return bad(wrong);
+  const { genre = 'strike', lang = 'fr' } = order;
+  if (!Object.hasOwn(GENRES, genre)) return { problem: { code: 'GENRE_NOT_YET', params: { genre } } };
+  const { period = 'coldWar', side = 'blue', difficulty = 'normal', sessionMin = SESSION_MIN.usual, seed = '', extras = {} } = order;
+  const objective = { kind: 'any', ...order.objective };
+  const players = { flights: [], ...order.players };
+  const date = order.date || usualDate(period, clock.date);
+  const { startS = clock.startS } = order;
+  if (!isInCalendar(date)) return bad('date');
+  if (!(sessionMin >= SESSION_MIN.least && sessionMin <= SESSION_MIN.most)) return bad('sessionMin');
+  if (objective.kind !== 'any' && !GENRES[genre].kinds.includes(objective.kind)) return bad('objective.kind');
+  if (objective.near && !(Number.isFinite(objective.near.x) && Number.isFinite(objective.near.y))) return bad('objective.near');
+  const { behindM } = objective;
+  if (behindM && !(objective.near && behindM.length === 2 && behindM[0] <= behindM[1])) return bad('objective.behindM');
+  if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
+  const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
+  if (!players.flights.every(isFlight)) return bad('players.flights');
+  if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
+  if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
+  if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
+  if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
+  const { expected } = players;
+  if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
+  return {
+    order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
+      extras: { fighters: false, patrols: false, friendly: false, ...extras } },
+  };
+}
+
+/** Is the year one of the period that chooses the equipment? */
+function isInPeriod(date, period) {
+  const year = Number(date.slice(0, 4));
+  return year >= PERIODS[period].from && year <= PERIODS[period].to;
+}
+
+const usualDate = (period, ofMission) => (isInPeriod(ofMission, period) ? ofMission : PERIODS[period].usual);
+
+/** A day that exists: a date moves the 30th of February to March, and no longer reads the same. */
+function isInCalendar(date) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) return false;
+  const day = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
+}
+
+/** Whoever serves a flight says its place in the list; that one serves nobody itself. */
+const isServed = (place, own, flights) => place === undefined || place === null
+  || (Number.isInteger(place) && place !== own && Boolean(flights[place]) && (flights[place].for ?? null) === null);
+
+/** Nothing said is an answer too. */
+const isOneOf = (value, list) => value === undefined || value === null || list.includes(value);
+
+const bad = (field) => ({ problem: { code: 'BAD_ORDER', params: { field } } });
+return { SESSION_MIN, FIRST_YEAR, readOrder, isInPeriod };
+})();
+
 /* src/engine/airfield.js */
 const $src_engine_airfield = (() => {
 const { distance, headingTo, offset } = $src_core_geo;
@@ -71002,7 +71130,11 @@ const { standsFor } = $src_core_stands;
 const { roundDeg, roundM, travel } = $src_engine_geometry;
 const { rangeOf, threatPoints } = $src_core_budget;
 const { LEVELS, typeInYear } = $src_engine_templates;
+const { hasNothing } = $src_engine_nothing;
+const { FIRST_YEAR } = $src_engine_order;
 /** An enemy airfield as an objective: guns and missiles along its runway, stores, and aircraft parked in the open. */
+
+
 
 
 
@@ -71027,12 +71159,16 @@ function frameOf(airfield, runway) {
   return { x: runway.x, y: runway.y, headingDeg: runway.headingDeg, halfM: runway.lengthM / 2, standSide: right >= 0 ? 1 : -1 };
 }
 
+/** Before the first year of the generator, nothing stands there that was born later: not a building of it before the side has anything. */
+const isOfItsTime = (type, { year, tables }) => year >= FIRST_YEAR || (tables.serviceYears.vehicles[type]?.[0] ?? year) <= year;
+
 /** The pieces of a level, with the types in service that year. */
 function piecesOf(level, means) {
+  if (hasNothing(means.family, means)) return [];
   return means.tables.templates.airfield[means.family].pieces
     .filter((p) => p.level <= LEVELS.indexOf(level))
     .map((p) => ({ ...p, type: p.part === 'static' ? p.type : typeInYear(p.type, means.year, [], means.tables) }))
-    .filter((p) => p.type !== null);
+    .filter((p) => p.type !== null && isOfItsTime(p.type, means));
 }
 
 const airfieldDefencePoints = (level, means) => threatPoints(piecesOf(level, means), level, means.tables);
@@ -71090,7 +71226,9 @@ function parkedAircraft(airfield, frame, level, means, world) {
   const { airfield: table } = means.tables.templates;
   const { types } = table[means.family].parked.find((p) => p.to === null || means.year <= p.to);
   const landing = types.filter((type) => hasRunwayFor(airfield, { type, category: 'plane' }, means.tables));
-  const type = landing.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year) || landing[0];
+  // without one of the year, a later one stands in: never before the first year of the generator
+  const type = landing.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year)
+    || (means.year >= FIRST_YEAR ? landing[0] : undefined);
   if (!type) return [];
   const nose = roundDeg(frame.headingDeg + 90 * frame.standSide);
   return standsFor(world, airfield.id, 'plane', type).filter((s) => !s.sheltered && s.takenBy === null)
@@ -73029,43 +73167,6 @@ function renamed(value, places) {
 
 const distinct = (refused) => refused.filter((one, i) => refused.findIndex((other) => JSON.stringify(other) === JSON.stringify(one)) === i);
 return { caught };
-})();
-
-/* src/engine/nothing.js */
-const $src_engine_nothing = (() => {
-const { DEFENCES, FAMILY_OF, OBJECTIVES } = $src_engine_kinds;
-const { findTemplate, inUse } = $src_engine_templates;
-const { PATROL_TYPES } = $src_core_patrols;
-/** A year that the catalogue has nothing for: nothing is put against anybody, and that is the one reason that is said. */
-
-
-
-
-
-/** Has this family of equipment anything at all that year, on the ground or to keep its sky? */
-function hasNothing(family, { year, tables }) {
-  const lists = [DEFENCES[family], ...Object.values(OBJECTIVES).map((kind) => kind[family] ?? [])].flatMap((list) => Object.values(list));
-  // a list of templates, one for each period, or a template by itself
-  const templates = lists.flatMap((one) => (Array.isArray(one) || typeof one === 'string' ? one : Object.values(one).flat()));
-  const fighters = Object.values(PATROL_TYPES[family]).flat();
-  return !templates.some((id) => inUse(findTemplate(id, tables), year))
-    && !fighters.some((type) => tables.serviceYears.aircraft[type][0] <= year);
-}
-
-/** What cannot be there when a family has nothing: the enemy, and our troops when ours has nothing either. */
-const OF_THE_ENEMY = ['objective', 'close', 'medium', 'short', 'guns', 'light', 'airDefence', 'earlyWarning', 'fighters', 'patrol',
-  'convoy', 'decoy', 'escort', 'second'];
-const LACKING = ['BUDGET_SPENT', 'NOT_IN_SERVICE', 'NO_PLACE', 'NO_ROAD'];
-
-const nothingIn = ({ means }) => ({ code: 'NOTHING_IN_CATALOGUE', params: { year: means.year } });
-
-/** The reasons of such a draw: this one, and those that it does not explain. */
-function onlyWhy(refused, world) {
-  const ours = hasNothing(FAMILY_OF[world.order.side], world.means) ? ['friendly', 'friends'] : [];
-  const isOfIt = ({ role, code }) => LACKING.includes(code) && (OF_THE_ENEMY.includes(role) || ours.includes(role));
-  return [{ role: 'order', ...nothingIn(world) }, ...refused.filter((one) => !isOfIt(one))];
-}
-return { hasNothing, nothingIn, onlyWhy };
 })();
 
 /* src/engine/sentences.js */
@@ -75110,97 +75211,6 @@ function circuitAt({ line }, { centre, lengthM, objective, altM, isFree, skies }
 return { placePosts };
 })();
 
-/* src/engine/order.js */
-const $src_engine_order = (() => {
-const { FLIGHT_ROLES } = $src_core_roles;
-const { GENRES } = $src_engine_genres;
-const { LEVELS } = $src_engine_templates;
-/** Reads the order: every field has a value to start from, and what makes no sense is named. */
-
-
-
-
-
-const ONE_OF = {
-  period: ['coldWar', 'modern'],
-  side: ['blue', 'red'],
-  difficulty: LEVELS,
-  lang: ['fr', 'en'],
-};
-/** Below, nobody would have the time to come back. */
-const SESSION_MIN = { least: 45, most: 360, usual: 120 };
-/** From this year on, each genre has an enemy to compose, for both sides: before, the templates have hardly anything in service. */
-const FIRST_YEAR = 1961;
-const PERIODS = {
-  coldWar: { from: 1960, to: 1991, usual: '1985-06-15' },
-  modern: { from: 1992, to: Infinity, usual: '2008-05-12' },
-};
-const FLIGHT_SIZE = 4;
-const CREWS = ['players', 'ai'];
-const MOST_PLAYERS = 100;
-
-/**
- * @param {object} order as the screen gives it; see ARCHITECTURE.md, section 8
- * @param {{ date: string, startS: number }} clock those of the mission: they hold when the order says nothing and the period agrees
- * @returns {{ order: object }|{ problem: { code: string, params?: object } }}
- */
-function readOrder(order, clock) {
-  const wrong = Object.keys(ONE_OF).find((field) => order[field] !== undefined && !ONE_OF[field].includes(order[field]));
-  if (wrong) return bad(wrong);
-  const { genre = 'strike', lang = 'fr' } = order;
-  if (!Object.hasOwn(GENRES, genre)) return { problem: { code: 'GENRE_NOT_YET', params: { genre } } };
-  const { period = 'coldWar', side = 'blue', difficulty = 'normal', sessionMin = SESSION_MIN.usual, seed = '', extras = {} } = order;
-  const objective = { kind: 'any', ...order.objective };
-  const players = { flights: [], ...order.players };
-  const date = order.date || usualDate(period, clock.date);
-  const { startS = clock.startS } = order;
-  if (!isInCalendar(date)) return bad('date');
-  if (!(sessionMin >= SESSION_MIN.least && sessionMin <= SESSION_MIN.most)) return bad('sessionMin');
-  if (objective.kind !== 'any' && !GENRES[genre].kinds.includes(objective.kind)) return bad('objective.kind');
-  if (objective.near && !(Number.isFinite(objective.near.x) && Number.isFinite(objective.near.y))) return bad('objective.near');
-  const { behindM } = objective;
-  if (behindM && !(objective.near && behindM.length === 2 && behindM[0] <= behindM[1])) return bad('objective.behindM');
-  if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
-  const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
-  if (!players.flights.every(isFlight)) return bad('players.flights');
-  if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
-  if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
-  if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
-  if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
-  const { expected } = players;
-  if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
-  return {
-    order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
-      extras: { fighters: false, patrols: false, friendly: false, ...extras } },
-  };
-}
-
-/** Is the year one of the period that chooses the equipment? */
-function isInPeriod(date, period) {
-  const year = Number(date.slice(0, 4));
-  return year >= PERIODS[period].from && year <= PERIODS[period].to;
-}
-
-const usualDate = (period, ofMission) => (isInPeriod(ofMission, period) ? ofMission : PERIODS[period].usual);
-
-/** A day that exists: a date moves the 30th of February to March, and no longer reads the same. */
-function isInCalendar(date) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(date)) return false;
-  const day = new Date(`${date}T00:00:00Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
-}
-
-/** Whoever serves a flight says its place in the list; that one serves nobody itself. */
-const isServed = (place, own, flights) => place === undefined || place === null
-  || (Number.isInteger(place) && place !== own && Boolean(flights[place]) && (flights[place].for ?? null) === null);
-
-/** Nothing said is an answer too. */
-const isOneOf = (value, list) => value === undefined || value === null || list.includes(value);
-
-const bad = (field) => ({ problem: { code: 'BAD_ORDER', params: { field } } });
-return { SESSION_MIN, FIRST_YEAR, readOrder, isInPeriod };
-})();
-
 /* src/engine/roads.js */
 const $src_engine_roads = (() => {
 const { distance, headingTo } = $src_core_geo;
@@ -75976,7 +75986,11 @@ function compose(order, context, isAdvising) {
     tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
   if (isVoid) {
     // nothing stands there: nobody is promised that it will be destroyed, and no point is said to be left
-    if (!forces.airfield?.units.length) summary.success = { ...summary.success, nobody: true };
+    if (!forces.airfield?.units.length) {
+      summary.success = { ...summary.success, nobody: true };
+      // of a runway with nothing beside it, there is nothing for DCS to count
+      summary.objective = { ...summary.objective, why: summary.objective.why.filter(({ code }) => code !== 'RUNWAY_NOT_COUNTED') };
+    }
     summary.unspent = { ...summary.unspent, points: 0 };
   }
   const batch = [...kept.operations, noteDraw({ order, tries, refused: said, summary }, { operations: kept.operations, slots })];

@@ -47,7 +47,8 @@ T-72 by T-55 and make it rain », « further from the town ».
   The text to copy is announced as long and in English; after a request that was cut short, the amount is said to be a ceiling. Holding
   the button of the assistant says its name.
 - **A year that the catalogue has nothing for** (1944 for instance) says that once, in the place of reasons of budget or of ranges, and
-  nobody is promised the destruction of an objective where nothing stands.
+  nobody is promised the destruction of an objective where nothing stands. An airfield that is struck then has nothing on it, and before
+  1961 nothing born later is put on one.
 
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
