@@ -25,7 +25,7 @@ const SEEN_FROM_M = 62000, TRIES = { places: 900, good: 10, around: 40, sky: 300
 /** Ahead of the middle, on the side of each: its tanks, and where the shells of the others fall; and how far behind its guns are. */
 const TANKS_M = 850, SHELLS_M = 1900, GUNS_M = 7500;
 const ROOM = { slopeDeg: 6, roadM: 35, houseM: 80, apartM: 60, share: 0.85 };
-const SMOKES_M = [700, 3200], SMOKE_APART_M = 500;
+const SMOKES_M = [700, 3200], SMOKE_APART_M = 500, LEAST_SMOKES = 2;
 /** What DCS calls its smokes: huge, with fire and without, and large with fire. */
 const SMOKES = [4, 8, 3];
 /** One salvo of each battery in so long, then the other; the shells that a gun has are shared among them. */
@@ -49,7 +49,7 @@ export function battlesLife(asked, world, random) {
   const teams = [{ side, country: world.bases[0].country, way: -1 }, { side: foe.side, country: foe.country, way: 1 }];
   if (spot) {
     world.found(spot);
-    addSmokes(operations, scene, random, spot, teams);
+    addSmokes(operations, scene, spot, teams);
     if (fight.guns && !isBlind) told.push(...addArms(operations, scene, spot, teams, 'guns'));
     if (fight.tanks && !isBlind) told.push(...addArms(operations, scene, spot, teams, 'tanks'));
     if (isBlind && fight.guns) told.push(say('BATTLE_NO_GROUND'));
@@ -106,9 +106,9 @@ const isLand = ({ world: { terrain } }, p) => !['water', 'outside', 'unknown', '
 
 /**
  * Where it goes on: on the way from us to them, far enough from everybody, and as near as that allows, to be seen.
- * @returns {{ x: number, y: number, axisDeg: number, guns: object[], tanks: object[] }|null}
+ * @returns {{ x: number, y: number, axisDeg: number, guns: object[], tanks: object[], smokes: object[] }|null}
  */
-function placeOf(scene, random, { guns, tanks }) {
+function placeOf(scene, random, { guns, tanks, smokes }) {
   const { ways, world: { bases } } = scene, seen = ways.length ? ways.flatMap((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]],
     10000))
     : bases.map(({ x, y }) => ({ x, y }));
@@ -122,6 +122,8 @@ function placeOf(scene, random, { guns, tanks }) {
     const made = { ...spot, guns: guns ? places(GUNS_M, 'guns', guns, GUN_REACH_M + BEYOND_REACH_M) : [],
       tanks: tanks ? places(TANKS_M, 'tanks', tanks, FROM_M.players) : [] };
     if ([...made.guns, ...made.tanks].some((one) => !one)) continue;
+    made.smokes = smokesAround(scene, random, made, smokes);
+    if (made.smokes.length < Math.min(smokes, LEAST_SMOKES)) continue;
     good.push({ made, metres: Math.min(...(ways.length ? ways : bases.map((base) => [base])).map((way) => fromWay(p, way))) });
   }
   return good.sort((a, b) => a.metres - b.metres)[0]?.made ?? null;
@@ -147,23 +149,25 @@ function roomNear(scene, spot, aheadM, arm, count, playersM) {
   return null;
 }
 
-/** Columns of smoke around the middle, each on the side of whoever was hit, off those who fight. */
-function addSmokes(operations, scene, random, spot, teams) {
-  const { world } = scene, { level: { fight }, terrain } = world, others = [...spot.guns, ...spot.tanks], put = [];
-  for (let i = 0; i < TRIES.smokes && put.length < fight.smokes; i++) {
-    const team = teams[put.length % 2], p = offset(spot, spot.axisDeg, team.way * between(random, ...SMOKES_M),
-      between(random, -1, 1) * SMOKES_M[1]);
-    const at = { x: Math.round(p.x), y: Math.round(p.y) };
-    if (!isLand(scene, at) || !isApart(scene, at, { playersM: FROM_M.players })
-      || (hasGround(terrain) && groundProblem(terrain, 'static', at))) continue;
-    if ([...others, ...put].some((one) => distance(one, at) < SMOKE_APART_M)) continue;
-    const { name, meta } = world.named(spot, 'battles');
-    operations.push({ op: 'add_static', input: { side: team.side, country: team.country, type: 'big_smoke', pos: at, name, meta,
-      hidden: true,
-      look: { category: 'Effects', effectPreset: SMOKES[put.length % SMOKES.length], effectTransparency: 1 } } });
-    put.push(at);
+/** Where the columns of smoke rise around the middle, one side then the other, off those who fight. */
+function smokesAround(scene, random, spot, count) {
+  const { world: { terrain } } = scene, others = [...spot.guns, ...spot.tanks], found = [];
+  for (let i = 0; i < TRIES.smokes && found.length < count; i++) {
+    const way = found.length % 2 ? 1 : -1, aheadM = way * between(random, ...SMOKES_M), rightM = between(random, -1, 1) * SMOKES_M[1];
+    const p = offset(spot, spot.axisDeg, aheadM, rightM), at = { x: Math.round(p.x), y: Math.round(p.y) };
+    if (!isLand(scene, at) || (hasGround(terrain) && groundProblem(terrain, 'static', at))) continue;
+    if ([...others, ...found].some((one) => distance(one, at) < SMOKE_APART_M)
+      || !isApart(scene, at, { playersM: FROM_M.players })) continue;
+    found.push(at);
   }
+  return found;
 }
+
+const addSmokes = (operations, { world }, spot, teams) => spot.smokes.forEach((pos, i) => {
+  const { side, country } = teams[i % 2], { name, meta } = world.named(spot, 'battles');
+  operations.push({ op: 'add_static', input: { side, country, type: 'big_smoke', pos, name, meta, hidden: true,
+    look: { category: 'Effects', effectPreset: SMOKES[i % SMOKES.length], effectTransparency: 1 } } });
+});
 
 /** The countries of a side that could field this, the one that fights first. */
 function mates({ state, tables: { countries: { countries } } }, { side, country }) {

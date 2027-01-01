@@ -297,7 +297,8 @@ function freeStands({ world }, place, { category, sizeM, count }) {
 
 /** From here to another base, or from there to here. */
 function fromBaseToBase(scene, random, at, atS, say) {
-  const isComing = random() < 0.5, { played } = scene;
+  // nobody comes down as the mission starts: he would have left before it
+  const isComing = atS > ON_RUNWAY_S && random() < 0.5, { played } = scene;
   const others = scene.fields.filter((one) => one !== at && one.isFar && distance(one, at) <= LEG_M.transport[1]
     && distance(one, at) >= LEG_M.helicopter[0]);
   if (!others.length) return void say('TRAFFIC_NO_WAY');
