@@ -16,7 +16,11 @@ function written(type, schema) {
   return `${WORDS[type]}${bounds(schema)}`;
 }
 
+/** A point has one word of its own, for it is wanted in many places: the tools say how it is written. */
+const isPoint = (properties) => Object.keys(properties).join() === 'x,y';
+
 function ofObject({ properties = {}, required = [], additionalProperties }) {
+  if (isPoint(properties)) return 'POINT';
   const fields = Object.entries(properties).filter(([name]) => !ASIDE.includes(name));
   const said = fields.map(([name, schema]) => `${name}${required.includes(name) ? '' : '?'}: ${signature(schema)}`);
   if (typeof additionalProperties === 'object') said.push(`[name]: ${signature(additionalProperties)}`);

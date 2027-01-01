@@ -20,7 +20,7 @@ import { freshOrder, newSeed } from '../panels/asked.js';
 import { withUsual } from '../panels/usual.js';
 import { refusalText } from '../refusals.js';
 import { createSession } from '../session.js';
-import { language, t } from '../i18n.js';
+import { embeddedTexts, language, t } from '../i18n.js';
 import { isTooMuch } from './choices.js';
 import { ServiceError, claudeService, dollarsOf } from './claude.js';
 import { proposalOf } from './changes.js';
@@ -49,7 +49,8 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   /** @type {import('./draft.js').Draft | null} the proposal that waits */
   let draft = null, news = '', spentInAll = 0, isApplying = false;
 
-  const env = () => ({ terrain: app.terrain, tables: loadTables(), language: language(), newSeed, freshState });
+  const env = () => ({ terrain: app.terrain, tables: loadTables(), language: language(), newSeed, freshState,
+    english: embeddedTexts('en') });
   const blank = () => {
     const { period, date } = withUsual(freshOrder());
     return freshState(period, date);
@@ -83,13 +84,13 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       drop('lost', refusalText(held.error));
       return add({ kind: 'answer', say, short, spent, proposal: null, status: 'lost', why: refusalText(held.error) });
     }
-    const next = held.draft;
+    const next = held.draft, seen = now();
     const isProposal = isChanged(next) && next !== draft;
     if (next !== draft) {
       mark('old');
       propose(isChanged(next) ? next : null);
     }
-    const proposal = isProposal || refused.length ? proposalOf(next, env(), refused) : null;
+    const proposal = isProposal || refused.length ? proposalOf(next, env(), refused, seen) : null;
     add({ kind: 'answer', say, short, spent, ...(proposal && { proposal }), ...(isProposal && { status: 'waiting' }) });
     if (back) add({ kind: 'paste', text: back, isBack: true });
     if (isProposal) queueMicrotask(() => draft === next && show(next));         // once the panel and the band have their size

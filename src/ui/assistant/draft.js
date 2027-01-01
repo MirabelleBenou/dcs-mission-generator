@@ -7,7 +7,9 @@
  * @property {{ op: string, input: object }[]} operations
  * @property {object[]} results    what each operation returned
  * @property {{ code: string, params: object }[]} warnings
- * @property {Object} [draw]       when it is a draw: what the generator said of it
+ * @property {object} before       the state that it ran on
+ * @property {Object} [draw]       when it is a draw: what the generator said of it, and the title that it gave
+ * @property {true} [isAim]        it only says what the next draw is about
  * @property {{ index: number, metres: number }[]} [aside]  what stands that far from the place that was asked
  *
  * @typedef {Object} Draft
@@ -50,7 +52,7 @@ export function withBatch(draft, { terrain, tables }, operations, { holdsLocked 
   return attempt(() => {
     const done = runOperation({ state: draft.state, terrain, tables }, 'apply_batch', { label: 'assistant', operations });
     if (holdsLocked) requireUntouched(draft.state, done.state);
-    const step = Object.freeze({ operations, results: done.results, warnings: done.warnings, ...notes });
+    const step = Object.freeze({ operations, results: done.results, warnings: done.warnings, before: draft.state, ...notes });
     const next = done.state === draft.state ? draft
       : Object.freeze({ ...draft, state: done.state, steps: Object.freeze([...draft.steps, step]) });
     return { ok: true, draft: next, results: done.results, warnings: done.warnings };
@@ -72,6 +74,6 @@ function requireUntouched(before, after) {
  */
 export function onMission(draft, state, ctx) {
   if (state === draft.base) return { ok: true, draft };
-  return draft.steps.reduce((done, { operations, results, warnings, ...notes }) => (done.ok
+  return draft.steps.reduce((done, { operations, results, warnings, before, ...notes }) => (done.ok
     ? withBatch(done.draft, ctx, operations, { holdsLocked: !notes.draw, notes }) : done), { ok: true, draft: draftOn(state) });
 }

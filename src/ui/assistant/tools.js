@@ -20,10 +20,11 @@ import { localName } from '../names.js';
 import { refusalText } from '../refusals.js';
 import { drawnText } from '../why.js';
 import { attempt, draftOn, isChanged } from './draft.js';
-import { ORDER_HELP, SAID_PLACE, drawOn, orderSchema } from './order.js';
-import { PLACE_HELP, findPlaces, pointOf, spotReport, told, wayReport, whereabouts, withPoints } from './places.js';
+import { ORDER_HELP, drawOn, orderSchema } from './order.js';
+import { PLACE_HELP, SAID_PLACE, findPlaces, pointOf, spotReport, told, wayReport, whereabouts, withPoints } from './places.js';
 import { changeDraft, hisOperations, moreOf, operationNamed } from './put.js';
-import { changeReport, checkSaid, drawReport } from './report.js';
+import { changeReport, drawReport } from './report.js';
+import { inEnglish, warningSaid, withSentences } from './said.js';
 import { signature } from './signature.js';
 import { missionSummary } from './summary.js';
 
@@ -51,9 +52,10 @@ function read(draft, { question, input = {} }, env) {
   }
   if (question === 'describe_mission') return missionSummary(where, { isFresh: draft.isFresh && !isChanged(draft) });
   const { state: _, changed: __, warnings = [], ...answer } = runOperation(where, question, asked);
-  if (answer.findings) answer.findings = answer.findings.map(checkSaid);
   if (answer.items) answer.items = answer.items.map((item) => located(item, env));
-  return { ...inOneLanguage(answer), ...(warnings.length && { toKnow: warnings.map(({ code }) => code) }) };
+  // who asks for « F-16 » most often means the one that somebody can fly
+  if (answer.types) answer.types = answer.types.toSorted((a, b) => Boolean(b.flyable) - Boolean(a.flyable));
+  return { ...inOneLanguage(withSentences(answer, env.tables)), ...(warnings.length && { toKnow: warnings.map(warningSaid) }) };
 }
 
 /** The tables name things in both languages: one is enough. */
@@ -86,6 +88,8 @@ const WRITTEN_WRONG = ['BAD_VALUE', 'UNKNOWN_FIELD', 'MISSING_FIELD'];
 
 /** A refusal for the model: the code, what it is about, what it means, and how the input is written when it was written wrong. */
 function refusedAnswer({ code, params }) {
+  // what the draw says of itself is a sentence for the person: here it is said again, in English
+  if (params?.because) return { refused: code, says: drawnText(params.reason), nothingChanged: true };
   const inner = code === 'OPERATION_FAILED' ? params : null, error = inner ?? { code, params }, name = (inner ?? params).op;
   const own = name && (operationNamed(name) ?? listOperations().find((one) => one.name === name));
   const when = own?.refuses?.find((one) => one.code === error.code)?.when;
@@ -100,21 +104,22 @@ const TOOLS = {
   read_mission: {
     description: () => 'Asks the mission something. It changes nothing. Questions, each with its `input`:\n'
       + reading().map(({ name, summary, input }) => `- ${name} ${signature(input)}: ${summary}`).join('\n')
-      + `\nA point may be written ${PLACE_HELP}.`,
+      + `\nPOINT: \`{ x, y }\`, or better ${PLACE_HELP}.`,
     input: () => fields({ question: { enum: reading().map(({ name }) => name) }, 'input?': { type: 'object' } }),
-    run: (draft, asked, env) => ({ draft, answer: read(draft, asked, env) }),
+    run: (draft, asked, env) => ({ draft, answer: inEnglish(env, () => read(draft, asked, env)) }),
     doing: ({ question }) => ({ key: DOING_READ[question] ?? 'assistant.does.read', params: {} }),
   },
   find_place: {
     description: () => 'Looks for a place by its name (towns, airfields, groups and zones of the mission; French and English names), and '
       + 'says what is there: the ground, the slope, the nearest road, the airfields and the groups around. With `towards` ("N", "NE"… or '
-      + 'degrees) and `km`, the point that far from it.',
+      + 'degrees) and `km`, the point that far from it; with `onRoad`, the nearest road from there.',
     input: () => fields({ name: { type: 'string', minLength: 1 }, 'towards?': { type: ['string', 'number'] },
-      'km?': { type: 'number', minimum: 0, maximum: 1000 }, 'around_km?': { type: 'number', minimum: 1, maximum: 200 } }),
-    run(draft, { name, towards, km, around_km: aroundKm }, env) {
-      const where = { state: draft.state, ...env }, said = { place: name, ...(towards !== undefined && { towards }), ...(km && { km }) };
+      'km?': { type: 'number', minimum: 0, maximum: 1000 }, 'onRoad?': { type: 'boolean' },
+      'around_km?': { type: 'number', minimum: 1, maximum: 200 } }),
+    run(draft, { name, around_km: aroundKm, ...way }, env) {
+      const where = { state: draft.state, ...env }, said = { place: name, ...way };
       const point = attempt(() => pointOf(where, said)), sameName = findPlaces(where, name).slice(0, 6).map((one) => told(where, one));
-      if (point.error) return { draft, answer: { found: false, why: point.error.code, looksLike: sameName } };
+      if (point.error) return { draft, answer: { found: false, why: inEnglish(env, () => refusalText(point.error)), looksLike: sameName } };
       return { draft, answer: { found: true, ...spotReport(where, point, aroundKm), sameName } };
     },
     doing: ({ name }) => ({ key: 'assistant.does.place', params: { place: name } }),
@@ -143,15 +148,15 @@ const TOOLS = {
       const done = drawOn(draft, asked, env);
       if (done.ok) return { draft: done.draft, answer: drawReport(draft, done.draft, env) };
       if (done.error) throw new Refusal(done.error.code, done.error.params);
-      throw new Refusal('NOTHING_DRAWN', { because: drawnText(done.refused[0]) });
+      throw new Refusal('NOTHING_DRAWN', { because: drawnText(done.refused[0]), reason: done.refused[0] });
     },
     doing: () => ({ key: 'assistant.does.draw', params: {} }),
   },
   change_mission: {
     description: () => 'Runs operations on the draft, in their order: all of them or none. `"$0.groupId"` in an input stands for what the '
-      + 'first one returned under that name, `"$1.groupIds.0"` for the first of a list. Wherever an operation wants a point `{ x, y }`, '
-      + `you may give ${PLACE_HELP}. \`country\` may be left out: it is then the usual one of the side. A group that is put where the `
-      + 'ground does not take it goes to the closest place within 3 km, and the answer says so.',
+      + 'first one returned under that name, `"$1.groupIds.0"` for the first of a list. A POINT '
+      + `is \`{ x, y }\`, or better ${PLACE_HELP}. \`country\` may be left out: it is then the usual one of the side. A group that is put `
+      + 'where the ground does not take it goes to the closest place within 3 km, and the answer says so.',
     input: () => fields({ operations: { type: 'array', minItems: 1, maxItems: MOST_OPERATIONS,
       items: fields({ op: { type: 'string', minLength: 1 }, 'input?': { type: 'object' } }) } }),
     run(draft, { operations }, env) {
@@ -187,7 +192,7 @@ export const isTool = (name) => Object.hasOwn(TOOLS, name);
  */
 export function runTool(draft, { name, input }, env) {
   const tool = isTool(name) ? TOOLS[name] : null, asked = input ?? {};
-  const no = (error, doing) => ({ draft, answer: refusedAnswer(error), isError: true, doing,
+  const no = (error, doing) => ({ draft, answer: inEnglish(env, () => refusedAnswer(error)), isError: true, doing,
     refused: CHANGES.includes(name) ? { op: error.params?.op ?? name, error } : null });
   if (!tool) return no({ code: 'UNKNOWN_TOOL', params: { tool: String(name), allowed: Object.keys(TOOLS) } },
     { key: 'assistant.does.unknown', params: {} });

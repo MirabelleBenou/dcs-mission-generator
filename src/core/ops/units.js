@@ -170,6 +170,36 @@ export const setUnit = defineOp({
   },
 });
 
+/** A company that changes its tanks: each vehicle stays where it is, with its name and its skill. */
+export const setGroupType = defineOp({
+  name: 'set_group_type',
+  touches: true,
+  summary: 'Changes the type of the vehicles of a group, all of them or those of one type; each stays in its place.',
+  input: fields({ groupId: ID, type: NAME, 'from?': NAME }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.unknownType,
+    REFUSALS.notInCountry,
+    { code: 'NOT_FOR_CATEGORY', when: 'anything but vehicles: `set_flight_type` is for a flight, `set_unit` for a ship or a static' },
+    { code: 'NONE_OF_TYPE', when: 'no vehicle of the group has the type `from`' },
+  ],
+  returns: { unitIds: 'the vehicles that changed' },
+  run(ctx, { groupId, type, from }) {
+    const { category } = findGroup(ctx.state, groupId);
+    if (category !== 'vehicle') throw new Refusal('NOT_FOR_CATEGORY', { field: 'type', category });
+    const { units } = groupById(ctx.state, groupId),
+      asked = units.filter((unit) => from === undefined || unit.type === from);
+    if (!asked.length) throw new Refusal('NONE_OF_TYPE', { type: from });
+    const unitIds = asked.filter((unit) => unit.type !== type).map(({ id }) => id),
+      first = { state: ctx.state, changed: [], warnings: [] };
+    const done = unitIds.reduce(({ state, changed, warnings }, unitId) => {
+      const one = setUnit.run({ ...ctx, state }, { unitId, type });
+      return { state: one.state, changed: [...changed, ...one.changed], warnings: [...warnings, ...one.warnings] };
+    }, first);
+    return { ...done, unitIds };
+  },
+});
+
 export const setFlightType = defineOp({
   name: 'set_flight_type',
   touches: true,

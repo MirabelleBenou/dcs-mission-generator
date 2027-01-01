@@ -12,6 +12,20 @@ export function useLanguage(code, texts) {
   dictionary = texts;
 }
 
+/**
+ * Says something in another language than that of the page, which it speaks again afterwards.
+ * @template T @param {'fr'|'en'} code @param {Object<string, string>} texts @param {() => T} run  it waits for nothing @returns {T}
+ */
+export function inLanguage(code, texts, run) {
+  const before = [current, dictionary];
+  useLanguage(code, texts);
+  try {
+    return run();
+  } finally {
+    useLanguage(...before);
+  }
+}
+
 /** 'fr' or 'en'. */
 export const language = () => current;
 

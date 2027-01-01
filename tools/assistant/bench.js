@@ -65,7 +65,8 @@ async function play({ lang, map, miz, turns, then }, isFirst) {
   const tables = loadTables(), index = json('data/terrain/index.json')[map];
   const terrain = index ? await openTerrain(new Uint8Array(readFileSync(`data/terrain/${index.file}`)), tables) : bareTerrain(map, tables);
   let seeds = 0, queue = [];
-  const env = { terrain, tables, language: lang, newSeed: () => `BENCH-${++seeds}`, freshState(period, date) {
+  const english = json('src/i18n/en.json'), newSeed = () => `BENCH-${++seeds}`;
+  const env = { terrain, tables, language: lang, english, newSeed, freshState(period, date) {
     const [Year, Month, Day] = (date ?? DAYS[period]).split('-').map(Number);
     return blankMission(tables, { theatre: map, date: { Year, Month, Day }, startS: DAWN_S, sides: period });
   } };
@@ -87,11 +88,11 @@ async function play({ lang, map, miz, turns, then }, isFirst) {
     }
     queue = [...answers];
     try {
-      const answer = await talk.ask({ request, draft, env });
+      const seen = draft, answer = await talk.ask({ request, draft, env });
       draft = answer.draft;
       if (!isNow) continue;
       console.log(`\n===== the person reads =====\n${answer.say}\n`);
-      console.log(changesOf(draft, env, answer.refused).map(({ part, text }) => `${part}: ${text}`).join('\n'));
+      console.log(changesOf(draft, env, answer.refused, seen).map(({ part, text }) => `${part}: ${text}`).join('\n'));
       console.log(`\n(${answer.spent.turns} turns; ${then.length ? `the person goes on with: next ${folder}` : 'nothing more is asked'})`);
     } catch (error) {
       if (!(error instanceof Waiting)) throw error;

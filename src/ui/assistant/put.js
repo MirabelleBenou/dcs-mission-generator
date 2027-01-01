@@ -18,9 +18,10 @@ import { facing } from '../map/facing.js';
 import { groundPlaces, seaPlaces } from '../map/tools/template_places.js';
 import { localName } from '../names.js';
 import { attempt, withBatch } from './draft.js';
+import { aircraftNamed } from './flights.js';
 import { HINTS } from './hints.js';
-import { SAID_PLACE } from './order.js';
-import { withPoints } from './places.js';
+
+import { SAID_PLACE, pointOf, withPoints } from './places.js';
 import { signature } from './signature.js';
 
 /** What the page does for the generator, for its own map and for its files; the scripts and the padlocks belong to the user. */
@@ -57,6 +58,10 @@ export const operationNamed = (name) => known.get(name);
 const CATEGORY_OF = { add_group: 'vehicle', add_ships: 'ship', add_static: 'static', add_support: 'plane' };
 /** They go to the closest place that takes them by themselves. */
 const FINDS_ROOM = ['move_objects', 'rotate_objects', 'duplicate_objects'];
+/** They take an aircraft by the name that people give it too. */
+const TAKES_AIRCRAFT = ['add_flight', 'set_flight_type'];
+/** What is put, and has to be told where it stands: the field that says where it was asked. */
+const SPOT_OF = { add_group: 'pos', add_static: 'pos', add_farp: 'pos', add_ships: 'pos', put_template: 'pos', carry_troops: 'to' };
 /** What can go a little further, by the field that says where. */
 const GOES_ASIDE = { add_group: ['pos', 'vehicle'], add_static: ['pos', 'static'], add_farp: ['pos', 'static'],
   carry_troops: ['to', 'vehicle'] };
@@ -65,12 +70,16 @@ const TOUCHING_M = 12;
 
 /**
  * A list of operations on the draft, all or nothing. What the ground does not take, or what would stand on something else, goes to the
- * closest place that takes it: `aside` says how far.
+ * closest place that takes it: `aside` says how far. `spots`: the points that were asked, each at the place of its operation.
  * @param {import('./draft.js').Draft} draft @param {{ op: string, input: object }[]} asked @param {import('./order.js').Env} env
  */
 export function changeDraft(draft, asked, env) {
   return attempt(() => {
-    const ready = asked.map(({ op, input = {} }, index) => at(index, op, () => prepared(draft, { op, input }, env))), aside = [];
+    const aside = [], setAside = (index) => (metres) => metres && aside.push({ index, metres });
+    const ready = asked.map(({ op, input = {} }, index) => (
+      at(index, op, () => prepared(draft, { op, input }, { ...env, setAside: setAside(index) }))));
+    const where = { state: draft.state, ...env }, spots = asked.map(({ op, input }, index) => (
+      input?.[SPOT_OF[op]] ? at(index, op, () => pointOf(where, input[SPOT_OF[op]])) : null));
     const run = () => withBatch(draft, env, ready, { notes: { aside: [...aside] } });
     let done = run();
     for (let index = toMove(done, ready, aside); index >= 0; index = toMove(done, ready, aside)) {
@@ -81,7 +90,7 @@ export function changeDraft(draft, asked, env) {
       aside.push({ index, metres: found.metres });
       done = run();
     }
-    return done.ok ? { ...done, aside } : done;
+    return done.ok ? { ...done, aside, spots } : done;
   });
 }
 
@@ -127,6 +136,8 @@ function prepared({ state }, { op, input }, env) {
     return templateAt(state, withPoints(where, input), env);
   }
   const placed = withPoints(where, input);
+  if (TAKES_AIRCRAFT.includes(op) && typeof placed.type === 'string')
+    placed.type = aircraftNamed(placed.type, { year: yearOf(state), isAi: !placed.player }, env);
   if (FINDS_ROOM.includes(op)) placed.nearbyM ??= AROUND_M;
   return { op, input: withCountry(state, op, placed, env) };
 }
@@ -192,10 +203,14 @@ function templateAt(state, { template: id, side, pos, level = 'normal', headingD
   const { inputsAt, spotsFirst } = (isAtSea ? seaPlaces : groundPlaces)({ terrain, tables }, template, how);
   const store = storeOf(state, env), stepsAt = (spot) => [...inputsAt(spot)].map((input) => [{ op: 'place_template', input }]);
   const isAlone = groups(state).every((group) => distance(group, pos) > APART_M);
-  const isFree = isAlone && stepsAt(pos).find((operations) => store.run('apply_batch', { label: LABEL, operations, dryRun: true }).ok);
+  // a column takes the road, when there is one around
+  const drives = template.layouts.find(({ id: layout }) => layout === 'A')?.moving;
+  const goes = (operations) => store.run('apply_batch', { label: LABEL, operations, dryRun: true }).ok;
+  const isFree = isAlone && !drives && stepsAt(pos).find(goes);
   const room = isFree ? { operations: isFree }
     : closestRoom(store, pos, { label: LABEL, category, operationsAt: stepsAt, spotsFirst, withinM: AROUND_M });
   if (!room) throw new Refusal('BAD_GROUND', { why: isAtSea ? 'land' : terrain?.ground(pos), x: pos.x, y: pos.y, withinM: AROUND_M });
+  env.setAside(room.spot ? Math.round(distance(room.spot, pos)) : 0);
   return room.operations[0];
 }
 

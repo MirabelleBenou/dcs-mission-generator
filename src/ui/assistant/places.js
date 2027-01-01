@@ -2,12 +2,13 @@
  * Places, as a person says them: « Aleppo », « 12 km north of Aleppo », « the objective ». A model that had to give metres would make
  * them up; here it names a place, and the map says where that is. No DOM, so that it runs in Node too.
  *
- * @typedef {{ place: string, towards?: string | number, km?: number }} Said  `towards`: a compass point, « NE », or degrees
+ * @typedef {{ place: string, towards?: string | number, km?: number, onRoad?: boolean }} Said  `towards`: « NE », or degrees
  * @typedef {{ name: string, kind: string, x: number, y: number, id?: number }} Place  `kind`: 'town', 'landmark', 'airfield', 'group',
  *   'target' or 'zone'
  */
 import { distance, headingTo, offset } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
+import { fields } from '../../core/ops/define.js';
 import { Refusal } from '../../core/refusal.js';
 import { groups, zones } from '../../core/views.js';
 import { nearestPlace } from '../../engine/place.js';
@@ -17,8 +18,11 @@ import { rank } from '../search.js';
 import { objectiveOf } from '../titles.js';
 
 /** How a place is said, for who writes the input of a tool. */
-export const PLACE_HELP = '`{ place, towards?, km? }`: a town, an airfield, "objective", "group 12", "target 3" or "35.48, 35.95" '
-  + '(latitude, longitude), and if need be a distance from it, as `{ "place": "Aleppo", "towards": "N", "km": 12 }`';
+export const PLACE_HELP = '`{ place, towards?, km?, onRoad? }`: a town, an airfield, "objective", "group 12", "target 3" or "35.48, 35.95" '
+  + '(latitude, longitude), and if need be a distance from it, as `{ "place": "Aleppo", "towards": "N", "km": 12 }`; `onRoad: true` '
+  + 'takes the nearest road from there';
+export const SAID_PLACE = fields({ place: { type: 'string', minLength: 1 }, 'towards?': { type: ['string', 'number'] },
+  'km?': { type: 'number', minimum: 0, maximum: 1000 }, 'onRoad?': { type: 'boolean' } });
 
 const M_PER_KM = 1000;
 const MOST_FOUND = 8;
@@ -97,11 +101,21 @@ export function pointOf(where, said) {
   if (said.place === undefined) return { x: said.x, y: said.y };
   const from = placeNamed(where, String(said.place)), { km = 0 } = said, headingDeg = headingOf(said.towards);
   if (km && headingDeg === undefined) throw new Refusal('BAD_VALUE', { field: 'towards', allowed: COMPASS });
-  const { x, y } = km ? offset(from, headingDeg, km * M_PER_KM) : from;
+  const spot = km ? offset(from, headingDeg, km * M_PER_KM) : from, { x, y } = said.onRoad ? roadAt(where, spot, said) : spot;
   return { x: Math.round(x), y: Math.round(y) };
 }
 
-const SAID = ['place', 'towards', 'km'];
+/** Further than that, it would be another place. */
+const ROAD_WITHIN_M = 10000;
+
+/** The nearest road, which is no track. Refused: NO_ROAD_NEAR. */
+function roadAt({ terrain }, spot, { place }) {
+  const road = hasGround(terrain) && terrain.roads.nearest(spot, ROAD_WITHIN_M, { tracks: false });
+  if (!road) throw new Refusal('NO_ROAD_NEAR', { place });
+  return road;
+}
+
+const SAID = ['place', 'towards', 'km', 'onRoad'];
 const isSaid = (value) => typeof value.place === 'string'
   && Object.keys(value).every((key) => SAID.includes(key));
 
@@ -152,6 +166,9 @@ export function spotReport({ state, terrain }, point, aroundKm = AROUND_KM) {
 }
 
 const round = (value) => (value === null ? null : Math.round(value));
+
+/** How far something is from a place: `{ km, towards }`. */
+export const awayFrom = (place, spot) => ({ km: Math.round(distance(place, spot) / 100) / 10, towards: compass(headingTo(place, spot)) });
 
 /** How far it is from one place to another, straight and by the roads that DCS drives its columns on. */
 export function wayReport({ terrain }, from, to) {

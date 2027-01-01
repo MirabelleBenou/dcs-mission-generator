@@ -10,6 +10,8 @@ import { tables } from '../../engine/mission_kit.js';
 export { syria, tables };
 const texts = (code) => JSON.parse(readFileSync(new URL(`../../../../src/i18n/${code}.json`, import.meta.url), 'utf8'));
 useLanguage('fr', texts('fr'));
+// the page finds its tables and its texts there
+globalThis.MG_DATA = { ...globalThis.MG_DATA, 'src/i18n/en.json': texts('en') };
 export const inFrench = () => useLanguage('fr', texts('fr'));
 
 const DAYS = { coldWar: [1986, 5, 12], modern: [2008, 5, 12] };
@@ -18,7 +20,7 @@ export function freshState(period, date) {
   return blankMission(tables, { theatre: 'Syria', date: { Year, Month, Day }, startS: 20400, sides: period });
 }
 let seeds = 0;
-export const env = { terrain: syria, tables, language: 'fr', freshState, newSeed: () => `T${++seeds}` };
+export const env = { terrain: syria, tables, language: 'fr', english: texts('en'), freshState, newSeed: () => `T${++seeds}` };
 export const blankDraft = () => draftOn(freshState('coldWar'), true);
 
 /** Runs one tool, and gives what came of it. */

@@ -35,7 +35,7 @@ import { deleteObjects } from './remove.js';
 import { lockGroups, setGroup } from './groups.js';
 import { copySettings } from './settings.js';
 import { changeSide, changeSides } from './sides.js';
-import { addUnit, setFlightType, setUnit } from './units.js';
+import { addUnit, setFlightType, setGroupType, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
@@ -169,6 +169,7 @@ const registry = new Map(
     addUnit,
     setUnit,
     setFlightType,
+    setGroupType,
     setPayload,
     setTask,
     addTask,
