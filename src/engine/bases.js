@@ -122,6 +122,23 @@ function basesAtLine(world, random) {
   return bases;
 }
 
+/** As far as this from men who wait, a helicopter still leaves from home. */
+const HOME_OF_MEN_M = 20000;
+
+/**
+ * The bases for men who wait somewhere already, since somebody holds them there: that of the last draw, then the nearest ones. The usual
+ * ones when there is none, or when somebody chose one.
+ */
+export function basesForMen(world, random, place) {
+  const { mission, order, players: { flights } } = world;
+  const near = flights.some((f) => f.base || f.pad) ? [] : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
+    .filter((a) => (a.side === order.side || a.side === null) && distance(a, place) <= HOME_OF_MEN_M && isSafe(world, a));
+  const isLast = ({ id }) => id !== undefined && id === mission.last.baseId;
+  const bases = near.toSorted((a, b) => isLast(b) - isLast(a) || distance(a, place) - distance(b, place))
+    .map((a) => roomAt(world, a, flights)).filter(Boolean);
+  return bases.length ? bases : candidateBases(world, random);
+}
+
 const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');
 
 /**

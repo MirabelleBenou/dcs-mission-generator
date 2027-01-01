@@ -5,6 +5,7 @@ import { BASE_MARGIN_M, COLUMN_EXTRA_M, HELD_SHARE } from '../core/limits.js';
 import { columnOf, roadOf, roadPath, roadPoint, unitsOnPath } from './column.js';
 import { distanceToPath, startOfPath } from './geometry.js';
 import { DEFENCES } from './kinds.js';
+import { ACROSS_M } from './line.js';
 import { findSite } from './place.js';
 import { findTemplate, inUse } from './templates.js';
 import { isFreeRoad } from './troops.js';
@@ -15,9 +16,9 @@ export const OUT_OF_RANGE_M = 1500;
 const SPREAD_DEG = 125;
 /** First as close as it may be, then further. */
 const FURTHER_M = [2500, 5500, 9000];
+/** When nothing holds there, further still, and away from any road. */
+const FURTHEST_M = 18000;
 const LEAST_M = { usual: 3500, earlyWarning: 12000 };
-/** Across a front line, by so much at least. */
-const ACROSS_M = 500;
 /** Its circle bites the straight way by this share of its reach at least, or it would be there for nothing. */
 const BITES = 0.9;
 const ROAD_WITHIN_M = 2500;
@@ -44,7 +45,8 @@ export function placeAside(random, world, scene, group) {
   const isOff = (p, reachM) => !isMoved || ways.every((way) => distanceToPath(p, way) > reachM + OFF_THE_WAY_M);
   const way = ways[0], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
   const leastM = LEAST_M[group.slot] ?? LEAST_M.usual;
-  for (const isOnTheWay of isMoved ? [false] : [true, false]) for (const furtherM of FURTHER_M) for (const layout of layouts) {
+  const looks = [...(isMoved ? [] : FURTHER_M.map((furtherM) => [true, furtherM])), ...[...FURTHER_M, FURTHEST_M].map((metres) => [false, metres])];
+  for (const [isOnTheWay, furtherM] of looks) for (const layout of layouts) {
     const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
     if (template.moving || (isOnTheWay && !template.rangeM)) continue;
     const accept = (p) => isEnemys(p) && marks.every((mark) => distance(p, mark) >= reachM + OUT_OF_RANGE_M)
@@ -52,7 +54,7 @@ export function placeAside(random, world, scene, group) {
       && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES) && isOff(p, reachM);
     const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);
     const area = { centre: objective, minM, maxM: minM + furtherM, headingDeg: objective.outDeg, spreadDeg: SPREAD_DEG };
-    const rules = { side: world.enemy, face: approach.ip, roadWithinM: ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
+    const rules = { side: world.enemy, face: approach.ip, roadWithinM: furtherM === FURTHEST_M ? undefined : ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
     const site = findSite(random, world, template, area, rules);
     if (site) return { ...site, template };
   }

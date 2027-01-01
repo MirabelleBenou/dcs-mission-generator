@@ -71,7 +71,9 @@ function checkCargo({ name, type, role, group }, { after, order, told, tables, s
   const same = known.filter((one) => Object.entries(one.pylons).map(([n, clsid]) => `${n} ${clsid}`).toSorted().join() === carried);
   const year = Number(order.date.slice(0, 4));
   const isFit = same.some(({ roles }) => roles.some((r) => ARMED_FOR[role].includes(r)));
-  if (!isFit) say('K7 weapons of another role', name, `${type} ${role} ${year}`);
+  // one that found nothing to strike beside the way of the men keeps what it has, and waits: it is told
+  const isIdle = order.genre === 'transport' && role === 'cap' && told('NOTHING_TO_OPEN', type);
+  if (!isFit && !isIdle) say('K7 weapons of another role', name, `${type} ${role} ${year}`);
   const isSaid = told('WEAPONS_TOO_RECENT', type) || told('AIRCRAFT_TOO_RECENT', type);
   if (!same.some(({ from }) => from <= year) && !isSaid) say('K7 too recent', name);
 }

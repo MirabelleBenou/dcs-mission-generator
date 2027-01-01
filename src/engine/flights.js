@@ -14,7 +14,7 @@ import { elsewhere, isKept, withOwnWay } from './kept.js';
 import { STOP_S } from './lift.js';
 import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
-import { planRoute } from './route.js';
+import { planRoute, safetyOf } from './route.js';
 import { SESSION } from '../core/limits.js';
 import { comesInMin, paceKmh, startUpMinOf, wayLengthM } from '../core/session.js';
 
@@ -243,7 +243,7 @@ export function routeFlights(random, world, scene, circles) {
       // nobody waits for those who take men somewhere on an axis of theirs: they come by the side where nothing fires
       known.set(key, planRoute(random(), flight.lift ? need : { ...need, arrivalDeg: scene.approach.arrivalDeg }));
     }
-    const route = flight.lift ? byTheMen(known.get(key), flight, scene.objective) : known.get(key);
+    const route = flight.lift ? byTheMen(known.get(key), flight, scene.objective, circles) : known.get(key);
     return { ...flight, route, hiddenDeg: hiddenDeg(world, scene.objective, flight.category, route.arrivalDeg) };
   });
 }
@@ -253,11 +253,15 @@ export const needOf = (world, objective, circles, flight) => {
   const { base, category, kmh, longestM, lift } = flight, { x, y } = base.airfield || base;
   // who carries goes by where the men wait: his way to the place begins there
   const from = lift && objective.pickup, home = isBackToShip(flight) ? shipAt(flight, objective) : from ? { x, y } : null;
-  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles, category, kmh, terrain: world.terrain,
+  const wide = from ? circles.map((circle) => ({ ...circle, reachM: circle.reachM + OFF_THEIR_REACH_M })) : circles;
+  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: wide, category, kmh, terrain: world.terrain,
     longestM: from ? longestM - distance(base, from) - againM(flight, objective) : longestM,
     ...(home && { home }), ...(isBackToShip(flight) && { isFromShip: true }),
     dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
 };
+
+/** With men aboard, one does not brush past what fires. */
+const OFF_THEIR_REACH_M = 600;
 
 /** What a flight that goes several times flies besides the first one, straight there and back. */
 const againM = ({ lift: { trips } }, { pickup, x, y }) => (trips - 1) * 2 * AGAIN * distance(pickup, { x, y });
@@ -268,7 +272,7 @@ const AGAIN = 1.1;
  * The way of a flight that carries: from its base to its men, and on to where they get off, each at its own mark. `waitS`: how long it
  * stays at a point; the other trips are part of what it stays at the last one, and `againM` is what it flies meanwhile.
  */
-function byTheMen(route, flight, objective) {
+function byTheMen(route, flight, objective, circles) {
   const { base, kmh, lift: { trips }, slot } = flight, { x, y } = base.airfield || base;
   const [pickup, drop] = [objective.pickup.zones, objective.marks].map((marks) => marks.find((mark) => mark.slot === slot));
   const moreM = againM(flight, objective), secondsFor = (metres) => metres / 1000 / kmh * 3600;
@@ -279,7 +283,7 @@ function byTheMen(route, flight, objective) {
     return { name, x: at.x, y: at.y, ...(waits[name] && { waitS: Math.round(waits[name]) }) };
   });
   const key = points.findIndex((p) => p.name === 'OBJ'), lengthM = pathLength(points);
-  return { ...route, points, lengthM, againM: moreM, minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
+  return { ...route, points, ...safetyOf({ points, key }, circles), lengthM, againM: moreM, minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
     minutesToObjective: (secondsFor(pathLength(points.slice(0, key + 1))) + waits.PICK) / 60 };
 }
 

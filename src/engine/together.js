@@ -25,6 +25,8 @@ const TURN_DEG = 12;
 const NEAR = { metres: 2100, seconds: 310, stepM: 1000, exceptBaseM: 8000, targetM: 5000, onTargetSeconds: 160, divesWithinM: 26000,
   withinM: 38000 };
 const [AXES_TO_TRY, TARGETS_TO_TRY] = [8, 2];
+/** Beside the way of men, there is nothing else to strike: every group that fires is looked at. */
+const ON_THE_WAY_TO_TRY = 4;
 /** What opens the way: it can reach the helicopters, and stands near the objective. */
 const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
@@ -59,7 +61,9 @@ export function routeOthers(random, world, scene, { main, forces, circles }) {
     const { flight: { type }, code, params } = planned;
     if (code) refused.push({ role: 'flight', code, params: { type, ...params } });
   };
-  const ofPart = (part) => scene.others.filter((f) => f.part === part);
+  const isPlane = (f) => Number(f.category === 'plane');
+  const inOrder = scene.objective.pickup ? scene.others.toSorted((a, b) => isPlane(a) - isPlane(b)) : scene.others;
+  const ofPart = (part) => inOrder.filter((f) => f.part === part);
   // those that nobody moves come first: whoever is there for one of them has to know where it goes
   PARTS.filter((part) => part !== 'escort').forEach((part) => ofPart(part).filter(isHeld).forEach((f) => add(asItFlies(f, context))));
   PARTS.forEach((part) => ofPart(part).filter((f) => part === 'escort' || !isHeld(f)).forEach((flight) => (
@@ -228,14 +232,17 @@ const ROUTES = {
     const { category, base, kmh } = flight;
     const { sessionMin } = world.order;
     const taken = done.map((f) => f.target?.slot);
-    const free = targets.opening.filter(({ slot }) => !taken.includes(slot)).slice(0, TARGETS_TO_TRY);
+    const free = targets.opening.filter(({ slot }) => !taken.includes(slot))
+      .slice(0, scene.objective.pickup ? ON_THE_WAY_TO_TRY : TARGETS_TO_TRY);
     // where our men get off, nobody strikes: two flights on the same guns, then, or nobody to strike
     const last = scene.objective.pickup ? targets.opening.slice(0, 1) : [targets.objective];
     if (!free.length && !last.length) {
       const waiting = { ...flight, part: 'cap', teamRole: 'cap', role: 'cap', rank: done.filter((f) => f.part === 'cap').length };
       return { ...ROUTES.cap(random, waiting, context), code: 'NOTHING_TO_OPEN', params: {} };
     }
-    const tracks = main.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor)
+    // a helicopter flies beside the others as it likes; a plane keeps away from those too that open the way for men
+    const rotors = scene.objective.pickup ? (category === 'helicopter' ? [] : [...main, ...done]) : main;
+    const tracks = rotors.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor, rotor.part === 'attack' ? -beforeMin(rotor, sessionMin) * 60 : 0)
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60;
     const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS }, tracks);
@@ -249,7 +256,7 @@ const ROUTES = {
     // from a base at the end of what the session allows, there is but the straight way: one over the helicopters is worse than home late
     for (const longestOf of [() => inSessionM, (place) => Math.max(inSessionM, 2 * LOOP * distance(base, place))]) {
       const wanted = wantedIn(longestOf).filter(({ need }) => !best || need.longestM > inSessionM);
-      for (let i = 0; i < AXES_TO_TRY; i++) {
+      for (let i = 0; i < (scene.objective.pickup ? 2 : 1) * AXES_TO_TRY; i++) {
         for (const { target, need, axes } of wanted.filter((one) => i < one.axes.length)) {
           const route = overPlace(planRoute(random, { ...need, arrivalDeg: axes[i] }));
           const isApart = angleBetween(route.arrivalDeg, context.axisDeg) >= APART_DEG.least;
@@ -373,9 +380,12 @@ function placesOn(points, startS, kmh) {
   });
 }
 
-/** Where a main flight is, from its take-off to its landing; `apartS`: so long after the hour that the others count on, once known. */
-function trackOf({ route, kmh, afterS = 0, apartS = 0 }) {
-  return placesOn(route.points, afterS + apartS - flyingS({ route, kmh }, 0, route.key), kmh);
+/**
+ * Where a flight is, from its take-off to its landing; `apartS`: so long after the hour that the others count on, once known; `overS`: when
+ * it is over its place, from H.
+ */
+function trackOf({ route, kmh, afterS = 0, apartS = 0 }, overS = 0) {
+  return placesOn(route.points, overS + afterS + apartS - flyingS({ route, kmh }, 0, route.key), kmh);
 }
 
 /**

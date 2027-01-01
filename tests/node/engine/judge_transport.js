@@ -27,7 +27,7 @@ const [THREE, IN_FOUR] = [3, 4];
 const middleOf = (units) => ({ x: units.reduce((sum, u) => sum + u.x, 0) / units.length, y: units.reduce((sum, u) => sum + u.y, 0) / units.length });
 
 /** @returns {string[]} one line per broken rule. The arguments are those of `judge`. */
-export function judgeTransport({ after }, order, result, { terrain, tables }) {
+export function judgeTransport({ before, after }, order, result, { terrain, tables }) {
   if (order.genre !== 'transport') return [];
   const wrong = [], all = groups(after), { lift, byS, base, flights: told } = after.meta.generator.summary;
   const say = (rule, name = '', detail = '') => wrong.push(`${rule} ${name} ${detail}`.trim());
@@ -104,7 +104,9 @@ export function judgeTransport({ after }, order, result, { terrain, tables }) {
   // ---- where they wait, seen from the base
   const metres = distance(base, lift.pickup), isShip = base.airfieldId < 0;
   const isAmong = ([least, most]) => metres >= least && metres <= most;
-  if (!isShip && !isAmong(FROM_BASE_M.usual) && !(order.difficulty === 'easy' && isAmong(FROM_BASE_M.beside))) say('T7 the pick-up is too near or too far', '', Math.round(metres));
+  // men that somebody holds where they are wait there, wherever the flights come from
+  const isHeld = waiting.some(({ id }) => groups(before).some((g) => g.id === id));
+  if (!isShip && !isHeld && !isAmong(FROM_BASE_M.usual) && !(order.difficulty === 'easy' && isAmong(FROM_BASE_M.beside))) say('T7 the pick-up is too near or too far', '', Math.round(metres));
   const holder = byId(after.meta.objective.group);
   if (!holder || !ours(holder) || distance(holder, lift.drop) > 1800) say('T7 nobody holds the drop-off');
 

@@ -3,7 +3,7 @@
 import { distance } from '../core/geo.js';
 import { aircraftFacts } from '../core/budget.js';
 import { clock } from '../core/views.js';
-import { baseInSession, candidateBases } from './bases.js';
+import { baseInSession, basesForMen, candidateBases } from './bases.js';
 import { placeDefence, placeSecond } from './defence.js';
 import { clearLastDraw } from './clean.js';
 import { withClimb } from './climb.js';
@@ -312,7 +312,9 @@ function sceneOf(world, random) {
   // a mission of transport is about those who can take somebody
   if (world.order.genre === 'transport' && !world.players.flights.some((f) => f.lift)) return { code: 'NOBODY_CARRIES' };
   if (groupId !== undefined || targetId !== undefined) return givenScene(world, random);
-  return chooseScene(world, random, candidateBases(world, random));
+  const { keptMen } = world.mission;
+  return chooseScene(world, random, world.order.genre === 'transport' && keptMen.length ? basesForMen(world, random, keptMen[0])
+    : candidateBases(world, random));
 }
 
 /** Everything on the ground and in the air but the players. Each group has its own stream of numbers; those of `leftOut` find no place. */

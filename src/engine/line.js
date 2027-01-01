@@ -206,6 +206,8 @@ function countCloser(places, metres) {
  * usual. Anywhere, when the objective itself is on our side: the user wants the enemy there.
  */
 export function enemyGround({ line, enemy }, objective) {
+  // men are taken to our side: the enemy is across the line all the same
+  if (line && objective.pickup) return (p) => line.depthM(p, enemy) >= ACROSS_M;
   const leastM = line ? Math.min(BEYOND_M.least, line.depthM(objective, enemy)) : -1;
   return leastM < 0 ? () => true : (p) => line.depthM(p, enemy) >= leastM;
 }
@@ -237,6 +239,8 @@ export function placeOnWay({ line }, from, to) {
   return line.places.reduce((best, p) => (detourM(p) < detourM(best) ? p : best));
 }
 
+/** Whoever fires on those who come behind the line is across it by so much at least. */
+export const ACROSS_M = 500;
 /** Men may be taken this far beyond the line: « just in front ». */
 export const JUST_AHEAD_M = 1500;
 
