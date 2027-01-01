@@ -7,38 +7,8 @@ import { rulesOf } from '../../../src/core/triggers/lists.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { groupById, groups, zones } from '../../../src/core/views.js';
 import { handMadeTerrain, smallStore, tables } from '../core/helpers.js';
+import { CRATE, FIRST, LIFT, MG, SECOND, away, carrying, noLua, onGround, playTold, ref, seat } from './carried-play.js';
 import { EXAMPLES, inRealLua, playing, reopened, storeWithTriggers, withTroops } from './helpers.js';
-
-const noLua = inRealLua([]) === null && 'there is no Lua 5.1 here (pip install lupa)';
-const [FIRST, SECOND, LIFT, CRATE] = [15, 16, 17, 18];
-const ref = (id) => ({ kind: 'group', id });
-
-/** The mission with the sentence, and the numbers that a story needs. */
-async function carrying(values = {}, kit = null) {
-  const { store, does, refuses } = kit ?? withTroops(await storeWithTriggers([])),
-    { sentenceId } = does('add_trigger', { recipe: 'troopsCarried', values: { ...EXAMPLES.troopsCarried, ...values } });
-  const now = () => sentencesOf(store.state, tables).find(({ id }) => id === sentenceId);
-  const { made } = now();
-  const [one, two] = made.unitIds;
-  return { store, does, refuses, sentenceId, now, made, one, two, PICK: made.fromZoneId, DROP: made.zoneId };
-}
-
-const SEEN = /^a_(activate|deactivate|inc_flag|set_internal|out_text)/;
-/** What happened, short: when, what, to whom. The messages to one crew are left out, unless they are asked for. */
-const told = (log, { crews = false } = {}) =>
-  log
-    .filter(([, name]) => SEEN.test(name) && (crews || name !== 'a_out_text_delay_u'))
-    .map(([at, name, ...args]) => [at, name.replace(/^a_/, ''), ...args.slice(0, 2)]);
-const onGround = (at, zone) => ({ at, zone, down: true }),
-  away = (at) => ({ at, zone: 0, down: false });
-
-/** Plays one story: the places of each aircraft by time, and who is destroyed when. */
-function playTold({ store }, world, how) {
-  const [log] = inRealLua([playing(store.state, world)]);
-  return told(log, how);
-}
-const MG = 'MG_1';
-const seat = (...all) => Object.fromEntries(all);
 
 test('two aircraft, two groups: each takes the next one, and both get off where they should', { skip: noLua }, async () => {
   const kit = await carrying(),
@@ -181,10 +151,10 @@ test('a load is delivered when DCS says so, and its place is on the map of the c
 
 // ---------------------------------------------------------------- what it owns
 
-test('it counts five triggers for an aircraft, two for a group, and the ends; its groups wait, away from the aircraft', async () => {
+test('it counts five triggers for an aircraft, three for a group, and the ends; its groups wait, away from the aircraft', async () => {
   const { store, made, does, sentenceId } = await carrying({ fromMark: 'Pick-up', failed: 'Failed.' }),
     { to } = EXAMPLES.troopsCarried;
-  assert.equal(rulesOf(store.state).length, 1 + 5 * 2 + 2 * 2 + 2);
+  assert.equal(rulesOf(store.state).length, 1 + 5 * 2 + 3 * 2 + 2);
   const arrivals = made.groupIds.map((id) => groupById(store.state, id));
   for (const group of arrivals) {
     assert.ok(group.lateActivation && group.units.length === 8 && group.side === 'blue');

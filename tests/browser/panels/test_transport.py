@@ -95,6 +95,35 @@ def test_players_take_the_men_in_one_touch_on_the_map(men, size):
     assert arrival not in [item['id'] for item in mission.ask('list_objects', kind='group')['items']]
 
 
+@pytest.mark.parametrize('size', SIZES)
+def test_a_second_group_goes_with_the_first_one_or_elsewhere(men, size):
+    mission = men(*size, flight={})
+    mission.ask('set_payload', groupId=mission.flight, pylons={}, fuelShare=0.7)
+    mission.ask('carry_troops', groupIds=[mission.men], flightId=mission.flight, to=DROP, language='fr')
+    squad = {'units': [{'type': 'Soldier M4', 'count': 8}], 'layout': 'line', 'spacingM': 8}
+    second, third = [mission.ask('add_group', name=f'HOM-{i}', **BLUE, pos={'x': MEN['x'] + 30, 'y': MEN['y'] + 70 * i}, **squad)['groupId']
+                     for i in (2, 3)]
+    mission.select('group', second)
+    open_panel(mission)
+    assert 'LIFT emmène HOM-1 à 1' in text(mission, 'group.carry')
+    mission.step_in('mission', lambda: mission.field('carry.withOthers').click(), 'op.carry')
+    [sentence] = mission.ask('list_triggers')['sentences']
+    assert sentence['values']['troops'] == [mission.men, second] and sentence['problems'] == []
+    mission.unfold()
+    assert 'LIFT emmène HOM-1 et HOM-2 à 1' in text(mission, 'group.carry')
+
+    mission.select('group', third)
+    open_panel(mission)
+    assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
+    mission.field('carry.pick').click()
+    touch(mission, ELSEWHERE)
+    one, other = mission.ask('list_triggers')['sentences']
+    assert (one['values']['troops'], other['values']['troops']) == ([mission.men, second], [third])
+    assert (other['values']['toMark'], one['values']['text']) == ('Dépose 2', 'Dépose : les troupes sont à terre.')
+    mission.select('group', mission.flight)
+    assert mission.summary('flight.carry') == 'emmène HOM-1, HOM-2 et HOM-3'
+
+
 def test_too_many_men_are_split_and_what_must_come_off_is_one_touch_away(men):
     mission = men(count=20, flight={'count': 1})
     mission.ask('set_payload', groupId=mission.flight, pylons={})
@@ -107,7 +136,7 @@ def test_too_many_men_are_split_and_what_must_come_off_is_one_touch_away(men):
     [sentence] = mission.ask('list_triggers')['sentences']
     assert [len(mission.group(id)['units']) for id in sentence['values']['troops']] == [10, 10]
     mission.unfold()
-    assert '2 groupes pour 1 appareils' in text(mission, 'group.carry') and 'TOO_HEAVY_WITH_MEN' in problems(mission)
+    assert '2 groupes pour un seul appareil' in text(mission, 'group.carry') and 'TOO_HEAVY_WITH_MEN' in problems(mission)
     fix = mission.field(f"trigger.{sentence['id']}.TOO_HEAVY_WITH_MEN")
     assert fix.inner_text().translate(SPACE).startswith('Partir avec ')
     fix.click()
@@ -202,7 +231,16 @@ def test_a_crate_has_a_mass_a_place_and_helicopters_that_can_lift_it_or_not(onli
     [sentence] = mission.ask('list_triggers')['sentences']
     assert (sentence['recipe'], sentence['values']['loadId'], sentence['problems']) == ('loadDelivered', crate, [])
     mission.unfold()
-    assert 'Quand la charge Caisses de munitions est décrochée à moins de 100 m de ' in text(mission, 'group.crate')
+    said = text(mission, 'group.crate')
+    assert 'Quand la charge Caisses de munitions est décrochée à moins de 100 m de ' in said and plain(mission, 'crate.unseen') in said
+    assert mission.field('crate.deliver').inner_text() == mission.text('crate.elsewhere')
+
+    def elsewhere():
+        mission.field('crate.deliver').click()
+        touch(mission, ELSEWHERE)
+    mission.step_in('mission', elsewhere, 'op.trigger')
+    [changed] = mission.ask('list_triggers')['sentences']
+    assert changed['id'] == sentence['id'] and abs(changed['values']['to']['x'] - ELSEWHERE['x']) < 200
     assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
 
 

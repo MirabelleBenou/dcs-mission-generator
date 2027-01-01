@@ -12,7 +12,7 @@ import { clock, groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
-import { button, note, numberField, section, select } from '../kit.js';
+import { button, message, note, numberField, section, select } from '../kit.js';
 import { refusalText } from '../refusals.js';
 import { distanceText } from '../units.js';
 import { anyTypeName, listText, number } from '../words.js';
@@ -61,23 +61,32 @@ function asking(app, group) {
     options: [...(there.length ? [{ group: t('carry.there'), options: there }] : []), { group: t('carry.new'), options: fresh }],
     onChange: value => again({ who: Object.values(NEW).includes(value) ? value : Number(value) }) });
   const count = group.units.length, squads = squadSizes(count, chosen.menEach);
+  // a flight that takes others already has a weight for each man, and a place to go
+  const [others] = isNew ? [] : carriedBy(state, loadTables(), chosen.who).filter(({ to }) => to), manKg = manKgOf(app, others);
   return [
     who,
     isNew && newFlight(app, group, again),
     el('div', { class: 'mg-two' },
       numberField({ label: t('carry.menEach'), name: 'carry.menEach', value: chosen.menEach, min: 1, max: WHOLE,
         onChange: menEach => again({ menEach }) }),
-      numberField({ label: t('carry.manKg'), name: 'carry.manKg', unit: 'kg', value: manKg(), min: 50, max: 200, step: 5,
+      numberField({ label: t('carry.manKg'), name: 'carry.manKg', unit: 'kg', value: manKg, min: 50, max: 200, step: 5,
         onChange: value => again({ manKg: value }) })),
-    note(t(squads.length > 1 ? 'carry.squads' : 'carry.oneSquad', { men: count, squads: squads.length, kg: number(squads[0] * manKg()) })),
+    note(t(squads.length > 1 ? 'carry.squads' : 'carry.oneSquad', { men: count, squads: squads.length, kg: number(squads[0] * manKg) })),
     unknownCabin(isNew ? typeOf(app, group) : groupById(state, chosen.who).units[0].type, isNew ? chosen.who === NEW.ai
       : !groupById(state, chosen.who).players),
-    button({ label: t('carry.pick'), icon: 'map', primary: true, name: 'carry.pick',
+    others && el('p', {}, saidOf(state, others)),
+    others && button({ label: t('carry.withOthers'), icon: 'target', primary: true, name: 'carry.withOthers',
+      onClick: () => sayRefused(take(app, group)) }),
+    button({ label: t(others ? 'carry.pick.elsewhere' : 'carry.pick'), icon: 'map', primary: !others, name: 'carry.pick',
       onClick: () => pickDrop(app, pos => take(app, group, pos)) }),
   ].filter(Boolean);
 }
 
-const manKg = () => chosen.manKg ?? loadTables().transports.manKg;
+/** What was chosen, or what the sentence of the flight says already, or the usual weight. */
+const manKgOf = (app, others) => chosen.manKg ?? sentenceOf(app, others)?.values.manKg ?? loadTables().transports.manKg;
+const sentenceOf = (app, carriage) => (carriage?.how === 'sentence'
+  ? listed(app).sentences.find(({ id }) => id === carriage.sentenceId) : undefined);
+const sayRefused = why => why && message(why, { kind: 'error' });
 /** The AI climbs aboard what has a cabin; the triggers do it for any helicopter. */
 const unknownCabin = (type, isAi) => isAi && !hasCabin(loadTables(), type) && note(t('task.cabin.unknown'));
 
@@ -106,13 +115,14 @@ const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
 const pickDrop = (app, onPick) => pickOnMap(app, { text: t('carry.where'),
   onTouch: ({ point: { x, y } }) => onPick({ x: Math.round(x), y: Math.round(y) }) });
 
-/** Writes it all in one step. @returns {string} the reason of a refusal, or '' */
+/** Writes it all in one step; without `to`, where the flight takes others already. @returns {string} the reason of a refusal, or '' */
 function take(app, group, to) {
   const { state } = app.store, isNew = typeof chosen.who === 'string', type = isNew && typeOf(app, group);
   const country = isNew && countryOfType(state, group, type);
   if (isNew && !country) return t('tool.noCountry', { side: t(`side.${group.side}`) });
   const flight = isNew ? { flight: { type, count: chosen.count, player: chosen.who === NEW.players, country } } : { flightId: chosen.who };
-  return carry(app, { groupIds: [group.id], ...flight, to, menEach: chosen.menEach, manKg: manKg() });
+  return carry(app, { groupIds: [group.id], ...flight, ...(to && { to }), menEach: chosen.menEach,
+    ...(chosen.manKg !== null && { manKg: chosen.manKg }) });
 }
 
 function carry(app, input) {
@@ -132,8 +142,8 @@ function saidOf(state, { flightId, troops, from, to }) {
 }
 
 function carried(app, group, carriage) {
-  const { state } = app.store, { how, sentenceId, flightId, troops } = carriage, flight = groupById(state, flightId);
-  const sentence = how === 'sentence' && listed(app).sentences.find(({ id }) => id === sentenceId);
+  const { state } = app.store, { sentenceId, flightId, troops } = carriage, flight = groupById(state, flightId);
+  const sentence = sentenceOf(app, carriage);
   const elsewhere = pos => (sentence ? change(app, sentence, 'to', pos)
     : carry(app, { groupIds: troops, flightId, to: pos, menEach: WHOLE }));
   const trips = Math.ceil(troops.length / flight.units.length);

@@ -61,6 +61,12 @@ export function startValues(tables, recipe, language) {
   return Object.fromEntries(starts.filter(([, value]) => value !== undefined));
 }
 
+/** The texts that say which place they are about, for a mission that has several: by the name of the blank. `mark`: its name on the map. */
+export function thereValues(tables, recipe, language, mark) {
+  const all = Object.entries(recipeOf(tables, recipe).fields).filter(([, { there }]) => there);
+  return Object.fromEntries(all.map(([name, { there }]) => [name, there[language].replace('{to}', () => mark)]));
+}
+
 /**
  * The values of a sentence with nothing left to guess: the usual ones filled in, each ref by its id, the side found.
  * Refused: BAD_VALUE, MISSING_FIELD, UNKNOWN_FIELD, NOT_FOUND, AMBIGUOUS_NAME, NOT_FOR_CATEGORY, KEPT_AS_IS, NOT_ON_FOOT, NOT_A_LOAD.
@@ -183,11 +189,19 @@ export function zoneOfValues(state, { recipe, values }) {
   return { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M, carrier };
 }
 
-/** The other zone of a sentence that carries troops: where they wait, unless somebody says where. */
-export function fromZoneOfValues(state, { from, troops, radiusM }) {
+/** The men that a sentence carries. */
+export const menOfValues = (state, { troops }) => troops.flatMap((id) => groupById(state, id).units);
+
+/**
+ * The other zone of a sentence that carries troops, or null: beside the men who wait (`made.beside`), unless somebody says where. Its
+ * middle is where the crews have a mark on their map: nobody is to land on the men.
+ */
+export function fromZoneOfValues(state, values, { beside } = {}) {
+  const { from, troops, radiusM } = values;
   if (!troops) return null;
-  const place = from ?? centre(troops.flatMap((id) => groupById(state, id).units));
-  return { x: place.x, y: place.y, radiusM, carrier: null };
+  const { x, y } = from ?? centre(menOfValues(state, values)),
+    step = from ? undefined : beside;
+  return { x: x + (step?.x ?? 0), y: y + (step?.y ?? 0), radiusM, carrier: null };
 }
 
 /**

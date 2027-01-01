@@ -2,6 +2,9 @@
  * The entries of `trigrules` for « Carry troops »: counters, and not one group for each aircraft. Whichever aircraft lands at the pick-up
  * takes the next group; an empty seat stops nothing, one aircraft can go twice, and men who are lost are lost. Nothing but conditions and
  * actions of the DCS editor.
+ *
+ * Whether an aircraft is full belongs to the aircraft, not to the sentence: two sentences for one flight share that flag, so that it never
+ * has the men of both aboard, and what it weighs is always that of the only men who are there.
  */
 const MESSAGE_S = 15,
   ON_THE_GROUND_M = 5,
@@ -29,6 +32,9 @@ export const landedIn = (unit, zone) => [
   { predicate: 'c_unit_speed_lower', unit, speedU: STANDS_STILL_MPS },
 ];
 
+/** Up while somebody is aboard this aircraft, whichever sentence put him there. */
+export const fullOf = (unit) => `MG_FULL_${unit}`;
+
 const toCrew = (unit, key) =>
   key ? [{ predicate: 'a_out_text_delay_u', unit, ...text(key), seconds: MESSAGE_S, clearview: false, start_delay: 0 }] : [];
 const toSide = (side, key) =>
@@ -49,7 +55,8 @@ export function marking(id, side, marks) {
 /** One aircraft: men climb aboard, are aboard, get off, are on the ground, or are lost with it. */
 function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneId, fromZoneId, keys, men }, flags) {
   const [landed, aboard, arrived] = ['LANDED', 'ABOARD', 'ARRIVED'].map((name) => `${flags.own}_${name}_${i + 1}`),
-    boards = [...landedIn(unit, fromZoneId), isDown(aboard), under(flags.taken, troops.length)],
+    full = fullOf(unit),
+    boards = [...landedIn(unit, fromZoneId), isDown(full), under(flags.taken, troops.length)],
     leaves = [isUp(aboard), ...landedIn(unit, zoneId)];
   // a flag that is up already may keep the hour at which it went up: it goes down first. « Each time » waits for what was false to become
   // true: for an aircraft that is parked there from the start, the first second makes it false
@@ -57,23 +64,36 @@ function aircraftRules(unit, i, { troops, boardS, leaveS, side, manKg }, { zoneI
     eachTime([after(1), ...boards], [lower(landed), raise(landed), ...toCrew(unit, keys.boarding)]),
     eachTime(
       [upFor(landed, boardS), ...boards],
-      [lower(landed), raise(aboard), count(flags.taken), load(unit, men * manKg), ...toCrew(unit, keys.aboard)],
+      [lower(landed), raise(aboard), raise(full), count(flags.taken), load(unit, men * manKg), ...toCrew(unit, keys.aboard)],
     ),
     eachTime(leaves, [lower(arrived), raise(arrived), ...toCrew(unit, keys.leaving)]),
     eachTime(
       [upFor(arrived, leaveS), ...leaves],
-      [lower(arrived), lower(aboard), count(flags.delivered), load(unit, 0), ...toCrew(unit, keys.delivered)],
+      [lower(arrived), lower(aboard), lower(full), count(flags.delivered), load(unit, 0), ...toCrew(unit, keys.delivered)],
     ),
     eachTime(
       [isUp(aboard), { predicate: 'c_unit_dead', unit }],
-      [lower(aboard), lower(arrived), lower(landed), count(flags.lost), ...toSide(side, keys.lost)],
+      [lower(aboard), lower(full), lower(arrived), lower(landed), count(flags.lost), ...toSide(side, keys.lost)],
     ),
   ];
 }
 
 /**
- * The rules of the sentence, in the order in which DCS has to read them: five for each aircraft, two for each group, and the ends. With
- * the men of two groups of different sizes, an aircraft weighs the larger one: nothing tells which group it takes.
+ * A group that is destroyed before anybody took it climbs aboard nothing: when its turn comes, it is passed over and counts as lost. These
+ * come before the aircraft, which then find the next one. Nothing tells how many men are left in a group that was only hurt: it goes whole.
+ */
+const passedOver = ({ troops, side }, { keys }, flags) =>
+  troops.map((group, j) =>
+    once(
+      [after(1), under(flags.taken, j + 1), ...(j ? [over(flags.taken, j - 1)] : []), { predicate: 'c_group_dead', group }],
+      [count(flags.taken), count(flags.lost), ...toSide(side, keys.fallen)],
+    ),
+  );
+
+/**
+ * The rules of the sentence, in the order in which DCS has to read them: three for each group, one of them before the aircraft, five for
+ * each aircraft, and the ends. With the men of two groups of different sizes, an aircraft weighs the larger one: nothing tells which group
+ * it takes.
  * @param {object} values  `{ flightId, troops, enough, points, side, manKg, boardS, leaveS, … }`
  * @param {import('./sentences.js').Made} made
  * @param {{ id: number, own: string, points: string }} named  the number of the sentence, its flag, and the one that counts the points
@@ -89,6 +109,7 @@ export function carryingRules(values, made, { id, own, points: pointsFlag }) {
       [fromZoneId, keys.fromMark],
       [zoneId, keys.toMark],
     ]),
+    ...passedOver(values, made, flags),
     ...unitIds.flatMap((unit, i) => aircraftRules(unit, i, values, made, flags)),
     ...troops.map((group, j) =>
       once([over(flags.taken, j)], [{ predicate: 'a_deactivate_group', group }, ...(isLast(j) ? toSide(side, keys.nobodyLeft) : [])]),

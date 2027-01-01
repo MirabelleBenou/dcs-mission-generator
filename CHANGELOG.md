@@ -34,7 +34,8 @@ asked of the network for it.
 
 - Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with
   their trucks and their radio, zones, drawings, and the routes of what moves. The page says what does not go in: flights, triggers and their
-  zones, what stands on a ship, and the tasks on a route.
+  zones, what stands on a ship, and the tasks on a route. What a group is told where it starts is kept: a place to fire on, what it may fire
+  at, a radar that warns its side, the beacons of a ship. So is the mass of a crate.
 - A set shows on the map, or in 3D, **before it is placed**: each unit, the line around it, and what is wrong. Drag it, turn it by its handle
   or by a number, choose its side and its country. Each thing keeps its place beside the others; the other side stays the other side.
 - What would fall in the water, in a wood, in a village, on a building, on a steep slope or on what is there already goes a little aside, 150 m
@@ -61,9 +62,11 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
   new one, then touch the drop-off on the map. A flight of the AI gets its points and its orders; for players, a sentence of the triggers does
   it, with no script and no menu: one lands at the pick-up, waits twenty seconds, and the same men appear at the drop-off. Any aircraft of
   the flight takes the next group, an empty seat stops nothing, and the men of an aircraft that is lost are lost. Squads of eight, 100 kg a
-  man: both can be changed, and the page says what fuel or weapons must come off. **Nobody has seen this play in DCS yet.**
+  man: both can be changed, and the page says what fuel or weapons must come off. A second group given to the same flight goes with the
+  first one, and success counts once; taken elsewhere, it has its own marks, and an aircraft never has both aboard. Men who are destroyed
+  before they are taken do not climb aboard. The mark of the pick-up is beside the men. **Nobody has seen this play in DCS yet.**
 - **Crates to sling**, twenty-four of them, in the "Building" tool, with the mass that you want. "Deliver there…" writes the sentence "A load
-  is delivered"; the page says which helicopters can lift it, and that the limits of DCS are not known.
+  is delivered", and changes it when it is touched again; the page says which helicopters can lift it, and that the limits of DCS are not known.
 - Only infantry can be told to wait for a helicopter: the DCS editor takes that away from a tank. For an aircraft in which nobody saw men
   climb aboard, "Pick some troops up" says so.
 - In a new mission, the stocks let their goods out as crates, as the DCS editor sets them. A mission that you open keeps its own.

@@ -40,7 +40,7 @@ function valuesNow(tables, before, state, { recipe, values, made }) {
   const from = made.fromZoneId && zoneById(state, made.fromZoneId),
     was = from && zoneById(before, made.fromZoneId);
   // the zone goes with the men who wait, unless somebody took it elsewhere
-  if (from && was && !isThere(from, was) && !isThere(from, fromZoneOfValues(state, next)))
+  if (from && was && !isThere(from, was) && !isThere(from, fromZoneOfValues(state, next, made)))
     Object.assign(next, { from: placeOf(from) }, radiusIn(tables, { recipe }, from));
   return next;
 }
@@ -50,7 +50,7 @@ function isInStep(state, { recipe, values, made }, next) {
   const { unitIds, men } = namedBy(state, values, recipe),
     from = made.fromZoneId && zoneById(state, made.fromZoneId);
   if (String(unitIds) !== String(made.unitIds) || men !== made.men) return false;
-  return !values.troops || ((!from || isThere(from, fromZoneOfValues(state, values))) && arrivalsInStep(state, { values, made }));
+  return !values.troops || ((!from || isThere(from, fromZoneOfValues(state, values, made))) && arrivalsInStep(state, { values, made }));
 }
 
 /** Those of its groups that the operation moved by itself: they do not go twice as far. */

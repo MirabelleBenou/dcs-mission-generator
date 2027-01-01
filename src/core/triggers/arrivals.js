@@ -7,6 +7,7 @@ import { vehicleGroup, vehicleUnit } from '../build.js';
 import { findGroup, freeName, insertGroup, nextIds, saveGroup, takeOutGroup, usedNames } from '../edit.js';
 import { distance, headingTo, offset } from '../geo.js';
 import { groundProblem, requireGround } from '../ground.js';
+import { onTheGround } from '../landing.js';
 import { placeOf } from '../kinds.js';
 import { pointsOf, putRoute } from '../route.js';
 import { groupById } from '../views.js';
@@ -14,7 +15,8 @@ import { groupById } from '../views.js';
 /** No closer to the middle of the drop-off than this: an aircraft sits there. */
 const CLEAR_M = 60,
   FURTHER_M = [0, 15, 30, 50, 75, 100],
-  STEP_DEG = 15;
+  STEP_DEG = 15,
+  AROUND_M = 300;
 const ABREAST = 4,
   MAN_M = 5,
   APART_M = 12;
@@ -27,7 +29,7 @@ const rowsFrom = (first, headingDeg, count) =>
 /**
  * Where a group can stand around the drop-off: as close as can be to the heading that it should have. Refused, with the reason of the place
  * that it should have had: BAD_GROUND, OUTSIDE_THEATRE.
- * @param {{ x: number, y: number }[]} taken  where the others stand
+ * @param {{ x: number, y: number }[]} taken  where others stand
  */
 function roomFor({ terrain }, to, { headingDeg, count }, taken) {
   const turns = Array.from({ length: 360 / STEP_DEG }, (_, i) => Math.ceil(i / 2) * STEP_DEG * (i % 2 ? 1 : -1));
@@ -113,7 +115,7 @@ export function putArrivals(ctx, state, { troops, to, from: chosen }, old, from,
   if (chosen) requireGround(ctx.terrain, 'static', chosen, { aircraft: true }, { field: 'values.from' });
   requireGround(ctx.terrain, 'static', to, { aircraft: true }, { field: 'values.to' });
   const wasOf = new Map((old?.values.troops ?? []).map((id, j) => [id, old.made.groupIds[j]])),
-    taken = [],
+    taken = onTheGround(state, old?.made.groupIds).filter((unit) => distance(unit, to) < AROUND_M),
     groupIds = [];
   let next = state;
   troops.forEach((id, j) => {

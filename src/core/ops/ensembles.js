@@ -1,6 +1,7 @@
 /** Putting an ensemble on the map in one go: its groups, its pads, its zones and its drawings (src/core/ensembles.js). */
 import { setIn } from '../lua.js';
 import { findGroup, freeName, usedNames } from '../edit.js';
+import { TOLD_THERE, withTold } from '../ensemble-told.js';
 import { GROUP_SETTINGS } from '../ensembles.js';
 import { takesAnything } from '../ground.js';
 import { LOOK } from '../looks.js';
@@ -36,6 +37,7 @@ const GROUP = fields({
   'settings?': GROUP_SETTINGS,
   'radio?': fields({ callsignId: ID, mhz: { type: 'number', minimum: 1, maximum: 1000 } }),
   'template?': fields({ id: NAME, level: { enum: ['easy', 'normal', 'hard'] }, points: { type: 'number', minimum: 0 } }),
+  'told?': TOLD_THERE,
   'evenIfBadGround?': YES_NO,
 });
 const { shape, ...OF_ZONE } = addZone.input.properties;
@@ -46,7 +48,7 @@ const LAYERS = {
 };
 
 /** What each kind of group does not take. */
-const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation'], ship: ['radio'], vehicle: ['speedKmh', 'radio'] };
+const NOT_TAKEN = { static: ['route', 'orders', 'speedKmh', 'lateActivation', 'told'], ship: ['radio'], vehicle: ['speedKmh', 'radio'] };
 
 function requireFields(group) {
   const { category, units } = group,
@@ -59,7 +61,7 @@ function requireFields(group) {
 function putGroup(asked, state, group, mains) {
   requireFields(group);
   const { category, side, country, units, site, route, speedKmh, orders, lateActivation } = group,
-    { settings = {}, radio, template, evenIfBadGround } = group;
+    { settings = {}, radio, template, told, evenIfBadGround } = group;
   const ctx = evenIfBadGround ? { ...asked, terrain: takesAnything(asked.terrain, category) } : asked,
     key = `${site} ${template?.id}`,
     main = site === undefined ? undefined : mains.get(key),
@@ -82,7 +84,8 @@ function putGroup(asked, state, group, mains) {
     ...(radio ? [[['units', 1, 'heliport_callsign_id'], radio.callsignId], [['units', 1, 'heliport_frequency'], String(radio.mhz)]] : []),
   ];
   const own = category === 'ship' ? orders : undefined;              // `add_ships` takes none: a ship is told on its route
-  return said.length || own ? { ...made, state: withFields(made.state, made.groupId, said, own) } : made;
+  const set = said.length || own ? withFields(made.state, made.groupId, said, own) : made.state;
+  return { ...made, state: told ? withTold(ctx, set, made.groupId, told) : set };
 }
 
 /** A group that was just put stays new: nothing is there to be put back as it was. */

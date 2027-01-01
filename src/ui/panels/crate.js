@@ -12,7 +12,7 @@ import { pickOnMap } from './equipment/pick.js';
 import { tryTo } from './run.js';
 import { openById } from './triggers/sentence.js';
 import { readOnly } from './triggers/new.js';
-import { add, listed } from './triggers/write.js';
+import { add, change, listed } from './triggers/write.js';
 import { fullName } from './triggers/words.js';
 
 const RECIPE = 'loadDelivered';
@@ -42,15 +42,18 @@ export function massField({ type, massKg, onChange }) {
 /** The sentence that says it is delivered, or the gesture that writes it. */
 function delivery(app, { id, side }) {
   const { state } = app.store, there = listed(app).sentences.filter(({ recipe, values }) => recipe === RECIPE && values.loadId === id);
+  // one place for a crate: touched again, the map changes it
+  const [sentence] = there;
   const write = pos => {
+    if (sentence) return change(app, sentence, 'to', pos);
     const values = { ...startValues(loadTables(), RECIPE, language()), loadId: id, to: pos, side };
     return add(app, { recipe: RECIPE, values }, { open: false }) ? '' : t('crate.refused');
   };
   const ask = () => pickOnMap(app, { text: t('crate.where'),
       onTouch: ({ point: { x, y } }) => write({ x: Math.round(x), y: Math.round(y) }) }),
-    pick = button({ label: t('crate.deliver'), icon: 'map', name: 'crate.deliver', onClick: ask });
+    pick = button({ label: t(sentence ? 'crate.elsewhere' : 'crate.deliver'), icon: 'map', name: 'crate.deliver', onClick: ask });
   return [...there.map(sentence => el('button', { type: 'button', class: 'mg-recipe', name: `crate.sentence.${sentence.id}`,
-    onclick: () => openById(app, sentence.id) }, el('span', {}, ...readOnly(state, sentence)))), pick];
+    onclick: () => openById(app, sentence.id) }, el('span', {}, ...readOnly(state, sentence)))), pick, note(t('crate.unseen'))];
 }
 
 /** One line for each helicopter flight of the side: it can, it cannot, or nobody knows. */
