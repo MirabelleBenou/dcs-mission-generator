@@ -39,14 +39,14 @@ NOTE = (
 # the class of pydcs, by the name that a mission file gives to the map
 MAPS = {
     'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands',
-    'Normandy': 'Normandy', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
+    'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
 # those of dcs-retribution/pydcs
 RETRIBUTION = {'Iraq': 'Iraq', 'MarianaIslandsWWII': 'MarianaIslandsWWII'}
 # a map that shares the coast of another
 SAME_COAST = {'MarianaIslandsWWII': 'MarianaIslands'}
 # those that have a terrain file
-SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'PersianGulf': 'PersianGulf', 'Syria': 'Syria'}
+SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'Normandy': 'Normandy', 'PersianGulf': 'PersianGulf', 'Syria': 'Syria'}
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
 FRAMES = {
     'Caucasus': (40, 36, 46.5, 46.5), 'Falklands': (-56, -68, -48, -54), 'GermanyCW': (47.5, 4.5, 56.5, 17.7), 'Kola': (64, 14, 71.5, 42),

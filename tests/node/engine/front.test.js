@@ -13,8 +13,8 @@
  * And again the same day, with the roads of the game's own road file: all 144 of Syria, where a base may now be anywhere and no longer
  * around Homs alone, and 138 on the Caucasus. The roads did it: on the files of before, the same code changes one draw of Syria, that
  * looks for a building, and none of the Caucasus.
- * The Persian Gulf and Nevada have their prints since they have their ground. One close support of Syria changed that day (7): the road
- * that was between the places of the two forces was not between their vehicles. None of the Caucasus did.
+ * The Persian Gulf, Nevada and Normandy have their prints since they have their ground. One close support of Syria changed that day (7):
+ * the road that was between the places of the two forces was not between their vehicles. None of the Caucasus did.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

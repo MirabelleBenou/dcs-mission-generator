@@ -67,8 +67,10 @@ const valueOf = ({ airfieldId, padId, ship }) => (ship ? [FLEET, ship.template, 
   : padId ? `${PAD} ${padId}` : String(airfieldId ?? ''));
 const kindOf = value => (value.startsWith(FLEET) || Number(value) < 0 ? 'deck' : value.startsWith(PAD) ? 'pad' : 'field');
 
-/** The name of an airfield, and its runway when that is short for this type: the user may still have it. */
+/** The name of an airfield, and its runway when that is short for this type: the user may still have it. One that is not on the map that
+ * was read cannot be chosen: nobody knows what is around its stands. */
 function fieldLabel(airfield, type) {
+  if (airfield.isUnseen) return t('base.unseen', { base: airfield.name });
   const lengthM = type && shortRunwayM(airfield, { type, category: categoryOf(type) }, loadTables());
   return lengthM ? t('base.runway', { base: airfield.name, length: distanceText(lengthM), type: anyTypeName(type) }) : airfield.name;
 }
@@ -125,7 +127,8 @@ export function baseField(app, card, { index, setting, change }) {
   const { type, count, ship } = card, tables = loadTables(), isRotor = type && categoryOf(type) === 'helicopter';
   const byLabel = (a, b) => a.label.localeCompare(b.label), some = (key, options) => options.length > 0 && { group: t(key), options };
   const fields = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
-    .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) })).sort(byLabel);
+    .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type), disabled: Boolean(airfield.isUnseen) }))
+    .sort(byLabel);
   const takes = deck => !type || canUse(deck, { type, category: categoryOf(type) }, tables);
   const decks = decksOf(app).filter(deck => deck.side === setting.side && takes(deck))
     .map(deck => deckOption(app, deck, type, count)).sort(byLabel);

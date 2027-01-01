@@ -57,6 +57,15 @@ def _green_wet(image):
     return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18) | (blue - red >= 40) & (blue >= green)
 
 
+def _meadow_wet(image):
+    """The same, without the names of the villages: they are written in a dark blue."""
+    return _green_wet(image) & ~_meadow_ink(image)
+
+
+def _meadow_ink(image):
+    return np.zeros(image.shape[:2], bool) if is_enlarged(image) else _green_wet(image) & (channels(image)[1] < 140)
+
+
 def _green_dark(image, most=DARK):
     """The railways, the decks and the buildings."""
     red, _, blue = channels(image)
@@ -215,6 +224,7 @@ class Drawing:
     decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
     wires: bool                 # power lines as dark as the buildings
     contours: Callable          # the contour lines, where nothing is drawn over them
+    ink: Callable = _nothing    # the names, where they have a colour that something else has
     heights: tuple = ()         # the colour of the bare ground by altitude: metres, red, green, blue
 
 
@@ -228,6 +238,8 @@ ROAD, HOUSE, LOW_GROUND = np.array([156, 36, 19]), np.array([88, 86, 73]), np.ar
 GREEN_HEIGHTS = ((0, 101, 155, 106), (25, 102, 156, 106), (50, 104, 156, 107), (100, 106, 158, 110), (150, 109, 158, 113),
                  (200, 112, 162, 114), (300, 117, 166, 122), (400, 123, 172, 128), (500, 133, 177, 138), (600, 140, 182, 143),
                  (800, 161, 197, 161), (1000, 183, 211, 179), (1200, 197, 218, 185))
+# the same colours a quarter higher up: so say the ground of 22 airfields of Normandy and the contour line of 200 m of the world
+MEADOW_HEIGHTS = tuple((1.25 * metres, *colour) for metres, *colour in GREEN_HEIGHTS)
 SAND_HEIGHTS = ((0, 236, 215, 148), (25, 233, 212, 145), (50, 231, 208, 141), (100, 224, 198, 134), (150, 221, 192, 125),
                 (200, 214, 182, 119), (300, 205, 168, 105), (400, 194, 155, 90), (500, 183, 139, 77), (600, 169, 130, 71),
                 (800, 143, 110, 56), (900, 141, 107, 55))
@@ -239,7 +251,7 @@ GREEN = Drawing(village=np.array([198, 131, 0]), water=np.array([126, 186, 197])
 SAND = Drawing(village=np.array([218, 156, 70]), water=np.array([54, 129, 135]), concrete=np.array([148, 144, 132]), wood=_nothing,
                wet=_sand_wet, dark=_sand_dark, deck=_sand_deck, track=_sand_track, marks=_sand_marks, roads=_sand_roads, coast=False,
                turn=0.4, decked=True, wires=True, contours=_sand_contours, heights=SAND_HEIGHTS)
-MEADOW = replace(GREEN, roads=_meadow_roads, coast=False)
+MEADOW = replace(GREEN, roads=_meadow_roads, wet=_meadow_wet, ink=_meadow_ink, coast=False, heights=MEADOW_HEIGHTS)
 # its patches of shade have the colours of a higher ground
 DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck, track=_desert_track, heights=DESERT_HEIGHTS)
 DRAWINGS = {'Caucasus': GREEN, 'Nevada': DESERT, 'Normandy': MEADOW, 'PersianGulf': SAND}

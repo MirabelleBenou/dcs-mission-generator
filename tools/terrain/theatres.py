@@ -56,6 +56,8 @@ GRIDS = {
 
 
 # Whose F10 tiles are drawn as flat_map.py says, and not as the shaded map of the game.
+# the airfields that a map got after its tiles were made, by their DCS ids: the tiles show fields and houses there
+UNSEEN = {'Normandy': range(83, 91)}
 DRAWN_FLAT = {'Caucasus', 'Nevada', 'Normandy', 'PersianGulf'}
 
 

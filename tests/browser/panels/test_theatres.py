@@ -7,9 +7,10 @@ from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
 # those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
-ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Nevada', 'Normandy', 'TheChannel', 'MarianaIslands', 'MarianaIslandsWWII',
+ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'Nevada', 'TheChannel', 'MarianaIslands', 'MarianaIslandsWWII',
        'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
-NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Nevada': 'Nevada', 'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Nevada': 'Nevada', 'Normandy': 'Normandie',
+         'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
 
 
 def any_terrain(route):
@@ -60,6 +61,16 @@ def test_a_relief_read_on_contour_lines_is_said_under_the_name_of_the_map_and_at
     mission.page.locator('[name=generate]:visible').click()
     mission.page.wait_for_function('missionGenerator.store')
     assert 'MAY_NOT_SEE' in mission.page.evaluate('missionGenerator.store.state.meta.generator.refused.map(one => one.code)')
+
+
+def test_an_airfield_that_the_map_does_not_show_is_greyed_and_says_why(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    go_to(mission, 'Normandy')
+    mission.start('generate')
+    lines = mission.field('order.base.0').locator('option')
+    greyed = lines.evaluate_all('all => all.filter(one => one.disabled && !one.value.startsWith("fleet")).map(one => one.textContent)')
+    names = ['Alderney', 'Bembridg', 'Guernsey', 'Headcorn', 'Holmsley South', 'Jersey', 'Northolt', 'Saint-Pol-Bryas']
+    assert greyed == [mission.text('base.unseen', base=name) for name in names]
 
 
 def test_an_empty_map_is_that_of_the_bar_on_a_phone_too(online):

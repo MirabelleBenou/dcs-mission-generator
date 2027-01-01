@@ -181,11 +181,15 @@ test('the seed that a training holds does not say where it was drawn from: the c
     let n = 0;
     return () => (n++ < 6 ? same : other)();
   };
-  const made = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
-    .map((then) => train(mission, { random: chance(then) }).state);
-  // one that was tried again took another seed; two of the others may meet within a kilometre, by chance: they do not all
-  const seeds = made.map((one) => one.meta.generator.order.seed), times = (seed) => seeds.filter((one) => one === seed).length;
-  const [a, ...alike] = made.filter((_, i) => times(seeds[i]) === Math.max(...seeds.map(times)));
+  // one that was tried again took another seed, and that is most of them where half of the places are in the sea: five of one seed are
+  // looked for; two of them may meet within a kilometre, by chance: they do not all
+  const bySeed = new Map(), names = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', ...Array.from({ length: 40 }, String)];
+  for (const [i, then] of names.entries()) {
+    if (i >= 8 && [...bySeed.values()].some((list) => list.length >= 5)) break;
+    const { state } = train(mission, { random: chance(then) }), { seed } = state.meta.generator.order;
+    bySeed.set(seed, [...(bySeed.get(seed) ?? []), state]);
+  }
+  const [a, ...alike] = [...bySeed.values()].reduce((best, list) => (list.length > best.length ? list : best));
   assert.ok(alike.length >= 4, `${alike.length} with the same seed`);
   const spreadM = Math.max(...alike.map((one) => away(objectiveOf(a), objectiveOf(one))));
   assert.ok(spreadM > 10000, `the same seed, and places ${Math.round(spreadM)} m apart at the most`);
@@ -247,9 +251,10 @@ test('in a file of before the version 19 of the format, where names are keys, ev
 
 test('a flight of the user that went for the enemy of the draw is an arrow to it: it is named', () => {
   const mission = real({ genre: 'interdiction', players: { flights: [HINDS] } }), { x, y } = objectiveOf(mission);
+  const from = x - 60000 > terrain.bounds.minX ? -1 : 1; // from the south, unless the map ends there
   const [aim] = inSlot(mission, 'objective').toSorted((a, b) => a.id - b.id);
   const his = { side: 'blue', country: 'CJTF Blue', type: 'F-16C_50', count: 2, player: false, role: 'cas', name: 'Faucon 1' };
-  const way = { start: 'air', pos: { x: x - 60000, y }, route: [{ pos: { x: x - 9000, y } }] };
+  const way = { start: 'air', pos: { x: x + from * 60000, y }, route: [{ pos: { x: x + from * 9000, y } }] };
   const sent = apply(mission, [{ op: 'add_flight', input: { ...his, ...way } },
     { op: 'add_task', input: { groupId: '$0.groupId', index: 1, task: 'attackGroup', params: { targetId: aim.id } } }], terrain);
   const { state, stays } = train(sent);

@@ -79,6 +79,15 @@ function near(numbers, value) {
   return found;
 }
 
+/** Are two places of a text in one table? The x of a vehicle and the y of the next one are no place, in a column or a site of twenty. */
+function areTogether(text, a, b) {
+  let depth = 0;
+  for (const c of text.slice(Math.min(a, b), Math.max(a, b))) {
+    if (c === '{') depth++; else if (c === '}' && --depth < 0) return false;
+  }
+  return depth === 0;
+}
+
 /**
  * @param {{ name: string, text: string }[]} texts
  * @param {{ places: { x: number, y: number }[], words: string[], theatre?: string, squares?: number[] }} secrets squares: how many digits
@@ -92,7 +101,8 @@ export function toldIn(texts, { places, words, theatre = 'Syria', squares = [5, 
     const utf8 = new TextDecoder().decode(Uint8Array.from(text, (c) => c.charCodeAt(0))).replaceAll('\u00a0', ' ');
     const isThere = ({ x, y }) => {
       const across = near(numbers, y);
-      return across.length > 0 && near(numbers, x).some((at) => across.some((other) => Math.abs(at - other) < SIDE_BY_SIDE));
+      const isOne = (at, other) => Math.abs(at - other) < SIDE_BY_SIDE && areTogether(text, at, other);
+      return across.length > 0 && near(numbers, x).some((at) => across.some((other) => isOne(at, other)));
     };
     return [
       ...places.filter(isThere).map(({ x, y }) => `${name}: ${Math.round(x)}, ${Math.round(y)}`),

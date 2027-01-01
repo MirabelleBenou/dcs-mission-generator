@@ -52,11 +52,16 @@ jobs:
       - name: Generator tests on the Caucasus (Node)
         run: MG_THEATRE=Caucasus node --test 'tests/node/engine/*.test.js'
 
-  # beside the others, so that a fourth map does not make the whole any longer
-  node-gulf:
-    name: Generator tests on the Persian Gulf (Node)
+  # beside the others, so that more maps do not make the whole any longer
+  node-maps:
+    name: Generator tests on ${{ matrix.theatre }} (Node)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      # a map that fails does not stop the others
+      fail-fast: false
+      matrix:
+        theatre: [PersianGulf, Nevada, Normandy]
     steps:
       - uses: actions/checkout@v4
 
@@ -64,24 +69,9 @@ jobs:
         with:
           node-version: '22'
 
-      # what cannot be asked there says so and is skipped, as on the Caucasus
-      - name: Generator tests on the Persian Gulf (Node)
-        run: MG_THEATRE=PersianGulf node --test 'tests/node/engine/*.test.js'
-
-  node-nevada:
-    name: Generator tests on Nevada (Node)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      # what cannot be asked there says so and is skipped: everything that wants a sea
-      - name: Generator tests on Nevada (Node)
-        run: MG_THEATRE=Nevada node --test 'tests/node/engine/*.test.js'
+      # what cannot be asked there says so and is skipped, as on the Caucasus; on Nevada, all that wants a sea
+      - name: Generator tests on ${{ matrix.theatre }} (Node)
+        run: MG_THEATRE=${{ matrix.theatre }} node --test 'tests/node/engine/*.test.js'
 
   build:
     name: Build and tests without the browser

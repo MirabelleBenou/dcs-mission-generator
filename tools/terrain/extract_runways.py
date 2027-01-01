@@ -125,8 +125,7 @@ def strips(ground, name, turn, wanted, at, across=STRIP, narrowest_m=NARROWEST_M
         places = places[[off(p, one) * metres > APART_M for p in places]]
     while len(kept) < wanted:
         found = max((longest(places, heading, across) for heading in headings), key=lambda one: one[0])
-        across_m = width_of(paved, *found[1]) * metres if found[1] else 0
-        if found[0] * metres < LEAST_M or not narrowest_m <= across_m <= widest_m:
+        if found[0] * metres < LEAST_M or not narrowest_m <= width_of(paved, *found[1]) * metres <= widest_m:
             break
         kept.append(found[1])
         places = places[[off(p, found[1]) * metres > APART_M for p in places]]

@@ -19,14 +19,16 @@ itself, and a work in progress is never replaced without asking. « Save… » t
 the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
 asked of the network for it.
 
-**Nevada has its ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS Olympus team shares.
-The generator works there, and the map leaves the list of those without their ground. Its file is downloaded once (4 MB), and it has its
-offline page.
+**Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
+Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
+once (4 and 5 MB), and each has its offline page.
 
-- Its relief is read on the contour lines of the F10 map, to about twenty metres: a slope or a line of sight may be wrong. The page says it
-  once under the name of the map; a close support says that the two forces may not see each other at the start.
-- Its roads are those of the F10 map, without tracks nor one-way roads; its names are those of OpenStreetMap. No runway is known at Echo Bay,
-  Lincoln County and Mina, nor the second one of Tonopah. Nothing was seen in DCS yet.
+- Their relief is read on the contour lines of the F10 map, to about twenty metres: a slope or a line of sight may be wrong. The page says
+  it once under the name of the map; a close support says that the two forces may not see each other at the start.
+- Their roads are those of the F10 map, without tracks nor one-way roads; their names are those of OpenStreetMap. No runway is known at Echo
+  Bay, Lincoln County and Mina, nor the second one of Tonopah, nor at 22 airfields of grass of Normandy. Nothing was seen in DCS yet.
+- Eight airfields came to Normandy after the map tiles that were read, the Channel Islands among them: the generator sends nobody from
+  there, and says so.
 - A mission dated before 1961 says that the generator has no units so early, and offers that year. Placing by hand does not change.
 
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for

@@ -19,6 +19,7 @@ export const { far, theirs, ours } = {
   GermanyCW: { far: { x: -160000, y: -270000 }, theirs: 'Hasselfelde', ours: 'Fulda' },
   PersianGulf: { far: { x: -300000, y: -60000 }, theirs: 'Al Ain Intl', ours: 'Al Minhad AFB' },
   Nevada: { far: { x: -150000, y: 60000 }, theirs: 'Groom Lake', ours: 'Creech' },
+  Normandy: { far: { x: 100000, y: 140000 }, theirs: 'Creil', ours: 'Saint-Andre-de-lEure' },
   Caucasus: { far: { x: 60000, y: 900000 }, theirs: 'Sukhumi-Babushara', ours: 'Senaki-Kolkhi' },
 }[THEATRE];
 
