@@ -1915,6 +1915,7 @@
  "draw.GAVE_WAY.other": "{role}: not placed, what you ticked took {n} points of the budget.",
  "draw.NOT_IN_SERVICE": "{role}: not in service that year.",
  "draw.NOTHING_IN_CATALOGUE": "Nothing of the enemy side exists in the catalogue in {year}.",
+ "draw.LITTLE_IN_CATALOGUE": "The catalogue has little for {year}.",
  "draw.OF_OTHER_YEARS": "{role}: {type} is of another time ({years}), the mission is in {year}. It is there because you asked for it.",
  "draw.BASE_UNDER_THREAT": "The airfield of the players is within range of a SAM of the mission.",
  "draw.TOO_FAR_FOR_SESSION.time": "The way is too long: {length} to fly. It takes a session of {neededMin} min, not {sessionMin}.",

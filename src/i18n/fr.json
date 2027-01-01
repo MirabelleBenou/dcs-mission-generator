@@ -1915,6 +1915,7 @@
  "draw.GAVE_WAY.other": "{role} : rien n’est posé, ce que vous avez coché a pris {n} points du budget.",
  "draw.NOT_IN_SERVICE": "{role} : pas en service cette année-là.",
  "draw.NOTHING_IN_CATALOGUE": "Rien du camp adverse n’existe dans le catalogue en {year}.",
+ "draw.LITTLE_IN_CATALOGUE": "Peu de choses existent au catalogue en {year}.",
  "draw.OF_OTHER_YEARS": "{role} : {type} est d’une autre époque ({years}), la mission est en {year}. Il est posé parce que vous l’avez demandé.",
  "draw.BASE_UNDER_THREAT": "La base des joueurs est à portée d’un SAM de la mission.",
  "draw.TOO_FAR_FOR_SESSION.time": "Trajet trop long : {length} de route. Il faudrait une séance de {neededMin} min, au lieu de {sessionMin}.",

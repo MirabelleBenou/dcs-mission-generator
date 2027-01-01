@@ -1,6 +1,10 @@
-/** A year that the catalogue has nothing for: nothing is put against anybody, and that is the one reason that is said. */
+/**
+ * The years before the first one of the generator, when the catalogue has nothing, or too little to spend the budget on: that is the one
+ * reason that is said.
+ */
 
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
+import { FIRST_YEAR } from './order.js';
 import { findTemplate, inUse } from './templates.js';
 import { PATROL_TYPES } from '../core/patrols.js';
 
@@ -19,11 +23,29 @@ const OF_THE_ENEMY = ['objective', 'close', 'medium', 'short', 'guns', 'light', 
   'convoy', 'decoy', 'escort', 'second'];
 const LACKING = ['BUDGET_SPENT', 'NOT_IN_SERVICE', 'NO_PLACE', 'NO_ROAD'];
 
-export const nothingIn = ({ means }) => ({ code: 'NOTHING_IN_CATALOGUE', params: { year: means.year } });
+const isNothing = ({ means }) => hasNothing(means.family, means);
+const inCatalogue = (code, { means }) => ({ code, params: { year: means.year } });
 
-/** The reasons of such a draw: this one, and those that it does not explain. */
-export function onlyWhy(refused, world) {
-  const ours = hasNothing(FAMILY_OF[world.order.side], world.means) ? ['friendly', 'friends'] : [];
-  const isOfIt = ({ role, code }) => LACKING.includes(code) && (OF_THE_ENEMY.includes(role) || ours.includes(role));
-  return [{ role: 'order', ...nothingIn(world) }, ...refused.filter((one) => !isOfIt(one))];
+/** Why an objective was not found, when the year is the reason; null otherwise. */
+export function whyNoObjective(code, world) {
+  if (world.means.year >= FIRST_YEAR) return null;
+  if (isNothing(world)) return code === 'NOT_IN_SERVICE' ? inCatalogue('NOTHING_IN_CATALOGUE', world) : null;
+  // « not in service that year » is true as it is
+  return code === 'BUDGET_SPENT' ? inCatalogue('LITTLE_IN_CATALOGUE', world) : null;
+}
+
+/**
+ * The reasons of a draw, and the points that are said to be left. Before the first year, what the year explains is said once, and no
+ * points are left over for ranges that cross.
+ * @returns {{ refused: object[], unspent: { points: number, code: string } }}
+ */
+export function ofItsYear(refused, unspent, world) {
+  const isVoid = isNothing(world);
+  const isShort = world.means.year < FIRST_YEAR && unspent.points > 0 && unspent.code !== 'ENOUGH_UNITS';
+  if (!isVoid && !isShort) return { refused, unspent };
+  const ours = isVoid && hasNothing(FAMILY_OF[world.order.side], world.means) ? ['friendly', 'friends'] : [];
+  const isOfIt = ({ role, code }) => (isVoid ? LACKING.includes(code) : code === 'BUDGET_SPENT')
+    && (OF_THE_ENEMY.includes(role) || ours.includes(role));
+  const why = inCatalogue(isVoid ? 'NOTHING_IN_CATALOGUE' : 'LITTLE_IN_CATALOGUE', world);
+  return { refused: [{ role: 'order', ...why }, ...refused.filter((one) => !isOfIt(one))], unspent: { ...unspent, points: 0 } };
 }
