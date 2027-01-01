@@ -10,6 +10,8 @@ import { byPieces, inSteps } from './steps.js';
 const HORIZON_REACH_M = 25000;
 /** What is said of a slope steeper than the last class, or not known. */
 const STEEPEST_DEG = 90;
+/** Less land than that, and a map is islands. */
+const ISLANDS_SHARE = 0.05;
 
 /**
  * Opens a terrain file, in steps that let the page answer. Rejects with a TerrainFileError when it is not one, is cut short, damaged, or of
@@ -45,6 +47,7 @@ class Terrain {
   #altitude;
   #free;
   #sea;
+  #islands;
 
   constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }, seas) {
     const { header } = file, sea = seas?.[header.theatre];
@@ -68,7 +71,8 @@ class Terrain {
   }
 
   /**
-   * What the ground is, on 100 m cells. A cell is free when three quarters of it is, and no building is known there.
+   * What the ground is, on cells of 100 m, or of 25 m on the islands. A cell is free when three quarters of it is, and no building is
+   * known there.
    * @param {{ x: number, y: number }} point
    * @returns {'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'} 'outside': off the map
    */
@@ -117,6 +121,20 @@ class Terrain {
    */
   horizonDeg(point, headingDeg, { heightM = 10, reachM = HORIZON_REACH_M } = {}) {
     return this.#onMap(point) ? orNull(this.#altitude.horizonDeg(point, headingDeg, heightM, reachM)) : null;
+  }
+
+  /**
+   * On a map that is nearly all sea, the squares that hold some land: nobody finds it by looking anywhere. Null on the others.
+   * @returns {{ sideM: number, middles: { x: number, y: number }[] } | null}
+   */
+  get islands() {
+    if (this.#islands === undefined) {
+      const { sideM, middles } = this.#ground.blocksBesides(this.groundClasses.indexOf('water'));
+      const land = middles.filter((middle) => this.#slope.at(middle) !== this.slopeStepsDeg.length);
+      const { minX, maxX, minY, maxY } = this.bounds;
+      this.#islands = land.length * sideM ** 2 < ISLANDS_SHARE * (maxX - minX) * (maxY - minY) ? freeze({ sideM, middles: land }) : null;
+    }
+    return this.#islands;
   }
 
   #onMap(point) {

@@ -279,6 +279,7 @@ def _cream(image):
     red, green, blue = channels(image)
     pale = (red >= 130) & (green >= red - 14) & (green <= red + 16) & (blue >= 84) & (red - blue >= 44)
     pale |= (red >= 200) & (red - green <= 32) & (red - blue >= 44) & (red - blue < GOLD)       # over the bare earth
+    pale &= ~near(image, PALE_FIELD, 6)
     sand = cv2.morphologyEx(pale.astype(np.uint8), cv2.MORPH_OPEN, np.ones((SAND_LEAST, SAND_LEAST), np.uint8))
     return pale & (cv2.dilate(sand, np.ones((5, 5), np.uint8)) == 0)
 
@@ -327,7 +328,7 @@ class Drawing:
 
 
 AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
-ORANGE, CREAM = np.array([209, 85, 1]), np.array([252, 243, 168])
+ORANGE, CREAM, PALE_FIELD = np.array([209, 85, 1]), np.array([252, 243, 168]), np.array([170, 172, 119])
 SAND_LEAST = 7              # pixels: no road of 1944 is that wide
 GOLD = 98                   # red less blue: the roads and the bare earth have 90 at most, and so do all their blends
 BLACK = 60                  # the grey of the buildings is above 70
@@ -360,7 +361,7 @@ DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck,
 # no altitude can be read on the two maps of islands: one colour for each sort of ground, and no contour line
 ISLE = Drawing(village=np.array([169, 171, 118]), water=np.array([25, 108, 126]), concrete=np.array([157, 161, 151]), wood=_island_wood,
                wet=_island_wet, dark=_island_dark, deck=_island_dark, track=_nothing, marks=_nothing, roads=_island_roads, coast=False,
-               turn=0.7, decked=False, wires=False, contours=_nothing, ink=_island_ink)
+               turn=0.7, decked=False, wires=False, contours=_nothing, ink=_island_ink, abutments=_nothing)
 # in 1944 the yards have the brown of the bare earth: only the houses tell a village
 OLD_ISLE = replace(ISLE, village=np.array([255, 0, 255]), track=_sugar_rails, roads=_old_island_roads)
 DRAWINGS = {'Caucasus': GREEN, 'MarianaIslands': ISLE, 'MarianaIslandsWWII': OLD_ISLE, 'Nevada': DESERT, 'Normandy': MEADOW,

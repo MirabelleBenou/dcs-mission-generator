@@ -38,6 +38,17 @@ export class BlockGrid {
     return column & 1 ? pair >> 4 : pair & 15;
   }
 
+  /** The side of a block, in metres, and the middles of the blocks that do not hold this value and nothing else. */
+  blocksBesides(value) {
+    const sideM = this.cellM * BLOCK, middles = [];
+    for (let i = 0; i < this.place.length; i++) {
+      if (this.place[i] === -1 - value) continue;
+      const row = Math.floor(i / this.blocksAcross), column = i - row * this.blocksAcross;
+      middles.push({ x: this.north - (row + 0.5) * sideM, y: this.west + (column + 0.5) * sideM });
+    }
+    return { sideM, middles };
+  }
+
   /** The share of the cells centred within a radius (the point's own cell at least) that hold a value. */
   share(point, radiusM, value) {
     const { cellM } = this;

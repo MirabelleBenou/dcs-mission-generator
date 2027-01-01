@@ -63,16 +63,16 @@ def dead_ends(edges):
     return out
 
 
-def close_gaps(edges, flat=False, ford=None):
+def close_gaps(edges, flat=False, ford=None, most=GAP):
     """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over.
 
     On a flat map nothing hides a road, and two ends that are close need only be one ahead of the other: its tiles do not meet exactly.
-    `ford`: says of two places that nothing is drawn between them but water.
+    `ford`: says of two places that nothing is drawn between them but water; `most`: the longest gap, in pixels.
     """
     ends = dead_ends(edges)
     places = np.array([e[1] for e in ends])
     pairs = []
-    for i, j in cKDTree(places).query_pairs(GAP):
+    for i, j in cKDTree(places).query_pairs(most):
         way = places[j] - places[i]
         gap = np.hypot(*way)
         if ends[i][3] == ends[j][3] and gap < 4:
@@ -324,7 +324,8 @@ def road_edges(square, wide, spans):
     if not edges:
         return edges
     ford = Fords(square) if flat and flat.abutments else None
-    joined = close_gaps(edges, flat, ford)[0]
+    # a pixel of zoom 16 is a quarter of one of zoom 14, and the trees that cut a road are as large
+    joined = close_gaps(edges, flat, ford, GAP * max(1, 2 ** (square.frame.zoom - 15)))[0]
     if ford:
         spans += [line + square.offset for _, _, line, _ in joined[len(edges):]
                   if ford.is_span(*line) and square.owns(line.mean(0)[None])[0]]

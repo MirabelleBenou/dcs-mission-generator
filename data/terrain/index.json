@@ -10,9 +10,14 @@
     "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
   },
   "MarianaIslands": {
-    "bytes": 207867,
-    "file": "MarianaIslands-6523191d792c.mgt",
-    "sha256": "6523191d792c80464ffde0cf8113ed1620c7849c8dc839bbf901c29efe36fedb"
+    "bytes": 356102,
+    "file": "MarianaIslands-1eb607956f6f.mgt",
+    "sha256": "1eb607956f6f7bc7235370497c85a168c5c4ced1bfc6d85b13493de0864b9910"
+  },
+  "MarianaIslandsWWII": {
+    "bytes": 191286,
+    "file": "MarianaIslandsWWII-f96f04aad231.mgt",
+    "sha256": "f96f04aad231479e3e3aba99e5a3c72ec099b8e0a7b4a2518e1881c6e4f51200"
   },
   "Nevada": {
     "bytes": 3629142,
