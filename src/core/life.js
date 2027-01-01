@@ -106,8 +106,8 @@ export function makesWay(state, groupId) {
   return isLife(group) && !heldGroups(state).has(groupId);
 }
 
-/** This close to the middle of a stand, a piece is on it, whatever it is. */
-const IN_THE_WAY_M = 14;
+/** This close to the middle of a stand, a piece is on it, whatever it is: that of stands.js. The next stand may be three metres further. */
+const IN_THE_WAY_M = 10;
 
 /**
  * The pieces that stand where an aircraft of these groups starts, each with its scene: they go away, and nobody is asked.

@@ -3637,5 +3637,7 @@
  "life.told.FEWER_AIRCRAFT": "{base}: {placed} aircraft out of {wanted}, the other stands serve the flights.",
  "life.told.NO_ROOM_BY_PAD": "{base}: no open ground for helicopters around it.",
  "warning.LIFE_MADE_WAY.one": "{n} object of the life of the bases makes way for this flight.",
- "warning.LIFE_MADE_WAY.other": "{n} objects of the life of the bases make way for this flight."
+ "warning.LIFE_MADE_WAY.other": "{n} objects of the life of the bases make way for this flight.",
+ "group.source.life": "Life of the bases",
+ "life.told.NO_ROOM_FOR_CAMP": "{base}: no open ground that we know of for a camp beside it."
 }

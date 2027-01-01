@@ -12,6 +12,12 @@ export const FROM_DEPARTURE_M = 25;
 const FROM_RUNWAY_M = 110, RUNWAY_END_M = 400;
 const FROM_ROAD_M = 6, FROM_RAIL_M = 12, FROM_HOUSE_M = 5, FROM_WAY_M = 30, FROM_OTHERS_M = 4;
 const MAX_SLOPE_DEG = 6;
+/** From one end of a runway to the other, and so far beyond. */
+export const axisOf = (runway, beyondM = 0) => [1, -1]
+  .map((way) => offset(runway, runway.headingDeg, way * (runway.lengthM / 2 + beyondM)));
+/** How far the nearest runway of an airfield is; infinitely, when nobody knows where they are. */
+export const toRunwayM = ({ runways }, p) => Math.min(Infinity, ...runways.filter(({ lengthM }) => lengthM)
+  .map((runway) => distanceToPath(p, axisOf(runway))));
 /** Half of a thing whose size nobody knows. */
 const USUAL_RADIUS_M = 5;
 const AROUND_M = 3000;
@@ -36,13 +42,15 @@ export function roomAround({ state, terrain, tables }, base) {
     .flatMap(({ route }) => route.slice(1).filter((point) => isNear(point) && isOutside(point)));
   const ways = all.filter(({ category, route }) => category === 'vehicle' && route.length > 1 && route.some(isNear))
     .map(({ route }) => route);
-  const runways = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM).map((runway) => [1, -1]
-    .map((way) => offset(runway, runway.headingDeg, way * (runway.lengthM / 2 + RUNWAY_END_M))));
-  const taken = [];
+  const runways = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM).map((runway) => axisOf(runway, RUNWAY_END_M));
+  const taken = [], strips = (base.field?.runways ?? []).filter(({ lengthM }) => lengthM);
+  const isOffRunways = (p, radiusM) => strips.every((runway) => distanceToPath(p, axisOf(runway)) >= (runway.widthM || 0) / 2 + radiusM);
   const isClear = (p, radiusM) => standing.every((one) => distance(p, one) >= (one.leaves ? FROM_DEPARTURE_M + radiusM
     : one.radiusM + radiusM + FROM_OTHERS_M)) && taken.every((one) => distance(p, one) >= one.radiusM + radiusM + FROM_OTHERS_M);
   return {
-    isFarFromDepartures: (p, radiusM) => standing.every((one) => !one.leaves || distance(p, one) >= FROM_DEPARTURE_M + radiusM),
+    /** Neither beside an aircraft that leaves, nor on a runway that runs by. */
+    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM)
+      && standing.every((one) => !one.leaves || distance(p, one) >= FROM_DEPARTURE_M + radiusM),
     /** Nothing leaves from near there, and nothing stands there. */
     isClear,
     /** Keeps a place for what was put there. */

@@ -4,6 +4,7 @@
  */
 import { modelYear } from './roles.js';
 import { distance } from './geo.js';
+import { isLife } from './life.js';
 import { groundProblem, waterOnLeg, hasGround } from './ground.js';
 import { roadLegs } from './route.js';
 import { brokenCitations } from './references.js';
@@ -273,7 +274,7 @@ function samePlace({ state, ours }) {
   }
   const around = ({ x, y }) =>
     [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => squares.get(square(x + i * SAME_PLACE_M, y + j * SAME_PLACE_M)) ?? []));
-  return units(ours).flatMap(({ unit }) =>
+  return units(ours).flatMap(({ group, unit }) =>
     around(unit)
       .filter(
         (o) =>
@@ -283,6 +284,8 @@ function samePlace({ state, ours }) {
           unit.linkedTo === null &&
           !isOnPad(o.unit, unit) &&
           !isOnPad(unit, o.unit) &&
+          // a ladder leans on its aircraft
+          !(isLife(group) && isLife(o.group)) &&
           !(o.group.meta && o.unit.id < unit.id),
       )
       .map((o) => ({
@@ -348,7 +351,8 @@ function tooRecent({ state, tables, ours }) {
     const table = group.category === 'ship' ? ships : vehicles;
     return Object.hasOwn(table, type) ? table[type][0] : undefined;
   };
-  return ours.flatMap((group) => {
+  // what is only there for the eye was chosen for the year, or is what the players fly, which is said of them
+  return ours.filter((group) => !isLife(group)).flatMap((group) => {
     const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,
       byType = new Map(dated.map((unit) => [unit.type, firstYearOf(group, unit)]));
     return [...byType].flatMap(([type, from]) => {

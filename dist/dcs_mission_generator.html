@@ -4239,6 +4239,10 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tag.mg-left > span { right: 24px; }
 .mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
 .mg-tag.mg-corner > span { left: 2px; padding: 0 2px; line-height: 1.15; transform: translateY(20%); }
+.mg-life-sign {
+  position: absolute; top: 24px; left: 50%; padding: 1px 7px; border: 1px solid #4b5563; border-radius: 9px; background: var(--mg-paper);
+  color: #4b5563; font: 700 11px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateX(-50%); pointer-events: auto;
+}
 .mg-hint {
   position: absolute; top: 0; left: 0; z-index: 1000; padding: 4px 10px; border: 2px solid var(--mg-ink); border-radius: var(--mg-radius);
   background: var(--mg-paper); color: var(--mg-ink); font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;
@@ -4795,6 +4799,16 @@ p.mg-label { margin-top: 14px; }
 /* where to go for what a list does not hold */
 .mg-elsewhere { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; }
 .mg-elsewhere .tbm-cat { min-height: 44px; }
+
+/* ---------- the life of the bases ---------- */
+.mg-life { padding: 4px 18px 14px; border-bottom: 1px solid var(--mg-line); }
+.mg-life .mg-set-line { align-items: center; }
+.mg-life .mg-item { flex: 1; padding-left: 0; }
+.mg-life .mg-set-pieces .mg-item { padding-left: 14px; }
+.mg-life-there { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding-bottom: 8px; }
+.mg-life-plan { margin-top: 12px; }
+.mg-life-plan p { margin: 0; }
+.mg-life-base { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 
 /* The stands of an airfield on its plan. The picture is paper, light in every theme, with the inks of the map. */
 .mg-window.mg-standplan .ui-panel.ui-wide { width: min(1100px, 100%); }
@@ -47009,6 +47023,7 @@ return { routeWithoutHours, standShared, wrongStand, runwayShort, airbaseNotFrie
 const $src_core_checks = (() => {
 const { modelYear } = $src_core_roles;
 const { distance } = $src_core_geo;
+const { isLife } = $src_core_life;
 const { groundProblem, waterOnLeg, hasGround } = $src_core_ground;
 const { roadLegs } = $src_core_route;
 const { brokenCitations } = $src_core_references;
@@ -47027,6 +47042,7 @@ const { typeInfo } = $src_core_tables;
  * What is worth a look before the mission goes to DCS. Run after every operation, so it reads only what was put or touched here: a mission
  * that was opened is never judged on what nobody touched.
  */
+
 
 
 
@@ -47298,7 +47314,7 @@ function samePlace({ state, ours }) {
   }
   const around = ({ x, y }) =>
     [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => squares.get(square(x + i * SAME_PLACE_M, y + j * SAME_PLACE_M)) ?? []));
-  return units(ours).flatMap(({ unit }) =>
+  return units(ours).flatMap(({ group, unit }) =>
     around(unit)
       .filter(
         (o) =>
@@ -47308,6 +47324,8 @@ function samePlace({ state, ours }) {
           unit.linkedTo === null &&
           !isOnPad(o.unit, unit) &&
           !isOnPad(unit, o.unit) &&
+          // a ladder leans on its aircraft
+          !(isLife(group) && isLife(o.group)) &&
           !(o.group.meta && o.unit.id < unit.id),
       )
       .map((o) => ({
@@ -47373,7 +47391,8 @@ function tooRecent({ state, tables, ours }) {
     const table = group.category === 'ship' ? ships : vehicles;
     return Object.hasOwn(table, type) ? table[type][0] : undefined;
   };
-  return ours.flatMap((group) => {
+  // what is only there for the eye was chosen for the year, or is what the players fly, which is said of them
+  return ours.filter((group) => !isLife(group)).flatMap((group) => {
     const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,
       byType = new Map(dated.map((unit) => [unit.type, firstYearOf(group, unit)]));
     return [...byType].flatMap(([type, from]) => {
@@ -75991,6 +76010,11 @@ function operationsOf(world, base, role, laid, from) {
     ...(i && { meta: { set: `$${from}.groupId` } }) }));
 }
 
+/** A wide apron has open cells in its middle: a camp wants open ground all around, and no stand close by. */
+const OPEN_WITHIN_M = 120, OPEN_SHARE = 0.8, FROM_STAND_M = 80;
+const isOffApron = ({ terrain }, { field }, p) => Boolean(terrain?.freeShare) && !terrain.isBare
+  && terrain.freeShare(p, OPEN_WITHIN_M) >= OPEN_SHARE && !(field?.stands ?? []).some((stand) => distance(stand, p) < FROM_STAND_M);
+
 /** So many camps beside an airfield, each of another sort, a whole one each time. */
 function campsBeside(world, random, { base, room, eye, count, left, kind, from }) {
   const layouts = [...world.tables.life.camps], operations = [];
@@ -76000,7 +76024,8 @@ function campsBeside(world, random, { base, room, eye, count, left, kind, from }
     layouts.splice(layouts.indexOf(layout), 1);
     const pieces = piecesOf(world, random, layout, base.country);
     if (pieces.length > left - operations.length) continue;
-    const laid = layAround(random, room, eye, pieces, { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye) });
+    const laid = layAround(random, room, eye, pieces, { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye),
+      isHere: (p) => isOffApron(world, base, p) });
     if (!laid) break;
     laid.forEach((one) => room.take(one, one.radiusM));
     operations.push(...operationsOf(world, base, kind, laid, from + operations.length));
@@ -94273,6 +94298,8 @@ const PLACES = ['players', 'side', 'chosen'];
 /** A finger that falls that close to a base means it. */
 const NEAR_M = 4000;
 const MOST_FREE = 40;
+/** As close as the map goes to show a base: its things are then apart. */
+const CLOSE_ZOOM = 17;
 
 const fresh = app => ({ ...usualLife(KINDS_READY), side: sideOfPlayers(app) ?? 'blue', seed: newSeed() });
 const askedIn = app => viewOf(app)?.asked ?? lifeOf(app.store.state)?.asked ?? fresh(app);
@@ -94335,7 +94362,7 @@ function lifePart(app, { unfolded, redraw }) {
   const settings = button({ label: t('life.settings'), name: 'life.settings', quiet: true, onClick: () => openLife(app) });
   if (!all.length) {
     const give = () => (put(app, askedIn(app)) ? undefined : openLife(app));
-    return el('section', { class: 'mg-part mg-life' }, el('h3', {}, t('life.title')), el('div', { class: 'mg-row' },
+    return el('section', { class: 'mg-life' }, el('div', { class: 'mg-row' },
       button({ label: t('life.give'), icon: 'life', name: 'life.give', onClick: give }), settings), note(t('life.give.text')));
   }
   const isOpen = unfolded.has('life'), toggle = () => {
@@ -94351,8 +94378,7 @@ function lifePart(app, { unfolded, redraw }) {
       app.show(app.panel);
     } });
   const told = lifeTold(app.store.state);
-  return el('section', { class: 'mg-part mg-life' }, el('h3', {}, t('life.title')),
-    el('div', { class: 'mg-set-line' }, line, eye),
+  return el('section', { class: 'mg-life', 'aria-label': t('life.title') }, el('div', { class: 'mg-set-line' }, line, eye),
     isOpen && el('div', { class: 'mg-set-pieces' }, ...lifeByBase(app.store).map(base => baseRow(base)),
       told.length > 0 && el('ul', { class: 'mg-warnings' }, ...told.map(text => el('li', {}, text)))),
     el('div', { class: 'mg-row' }, button({ label: t('life.remove'), icon: 'trash', name: 'life.remove', onClick: () => takeAway(app) }),
@@ -94360,7 +94386,7 @@ function lifePart(app, { unfolded, redraw }) {
 }
 
 const baseRow = ({ site, name, list }) => el('button', { type: 'button', class: 'mg-item', name: `life.${site}`,
-  onclick: () => showOnMap(list) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
+  onclick: () => showOnMap(list, CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
   { n: list.length }))));
 
 // ---- the panel
@@ -94373,15 +94399,17 @@ function lifePanel(app) {
   };
   return el('div', { class: 'mg-life-panel' },
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('life.title')), el('p', {}, t('life.text')))),
-    has > 0 && note(t('life.there', { n: has, bases: basesText(lifeByBase(app.store)) })),
+    el('div', { class: 'mg-pad' }, has > 0 && el('div', { class: 'mg-life-there' }, note(t('life.there', { n: has,
+      bases: basesText(lifeByBase(app.store)) })), button({ label: t('life.remove'), icon: 'trash', name: 'life.remove',
+      onClick: () => takeAway(app) })),
     segmented({ label: t('life.level'), name: 'life.level', value: asked.level, onChange: level => set({ level }),
       options: LIFE_LEVELS.map(value => ({ value, label: t(`life.level.${value}`) })) }),
     ...KINDS_READY.flatMap(kind => kindRow(app, kind, asked, set)),
     sideRow(app, plan, asked, set),
-    previewOf(app, plan, asked),
+    previewOf(app, plan, asked)),
     section({ id: 'life.settings', title: t('life.settings.title'), open: asked.where === 'chosen' || !plan.bases.length,
       summary: t(`life.where.${asked.where}`), body: settingsOf(app, asked, set) }),
-    note(t('life.unseen')));
+    el('div', { class: 'mg-pad' }, note(t('life.unseen'))));
 }
 
 /** A kind that has nowhere to go says why, and cannot be ticked. */
@@ -94470,19 +94498,19 @@ function pickBase(app) {
   } });
 }
 
-/** Back, then what is done: it stays on the screen, to see what came of it. */
+/** Back, then one thing to do: put it, put it in the place of what is there, or draw again what is there as it was asked. */
 function lifeFoot(app) {
   const asked = askedIn(app), plan = planFor(app, asked), has = lifeIn(app.store.state).length > 0;
+  const isThere = has && JSON.stringify(asked) === JSON.stringify(lifeOf(app.store.state)?.asked);
   const again = () => {
     const next = { ...asked, seed: newSeed() };
     views.set(app.session, { isOpen: true, asked: next });
     if (!put(app, next)) app.show('mission');
   };
   return [button({ label: t('life.back'), name: 'life.back', onClick: () => closeLife(app) }),
-    has && button({ label: t('life.remove'), icon: 'trash', name: 'life.remove', onClick: () => takeAway(app) }),
-    has && button({ label: t('life.again'), icon: 'dice', name: 'life.again', onClick: again }),
-    button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
-      onClick: () => put(app, asked) })].filter(Boolean);
+    isThere ? button({ label: t('life.again'), icon: 'dice', primary: true, name: 'life.again', onClick: again })
+      : button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
+        onClick: () => put(app, asked) })];
 }
 
 /** « Peupler cette base », on the card of one. @param {{ airbaseId?: number, padId?: number }} base */
@@ -97579,11 +97607,11 @@ function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     isEmpty && firstSteps(app),
+    lifePart(app, { unfolded, redraw: () => app.show('mission') }),
     timelineSection(app),
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    lifePart(app, { unfolded, redraw: () => app.show('mission') }),
     ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
 }
 

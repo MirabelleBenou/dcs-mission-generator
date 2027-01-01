@@ -1,7 +1,9 @@
 /** What stands on open ground beside a base: tents, trucks, stores, and the men who live there. A layout is put whole, or not at all. */
 import { distance, headingTo } from '../../core/geo.js';
+import { hasGround } from '../../core/ground.js';
 import { placeUnits } from '../ground.js';
 import { pick } from '../random.js';
+import { toRunwayM } from './room.js';
 import { gearOf } from './things.js';
 
 /** How far from those who see it a camp of an airfield goes, the nearest first. */
@@ -51,6 +53,18 @@ export function operationsOf(world, base, role, laid, from) {
     ...(i && { meta: { set: `$${from}.groupId` } }) }));
 }
 
+/**
+ * Nothing in our maps says where a wide apron stops: a camp wants open ground all around, no stand close by, and to be behind the stands,
+ * not between them and the runway, where everybody rolls.
+ */
+const OPEN_WITHIN_M = 120, OPEN_SHARES = [0.8, 0.5], FROM_STAND_M = 140, BEHIND_M = 40;
+function isOffApron({ terrain }, { field }, p, share) {
+  if (!hasGround(terrain) || terrain.freeShare(p, OPEN_WITHIN_M) < share) return false;
+  const nearest = (field?.stands ?? []).reduce((best, stand) => (!best || distance(stand, p) < distance(best, p) ? stand : best), null);
+  if (!nearest) return true;
+  return distance(nearest, p) >= FROM_STAND_M && toRunwayM(field, p) >= toRunwayM(field, nearest) + BEHIND_M;
+}
+
 /** So many camps beside an airfield, each of another sort, a whole one each time. */
 export function campsBeside(world, random, { base, room, eye, count, left, kind, from }) {
   const layouts = [...world.tables.life.camps], operations = [];
@@ -60,7 +74,9 @@ export function campsBeside(world, random, { base, room, eye, count, left, kind,
     layouts.splice(layouts.indexOf(layout), 1);
     const pieces = piecesOf(world, random, layout, base.country);
     if (pieces.length > left - operations.length) continue;
-    const laid = layAround(random, room, eye, pieces, { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye) });
+    const how = { awayM: AWAY_M, headingDeg: runway?.headingDeg ?? headingTo(base, eye) };
+    const laid = OPEN_SHARES.reduce((found, share) => found ?? layAround(random, room, eye, pieces,
+      { ...how, isHere: (p) => isOffApron(world, base, p, share) }), null);
     if (!laid) break;
     laid.forEach((one) => room.take(one, one.radiusM));
     operations.push(...operationsOf(world, base, kind, laid, from + operations.length));

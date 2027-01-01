@@ -3637,5 +3637,7 @@
  "life.told.FEWER_AIRCRAFT": "{base} : {placed} appareils sur {wanted}, les autres places servent aux vols.",
  "life.told.NO_ROOM_BY_PAD": "{base} : pas de terrain dégagé pour des hélicoptères autour.",
  "warning.LIFE_MADE_WAY.one": "{n} objet de la vie des bases s’efface devant ce vol.",
- "warning.LIFE_MADE_WAY.other": "{n} objets de la vie des bases s’effacent devant ce vol."
+ "warning.LIFE_MADE_WAY.other": "{n} objets de la vie des bases s’effacent devant ce vol.",
+ "group.source.life": "Vie des bases",
+ "life.told.NO_ROOM_FOR_CAMP": "{base} : pas de terrain dégagé connu pour un camp à côté."
 }

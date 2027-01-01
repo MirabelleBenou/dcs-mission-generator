@@ -63,11 +63,11 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     isEmpty && firstSteps(app),
+    lifePart(app, { unfolded, redraw: () => app.show('mission') }),
     timelineSection(app),
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    lifePart(app, { unfolded, redraw: () => app.show('mission') }),
     ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
 }
 
