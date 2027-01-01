@@ -62,10 +62,18 @@ test('close support: too far, behind a hill, too weak, awake too soon or too lat
   says(verdict({ state: wakesAt(40000) }), 'S6 another hour is told');
   const [near, contact] = [comes.route[1], after.meta.generator.summary.contact];
   says(verdict({ state: moved(comes, 0, near) }), 'S6 in range from the start');
+  // these are tanks, that fire as they wake: woken from further away, they do so too soon
+  says(verdict({ state: wakesAt(12000), noted: { contact: { ...contact, atS: contact.atS - 160 } } }), 'S6 the players miss');
+  says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId: 1 } }], ANYWHERE) }), 'S8 smoke');
+});
+
+test('close support: carriers that come too fast, or so slowly that the players miss the fight', () => {
+  const { verdict, find, rerouted, after } = goodOne('support', { seed: 'S1', difficulty: 'normal', objective: { kind: 'mechanised' } });
+  assert.deepEqual(verdict({}), []);
+  const { contact } = after.meta.generator.summary, comes = ['OBJ-01', 'FRD-01'].map(find).find(({ route }) => route.length > 1);
   says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 90 })) }), 'S6 no time');
   const slow = rerouted(comes, (p) => ({ ...p, speedKmh: 2 }));
   says(verdict({ state: slow, noted: { contact: { ...contact, atS: 9000 } } }), 'S6 the players miss');
-  says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId: 1 } }], ANYWHERE) }), 'S8 smoke');
 });
 
 /** A mission with one more group of the user, whatever the ground. */

@@ -6,7 +6,7 @@ import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { sees } from '../../../src/engine/heights.js';
-import { opensAtM, reachM, shortestOnTheMoveM, standsAgainst, strengthOf } from '../../../src/engine/strength.js';
+import { firstShotAtM, opensAtM, reachM, shortestOnTheMoveM, standsAgainst, strengthOf } from '../../../src/engine/strength.js';
 import { flatland } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 
@@ -55,11 +55,17 @@ test('close support: the enemy comes to ours or ours go to it, and the smoke mar
   assert.deepEqual([...new Set(stances)].sort(), ['advances', 'holds']);
 });
 
-test('close support: the first shot comes two minutes after the players, and nobody waits for it on the ground', () => {
+/** Do the two forces of a close support have tanks in range of each other as they wake? These fire at once. */
+function isInRange(state) {
+  const [foe, ours] = ['OBJ-01', 'FRD-01'].map((name) => named(state, name).units);
+  return Math.min(...foe.flatMap((a) => ours.map((b) => metres(a, b)))) < firstShotAtM(ours, foe, tables);
+}
+
+test('close support: the first shot comes two minutes after the players, or with them, and nobody waits for it on the ground', () => {
   seeds(8).forEach((seed) => {
-    const { result: { summary: { contact, flights: [flight], startUpMin } } } = play(genreOf('support', { seed }), flatland);
+    const { after: state, result: { summary: { contact, flights: [flight], startUpMin } } } = play(genreOf('support', { seed }), flatland);
     const after = (contact.atS - flight.overS) / 60;
-    assert.ok(after > 1 && after < 4, `${after} min`);
+    assert.ok(isInRange(state) ? after >= -1.5 && after <= 0 : after > 1 && after < 4, `${after} min`);
     assert.ok(flight.overS / 60 < startUpMin + flight.minutes / 2 + 3, 'half of its route, the engines, and a few minutes');
   });
 });
@@ -74,7 +80,8 @@ test('close support: both forces sleep out of range until a flight is near, what
     assert.deepEqual([values.groupId, values.otherId, values.flights, problems], [stands.id, comes.id, undefined, []]);
     const apart = Math.min(...foe.units.flatMap((a) => ours.units.map((b) => metres(a, b))));
     assert.ok(apart > Math.max(...[foe, ours].map(({ units }) => reachM(units, tables))), `${apart} m: out of range of any weapon`);
-    assert.ok(values.distanceM >= 4000 && values.distanceM < metres(objective, inSlot(after, 'flight1')[0]), `${values.distanceM} m`);
+    const leastM = isInRange(after) ? 2000 : 4000;
+    assert.ok(values.distanceM >= leastM && values.distanceM < metres(objective, inSlot(after, 'flight1')[0]), `${values.distanceM} m`);
     assert.ok(!inSlot(after, 'flight1')[0].route.some((p) => p.type !== 'turningPoint' && metres(p, stands) < values.distanceM));
   });
 });

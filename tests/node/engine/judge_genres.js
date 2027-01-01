@@ -150,11 +150,16 @@ const shareOfPairs = (ours, theirs, test) => ours.flatMap((a) => theirs.map((b) 
 
 const apartOf = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b) => distance(a, b))));
 
+/** From how far the tanks of a force open, with the longest of their weapons; 0 without any. */
+const opensOf = ({ units }, { vehicles: { types }, groundRanges }) => Math.max(0, ...units
+  .filter(({ type }) => types[type]?.family === 'tank').map(({ type }) => groundRanges.types[type].opens.m));
+
 /** How long the one that comes drives before it is in range: of the guns of either, or of the missiles of the one that stands. */
 function drivesFor(foe, ours, tables) {
   const stands = [foe, ours].find((g) => g.route.length < 2) ?? ours;
   const isLaunched = !stands.units.some(({ type }) => tables.groundRanges.types[type]?.missile?.heldBack);
-  const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands, tables) : 0);
+  const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), opensOf(foe, tables), opensOf(ours, tables),
+    isLaunched ? missileOf(stands, tables) : 0);
   const lengthS = (g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables);
   const lastS = Math.max(...[foe, ours].map(lengthS));
   for (let s = 0; s < lastS; s += 10) if (apartOf(placesAt(foe, s, tables), placesAt(ours, s, tables)) < rangeM) return s;
@@ -274,8 +279,13 @@ function checkWaiting(context, { foe, ours, moves, sentence }) {
   const wakesS = Math.min(...comes.map((g) => entersAt(g, stands, distanceM, context))), drivesS = drivesFor(foe, ours, tables);
   const firstS = Math.min(...comes.map((g) => hourOver(g, context))), shotS = wakesS + drivesS;
   if (Math.abs(shotS - noted.contact.atS) > 90) say('S6 another hour is told', ours, Math.round(shotS - noted.contact.atS));
-  if (drivesS < 150 || drivesS > 12 * 60) say('S6 no time, or too much', ours, Math.round(drivesS));
   const lateS = shotS - firstS;
+  // tanks that are in range of the others as they wake fire at once: they wake as the players arrive, 90 s before at most
+  if (apartOf(foe.units, ours.units) < Math.max(opensOf(foe, tables), opensOf(ours, tables))) {
+    if ((lateS < -90 || lateS > 0) && !told.has('OWN_HOUR')) say('S6 the players miss the fight', null, Math.round(lateS));
+    return;
+  }
+  if (drivesS < 150 || drivesS > 12 * 60) say('S6 no time, or too much', ours, Math.round(drivesS));
   if ((lateS < -30 || lateS > 8 * 60) && !told.has('OWN_HOUR')) say('S6 the players miss the fight', null, Math.round(lateS));
 }
 

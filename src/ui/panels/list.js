@@ -185,7 +185,7 @@ function waitingSaid({ atS, waits: { afterS, overS, isInRange, tanks, later } },
   const flights = later && listText(later.names);
   if (later?.isFirst) return [t('hours.support.waits'), t('hours.support.others.first', { flights, hour: told(atS) })];
   const minutes = Math.max(1, Math.round(Math.abs(afterS) / 60)), whose = tanks ? t(`hours.support.tanks.${tanks}`) : '';
-  const shots = afterS === null ? '' : isInRange ? '.inRange' : afterS < 0 ? '.before' : '.shots';
+  const shots = afterS === null ? '' : isInRange ? `.inRange${tanks ? '.tanks' : ''}` : afterS < 0 ? '.before' : '.shots';
   return [t(`hours.support.waits${shots}`, { minutes, whose }),
     atS !== null && t(`hours.support.onTime${isInRange ? '.inRange' : ''}`, { hour: told(atS), over: hour(overS) }),
     later && t('hours.support.others', { flights, hour: told(later.fromS) })].filter(Boolean);

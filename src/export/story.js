@@ -129,16 +129,16 @@ function hourOfContact({ atS, waits }, { state, all, side, ours, theirs }) {
   if (!waits) return { atS: hour };
   const isOfBoth = ({ recipe, values }) => recipe === 'fightWaits' && pair.every((id) => [values?.groupId, values?.otherId].includes(id));
   const sentence = notesOf(state).find(isOfBoth);
-  if (!sentence) return { atS: Number.isFinite(waits.opensS) ? Math.max(1, waits.opensS) : null };
+  if (!sentence) return { atS: Number.isFinite(waits.drivesS) ? Math.max(1, waits.drivesS) : null };
   const { flights, distanceM } = sentence.values, isOurs = (g) => g.side === side && !g.dead && !g.lateActivation;
   const awaited = all.filter((g) => isOurs(g) && (flights ? flights.includes(g.id) : isForIt(g)));
   const hours = awaited.map((g) => g.route.find(({ name }) => name === 'OBJ')?.etaS).filter((s) => s > 0);
   const overS = hours.length ? Math.min(...hours) : null;
   const afterS = Number.isFinite(waits.shotsAfterS) && distanceM === waits.distanceM ? waits.shotsAfterS : null;
-  const told = { afterS, overS, isInRange: Boolean(waits.isInRange), tanks: tanksOf(ours, theirs) };
+  const told = { afterS, overS, isInRange: Boolean(waits.isInRange) && afterS !== null, tanks: tanksOf(ours, theirs) };
   const later = laterIn(sentence.values, { all, isOurs });
   if (overS === null || afterS === null) return { atS: null, waits: { ...told, ...(later && { later: { ...later, isFirst: false } }) } };
-  const firstS = overS + afterS, othersS = later ? later.wakesS + (waits.opensS ?? 0) : Infinity, isFirst = othersS < firstS - SAME_HOUR_S;
+  const firstS = overS + afterS, othersS = later ? later.wakesS + (waits.drivesS ?? 0) : Infinity, isFirst = othersS < firstS - SAME_HOUR_S;
   return { atS: isFirst ? othersS : firstS, waits: { ...told, ...(later && { later: { ...later, isFirst } }) } };
 }
 

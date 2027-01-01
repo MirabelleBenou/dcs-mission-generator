@@ -94,9 +94,10 @@ half after the first shot, before the pilots came.
   graveyard, and one that is early does not wait over an empty field. The result, the reasons and the briefing say that first. From then on
   the time counts. Armoured carriers then need some five minutes to be in range, and fire about two minutes after the flights are over the
   objective: DCS showed it, to half a minute.
-- **Tanks do not wait for that.** In DCS, T-55 and M-60 opened with high explosive a few seconds after they woke, 3.8 km apart, and three
-  minutes before the planes came: these found two T-55 left out of seven, and five M-60 out of six. The page and the briefing say that the
-  fight begins at once, how long before the flights, and which side has tanks.
+- **Tanks do not wait for that**: the fight begins as the flights arrive, and the page and the briefing say which side has tanks. In DCS, T-55
+  and M-60 opened with high explosive a few seconds after they woke, 3.8 km apart, and three minutes before the planes came: these found two
+  T-55 left out of seven. Forces that are in range of each other as they wake now do so when a flight is about a minute from the objective,
+  some 3 km for a helicopter and 10 for a plane. DCS has not played it this way yet.
 - The hour of the first shots is only given for flights that are on time, and follows them when you change their base, their start or their
   way. Nobody knows how long ours hold, and no number of minutes is promised.
 - With helicopters and planes of players together, the fight waits for the helicopters; from the hour at which these should be there, it is

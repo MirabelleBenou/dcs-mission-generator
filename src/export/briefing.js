@@ -284,8 +284,8 @@ function heldText(picture, words) {
   const { objective, story, startS } = picture,
     where = whereOf(picture, words, objective.place);
   if (story?.genre === 'support' && story.waits) {
-    const said = words.say(`situation.support.${story.waits.isInRange ? 'inRange' : story.stance}.waits`, { where });
-    return `${said}${shotsText(picture, words)}`;
+    const { isInRange, tanks } = story.waits, form = !isInRange ? `${story.stance}.waits` : tanks ? 'inRange.tanks' : 'inRange.waits';
+    return `${words.say(`situation.support.${form}`, { where, whose: words.text('tanks', tanks) ?? '' })}${shotsText(picture, words)}`;
   }
   if (story?.genre === 'support') {
     const key = story.atS ? story.stance : 'fights',
@@ -304,13 +304,13 @@ function heldText(picture, words) {
 
 /** When the first shots come, of two forces that wait for a flight: after it, and at an hour only if it is on time. */
 function shotsText({ story: { atS, waits }, startS }, words) {
-  const { afterS, isInRange, tanks, later } = waits, hour = (seconds) => words.time(startS + seconds);
+  const { afterS, isInRange, later } = waits, hour = (seconds) => words.time(startS + seconds);
   const flights = later && words.list(later.names);
   if (later?.isFirst) return words.say('situation.support.shots.others', { flights, time: hour(atS) });
   const isAfter = later ? words.say('situation.support.others', { flights, time: hour(later.fromS) }) : '';
   if (afterS === null || (isInRange && atS === null)) return isAfter;
-  const when = isInRange ? '.inRange' : afterS >= 0 ? '' : tanks ? '.before' : '.before.unsaid';
-  const values = { minutes: Math.max(1, Math.round(Math.abs(afterS) / 60)), time: hour(atS ?? 0), whose: words.text('tanks', tanks) ?? '' };
+  const when = isInRange ? '.inRange' : afterS < 0 ? '.before' : '';
+  const values = { minutes: Math.max(1, Math.round(Math.abs(afterS) / 60)), time: hour(atS ?? 0) };
   return words.say(`situation.support.shots${when}${atS === null ? '' : '.onTime'}`, values) + isAfter;
 }
 

@@ -35,14 +35,14 @@ test('the hour of the contact goes with that of the flight over the objective, a
   }
 });
 
-test('the briefing says first that the fight waits for a flight, and that tanks fire at once, before it is there', () => {
+test('the briefing says first that the fight waits for a flight; tanks that fire at once begin as it arrives', () => {
   const [carriers, tanks] = [CARRIERS, TANKS].map(supportOf);
   const onTime = /premiers tirs viennent environ 2 min après.*si les vols sont à l’heure/;
   assert.match(briefing(carriers, 'fr'), /^Le combat attend l’arrivée d’un vol/);
   assert.match(briefing(carriers, 'fr').split('\n')[0], onTime);
   assert.match(briefing(carriers, 'en'), /^The fight waits for a flight to arrive.*about 2 min after.*if the flights are on time/);
-  assert.match(briefing(tanks, 'fr'), /^Le combat attend l’arrivée d’un vol.*Des chars.*tirent aussitôt, environ \d min avant.*à l’heure/);
-  assert.match(briefing(tanks, 'en'), /^The fight waits for a flight to arrive.*Tanks.*fire at once, about \d min before.*on time/);
+  assert.match(briefing(tanks, 'fr'), /^Le combat commence à l’arrivée des vols.*déjà à portée de tir.*si les vols sont à l’heure/);
+  assert.match(briefing(tanks, 'en'), /^The fight begins as the flights arrive.*already in range.*if the flights are on time/);
   for (const state of [carriers, tanks]) assert.doesNotMatch(briefing(state, 'fr'), /contact est attendu/);
 });
 

@@ -71,18 +71,26 @@ test('when the hour of the team is put back, the planes count from the new one; 
   assert.equal(fightsIn(later(chosen))[0].values.othersAfterS, 5000);
 });
 
-/** By how much the first shot comes after the players, in seconds: less than nothing when it is before them. */
-const shotAfterS = ({ contact }) => contact.waits.shotsAfterS;
+/** By how much the first shot comes after the players, in seconds. */
+const shotAfterS = ({ contact, flights }) => contact.atS - Math.min(...flights.map(({ overS }) => overS ?? Infinity));
 
-test('tanks open with high explosive from where they wake, before the players are there: the mission says so', () => {
-  const laws = seeds(8).flatMap((seed) => [{}, OF_1970, MECHANISED].map((changes) => {
-    const { after, result: { summary } } = play(supportOf({ seed, ...changes }), flatland);
+/** A mission as the engine draws it: this rule is told here, and not by the judge that every other mission goes through. */
+function drawnAlone(order) {
+  const result = draw(order, { terrain: flatland, state: blank(), tables });
+  return { result, after: apply(blank(), result.operations, flatland) };
+}
+
+test('tanks open with high explosive from where they wake: the first shot comes as the players arrive, and never minutes before', () => {
+  const laws = seeds(8).flatMap((seed) => [{}, OF_1970, MECHANISED].flatMap((changes) => [HINDS, PHANTOMS].map((flight) => {
+    const { after, result: { summary } } = drawnAlone(supportOf({ seed, ...changes, players: { flights: [flight] } }));
     const [foe, ours] = ['OBJ-01', 'FRD-01'].map((name) => named(after, name)), { waits } = summary.contact, lateS = shotAfterS(summary);
-    const isOpenAtOnce = nearest(foe, ours) < firstShotAtM(foe.units, ours.units, tables);
-    assert.equal(waits.opensS === 0, isOpenAtOnce, seed);
-    assert.ok(isOpenAtOnce ? lateS < -60 : lateS > 60 && lateS < 240, `${seed}: ${lateS} s`);
-    return isOpenAtOnce;
-  }));
+    const isInRange = nearest(foe, ours) < firstShotAtM(foe.units, ours.units, tables);
+    assert.equal(Boolean(waits.isInRange), isInRange, seed);
+    if (!isInRange) assert.ok(lateS > 60 && lateS < 240, `${seed}: ${lateS} s`);
+    else assert.ok(lateS >= -90 && lateS <= 0, `${seed}: ${lateS} s`);
+    if (isInRange) assert.ok(flight === HINDS ? waits.distanceM <= 4000 : waits.distanceM >= 9000, `${flight.type} ${waits.distanceM} m`);
+    return isInRange;
+  })));
   assert.ok(laws.includes(true) && laws.includes(false));
 });
 
@@ -96,7 +104,7 @@ test('the range at which a type opens is in the table, with where it comes from,
   assert.deepEqual(['T-55', 'M-60', 'BMP-2', 'M-2 Bradley'].map((type) => types[type].opens.source), Array(4).fill('seen'));
   const opens = ['T-55', 'M-60', 'Chieftain_mk3', 'PT_76'].map((type) => firstShotAtM([{ type }], [{ type }], tables));
   assert.deepEqual(opens, [8000, 8000, 5000, 2000]);
-  // with tanks that open at 3 km, the same mission is drawn: only what is told of its first shot is another thing
+  // with tanks that open at 3 km, the same mission is drawn: another sentence, another hour, and nothing else
   const near = Object.fromEntries(Object.entries(types).map(([type, row]) => (
     [type, row.opens ? { ...row, opens: { ...row.opens, m: Math.min(row.opens.m, 3000) } } : row])));
   const others = { ...tables, groundRanges: { ...tables.groundRanges, types: near } }, order = supportOf({ seed: 'G0', ...OF_1970 });
@@ -104,11 +112,11 @@ test('the range at which a type opens is in the table, with where it comes from,
   const placed = ({ operations }) => JSON.parse(JSON.stringify(operations.filter(({ op, input }) => op !== 'set_generator'
     && input.recipe !== 'fightWaits'), (key, value) => (key === 'why' ? undefined : value)));
   assert.deepEqual(placed(close), placed(far));
-  assert.deepEqual([close, far].map(({ summary: { contact: { waits } } }) => waits.opensS === 0), [false, true]);
+  assert.ok(close.summary.contact.waits.drivesS >= 150 && far.summary.contact.waits.drivesS === 0);
 });
 
 test('a force of the user that stands, and has ours in range already, wakes as the flights arrive', () => {
-  ['BMP-2', 'T-72B'].forEach((type) => {
+  ['BMP-2', 'T-72B', 'T-55'].forEach((type) => {
     const pos = { x: 13000, y: 43000 }, units = Array.from({ length: 4 }, () => ({ type }));
     const state = apply(blank(), [{ op: 'add_group', input: { side: 'red', country: 'CJTF Red', units, pos } }], flatland);
     const { after, result: { summary } } = play(supportOf({ objective: { groupId: groups(state)[0].id } }), flatland, state);

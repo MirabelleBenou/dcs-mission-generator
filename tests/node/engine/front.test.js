@@ -21,6 +21,8 @@
  * The same day, all the 177 close supports of Syria, the Caucasus (33), the Persian Gulf, Nevada and Normandy took theirs again, and no
  * other genre: the reasons and the notes say otherwise that the two forces wait. Without these, 170 are the same to the metre and to the
  * type; the 7 others (1, 0, 2, 2 and 2) had a force that went to a place from where nobody would ever have fired.
+ * Then 110 of them did once more (25, 18, 23, 23 and 21), those where tanks have the others in range as they wake: these wake as the
+ * players arrive, by another distance. Every vehicle, every road and every flight is where it was.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -155,7 +157,9 @@ test('every close support changed: its two forces wait for the players, and ours
   for (const [draws, { was, why }] of changed) {
     const [genre, i] = draws.split(' '), { operations, summary: { contact } } = drawnAgain(draws);
     assert.notEqual(Syria[genre][i], was, draws);
-    assert.ok(contact.waits.drivesS >= 150 && contact.waits.distanceM >= 4000, draws);
+    // tanks that are in range of each other as they wake fire at once, and wake as the players arrive
+    if (contact.waits.isInRange) assert.ok(contact.waits.drivesS < 60 && contact.waits.distanceM >= 2000, draws);
+    else assert.ok(contact.waits.drivesS >= 150 && contact.waits.distanceM >= 4000, draws);
     if (why !== 'outranged') continue;
     const all = groups(apply(blank(), operations, terrain));
     const [foe, ours] = ['OBJ-01', 'FRD-01'].map((name) => all.find((g) => g.name === name));
