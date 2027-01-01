@@ -13,6 +13,15 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+**On a ship, the place is no longer chosen: it is expected.** Tried in DCS, the number of a place written in a mission chooses nothing on a
+deck: the aircraft of a sort, helicopters or planes, take the places in an order of the ship, in the order of the mission file, group after
+group. That order is not that of the numbers: on a Nimitz the fifth and sixth planes go to A20 and A19. The page shows a place as far as DCS
+was seen to fill the ship, and says past it that the place is not verified. So the plan
+of the deck is only read: it shows the expected place of each aircraft of the flight and names the other flights with theirs. The sheet, the
+map and the view in 3D put the aircraft on those places. The page says what was never tried (aircraft of several countries, a late start,
+players on a network), and when a file holds other numbers, which it keeps as they are. Airfields and pads are as before. A package for
+Mission Plan gives no place on a deck. Gone: the choice of a place on a ship and the warning on numbered places left.
+
 **Describe the mission, and see it before you accept it.** The button « Assistant » of the bar opens a panel, a sheet at the bottom of a
 narrow screen. Write what you want, in French or in English: « a night strike on a depot, four helicopters, light defence », « replace the
 T-72 by T-55 and make it rain », « further from the town ».
