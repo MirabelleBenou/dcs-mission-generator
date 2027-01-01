@@ -3639,5 +3639,7 @@
  "warning.LIFE_MADE_WAY.one": "{n} object of the life of the bases makes way for this flight.",
  "warning.LIFE_MADE_WAY.other": "{n} objects of the life of the bases make way for this flight.",
  "group.source.life": "Life of the bases",
- "life.told.NO_ROOM_FOR_CAMP": "{base}: no open ground that we know of for a camp beside it."
+ "life.told.NO_ROOM_FOR_CAMP": "{base}: no open ground that we know of for a camp beside it.",
+ "assistant.says.the.life": "the life of the bases",
+ "refusal.NOTHING_TO_FILL": "No base to fill, or no room left there."
 }

@@ -20,13 +20,13 @@ import { localName } from '../names.js';
 import { attempt, withBatch } from './draft.js';
 import { aircraftNamed } from './flights.js';
 import { HINTS } from './hints.js';
-
+import { SET_LIFE, lifeAskedFor } from './life.js';
 import { SAID_PLACE, pointOf, withPoints } from './places.js';
 import { signature } from './signature.js';
 
 /** What the page does for the generator, for its own map and for its files; the scripts and the padlocks belong to the user. */
 const NOT_HIS = ['new_mission', 'add_file', 'set_file', 'remove_file', 'reorder_files', 'set_generator', 'set_event', 'set_drawings',
-  'show_drawings', 'write_drawings', 'set_briefing_maps', 'lock_groups', 'apply_batch', 'place_template', 'place_ensemble'];
+  'show_drawings', 'write_drawings', 'set_briefing_maps', 'lock_groups', 'apply_batch', 'place_template', 'place_ensemble', 'set_life'];
 /** Fields of operations that are his, that would do what is not. */
 const NOT_HIS_FIELDS = ['meta', 'touch', 'locked'];
 const SCRIPT = 'runScript';
@@ -50,7 +50,7 @@ export const PUT_TEMPLATE = {
 };
 
 /** The operations that the assistant may ask for, as `listOperations` gives them. */
-export const hisOperations = () => [PUT_TEMPLATE,
+export const hisOperations = () => [PUT_TEMPLATE, SET_LIFE,
   ...listOperations().filter(({ name, kind }) => kind === 'write' && !NOT_HIS.includes(name))];
 const known = new Map(hisOperations().map((op) => [op.name, op]));
 export const operationNamed = (name) => known.get(name);
@@ -76,8 +76,11 @@ const TOUCHING_M = 12;
 export function changeDraft(draft, asked, env) {
   return attempt(() => {
     const aside = [], setAside = (index) => (metres) => metres && aside.push({ index, metres });
-    const ready = asked.map(({ op, input = {} }, index) => (
-      at(index, op, () => prepared(draft, { op, input }, { ...env, setAside: setAside(index) }))));
+    const ready = [];
+    // the life of the bases goes around what the same list has just put
+    const soFar = () => (ready.length ? withBatch(draft, env, ready).draft : draft) ?? draft;
+    asked.forEach(({ op, input = {} }, index) => ready.push(at(index, op, () => (op === SET_LIFE.name
+      ? lifeAskedFor(soFar().state, input, env) : prepared(draft, { op, input }, { ...env, setAside: setAside(index) })))));
     const where = { state: draft.state, ...env }, spots = asked.map(({ op, input }, index) => (
       input?.[SPOT_OF[op]] ? at(index, op, () => pointOf(where, input[SPOT_OF[op]])) : null));
     const run = () => withBatch(draft, env, ready, { notes: { aside: [...aside] } });

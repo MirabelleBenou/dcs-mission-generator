@@ -3639,5 +3639,7 @@
  "warning.LIFE_MADE_WAY.one": "{n} objet de la vie des bases s’efface devant ce vol.",
  "warning.LIFE_MADE_WAY.other": "{n} objets de la vie des bases s’effacent devant ce vol.",
  "group.source.life": "Vie des bases",
- "life.told.NO_ROOM_FOR_CAMP": "{base} : pas de terrain dégagé connu pour un camp à côté."
+ "life.told.NO_ROOM_FOR_CAMP": "{base} : pas de terrain dégagé connu pour un camp à côté.",
+ "assistant.says.the.life": "la vie des bases",
+ "refusal.NOTHING_TO_FILL": "Aucune base à peupler, ou plus de place."
 }

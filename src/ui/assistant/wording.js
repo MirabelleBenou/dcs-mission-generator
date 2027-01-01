@@ -18,6 +18,7 @@ import { sentenceOf } from '../panels/equipment/words.js';
 import { textOf } from '../panels/triggers/words.js';
 import { groupTitle, objectiveOf, targetTitle } from '../titles.js';
 import { hasText, t } from '../i18n.js';
+import { basesText, lifeByBase, lifeTold } from '../life.js';
 import { distanceText, heightText, speedText } from '../units.js';
 import { anyTypeName, bothWays, composition, hourText, listText, sideName, spoken, taskName } from '../words.js';
 import { hasScript } from './scripts.js';
@@ -405,6 +406,14 @@ const fileWords = ({ id, is }) => [{ label: says(is ? 'addFile' : 'noFile'), det
 const other = ({ id, leaves }) => [{ label: says('other'), detail: [says('the.mission'),
   [...new Set([String(id), ...leaves.map(({ path }) => nameIn(path))])].filter(Boolean).slice(0, 4).join(', ')].join(', ') }];
 
-const WORDS = { group: groupWords, zone: zoneWords, target: targetWords, objective: objectiveWords, sentence: sentenceWords,
+/** « Donner de la vie : 43 objets, Incirlik »: put, put again or taken away. */
+function lifeWords({ was, is }, { after }) {
+  if (!is) return [{ label: op('lifeAway'), detail: t('life.pieces', { n: was }) }];
+  const bases = basesText(lifeByBase({ state: after, terrain: null }));
+  return [{ label: op('life'), detail: [t('life.pieces', { n: is }), bases].filter(Boolean).join(', ') }, ...lifeTold(after)
+    .map((detail) => ({ label: null, detail }))];
+}
+
+const WORDS = { group: groupWords, life: lifeWords, zone: zoneWords, target: targetWords, objective: objectiveWords, sentence: sentenceWords,
   rule: ruleWords, airbase: airbaseWords, stock: stockWords, countries: countryWords, date: dateWords, weather: weatherWords,
   briefing: briefingWords, line: lineWords, draw: drawWords, file: fileWords, mission: other };

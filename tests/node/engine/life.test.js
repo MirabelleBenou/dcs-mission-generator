@@ -95,8 +95,8 @@ test('the judge sees what must not be', () => {
 test('each level puts more than the one before, and another seed puts something else', () => {
   const state = atBase(), count = LEVELS.map((level) => lifeFor({ ...ASKED, level }, { state, terrain, tables }).count.statics);
   assert.ok(count[0] > 0 && count[0] < count[1] && count[1] < count[2], count.join());
-  assert.notDeepEqual(lifeFor({ ...ASKED, seed: 'B' }, { state, terrain, tables }).operations.slice(1),
-    lifeFor(ASKED, { state, terrain, tables }).operations.slice(1));
+  const piecesOf = (seed) => lifeFor({ ...ASKED, seed }, { state, terrain, tables }).operations[0].input.operations;
+  assert.notDeepEqual(piecesOf('B'), piecesOf('A'));
 });
 
 test('no row of one type: an airfield has several, of one country, those that the players fly among them', () => {
@@ -113,8 +113,8 @@ test('a flight that comes to a stand of the life takes it, and the scene that wa
   const lived = give(atBase(), { level: 'rich' }), before = lifeOfMission(lived);
   const standOf = ({ units: [unit] }) => field.stands.find((one) => Math.hypot(one.x - unit.x, one.y - unit.y) < 1);
   const parked = before.find((one) => flies(one) && before.some(({ meta }) => meta.set === one.id)), stand = standOf(parked);
-  const { state, warnings } = runOperation({ state: lived, terrain, tables }, 'add_flight', { side: 'red', country: 'USSR', type: parked.units[0].type,
-    count: 1, start: 'parkingCold', airbaseId: field.id, stands: [`#${stand.id}`], player: false });
+  const { state, warnings } = runOperation({ state: lived, terrain, tables }, 'add_flight', { side: 'red', country: 'USSR',
+    type: parked.units[0].type, count: 1, start: 'parkingCold', airbaseId: field.id, stands: [`#${stand.id}`], player: false });
   const left = new Set(lifeOfMission(state).map(({ id }) => id)), gone = before.filter(({ id }) => !left.has(id));
   assert.ok(gone.some(({ id }) => id === parked.id) && gone.every(({ id, meta }) => id === parked.id || meta.set === parked.id));
   assert.equal(warnings.find(({ code }) => code === 'LIFE_MADE_WAY')?.params.n, gone.length);

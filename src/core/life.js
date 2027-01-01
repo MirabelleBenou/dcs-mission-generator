@@ -56,9 +56,11 @@ export const LIFE_TOLD = {
     additionalProperties: false,
   },
 };
+/** The name of each base, by its code: `{ 'AMB-01': 'Hama' }`. */
+export const LIFE_SITES = { type: 'object', additionalProperties: { type: 'string' } };
 const LIFE = {
   type: 'object',
-  properties: { asked: LIFE_ASKED, count: LIFE_COUNT, told: LIFE_TOLD },
+  properties: { asked: LIFE_ASKED, count: LIFE_COUNT, told: LIFE_TOLD, sites: LIFE_SITES },
   required: ['asked', 'count'],
   additionalProperties: false,
 };

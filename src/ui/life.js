@@ -25,7 +25,9 @@ export function lifeByBase({ state, terrain }) {
   const all = groups(state), pads = all.filter(isPad), bySite = Map.groupBy(all.filter(isLife), siteOfLife);
   const nearest = (places, at, withinM) => places.map(place => ({ place, metres: distance(place, at) }))
     .filter(({ metres }) => metres < withinM).sort((a, b) => a.metres - b.metres)[0]?.place;
+  const known = lifeOf(state)?.sites ?? {};
   return [...bySite].map(([site, list]) => {
+    if (known[site]) return { site, list, ...middle(list), name: baseTitle(known[site]) };
     const at = middle(list), pad = nearest(pads, at, PAD_M), field = pad ? null : nearest(terrain?.airfields ?? [], at, AIRFIELD_M);
     return { site, list, ...at, name: pad ? groupTitle(pad) : field ? baseTitle(field.name) : site };
   });
