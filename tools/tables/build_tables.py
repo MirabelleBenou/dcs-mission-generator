@@ -251,7 +251,7 @@ def statics(study):
 
 def bare_theatres(plan, pydcs, retribution):
     """The maps without a terrain file: the first view and the bullseyes are those of pydcs, which has them from the editor of DCS;
-    Iraq and the Marianas of 1944, those of dcs-retribution/pydcs."""
+    Iraq, those of dcs-retribution/pydcs."""
     from build_bare_maps import of_pydcs, of_retribution
     known, table = read(plan / 'data/parkings.json')['theatres'], {}
     whole = lambda value: round(value, 2) if value % 1 else int(value)
@@ -268,7 +268,11 @@ def bare_theatres(plan, pydcs, retribution):
 
 
 def theatres(plan, pydcs, retribution):
+    from build_bare_maps import SEAS_OF_RETRIBUTION, of_retribution
     known = read(plan / 'data/parkings.json')['theatres']
+    # Mission Plan has no airfields of these
+    for name, terrain in of_retribution(retribution, SEAS_OF_RETRIBUTION).items():
+        known[name] = [(a.id, a.name, round(a.position.x, 2), round(a.position.y, 2)) for a in terrain.airports.values()]
     table = {}
     for name, ours in our.THEATRES.items():
         places = {a[1]: a for a in known[name]}
@@ -278,13 +282,14 @@ def theatres(plan, pydcs, retribution):
             'view': ours['view'],
             'bullseyes': {'blue': {'x': blue[2], 'y': blue[3]}, 'red': {'x': red[2], 'y': red[3]}},
             **({'front': [list(p) for p in ours['front']]} if 'front' in ours else {}),
+            **({'without': ours['without']} if 'without' in ours else {}),
         }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
         'of each side; for the maps of bare_maps.json, the view and the bullseyes that pydcs has from the editor, '
-        'and for Iraq and MarianaIslandsWWII dcs-retribution/pydcs, commit 4d09061). '
+        'and for Iraq dcs-retribution/pydcs, commit 4d09061, which has the airfields of MarianaIslandsWWII too). '
         'front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
-        'bullseye is red.',
+        'bullseye is red. without: the sorts of mission that have no place on this map.',
         'theatres': {**table, **bare_theatres(plan, pydcs, retribution)},
     }
 
@@ -295,6 +300,8 @@ def airfields(plan):
     airports = read(plan / 'data/parkings.json')['theatres']
     table = {}
     for name in our.THEATRES:
+        if name not in facts:
+            continue
         by_name = {row[0]: row for row in facts[name]}
         table[name] = {}
         for number, airfield in sorted((a[0], a[1]) for a in airports[name]):

@@ -9,7 +9,7 @@ const CREDITS = 'Drawn from DCS World, Eagle Dynamics SA. Non-commercial use.';
 const AIRFIELDS = 'Airfields, runways and parking stands: pydcs 1.0.0 (LGPL-3.0-or-later)';
 const RETRIBUTION = 'Airfields, runways and parking stands: dcs-retribution/pydcs, commit 4d09061 (LGPL-3.0)';
 /** The maps that are not from pydcs itself. */
-const OTHERS = new Set(['Iraq', 'MarianaIslandsWWII']);
+const OTHERS = new Set(['Iraq']);
 const COAST = 'Open sea: 1:10m coastline of Natural Earth (public domain)';
 const DM = 10;
 /** Nobody knows where the roads and the houses are: none is near, and there is no way. */

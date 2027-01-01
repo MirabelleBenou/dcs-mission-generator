@@ -1,5 +1,6 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { showDraw } from '../map/map.js';
+import { GENRES, genresOn } from '../../engine/genres.js';
 import { kindOfSlot } from '../../engine/names.js';
 import { calledAs } from '../../core/support.js';
 import { createStore } from '../../core/store.js';
@@ -39,13 +40,19 @@ const BUTTON = 'generate';
  * @property {(difficulty: 'easy' | 'normal' | 'hard') => void} atLevel   the same draw, with less or more to face
  */
 
+/** The usual kind of mission may have no place on a map: a strike has one on all of them. */
+function onThisMap(order, theatre) {
+  if (genresOn(theatre, loadTables()).includes(order.genre)) return order;
+  return { ...order, genre: 'strike', objective: GENRES.strike.kinds.includes(order.objective) ? order.objective : 'any' };
+}
+
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
 export function createGenerator(app, terrain) {
   // what was said of the order of this mission; `whole` is what the form shows
   let order = freshOrder(), isOpen = false, wish = null, draws = 0, orderedOn = terrain.status().theatre;
   /** What is asked of a training, when the order is for one: it is drawn from the mission that is open, which does not change. */
   let training = null;
-  const whole = () => withUsual(order);
+  const whole = () => onThisMap(withUsual(order), terrain.status().theatre);
 
   const refresh = () => app.show('mission');
   const set = changes => {
@@ -200,7 +207,7 @@ export function createGenerator(app, terrain) {
     },
     render: () => {
       followDate();
-      return orderForm(app, whole(), set, whyNot(), { asked: training, ask });
+      return orderForm(app, whole(), set, whyNot(), { asked: training, ask, theatre: terrain.status().theatre });
     },
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
