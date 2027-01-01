@@ -66,10 +66,9 @@ const trainingPart = (app, order, change, training) => section({ id: 'order.miss
   summary: t('genre.training'), body: [genreChoice(app, order, changes => change(withCast(app.store.state, order, changes)), training),
     ...trainingParts(app, training.asked, training.ask)] });
 
-<<<<<<< HEAD
 /** The usual lengths, and the one of the order when it is another: an event may give any. */
 const sessionsWith = own => [...new Set([...SESSIONS, own])].sort((a, b) => a - b);
-=======
+
 /** The day of the mission, ahead of all: its year chooses the equipment. With a mission open, it is its own, as under « Réglages ». */
 function dateChoice(app, order, change) {
   const control = el('input', { type: 'date', name: 'order.date', required: true });
@@ -84,7 +83,6 @@ function dateChoice(app, order, change) {
     : t(isWhole ? 'settings.empty' : 'settings.incomplete')));
   return cell;
 }
->>>>>>> origin/lot/v10-recette
 
 function missionPart(app, order, change, training) {
   const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};

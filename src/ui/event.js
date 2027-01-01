@@ -101,7 +101,7 @@ export function followEvent(app, { room, keeper, generator }) {
   function fill(context, mission) {
     const its = context.theatre && knowsTheatre(context.theatre) ? context.theatre : theatre();
     const tables = loadTables(), seats = seatsFor(context), sessionMin = sessionOf(context);
-    const store = createStore(freshMission(generator.period(), its), { terrain: app.terrain, tables });
+    const store = createStore(freshMission(generator.period(), null, its), { terrain: app.terrain, tables });
     app.openMission(store);
     store.run('apply_batch', { label: 'op.event', operations: [
       { op: 'set_briefing', input: { title: context.titre } }, attach(context, mission)] }, 'op.event');

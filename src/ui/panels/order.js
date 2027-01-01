@@ -175,20 +175,16 @@ export function createGenerator(app, terrain) {
       // a training does not say what was asked: there is nothing to draw again
       inFoot: ({ store }) => store && lastForm(store.state) && { label: labelOf(t('order.again')), onClick: again } },
     open,
-<<<<<<< HEAD
     period: () => whole().period,
     prepare(changes) {
       open();
       order = { ...order, ...changes };
       refresh();
     },
-    render: () => orderForm(app, whole(), set, whyNot(), { asked: training, ask }),
-=======
     render: () => {
       followDate();
       return orderForm(app, whole(), set, whyNot(), { asked: training, ask });
     },
->>>>>>> origin/lot/v10-recette
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
       button({ label: labelOf(t(training ? 'training.draw' : 'order.generate')), icon: 'dice', primary: true, name: BUTTON,
