@@ -70,16 +70,18 @@ def test_a_kind_of_mission_without_a_place_on_the_map_is_not_offered_and_that_is
     mission.field('order.genre=support').click()
     genres = mission.page.locator('.mg-panel [name^="order.genre="]')
     names = lambda: genres.evaluate_all('all => all.map(one => one.name.split("=")[1])')
-    assert names() == ['strike', 'support', 'interdiction', 'airDefence']
+    kinds = ['strike', 'support', 'interdiction', 'airDefence', 'transport']
+    assert names() == kinds
     for theatre, missing in (('MarianaIslands', ['support']), ('MarianaIslandsWWII', ['support', 'interdiction'])):
         go_to(mission, theatre)
-        mission.page.wait_for_function(f'document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === {4 - len(missing)}')
-        assert not set(missing) & set(names())
+        left = [kind for kind in kinds if kind not in missing]
+        mission.page.wait_for_function(f'document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === {len(left)}')
+        assert names() == left
         assert mission.field('order.genre=strike').get_attribute('aria-checked') == 'true', 'what was chosen has no place there'
         for genre in missing:
             assert mission.page.get_by_text(mission.text(f'genre.{genre}.notHere')).count() == 1
     go_to(mission, 'Syria')
-    mission.page.wait_for_function('document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === 4')
+    mission.page.wait_for_function('document.querySelectorAll(\'.mg-panel [name^="order.genre="]\').length === 5')
     assert mission.field('order.genre=support').get_attribute('aria-checked') == 'true', 'and it comes back with the map'
 
 
