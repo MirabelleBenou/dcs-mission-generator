@@ -24,10 +24,14 @@ const FROM_PAD_M = 80, // DCS looks for the trucks up to 150 m, and a rotor is w
   BETWEEN_M = 15,
   ENEMY_M = 3000; // the first ground group that comes this close takes the pad
 
-/** The trucks that this country has, in the year of the mission when the table of the years knows them. */
-function trucksOf({ state, tables }, country) {
-  const year = Number(clock(state).date.slice(0, 4)),
-    years = tables.serviceYears?.vehicles ?? {},
+/** Is this one of the trucks without which a pad gives nothing? */
+export const isServiceTruck = (type) => Object.values(SERVICES).some((types) => types.includes(type));
+
+const trucksOf = ({ state, tables }, country) => trucksIn(tables, country, Number(clock(state).date.slice(0, 4)));
+
+/** The trucks that this country has, in a year when the table of the years knows them. */
+export function trucksIn(tables, country, year) {
+  const years = tables.serviceYears?.vehicles ?? {},
     fits = (type) => countryHas(tables, country, 'vehicle', type) && (years[type]?.[0] ?? 0) <= year;
   return Object.entries(SERVICES).map(([role, types]) => ({ role, type: types.find(fits) ?? null }));
 }
@@ -51,13 +55,18 @@ function besidePad(ctx, { pos, headingDeg, country }, types) {
   return free;
 }
 
-/** The nearest group on the ground of another side, if it is too close: DCS gives a pad to who is beside it. */
+/**
+ * The nearest of these groups that is on the ground, of another side and too close to a pad: DCS gives a pad to who is beside it.
+ * @param {{ id?: number, category: string, side: string, units: { x: number, y: number }[] }[]} all
+ */
+export const foeBeside = (all, side, pos) => all
+  .filter((group) => group.category === 'vehicle' && group.side !== side && group.side !== 'neutrals')
+  .map((group) => ({ groupId: group.id, distanceM: Math.round(Math.min(...group.units.map((unit) => distance(unit, pos)))) }))
+  .filter(({ distanceM }) => distanceM < ENEMY_M)
+  .sort((a, b) => a.distanceM - b.distanceM)[0];
+
 function requireAlone(state, side, pos) {
-  const near = groups(state)
-    .filter((group) => group.category === 'vehicle' && group.side !== side && group.side !== 'neutrals')
-    .map((group) => ({ groupId: group.id, distanceM: Math.round(Math.min(...group.units.map((unit) => distance(unit, pos)))) }))
-    .filter(({ distanceM }) => distanceM < ENEMY_M)
-    .sort((a, b) => a.distanceM - b.distanceM)[0];
+  const near = foeBeside(groups(state), side, pos);
   if (near) throw new Refusal('ENEMY_TOO_CLOSE', { ...near, minimumM: ENEMY_M });
 }
 

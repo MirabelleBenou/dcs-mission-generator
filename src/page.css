@@ -123,7 +123,7 @@ body[data-theme] aside#panel#panel {
 .mg-button:disabled { opacity: .45; cursor: default; }
 .mg-button.mg-icon-only { flex: none; width: 44px; padding: 0; }
 #mg .mg-button.mg-quiet, .mg-tools .mg-button.mg-quiet { border-color: transparent !important; color: var(--mg-text-2) !important; }
-#mg .mg-button.mg-primary, .mg-window .mg-button.mg-primary {
+#mg .mg-button.mg-primary, .mg-window .mg-button.mg-primary, .mg-tools .mg-button.mg-primary {
   border-color: var(--mp-action) !important; background: var(--mp-action) !important; color: var(--mp-on-action) !important;
   font-weight: 700;
 }

@@ -2,11 +2,12 @@
  * « Les miens »: the templates of the user, kept on the device with the small settings of the page. They are read again each time, since
  * another tab may have changed them; what another version of the page wrote and this one cannot read stays there as it is.
  *
- * @typedef {import('../../../core/templates-own.js').OwnTemplate} OwnTemplate
+ * @typedef {import('../../../core/templates-own.js').OwnTemplate | import('../../../core/ensembles.js').Ensemble} OwnTemplate
  */
 import { freeName } from '../../../core/edit.js';
 import { loadTables } from '../../../core/tables.js';
 import { asTemplate, isOwnId, problemOf } from '../../../core/templates-own.js';
+import { findEnsemble } from '../../../engine/ensembles.js';
 import { findTemplate } from '../../../engine/templates.js';
 import { newId } from '../../app.js';
 
@@ -69,9 +70,9 @@ export function takeIn(list) {
   return added;
 }
 
-/** A template by its id, ours or one of the user, for who places it; null when it is not there any more. */
+/** A template or an ensemble by its id, ours or one of the user, for who places it; null when it is not there any more. */
 export function templateById(id) {
-  if (!isOwnId(id)) return findTemplate(id, loadTables());
+  if (!isOwnId(id)) return findEnsemble(id, loadTables()) ?? findTemplate(id, loadTables());
   const own = ownTemplates().find(template => template.id === id);
   return own ? asTemplate(own) : null;
 }

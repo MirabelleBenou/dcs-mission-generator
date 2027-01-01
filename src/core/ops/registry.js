@@ -26,6 +26,7 @@ import { addEscort, addSupport, setSupport } from './support.js';
 import { setRefuelling } from './refuel.js';
 import { setStart } from './start.js';
 import { addFarp } from './farp.js';
+import { placeEnsemble } from './ensembles.js';
 import { setAirbase } from './airbases.js';
 import { duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -151,6 +152,7 @@ const registry = new Map(
     addStatic,
     addFarp,
     placeTemplate,
+    placeEnsemble,
     duplicateObjects,
     moveObjects,
     rotateObjects,

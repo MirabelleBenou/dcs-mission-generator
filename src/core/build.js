@@ -13,8 +13,9 @@ import { Refusal } from './refusal.js';
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
 
 /** A unit of a ground group. */
-export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average' }) {
-  return { unitId: id, name, type, skill, x, y, ...headingFields('vehicle', headingDeg), playerCanDrive: false, coldAtStart: false };
+export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average', livery }) {
+  const look = { ...headingFields('vehicle', headingDeg), ...(livery && { livery_id: livery }) };
+  return { unitId: id, name, type, skill, x, y, ...look, playerCanDrive: false, coldAtStart: false };
 }
 
 /** A ground group that stands at its first unit. */

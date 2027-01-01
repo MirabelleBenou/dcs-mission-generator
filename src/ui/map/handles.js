@@ -103,7 +103,8 @@ export function handleLayer() {
     draw(scene) {
       const { selected, editing, tool, gesturing, many } = scene;
       if (editing && tool.options.from) return layer.draw(new Map([start(tool.options)]));
-      if (editing && many.size && tool.name === 'choose') return layer.draw(new Map(several(scene)));
+      const isGathering = Boolean(tool.options.several && tool.options.circle);      // the circle has handles of its own
+      if (editing && many.size && tool.name === 'choose') return layer.draw(new Map(isGathering ? [] : several(scene)));
       const group = editing && tool.name === 'choose' && selected?.kind === 'group' ? selected : null;
       if (!group) return layer.draw(new Map());
       if (scene.lockedInHand) return layer.draw(new Map(points(group, scene)));

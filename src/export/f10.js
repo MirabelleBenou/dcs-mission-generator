@@ -164,7 +164,8 @@ const NUMBERS = {
   text: PLACE,
 };
 
-function isSound(item) {
+/** Can it be drawn? A layer comes from a file, that anybody may have changed. */
+export function isSound(item) {
   if (!Object.hasOwn(NUMBERS, item.type) || !NUMBERS[item.type].every((field) => Number.isFinite(item[field]))) return false;
   if (item.type === 'text') return typeof item.text === 'string';
   const isPlace = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite);
@@ -250,7 +251,7 @@ function orbitDrawings(item, { pos, at, theatre }) {
 }
 
 /** Where a true heading goes on the plane of the map, whose north is not that of the globe. */
-function gridHeading(theatre, { lat, lon }, brg) {
+export function gridHeading(theatre, { lat, lon }, brg) {
   const angle = (brg * Math.PI) / 180,
     ahead = { lat: lat + Math.cos(angle) * STEP_DEG, lon: lon + (Math.sin(angle) * STEP_DEG) / Math.cos((lat * Math.PI) / 180) };
   return headingTo(fromLatLon(theatre, { lat, lon }), fromLatLon(theatre, ahead));
