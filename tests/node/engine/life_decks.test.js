@@ -153,6 +153,11 @@ test('a deck that flights use waits for DCS to have shown that nobody is hindere
   const open = await atSea('LHA_Tarawa');
   open.does('set_airbase', { padId: open.shipId, dynamicSpawn: true });
   assert.deepEqual(open.live().told.map(({ code }) => code), ['DECK_OPEN']);
+  // one that only comes during the mission: nobody knows what DCS shows of things on a deck that is not there
+  const late = await atSea('LHA_Tarawa');
+  late.does('set_group', { groupId: late.groupId, lateActivation: true });
+  const { count, told } = late.live();
+  assert.deepEqual([count.statics, told.map(({ code }) => code)], [0, ['DECK_LATE']]);
 });
 
 test('the life of a deck gives way: to a flight that leaves, to one that comes back, to another ship', async () => {

@@ -61,7 +61,7 @@ def test_the_panel_says_how_many_before_it_puts_them(parked):
     assert plans == sorted(plans) and len(set(plans)) == 3 and life(parked) == 0
     button(parked, 'life.put').click()
     assert life(parked) == plans[-1]
-    assert parked.page.locator('.mg-panel').get_by_text(parked.text('life.none.pads')).is_visible()
+    assert button(parked, 'life.kind.stands').count() == 1 and button(parked, 'life.kind.pads').count() == 0, 'no pad, no box for them'
     button(parked, 'life.again').click()
     assert life(parked) > 10
     button(parked, 'life.back').click()

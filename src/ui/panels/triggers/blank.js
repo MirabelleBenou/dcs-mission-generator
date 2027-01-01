@@ -1,5 +1,6 @@
 /** The choice that opens under a sentence when one of its blanks is touched, and the fields of its settings. */
 import { distance } from '../../../core/geo.js';
+import { isLife } from '../../../core/life.js';
 import { groups, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
@@ -130,7 +131,9 @@ const withGone = (lines, value) => {
 
 function groupOptions({ store: { state } }, { blank: { categories, none }, value, sentence }) {
   const others = Object.entries(sentence.values).filter(([field, id]) => field.endsWith('Id') && id !== value).map(([, id]) => id);
-  const lines = bySide(state, ({ id, category }) => categories.includes(category) && !others.includes(id));
+  // what is there for the eye has nothing to do in a sentence, but where a file says it already
+  const lines = bySide(state, group => categories.includes(group.category) && !others.includes(group.id)
+    && (!isLife(group) || group.id === value));
   return withGone(none ? [{ value: NOBODY, label: none[language()] }, ...lines] : lines, value);
 }
 
@@ -144,7 +147,8 @@ function placeOptions(app, { blank: { type }, value }) {
   const lines = [
     ...(objective && (objective.ref.kind === 'group' || marked.some(({ id }) => id === objective.ref.id))
       ? [{ value: objectiveValue, label: t('triggers.objectiveNamed', { name: objective.title }) }] : []),
-    ...bySide(state, () => true).map(({ group, options }) => ({ group, options: options.filter(line => line.value !== objectiveValue) })),
+    ...bySide(state, group => !isLife(group) || value?.id === group.id)
+      .map(({ group, options }) => ({ group, options: options.filter(line => line.value !== objectiveValue) })),
     { group: t('triggers.targets'), options: marked.map(target => ({ value: `target ${target.id}`, label: targetTitle(state, target) }))
       .filter(line => line.value !== objectiveValue) },
     { group: t('triggers.zones'), options: named.map(({ id, name }) => ({ value: `zone ${id}`, label: name })) },

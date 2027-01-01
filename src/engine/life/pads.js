@@ -40,7 +40,7 @@ export function padsLife(asked, world, random) {
     if (operations.length > before) count.bases++;
     const wanted = world.level.helicopters;
     if (!parked.length) told.push({ code: 'NO_ROOM_BY_PAD', params: { base: base.name } });
-    else if (parked.length < wanted) told.push({ code: 'FEWER_AIRCRAFT', params: { base: base.name, placed: parked.length, wanted } });
+    else if (parked.length < wanted) told.push({ code: 'FEWER_BY_PAD', params: { base: base.name, placed: parked.length, wanted } });
   }
   return { operations, told, count: { ...count, statics: operations.length } };
 }

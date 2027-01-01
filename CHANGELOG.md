@@ -15,16 +15,19 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 **Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
 aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
-on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been seen in DCS
-yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **DCS has
+played it with flights of the AI**: eight came down and four left between sixteen parked statics, and none was hindered. Not with players
+yet; the page says so.
 
-- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway, under
-  a shelter or in a building that the map knows. Where the map knows no building beside the stands, those for planes alone, which may be
-  in a hangar, are left alone. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or
+  the way of a column, nor against what you put there yourself, nor under a shelter or in a building that the map knows. The stands for
+  planes alone, which may be in a hangar, are left alone where the airfield has more of the others. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
   rest is taken; half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
   nothing moves, and the draw, the threat and the briefing stay the same.
 - **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
-  clusters with gaps, and the trucks of its side.
+  clusters with gaps, and the trucks of its side. Nearly ninety countries have a line of their own, among the aircraft that DCS gives them,
+  and their own colours when DCS has them; for a year of which we know nothing, a transport and a helicopter of their side.
+- **It goes when the base changes hands**, and it does not keep a country on a side: both are said.
 - **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
   (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.
 - **A pad in the field** gets helicopters in the grass, tents, stores and a windsock around it, never on it. On an empty map, the page
