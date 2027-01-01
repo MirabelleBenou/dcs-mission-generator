@@ -20,6 +20,8 @@ export const { far, theirs, ours } = {
   PersianGulf: { far: { x: -300000, y: -60000 }, theirs: 'Al Ain Intl', ours: 'Al Minhad AFB' },
   Nevada: { far: { x: -150000, y: 60000 }, theirs: 'Groom Lake', ours: 'Creech' },
   Normandy: { far: { x: 100000, y: 140000 }, theirs: 'Creil', ours: 'Saint-Andre-de-lEure' },
+  MarianaIslands: { far: { x: 7000, y: -2000 }, theirs: 'Saipan Intl', ours: 'Tinian Intl' },
+  MarianaIslandsWWII: { far: { x: 7000, y: -2000 }, theirs: 'Kobler', ours: 'Ushi' },
   Caucasus: { far: { x: 60000, y: 900000 }, theirs: 'Sukhumi-Babushara', ours: 'Senaki-Kolkhi' },
 }[THEATRE];
 

@@ -47,8 +47,8 @@ class Grid:
 # The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
 # On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known. On the Persian Gulf it holds every
 # airfield, and the sea as far as the Gulf of Oman. On Nevada and Normandy it is the land within 120 km of an
-# airfield. On the two Marianas, the islands that are built, from Guam to Pagan, and 100 km of sea around them: the clearings of a jungle are
-# lost in cells of 100 m, and those of the ground have 25.
+# airfield. On the two Marianas, the islands that are built, from Guam to Pagan, and 100 km of sea around them: the clearings of a jungle
+# are lost in cells of 100 m, and those of the ground have 25.
 GRIDS = {
     'Caucasus': Grid(north=270400, west=-140800, rows=8400, columns=11568),
     'GermanyCW': Grid(north=212000, west=-1049600, rows=8544, columns=7984),

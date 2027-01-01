@@ -9,6 +9,11 @@
     "file": "GermanyCW-4fcb8f3897da.mgt",
     "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
   },
+  "MarianaIslands": {
+    "bytes": 207867,
+    "file": "MarianaIslands-6523191d792c.mgt",
+    "sha256": "6523191d792c80464ffde0cf8113ed1620c7849c8dc839bbf901c29efe36fedb"
+  },
   "Nevada": {
     "bytes": 3629142,
     "file": "Nevada-9fe9b64d73c4.mgt",
