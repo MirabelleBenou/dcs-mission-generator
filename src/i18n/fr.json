@@ -132,7 +132,7 @@
  "triggers.lacks.objective": "Il manque un objectif que DCS voie détruit.",
  "triggers.lacks.flight": "Il manque un vol.",
  "triggers.lacks.column": "Il manque un groupe au sol qui ait une route.",
- "triggers.lacks.facing": "Il manque deux forces au sol qui se font face, à moins de 15 km l’une de l’autre.",
+ "triggers.lacks.facing": "Il faut deux forces au sol qui se font face, à moins de 15 km l’une de l’autre, et qu’aucun déclencheur ne tient déjà.",
  "triggers.lacks.threat": "Il manque une défense aérienne adverse.",
  "triggers.lacks.watched": "Il manque un groupe adverse à surveiller.",
  "triggers.lacks.place": "Il manque un objectif ou un groupe adverse.",

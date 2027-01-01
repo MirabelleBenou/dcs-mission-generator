@@ -132,7 +132,7 @@
  "triggers.lacks.objective": "It needs an objective that DCS can see destroyed.",
  "triggers.lacks.flight": "It needs a flight.",
  "triggers.lacks.column": "It needs a ground group with a route.",
- "triggers.lacks.facing": "Two ground forces that face each other, within 15 km, are missing.",
+ "triggers.lacks.facing": "It takes two ground forces that face each other, within 15 km, and that no trigger holds yet.",
  "triggers.lacks.threat": "It needs an enemy air defence.",
  "triggers.lacks.watched": "It needs an enemy group to watch.",
  "triggers.lacks.place": "It needs an objective or an enemy group.",
