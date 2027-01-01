@@ -55,9 +55,10 @@ T-72 by T-55 and make it rain », « further from the town ».
 - Without a key, the page says why nothing can be sent, and that a key of the API is paid as it is used, apart from a Claude subscription.
   The text to copy is announced as long and in English; after a request that was cut short, the amount is said to be a ceiling. Holding
   the button of the assistant says its name.
-- **A year that the catalogue has nothing for** (1944 for instance) says that once, in the place of reasons of budget or of ranges, and
-  nobody is promised the destruction of an objective where nothing stands. An airfield that is struck then has nothing on it, and before
-  1961 nothing born later is put on one.
+- **Before 1961 the reasons are those of the year**: « nothing in the catalogue » (1944 for instance), or « little » when points are left
+  that it cannot spend, in the place of reasons of budget or of ranges. A success is promised, on the page and in the briefing, when there
+  is something to destroy: a bridge, a building, aircraft or units, and not a bare runway. An airfield of a side that has nothing is left
+  bare, and before 1961 nothing born later is put on one.
 
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
