@@ -2,11 +2,14 @@
  * What each sentence of the assistant writes in the mission: conditions and actions of the DCS editor, never a script, so that it opens
  * and changes there. Each is a plain function of its values and of what was made for it, so that writing it twice gives the same.
  *
- * @typedef {{ keys: Record<string, string>, zoneId?: number, unitIds?: number[], targetZoneId?: number, late?: boolean }} Made
- *   `keys`: the keys of its texts, by the name of the blank; `zoneId`: the zone that is its own; `unitIds`: the units it names one by
- *   one; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait
+ * @typedef {{ keys: Record<string, string>, zoneId?: number, fromZoneId?: number, unitIds?: number[], groupIds?: number[], men?: number,
+ *   targetZoneId?: number, late?: boolean }} Made
+ *   `keys`: the keys of its texts, by the name of the blank; `zoneId`: the zone that is its own; `fromZoneId`: the other one, for a
+ *   sentence that has two; `unitIds`: the units it names one by one; `groupIds`: the groups that are its own; `men`: how many an aircraft
+ *   takes at most; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait
  * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence
  */
+import { carryingRules, landedIn, marking } from './carried.js';
 
 /** The counter that every sentence adds its points to. */
 export const POINTS_FLAG = 'MG_POINTS';
@@ -15,9 +18,7 @@ export const SCRIPTS = 'loadScripts';
 /** When a script loads: as the mission starts, or one second later, once the libraries are there. */
 export const LOAD_AT = ['start', 'afterLibraries'];
 
-const MESSAGE_S = 15,
-  ON_THE_GROUND_M = 5,
-  STANDS_STILL_MPS = 1;
+const MESSAGE_S = 15;
 const CHOSEN = 1,
   ANSWERED = 2;
 const UNIT_TYPES = { plane: 'AIRPLANE', helicopter: 'HELICOPTER' };
@@ -53,14 +54,6 @@ function near({ flightId, side, aircraft }, { zoneId: zone }) {
   return types.map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
 }
 
-function landed(unit, zone) {
-  return [
-    { predicate: 'c_unit_in_zone', unit, zone },
-    { predicate: 'c_unit_altitude_lower_AGL', unit, altitude: ON_THE_GROUND_M },
-    { predicate: 'c_unit_speed_lower', unit, speedU: STANDS_STILL_MPS },
-  ];
-}
-
 function menuItem(side, key, flag) {
   const item = { predicate: 'a_add_radio_item_for_coalition', coalitionlist: side, radiotext: key, KeyDict_radiotext: key };
   return once([after(1)], [{ ...item, flag, value: CHOSEN }]);
@@ -69,12 +62,16 @@ function menuItem(side, key, flag) {
 /** What stops at the first second must not start in the same one. */
 const fromSecond2 = (lists) => lists.map((conditions) => [after(2), ...conditions]);
 
+const counted = (points) => (points > 0 ? [{ predicate: 'a_inc_flag', flag: POINTS_FLAG, value: points }] : []);
+
 const WRITERS = {
   groupDestroyed: ({ target, points, side }, made) => [
-    once(
-      [destroyed(target, made)],
-      [...message(side, made.keys.text), ...(points > 0 ? [{ predicate: 'a_inc_flag', flag: POINTS_FLAG, value: points }] : [])],
-    ),
+    once([destroyed(target, made)], [...message(side, made.keys.text), ...counted(points)]),
+  ],
+  troopsCarried: (values, made, own, id) => carryingRules(values, made, { id, own, points: POINTS_FLAG }),
+  loadDelivered: ({ points, side }, { unitIds: [cargo], zoneId: zone, keys }, flag, id) => [
+    ...marking(id, side, [[zone, keys.toMark]]),
+    once([{ predicate: 'c_cargo_unhooked_in_zone', cargo, zone }], [...message(side, keys.text), ...counted(points)]),
   ],
   playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],
   ambush: (values, made) => [
@@ -95,7 +92,7 @@ const WRITERS = {
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
   flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
-    once(anyOf(unitIds.map((unit) => landed(unit, zoneId))), message(side, keys.text)),
+    once(anyOf(unitIds.map((unit) => landedIn(unit, zoneId))), message(side, keys.text)),
   ],
   // the command stays in the menu: DCS gives the number of one that is taken off to the next, and an open menu would then run that one
   radioCommand: ({ side, colour }, { zoneId, keys }, flag) => [
@@ -134,7 +131,7 @@ const WRITERS = {
  * @param {Sentence} sentence
  */
 export function rulesOfSentence({ id, recipe, name, values, made }) {
-  const rules = WRITERS[recipe](values, made, flagOf(id));
+  const rules = WRITERS[recipe](values, made, flagOf(id), id);
   return rules.map((rule, i) => ({
     rules: rule.rules,
     eventlist: '',

@@ -56,6 +56,7 @@ const WRITTEN = {
   seconds: value => (value >= 120 ? t('triggers.minutes', { count: number(Math.round(value / 6) / 10) }) : `${number(value)} s`),
   clock: hourText,
   metres: value => `${number(Math.round(value))} m`,
+  kilograms: value => `${number(value)} kg`,
   metresPerSecond: value => `${number(Math.round(value * 3.6))} km/h`,
   percent: value => `${number(value)} %`,
   degrees: value => `${number(value)}°`,

@@ -1,5 +1,5 @@
 {
-"note":"type, shape_name, category and rate as DCS writes them (read in pydcs and in missions). sizeM: length and width, assumed unless sizeKnown. life: null if nobody measured it.",
+"note":"type, shape_name, category and rate as DCS writes them (read in pydcs and in missions). sizeM: length and width, assumed unless sizeKnown. life: null if nobody measured it. Of a crate, massKg: what it weighs as it is put, seen in a real mission (massSeen) or assumed; rangeKg, the least and the most that DCS takes, is not known yet.",
 "types":{
 ".Command Center":{"category":"Fortifications","shape":"ComCenter","rate":100,"role":"command","name":{"fr":"Centre de commandement","en":"Command centre"},"sizeM":[35,25],"sizeKnown":false,"life":10000},
 "Military staff":{"category":"Fortifications","shape":"aviashtab","rate":100,"role":"command","name":{"fr":"État-major","en":"Headquarters"},"sizeM":[40,15],"sizeKnown":false,"life":null},
@@ -46,6 +46,30 @@
 "Invisible FARP":{"category":"Heliports","shape":"invisiblefarp","rate":100,"role":"helipad","name":{"fr":"Plot d’hélicoptère","en":"Helicopter pad"},"sizeM":null,"sizeKnown":false,"life":null},
 "FARP Tent":{"category":"Fortifications","shape":"PalatkaB","rate":50,"role":"camp","name":{"fr":"Tente","en":"Tent"},"sizeM":[6,5],"sizeKnown":false,"life":null},
 "Container brown":{"category":"Fortifications","shape":"konteiner_brown","rate":100,"role":"depot","name":{"fr":"Conteneur","en":"Container"},"sizeM":[6,3],"sizeKnown":false,"life":null},
-"Container white":{"category":"Fortifications","shape":"konteiner_white","rate":100,"role":"depot","name":{"fr":"Conteneur blanc","en":"White container"},"sizeM":[6,3],"sizeKnown":false,"life":null}
+"Container white":{"category":"Fortifications","shape":"konteiner_white","rate":100,"role":"depot","name":{"fr":"Conteneur blanc","en":"White container"},"sizeM":[6,3],"sizeKnown":false,"life":null},
+"ammo_cargo":{"category":"Cargos","shape":"ammo_box_cargo","rate":100,"role":"crate","name":{"fr":"Caisses de munitions","en":"Ammunition crates"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":1500,"massSeen":true},
+"barrels_cargo":{"category":"Cargos","shape":"barrels_cargo","rate":100,"role":"crate","name":{"fr":"Tonneaux","en":"Barrels"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":480,"massSeen":true},
+"m117_cargo":{"category":"Cargos","shape":"m117_cargo","rate":100,"role":"crate","name":{"fr":"Bombes M117","en":"M117 bombs"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":840,"massSeen":true},
+"container_cargo":{"category":"Cargos","shape":"bw_container_cargo","rate":100,"role":"crate","name":{"fr":"Conteneur à élinguer","en":"Container to sling"},"sizeM":[3,2],"sizeKnown":false,"life":null,"massKg":1200,"massSeen":true},
+"fueltank_cargo":{"category":"Cargos","shape":"fueltank_cargo","rate":100,"role":"crate","name":{"fr":"Citerne de carburant","en":"Fuel tank"},"sizeM":[4,2],"sizeKnown":false,"life":null,"massKg":2400,"massSeen":true},
+"oiltank_cargo":{"category":"Cargos","shape":"oiltank_cargo","rate":100,"role":"crate","name":{"fr":"Cuve d’huile","en":"Oil tank"},"sizeM":[4,2],"sizeKnown":false,"life":null,"massKg":2300,"massSeen":false},
+"iso_container_small":{"category":"Cargos","shape":"iso_container_small_cargo","rate":100,"role":"crate","name":{"fr":"Petit conteneur ISO","en":"Small ISO container"},"sizeM":[3,2.4],"sizeKnown":false,"life":null,"massKg":3000,"massSeen":true},
+"iso_container":{"category":"Cargos","shape":"iso_container_cargo","rate":100,"role":"crate","name":{"fr":"Conteneur ISO","en":"ISO container"},"sizeM":[6,2.4],"sizeKnown":false,"life":null,"massKg":3800,"massSeen":false},
+"M92_10Ft_Container":{"category":"Cargos","shape":"M92_Container_10ft","rate":1,"role":"crate","name":{"fr":"Conteneur de dix pieds","en":"Ten-foot container"},"sizeM":[3,2.4],"sizeKnown":false,"life":null,"massKg":3000,"massSeen":false},
+"uh1h_cargo":{"category":"Cargos","shape":"ab-212_cargo","rate":100,"role":"crate","name":{"fr":"Charge légère","en":"Light load"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":700,"massSeen":false},
+"cds_crate":{"category":"Cargos","shape":"cds_crate","rate":1200,"role":"crate","name":{"fr":"Caisse larguable","en":"Airdrop crate"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null,"massKg":900,"massSeen":false},
+"cds_barrels":{"category":"Cargos","shape":"cds_barrels","rate":1200,"role":"crate","name":{"fr":"Tonneaux larguables","en":"Airdrop barrels"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null,"massKg":900,"massSeen":false},
+"463_Pallet":{"category":"Cargos","shape":"463_Pallet","rate":100,"role":"crate","name":{"fr":"Palette 463L","en":"463L pallet"},"sizeM":[2.7,2.2],"sizeKnown":false,"life":null,"massKg":1500,"massSeen":false},
+"M92_MRE_Pallet":{"category":"Cargos","shape":"M92_Cargo01","rate":1,"role":"crate","name":{"fr":"Palette de rations","en":"Ration pallet"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null,"massKg":500,"massSeen":false},
+"M92_Ammo_Pallet":{"category":"Cargos","shape":"M92_Cargo03","rate":1,"role":"crate","name":{"fr":"Palette de munitions","en":"Ammunition pallet"},"sizeM":[1.5,1.5],"sizeKnown":false,"life":null,"massKg":1000,"massSeen":false},
+"M92_Concrete_Barrier_Cargo":{"category":"Cargos","shape":"M92_barrierb","rate":1,"role":"crate","name":{"fr":"Barrière en béton","en":"Concrete barrier"},"sizeM":[3,1],"sizeKnown":false,"life":null,"massKg":1500,"massSeen":false},
+"f_bar_cargo":{"category":"Cargos","shape":"f_bar_cargo","rate":100,"role":"crate","name":{"fr":"Barrière en béton, profil F","en":"Concrete barrier, F shape"},"sizeM":[3,1],"sizeKnown":false,"life":null,"massKg":800,"massSeen":false},
+"tetrapod_cargo":{"category":"Cargos","shape":"tetrapod_cargo","rate":100,"role":"crate","name":{"fr":"Tétrapode","en":"Tetrapod"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":3500,"massSeen":false},
+"pipes_small_cargo":{"category":"Cargos","shape":"pipes_small_cargo","rate":100,"role":"crate","name":{"fr":"Petits tuyaux","en":"Small pipes"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":4300,"massSeen":false},
+"pipes_big_cargo":{"category":"Cargos","shape":"pipes_big_cargo","rate":100,"role":"crate","name":{"fr":"Gros tuyaux","en":"Big pipes"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":4800,"massSeen":false},
+"trunks_small_cargo":{"category":"Cargos","shape":"trunks_small_cargo","rate":100,"role":"crate","name":{"fr":"Troncs courts","en":"Short logs"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":5000,"massSeen":false},
+"trunks_long_cargo":{"category":"Cargos","shape":"trunks_long_cargo","rate":100,"role":"crate","name":{"fr":"Troncs longs","en":"Long logs"},"sizeM":[12,2],"sizeKnown":false,"life":null,"massKg":4700,"massSeen":false},
+"l118":{"category":"Cargos","shape":"l118_cargo","rate":100,"role":"crate","name":{"fr":"Obusier L118","en":"L118 howitzer"},"sizeM":[6,2],"sizeKnown":false,"life":null,"massKg":1860,"massSeen":false},
+"gbu_43b_airdrop":{"category":"Cargos","shape":"gbu_43_full","rate":100,"role":"crate","name":{"fr":"Bombe GBU-43","en":"GBU-43 bomb"},"sizeM":[9,1],"sizeKnown":false,"life":null,"massKg":9800,"massSeen":false}
 }
 }

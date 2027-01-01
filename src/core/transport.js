@@ -35,7 +35,7 @@ export function menRoom(tables, type, manKg = tables.transports.manKg) {
 }
 
 /**
- * Which groups go in which aircraft. Where the room of each is known, the largest group takes the aircraft with the most room left; else one
+ * Which groups go in which aircraft. Where the room of each is known, the largest takes the aircraft with the most room left; else one
  * after the other. A group that fits nowhere goes in the roomiest all the same: DCS has the last word.
  * @param {{ id: number, room: number | null }[]} carriers
  * @param {{ id: number, men: number }[]} groups
@@ -53,6 +53,39 @@ export function sharedOut(carriers, groups) {
     left.set(carrier, left.get(carrier) - men);
   }
   return Object.fromEntries([...aboard].map(([carrier, all]) => [carrier, ids.filter((id) => all.includes(id))]));
+}
+
+// ---------------------------------------------------------------- the crates
+
+/** Can it hang under a helicopter? @param {import('./views.js').UnitView} unit */
+export const isLoad = ({ look }) => look?.canCargo === true;
+
+/**
+ * The least and the most that a crate of this type weighs; `known`: as DCS has them, and not as we chose.
+ * @returns {{ minKg: number, maxKg: number, known: boolean }}
+ */
+export function crateRange(tables, type) {
+  const own = tables.statics.types[type]?.rangeKg,
+    [minKg, maxKg] = own ?? tables.transports.crateKg;
+  return { minKg, maxKg, known: own !== undefined };
+}
+
+/**
+ * The helicopters that could lift a load, each with what it can still take as it is loaded.
+ * @param {{ id: number, category: string, units: object[] }[]} flights
+ * @param {(id: number) => object} tableOf  the table of a group
+ * @returns {{ id: number, type: string, hook: boolean | null, leftKg: number | null, lifts: boolean | null }[]}  `lifts`: null when our
+ *   tables have no mass for it
+ */
+export function liftersOf(tables, flights, tableOf, massKg) {
+  return flights
+    .filter(({ category }) => category === 'helicopter')
+    .map(({ id, units: [{ type }] }) => {
+      const left = list(get(tableOf(id), 'units')).map((unit) => massLeft(tables, unit)?.leftKg ?? null),
+        leftKg = left.includes(null) ? null : Math.floor(Math.min(...left)),
+        { hookKg = Infinity } = known(tables, type);
+      return { id, type, hook: hasHook(tables, type), leftKg, lifts: leftKg === null ? null : Math.min(leftKg, hookKg) >= massKg };
+    });
 }
 
 // ---------------------------------------------------------------- the mass

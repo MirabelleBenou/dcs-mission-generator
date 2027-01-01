@@ -3,16 +3,16 @@ import { test } from 'node:test';
 import { describeTrigger } from '../../../src/core/triggers/describe.js';
 import { startValues } from '../../../src/core/triggers/recipes.js';
 import { smallStore, tables } from '../core/helpers.js';
-import { CONVOY, DEPOT, EXAMPLES, HAWK, HIP, RESERVE, TARGET, VIPER } from './helpers.js';
+import { CONVOY, DEPOT, EXAMPLES, HAWK, HIP, RESERVE, TARGET, VIPER, withTroops } from './helpers.js';
 
 const { recipes, traps } = tables.triggerRecipes;
 const group = (id) => ({ kind: 'group', id });
 
-test('the assistant has twelve sentences, whole in both languages', () => {
-  assert.equal(Object.keys(recipes).length, 12);
+test('the assistant has fourteen sentences, whole in both languages', () => {
+  assert.equal(Object.keys(recipes).length, 14);
   assert.deepEqual(Object.keys(EXAMPLES), Object.keys(recipes));
   for (const [name, recipe] of Object.entries(recipes)) {
-    const asked = Object.keys(recipe.fields).filter((field) => field !== 'side' && !recipe.fields[field].in);
+    const asked = Object.keys(recipe.fields).filter((field) => field !== 'side' && !recipe.fields[field].in && !recipe.fields[field].aside);
     assert.ok(
       Object.values(recipe.fields).every(({ in: blank }) => !blank || asked.includes(blank)),
       `${name}: chosen in a blank`,
@@ -28,9 +28,11 @@ test('the assistant has twelve sentences, whole in both languages', () => {
   }
 });
 
+const strangerTo = ({ categories }) => (categories.includes('static') ? CONVOY : DEPOT);
+
 for (const [recipe, values] of Object.entries(EXAMPLES)) {
   test(`${recipe}: written, found again with all its values, and undone`, async () => {
-    const { store, does } = await smallStore(),
+    const { store, does } = withTroops(await smallStore()),
       before = store.state;
     const { sentenceId, values: complete, traps: said } = does('add_trigger', { recipe, values });
     const { sentences } = does('list_triggers', {});
@@ -44,7 +46,7 @@ for (const [recipe, values] of Object.entries(EXAMPLES)) {
   });
 
   test(`${recipe}: refuses what is missing, unknown or of the wrong kind`, async () => {
-    const { refuses } = await smallStore();
+    const { refuses } = withTroops(await smallStore());
     for (const field of Object.keys(values)) {
       const { [field]: left, ...rest } = values,
         blank = recipes[recipe].fields[field];
@@ -54,9 +56,13 @@ for (const [recipe, values] of Object.entries(EXAMPLES)) {
       if (blank.type === 'group') {
         refuses('add_trigger', { recipe, values: { ...values, [field]: 4242 } }, 'NOT_FOUND');
         assert.deepEqual(
-          refuses('add_trigger', { recipe, values: { ...values, [field]: DEPOT } }, 'NOT_FOR_CATEGORY').allowed,
+          refuses('add_trigger', { recipe, values: { ...values, [field]: strangerTo(blank) } }, 'NOT_FOR_CATEGORY').allowed,
           blank.categories,
         );
+      }
+      if (blank.type === 'groups') {
+        refuses('add_trigger', { recipe, values: { ...values, [field]: [4242] } }, 'NOT_FOUND');
+        refuses('add_trigger', { recipe, values: { ...values, [field]: [DEPOT] } }, 'NOT_FOR_CATEGORY');
       }
       if (blank.type === 'place' || blank.type === 'target')
         refuses('add_trigger', { recipe, values: { ...values, [field]: group(4242) } }, 'NOT_FOUND');
@@ -65,7 +71,7 @@ for (const [recipe, values] of Object.entries(EXAMPLES)) {
   });
 }
 
-test('there is no thirteenth sentence, and none that does nothing', async () => {
+test('there is no other sentence, and none that does nothing', async () => {
   const { refuses } = await smallStore();
   for (const recipe of ['loadScripts', 'constructor', 'other']) refuses('add_trigger', { recipe, values: {} }, 'UNKNOWN_RECIPE');
   refuses('add_trigger', { recipe: 'groupDestroyed', values: { target: group(TARGET), points: 0 } }, 'NOTHING_TO_DO');

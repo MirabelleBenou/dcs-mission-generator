@@ -225,10 +225,25 @@ def statics(study):
             'sizeKnown': False,
             'life': None,
         }
+    for name, shape, rate, words, size, mass, seen in our.CRATES:
+        table[name] = {
+            'category': 'Cargos',
+            'shape': shape,
+            'rate': rate,
+            'role': 'crate',
+            'name': words,
+            'sizeM': size,
+            'sizeKnown': False,
+            'life': None,
+            'massKg': mass,
+            'massSeen': seen,
+        }
     return {
         'note': 'type, shape_name, category and rate as DCS writes them (read in pydcs and in missions). sizeM: length and width, '
         'assumed unless sizeKnown. '
-        'life: null if nobody measured it.',
+        'life: null if nobody measured it. '
+        'Of a crate, massKg: what it weighs as it is put, seen in a real mission (massSeen) or assumed; rangeKg, the least and the most '
+        'that DCS takes, is not known yet.',
         'types': table,
     }
 

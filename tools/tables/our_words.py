@@ -311,6 +311,35 @@ MORE_STATICS = [
     ['Container white', 'Fortifications', 'konteiner_white', 100, 'depot', {'fr': 'Conteneur blanc', 'en': 'White container'}, [6, 3]],
 ]
 
+# The crates of pydcs (`Cargos`): type, shape, rate, names, assumed size, mass in kg, and whether that mass was seen in a real mission. The
+# least and the most that DCS takes are not in our sources: `rangeKg`, once somebody has read them in its database.
+CRATES = [
+    ['ammo_cargo', 'ammo_box_cargo', 100, {'fr': 'Caisses de munitions', 'en': 'Ammunition crates'}, [2, 2], 1500, True],
+    ['barrels_cargo', 'barrels_cargo', 100, {'fr': 'Tonneaux', 'en': 'Barrels'}, [2, 2], 480, True],
+    ['m117_cargo', 'm117_cargo', 100, {'fr': 'Bombes M117', 'en': 'M117 bombs'}, [2, 2], 840, True],
+    ['container_cargo', 'bw_container_cargo', 100, {'fr': 'Conteneur à élinguer', 'en': 'Container to sling'}, [3, 2], 1200, True],
+    ['fueltank_cargo', 'fueltank_cargo', 100, {'fr': 'Citerne de carburant', 'en': 'Fuel tank'}, [4, 2], 2400, True],
+    ['oiltank_cargo', 'oiltank_cargo', 100, {'fr': 'Cuve d’huile', 'en': 'Oil tank'}, [4, 2], 2300, False],
+    ['iso_container_small', 'iso_container_small_cargo', 100, {'fr': 'Petit conteneur ISO', 'en': 'Small ISO container'}, [3, 2.4], 3000, True],
+    ['iso_container', 'iso_container_cargo', 100, {'fr': 'Conteneur ISO', 'en': 'ISO container'}, [6, 2.4], 3800, False],
+    ['M92_10Ft_Container', 'M92_Container_10ft', 1, {'fr': 'Conteneur de dix pieds', 'en': 'Ten-foot container'}, [3, 2.4], 3000, False],
+    ['uh1h_cargo', 'ab-212_cargo', 100, {'fr': 'Charge légère', 'en': 'Light load'}, [2, 2], 700, False],
+    ['cds_crate', 'cds_crate', 1200, {'fr': 'Caisse larguable', 'en': 'Airdrop crate'}, [1.5, 1.5], 900, False],
+    ['cds_barrels', 'cds_barrels', 1200, {'fr': 'Tonneaux larguables', 'en': 'Airdrop barrels'}, [1.5, 1.5], 900, False],
+    ['463_Pallet', '463_Pallet', 100, {'fr': 'Palette 463L', 'en': '463L pallet'}, [2.7, 2.2], 1500, False],
+    ['M92_MRE_Pallet', 'M92_Cargo01', 1, {'fr': 'Palette de rations', 'en': 'Ration pallet'}, [1.5, 1.5], 500, False],
+    ['M92_Ammo_Pallet', 'M92_Cargo03', 1, {'fr': 'Palette de munitions', 'en': 'Ammunition pallet'}, [1.5, 1.5], 1000, False],
+    ['M92_Concrete_Barrier_Cargo', 'M92_barrierb', 1, {'fr': 'Barrière en béton', 'en': 'Concrete barrier'}, [3, 1], 1500, False],
+    ['f_bar_cargo', 'f_bar_cargo', 100, {'fr': 'Barrière en béton, profil F', 'en': 'Concrete barrier, F shape'}, [3, 1], 800, False],
+    ['tetrapod_cargo', 'tetrapod_cargo', 100, {'fr': 'Tétrapode', 'en': 'Tetrapod'}, [2, 2], 3500, False],
+    ['pipes_small_cargo', 'pipes_small_cargo', 100, {'fr': 'Petits tuyaux', 'en': 'Small pipes'}, [6, 2], 4300, False],
+    ['pipes_big_cargo', 'pipes_big_cargo', 100, {'fr': 'Gros tuyaux', 'en': 'Big pipes'}, [6, 2], 4800, False],
+    ['trunks_small_cargo', 'trunks_small_cargo', 100, {'fr': 'Troncs courts', 'en': 'Short logs'}, [6, 2], 5000, False],
+    ['trunks_long_cargo', 'trunks_long_cargo', 100, {'fr': 'Troncs longs', 'en': 'Long logs'}, [12, 2], 4700, False],
+    ['l118', 'l118_cargo', 100, {'fr': 'Obusier L118', 'en': 'L118 howitzer'}, [6, 2], 1860, False],
+    ['gbu_43b_airdrop', 'gbu_43_full', 100, {'fr': 'Bombe GBU-43', 'en': 'GBU-43 bomb'}, [9, 1], 9800, False],
+]
+
 # The inner German border of 1985 and, beyond it, that of Bavaria with Czechoslovakia, for the draw: the two sides are parted by it. In DCS
 # metres (x, y), from one edge of the map to the other; where each part comes from is said in data/terrain/README.md.
 FRONT_GERMANY = [

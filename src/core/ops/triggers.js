@@ -21,6 +21,10 @@ const ofValues = [
   { code: 'NOT_FOR_CATEGORY', when: 'the blank does not take this kind of group; `allowed` says which' },
   { code: 'CANNOT_BE_SEEN', when: 'no condition of DCS sees this target destroyed: a runway, or a target without a zone' },
   { code: 'KEPT_AS_IS', when: 'the place is a zone that follows a unit' },
+  { code: 'NOT_ON_FOOT', when: 'the men that are carried are not all infantry; `type` says which' },
+  { code: 'NOT_A_LOAD', when: 'the static is no crate: nobody can sling it' },
+  { code: 'BAD_GROUND', when: 'an aircraft could not land where the men get off, or they could not stand around' },
+  REFUSALS.outside,
   { code: 'NOTHING_TO_DO', when: 'the sentence has no text and no points left: DCS takes such a trigger away' },
 ];
 const NOT_OURS = {
@@ -40,8 +44,11 @@ function findSentence({ state, tables }, id) {
   throw new Refusal(notesOf(state).some((note) => note?.id === id) ? 'NOT_OURS' : 'NOT_FOUND', { kind: 'sentence', id });
 }
 
+/** Those that only speak and count. */
+const ONLY_SAY = ['groupDestroyed', 'loadDelivered'];
+
 function requireSomethingToDo({ recipe, values }) {
-  if (recipe === 'groupDestroyed' && !values.text && !values.points) throw new Refusal('NOTHING_TO_DO', { recipe });
+  if (ONLY_SAY.includes(recipe) && !values.text && !values.points) throw new Refusal('NOTHING_TO_DO', { recipe });
 }
 
 function write(ctx, draft, old, how) {
@@ -51,14 +58,15 @@ function write(ctx, draft, old, how) {
   const touched = [
     { kind: 'sentence', id },
     ...[...new Set([values.spawnId, old?.values.spawnId])].filter(Boolean).map((group) => ({ kind: 'group', id: group })),
-    ...(made.zoneId ? [{ kind: 'zone', id: made.zoneId }] : []),
+    ...[made.zoneId, made.fromZoneId].filter(Boolean).map((zone) => ({ kind: 'zone', id: zone })),
+    ...[...new Set([...(made.groupIds ?? []), ...(old?.made.groupIds ?? [])])].map((group) => ({ kind: 'group', id: group })),
   ];
   return { state, changed: touched, warnings: problemsOf(state, sentence), sentenceId: id, values, traps: trapsOf(ctx.tables, sentence) };
 }
 
 export const addTrigger = defineOp({
   name: 'add_trigger',
-  summary: 'Adds one of the twelve sentences, with its blanks filled in. It writes conditions and actions of the DCS editor, no script.',
+  summary: 'Adds one of our sentences, with its blanks filled in. It writes conditions and actions of the DCS editor, no script.',
   input: fields({ recipe: NAME, 'name?': NAME, values: VALUES }),
   refuses: [{ code: 'UNKNOWN_RECIPE', when: 'there is no such sentence; `allowed` gives them' }, ...ofValues],
   returns: TRIGGER_RETURNS,
@@ -86,13 +94,14 @@ export const setTrigger = defineOp({
 
 export const deleteTrigger = defineOp({
   name: 'delete_trigger',
-  summary: 'Takes a sentence away, with its texts and its zone. The group that waited for it starts with the mission again.',
+  summary:
+    'Takes a sentence away, with its texts, its zones and its own groups. The group that waited for it starts with the mission again.',
   input: fields({ sentenceId: ID }),
   refuses: [REFUSALS.notFound, NOT_OURS],
   run(ctx, { sentenceId }) {
     const old = findSentence(ctx, sentenceId),
-      { spawnId } = old.values;
-    const changed = [{ kind: 'sentence', id: old.id }, ...(spawnId ? [{ kind: 'group', id: spawnId }] : [])];
+      called = [old.values.spawnId, ...(old.made.groupIds ?? [])].filter(Boolean);
+    const changed = [{ kind: 'sentence', id: old.id }, ...called.map((id) => ({ kind: 'group', id }))];
     return { state: removeSentence(ctx, ctx.state, old), changed };
   },
 });
@@ -105,7 +114,9 @@ export const listTriggers = defineOp({
     'the names that players of a side must not read, it says which sentence gives one away.',
   input: fields({ 'untold?': fields({ side: SIDE, names: { type: 'array', items: TEXT } }) }),
   returns: {
-    sentences: '`{ id, recipe, name, values, places, zoneId, traps, problems }`; `zoneId`: the zone that is its own, or null',
+    sentences:
+      '`{ id, recipe, name, values, places, zoneId, fromZoneId, groupIds, traps, problems }`; `zoneId`: the zone that is its own, or ' +
+      'null; `fromZoneId`: where troops are taken aboard; `groupIds`: the groups that are its own',
     fromFile: '`{ index, name, kind, event, conditions, actions, missing }`, kept as they are',
     scripts: '`{ name, loadAt, problems }`',
   },
@@ -126,7 +137,8 @@ export const listTriggers = defineOp({
 function sentenceView(state, tables, sentence, untold) {
   const { id, recipe, name, values, places, made } = sentence;
   const traps = trapsOf(tables, sentence);
-  return { id, recipe, name, values, places, zoneId: made.zoneId ?? null, traps, problems: problemsOf(state, sentence, untold) };
+  const own = { zoneId: made.zoneId ?? null, fromZoneId: made.fromZoneId ?? null, groupIds: made.groupIds ?? [] };
+  return { id, recipe, name, values, places, ...own, traps, problems: problemsOf(state, sentence, untold, tables) };
 }
 
 const SCRIPTS_CHANGED = [{ kind: 'mission', id: 'scripts' }];
