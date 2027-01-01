@@ -334,7 +334,7 @@ export const addStatic = defineOp({
     { code: 'NEED_ONE_TARGET', when: '`pos` and `onShip` together, or neither' },
     {
       code: 'NO_DECK_THERE',
-      when: '`why`: `ship`, that unit is no ship; `plan`, we do not know its deck; `outside` or `island`, the place is not on the deck',
+      when: '`why`: `ship`, that unit is no ship; `plan`, we do not know its deck; `outside`, the place is not on it',
     },
     REFUSALS.unknownCountry,
     REFUSALS.otherSide,

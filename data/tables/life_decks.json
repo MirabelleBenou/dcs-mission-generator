@@ -71,8 +71,8 @@
   {"types": ["KUZNECOW"], "kit": "any",
    "places": {
     "none": {"at": [["A4", 330], ["A5", 330], ["A9", 0]]},
-    "helicopter": {"open": false, "at": [["A8", 330], ["A7", 330]]},
-    "plane": {"open": false, "at": [["A8", 330], ["A7", 330]]}
+    "helicopter": {"open": false, "at": [["A8", 330], ["A7", 330, "Su-33"]]},
+    "plane": {"open": false, "at": [["A8", 330], ["A7", 330, "Su-33"]]}
    },
    "gear": [[-33, 24, 270]],
    "aircraft": [["Su-33", 1991, null], ["Ka-27", 1991, null]]},

@@ -105,11 +105,7 @@ export const staticsOn = (state, ship) => groups(state)
   .map((group) => ({ group, type: group.units[0].type, ...fromShip(ship, group.units[0]),
     headingDeg: normalDeg(group.units[0].headingDeg - ship.headingDeg) }));
 
-/** Is this place on the deck, and not on its island? 'outside', 'island', or null. */
-export function deckProblem(plan, place) {
-  if (!isInside(place, areaOf(plan.outline))) return 'outside';
-  return plan.island.some((path) => isInside(place, areaOf(path))) ? 'island' : null;
-}
+const isOnDeck = ({ outline }, place) => isInside(place, areaOf(outline));
 
 /** The unit of a ship by its id, or null. @returns {import('./views.js').UnitView | null} */
 export function shipOn(state, unitId) {
@@ -120,7 +116,7 @@ export function shipOn(state, unitId) {
 /** The ship whose deck has this place. Refused: NO_DECK_THERE. */
 export function requireOnDeck(state, tables, { shipId, x, y }) {
   const ship = shipOn(state, shipId), plan = ship && planOfDeck(tables, ship.type);
-  const why = !ship ? 'ship' : !plan ? 'plan' : deckProblem(plan, { x, y });
+  const why = !ship ? 'ship' : !plan ? 'plan' : isOnDeck(plan, { x, y }) ? null : 'outside';
   if (why) throw new Refusal('NO_DECK_THERE', { shipId, why, ...(ship && { ship: ship.type }) });
   return ship;
 }
@@ -145,7 +141,7 @@ export function deckRoom(state, ship, tables) {
     const hit = zones.filter(({ zone }) => closest(cover, zone) < 0).map(({ place }) => place);
     const beside = standing.filter((other) => closest(cover, coverOf(tables, other)) < APART_M);
     return [
-      ...(deckProblem(plan, piece) === 'outside' ? [{ code: 'outside', groupIds: [] }] : []),
+      ...(isOnDeck(plan, piece) ? [] : [{ code: 'outside', groupIds: [] }]),
       ...hit.map(({ spot, groupIds }) => ({ code: 'flight', spot, groupIds })),
       ...(island.length && closest(cover, island) <= 0 ? [{ code: 'island', groupIds: [] }] : []),
       ...fixed.filter(([, shapes]) => shapes.some((shape) => gapM(foot, shape) <= 0)).map(([code]) => ({ code, groupIds: [] })),

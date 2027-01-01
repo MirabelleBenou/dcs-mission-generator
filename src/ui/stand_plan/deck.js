@@ -5,6 +5,7 @@
  */
 import { deckOrder, unseen } from '../../core/deck-order.js';
 import { planOfDeck } from '../../core/deck-places.js';
+import { staticsOn } from '../../core/deck-room.js';
 import { groupOfUnit, groups } from '../../core/views.js';
 
 /** The ship that a flight starts from, or null. @returns {import('../../core/views.js').UnitView | null} */
@@ -29,14 +30,14 @@ export const expectedOf = (ctx, flight) => {
 
 /**
  * The places of the deck for the sort of aircraft of the flight, and those of the other sort where somebody is expected: `next` is one
- * where nobody is.
+ * where nobody is; `static`, a thing that stands on the deck.
  * @param {{ state: object, tables: object }} ctx
  * @param {import('../../core/views.js').GroupView} flight
  * @param {number} index  of the aircraft in the flight
  * @returns {import('./model.js').Seen[]}
  */
 export function placesSeen(ctx, flight, index) {
-  const { type } = shipUnder(ctx.state, flight), plan = planOfDeck(ctx.tables, type), order = orderOn(ctx, flight);
+  const ship = shipUnder(ctx.state, flight), plan = planOfDeck(ctx.tables, ship.type), order = orderOn(ctx, flight);
   const seen = category => plan[category].map(([spot, x, y]) => {
     const there = order.find(one => one.group.category === category && one.place?.spot === spot);
     const of = there?.group.id === flight.id ? there.index : null;
@@ -44,7 +45,10 @@ export function placesSeen(ctx, flight, index) {
     return { stand: { id: `${category} ${spot}`, name: spot, sheltered: false, x, y }, kind, n: of === null ? null : of + 1,
       holders: there && of === null ? [there.group.id] : [] };
   });
-  return [...seen(flight.category), ...seen(flight.category === 'plane' ? 'helicopter' : 'plane').filter(({ kind }) => kind !== 'next')];
+  const standing = staticsOn(ctx.state, ship).map(({ group, x, y }) => ({ stand: { id: `static ${group.id}`, name: '', sheltered: false, x, y },
+    kind: 'static', n: null, holders: [group.id] }));
+  return [...seen(flight.category), ...seen(flight.category === 'plane' ? 'helicopter' : 'plane').filter(({ kind }) => kind !== 'next'),
+    ...standing];
 }
 
 /**

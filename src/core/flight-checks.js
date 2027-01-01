@@ -8,6 +8,7 @@ import { followers, isSameMhz, misheard, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
 import { hasStood, neverStood, placesOnDeck, triedOn } from './deck-places.js';
+import { deckRoom } from './deck-room.js';
 import { deckTakes, shipInfo } from './hulls.js';
 import { LANDS } from './route.js';
 import { isRunwayUnknown, shortRunwayM } from './runways.js';
@@ -15,7 +16,7 @@ import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
 import { teamOf } from './team.js';
 import { commonOf } from './team-radio.js';
-import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
+import { airbaseSides, groupById, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
 import { mayDo } from './jobs.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
@@ -148,6 +149,23 @@ export function untriedDeck({ state, tables, ours }) {
       { type } = group.units[0] ?? {};
     if (!shipInfo(tables, ship) || !typeInfo(tables, group.category, type) || triedOn(tables, ship, type)) return [];
     return [{ params: { name: group.name, type, ship }, refs: [groupRef(group)] }];
+  });
+}
+
+/** A thing on a deck that hinders a flight there, when one or the other was put or changed here. */
+export function deckInTheWay({ state, tables, ours }) {
+  const mine = new Set(ours.map(({ id }) => id)), all = groups(state);
+  const loaded = new Set(all.filter(({ category }) => category === 'static').map(({ units: [unit] }) => unit?.linkedTo));
+  const ships = all.filter(({ category }) => category === 'ship').flatMap(({ units }) => units).filter(({ id }) => loaded.has(id));
+  return ships.flatMap((ship) => {
+    const room = deckRoom(state, ship, tables);
+    return (room?.statics ?? []).flatMap((piece) => {
+      const met = room.problemsOf(piece, []).find(({ code, groupIds }) => code === 'flight' && groupIds.length
+        && [piece.group.id, ...groupIds].some((id) => mine.has(id)));
+      const names = met?.groupIds.map((id) => groupById(state, id).name).join(', ');
+      return met ? [{ params: { name: piece.group.name, ship: ship.name, spot: met.spot, names },
+        refs: [groupRef(piece.group), ...met.groupIds.map((id) => ({ kind: 'group', id }))] }] : [];
+    });
   });
 }
 

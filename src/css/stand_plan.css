@@ -19,7 +19,7 @@
 .mg-stand[data-kind=own] .mg-mark { fill: var(--mg-red); stroke: var(--mg-red); }
 .mg-stand .mg-halo { fill: var(--mg-red); fill-opacity: .2; stroke: var(--mg-red); stroke-width: 2; }
 .mg-stand[data-kind=flight] .mg-mark { fill: var(--mg-ink); }
-.mg-stand[data-kind=taken] .mg-mark, .mg-stand[data-kind=small] .mg-mark {
+.mg-stand:is([data-kind=taken], [data-kind=small], [data-kind=static]) .mg-mark {
   fill: color-mix(in srgb, var(--mg-ink) 38%, var(--mg-paper)); stroke: none; }
 .mg-stand[data-kind=small] .mg-mark { fill: var(--mg-paper); stroke: color-mix(in srgb, var(--mg-ink) 45%, var(--mg-paper));
   stroke-width: 1.2; }
@@ -40,6 +40,8 @@
 .mg-standkey svg { width: 26px; height: 26px; background: var(--mg-paper); border-radius: var(--mg-radius); }
 @media (pointer: coarse) { .mg-standplan .mg-standkeys { display: none; } }
 @media (max-width: 600px) { .mg-standkey { font-size: 12px; gap: 2px 10px; } .mg-standkey svg { width: 18px; height: 18px; } }
+.mg-window .mg-deckwhat { flex: 1; min-width: min(280px, 100%); }
+.mg-window .mg-deckmore:empty { display: none; }
 .mg-standline { display: flex; align-items: end; gap: 6px; }
 .mg-standline .mg-field { flex: 1; min-width: 0; }
 .mg-standopen { margin-top: 6px; }
