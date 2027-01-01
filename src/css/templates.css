@@ -85,5 +85,9 @@
   .mg-plan { max-height: calc(100vh - 430px); min-height: 150px; }
   .mg-plan-3d { height: calc(100vh - 430px); min-height: 150px; }
 }
+.mg-plan-3d .mg-plan-recentre {
+  position: absolute; right: 6px; bottom: 6px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius); background: var(--mg-surface); color: var(--mg-text); font: 500 13px var(--f-ui); cursor: pointer;
+}
 /* the names of the ships of a flotilla: they are read, they take no hand */
 .mg-plan-3d .mg-3d-label { min-width: 0; min-height: 0; pointer-events: none; }

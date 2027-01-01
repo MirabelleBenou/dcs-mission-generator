@@ -3067,5 +3067,6 @@
   "op.support.dataLink": "Circuit: data link",
   "op.support.frequency": "Circuit: frequency",
   "op.support.modulation": "Circuit: modulation",
-  "op.support.orders": "Circuit: protection"
+  "op.support.orders": "Circuit: protection",
+  "templates.in3d.recentre": "Recentre"
 }
