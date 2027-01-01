@@ -321,7 +321,8 @@ const MOST_COVERED = 0.6;
 export function showOnMap(points = [], maxZoom = 13, morePx = 0) {
   if (points.length) {
     const covered = Math.min(coveredPx() + morePx, map().getSize().y * MOST_COVERED);
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered] });
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered],
+      paddingTopLeft: [0, bandPx()] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
@@ -331,11 +332,20 @@ export function showOnMap(points = [], maxZoom = 13, morePx = 0) {
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
 export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
+/** How much of it is hidden from the top, by the band of a proposal. */
+function bandPx() {
+  const band = document.querySelector('.mg-draft-band');
+  return band?.offsetHeight ? band.offsetTop + band.offsetHeight : 0;
+}
+
 /** How much of the map is hidden, from the bottom, by what stands there: our editing bar, the card, its own bars. */
 export function coveredPx() {
-  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map'), ...mapBars()].filter(({ offsetHeight }) => offsetHeight);
-  const { bottom } = map().getContainer().getBoundingClientRect();
-  return Math.max(0, ...standing.map(element => bottom - element.getBoundingClientRect().top));
+  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map, .mg-assistant'), ...mapBars()]
+    .filter(({ offsetHeight }) => offsetHeight);
+  const { bottom, left } = map().getContainer().getBoundingClientRect();
+  // the assistant stands beside the map, or over its bottom on a narrow screen
+  return Math.max(0, ...standing.map(element => element.getBoundingClientRect()).filter(box => box.right > left + 1)
+    .map(({ top }) => bottom - top));
 }
 
 /**
@@ -343,7 +353,8 @@ export function coveredPx() {
  * @param {{ x: number, y: number }[]} points @param {number} [morePx]  as for `showOnMap`
  */
 export const isInSight = (points, morePx = 0) => {
-  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - morePx - top;
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, edge = height * 0.08;
+  const top = edge + bandPx(), bottom = height - coveredPx() - morePx - edge;
   return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
     .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
 };
@@ -509,6 +520,12 @@ export const threatGrid = ({ system, x, y }) => profile.gridOf(theatre(), system
 export function setOpenButton(run) {
   runOpen = run;
   document.getElementById('btn-open').hidden = !run;
+}
+
+/** One more button in the bar, after « Display »: it is there at every width. @param {HTMLElement} button */
+export function addBarButton(button) {
+  button.classList.add('tb-btn');
+  document.getElementById('btn-display').after(button);
 }
 
 /** 'fr' or 'en'. */

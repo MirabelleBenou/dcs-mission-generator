@@ -3274,7 +3274,7 @@
  "assistant.short.turns": "It stopped after {n} exchanges: what follows may not be complete.",
  "assistant.short.cost": "It stopped at the limit set for a request: what follows may not be complete.",
  "assistant.short.cut": "Its answer was cut: what follows may not be complete.",
- "assistant.banner": "Proposal of the assistant",
+ "assistant.banner": "Proposal of the assistant.",
  "assistant.banner.text": "Nothing is applied yet.",
  "assistant.banner.open": "Read",
  "assistant.held": "This is a proposal: apply it or drop it before you touch the map.",

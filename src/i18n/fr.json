@@ -3274,7 +3274,7 @@
  "assistant.short.turns": "Il s’est arrêté au bout de {n} échanges : ce qui suit est peut-être incomplet.",
  "assistant.short.cost": "Il s’est arrêté à la limite fixée pour une demande : ce qui suit est peut-être incomplet.",
  "assistant.short.cut": "Sa réponse a été coupée : ce qui suit est peut-être incomplet.",
- "assistant.banner": "Proposition de l’assistant",
+ "assistant.banner": "Proposition de l’assistant.",
  "assistant.banner.text": "Rien n’est encore appliqué.",
  "assistant.banner.open": "Lire",
  "assistant.held": "C’est une proposition : appliquez-la ou écartez-la avant de toucher à la carte.",

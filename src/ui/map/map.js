@@ -10,12 +10,13 @@ import { message } from '../kit.js';
 import { isSiteLocked, setOf } from '../sets.js';
 import { add, groupsInHand, middleOf, movable } from '../several.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
-import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
+import { display, isInSight, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { circleLayer, holdCircle, nudgeCircle } from './circle.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { deckLayer } from './decks.js';
+import { changesOnMap, draftLayer } from './draft.js';
 import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
@@ -60,7 +61,7 @@ export function drawMission(app, tapGround) {
     if (app.view3d && app.store?.gesturing) return;                // the map lies under the view: the end of the gesture is enough
     foldedList.close();
     map().boxZoom[mode() === 'edit' ? 'disable' : 'enable']();                    // there, Shift takes several groups
-    scene = app.store && sceneOf(app);
+    scene = shownIn(app).store && sceneOf(shownIn(app));
     document.body.classList.toggle('mg-marks-live', Boolean(scene?.touchable));
     document.body.classList.toggle('mg-in-a-row', Boolean(scene?.tool.options.inARow));
     document.body.dataset.mgMode = mode();
@@ -79,7 +80,7 @@ export function drawMission(app, tapGround) {
     planned = true;
   };
   layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), groupLayer(), unitLayer(), labelLayer(),
-    handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer());
+    handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -155,21 +156,28 @@ const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], conto
   company: new Set(), close: new Set(), display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} },
   selection: null, selected: null, objective: null, editing: false, reading: false, terrain: null };
 
-/** All that the layers need to know, once for all of them. */
+/** The mission, or what the assistant proposes in its place for as long as it waits. */
+const shownIn = app => (app.draft ? { ...app, ...app.draft, work: app.work ?? NO_WORK } : app);
+/** A proposal may be there before any mission is open. */
+const NO_WORK = { side: null };
+
+/** All that the layers need to know, once for all of them. Nothing of a proposal is there to be taken: it is neither edited nor read. */
 function sceneOf(app) {
   const { store, session } = app, { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
-  const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
+  const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get();
+  const isDraft = Boolean(app.draft), editing = mode() === 'edit' && !isDraft, reading = mode() === 'read' && !isDraft;
   const selected = things.find(thing => thing.key === key) ?? null;
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
   return { state, terrain, tables, letters: lettersIn(app), company, things, tool, selection, selected, held, editing,
-    reading: mode() === 'read', offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
+    reading, proposed: isDraft ? changesOnMap({ base: app.draft.base, state }) : null,
+    offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
     objective: things.find(thing => thing.objective) ?? null,
     close: closeEnough(things), leads: leadsOf(things, selected), 
     contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,
     middle: many.size ? middleOfHand(session) : null, lockedInHand: Boolean(held) && isSiteLocked(state, held.group.id),
     groupOfUnit: grip => `group ${groupOfUnit(state, Number(grip.split(' ')[1]))?.id}`,
-    touchable: mode() === 'read' || (editing && takesThings(tool)),
+    touchable: reading || (editing && takesThings(tool)),
     nameOf: (thing, count = 0) => (held && thing === selected ? heldName(state, held) : nameOf(thing, state, count)) };
 }
 
@@ -223,10 +231,18 @@ export function showPlaces(app, places) {
   queueMicrotask(() => showOnMap(places));               // once the map has its size
 }
 
+/** What a proposal changes, when it is not in sight: where things are, where they were, and where they go. */
+export function showChanges({ store: { state }, base }) {
+  const { keys, left, moved } = changesOnMap({ base, state }), ofKind = (kind, all) => all.filter(({ id }) => keys.has(`${kind} ${id}`));
+  const places = [...extentOf(state, [...ofKind('group', groups(state)), ...ofKind('target', state.meta.targets)]), ...left,
+    ...moved.map(({ from }) => from)];
+  if (places.length) queueMicrotask(() => isInSight(places) || showOnMap(places));
+}
+
 /** The whole mission: its groups, its buildings, its targets, its routes and its drawings; the whole theatre when nothing is placed. */
 export function showMission(app) {
-  const { state } = app.store;
-  showOnMap([...extentOf(state, [...groups(state), ...state.meta.targets]), ...placesDrawn(app)]);
+  const { state } = shownIn(app).store;
+  showOnMap([...extentOf(state, [...groups(state), ...state.meta.targets]), ...placesDrawn(shownIn(app))]);
 }
 
 /**

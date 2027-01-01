@@ -27,7 +27,7 @@ export function leadsOf(things, selected) {
 export function groupLayer() {
   const layer = markLayer('groups', 605, 'mg-mark');
   return {
-    draw({ leads, close, selected, contours, many, tables, touch, nameOf, editing }) {
+    draw({ leads, close, selected, contours, many, tables, touch, nameOf, editing, proposed }) {
       const lined = new Set(contours.map(({ grip }) => grip)), isTaken = thing => many.has(thing.key);
       layer.draw(new Map(leads.map(({ thing, under }) => {
         const { key, view, objective, rank } = thing, chosen = thing === selected;
@@ -36,7 +36,8 @@ export function groupLayer() {
         const all = [thing, ...under], taken = all.filter(isTaken).length;
         const classes = { 'mg-on': (chosen && !contours.length) || (taken === all.length && !lined.has(key)),
           'mg-some': taken > 0 && taken < all.length, 'mg-faded': close.has(key), 'mg-folded': under.length > 0,
-          'mg-locked': editing && isLocked(view) };
+          'mg-locked': editing && isLocked(view), 'mg-proposed': proposed && all.some(one => proposed.keys.has(one.key)),
+          'mg-same': proposed && !all.some(one => proposed.keys.has(one.key)) };
         const look = Object.keys(classes).filter(name => classes[name]).join(' ');
         return [key, { at: where(view).at, html, size: Math.max(size, touch ? 44 : 34), look, grip: key, title: nameOf(thing, under.length),
           focusable: chosen, front: chosen ? 200000 : Math.round(rank * 10) }];

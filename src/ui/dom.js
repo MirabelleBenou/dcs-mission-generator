@@ -28,6 +28,7 @@ export function rewrite(element, children) {
 // Line icons on a 24 × 24 grid, one per notion: a new notion takes a new drawing, never that of another one (tests/node/ui/icons.test.js).
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
+  assistant: 'M4 4h16v12h-9l-4 4v-4H4zM12 6.5l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4L8.5 10l2.4-1.1z',
   blank: 'M4 5h16v14H4zM12 9v6M9 12h6',
   bridge: 'M2 16h20M5 16v4M19 16v4M3 16a9 9.5 0 0 1 18 0M7.5 16V7.8M12 16V6.5M16.5 16V7.8',
   briefing: 'M4 5h16v11H4zM8 20h8M12 16v4',
