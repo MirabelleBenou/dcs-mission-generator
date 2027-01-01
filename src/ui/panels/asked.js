@@ -1,5 +1,4 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
-import { flightRole } from '../../core/roles.js';
 import { heldSites, siteOf } from '../../engine/clean.js';
 import { seedFrom } from '../../engine/random.js';
 import { partIn } from '../../engine/tuning.js';
@@ -9,7 +8,7 @@ import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
 import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
-import { roleFor, supportsFor, withAircraft } from './cast.js';
+import { chosenRole, roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
 /** The first year in which both sides have an aircraft in our tables: before it, the aircraft of the cards are cast among those of it. */
@@ -23,11 +22,11 @@ export const newSeed = () => seedFrom(Math.random);
 
 /**
  * An order of which nothing has been said. What is null comes from the device: `withUsual`. A flight without a type is left to the draw,
- * and what helicopters can reach is within the reach of everybody.
+ * and what helicopters can reach is within the reach of everybody. `crews`: in a transport, how many aircraft have one; null, all of them.
  */
 export function freshOrder() {
   return { genre: null, period: null, sessionMin: null, side: null,
-    flights: [{ type: null, count: 2, airfieldId: null }], expected: 6,
+    flights: [{ type: null, count: 2, airfieldId: null }], expected: 6, crews: null,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
     fighters: false, patrols: true, friendly: false, seed: newSeed() };
 }
@@ -250,7 +249,7 @@ export const worksTogether = cards => cards.length > 1 && (cards.some(({ role, c
 function rolesAsked(cards, setting) {
   const tables = loadTables(), isTold = worksTogether(cards);
   return card => {
-    const can = flightRole(card, setting.year, tables);
+    const can = chosenRole(card, setting, tables);
     return can ?? (isPiloted(card) && (card.cast || isTold) ? roleFor(card, setting, tables) : null);
   };
 }
@@ -293,6 +292,10 @@ function askedOf({ type, count, airfieldId, padId, ship, crew }, role) {
   return { type, count, ...base, ...(role && { role }), ...(crew === 'ai' && { crew }) };
 }
 
+/** How many the order is for. Of a transport, how many aircraft have a crew: all of them, unless somebody said less. */
+const comingIn = ({ genre, flights, expected, crews }, there) => (genre === 'transport' && (flights.length || there.length)
+  ? crews ?? undefined : expected);
+
 /**
  * The order of ARCHITECTURE.md, section 8. `form` goes along: the notes of the draw keep it for the next one, with the aircraft that were
  * left to the draw.
@@ -306,7 +309,7 @@ export function engineOrder(asked, state) {
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
-    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind,
+    players: { flights: there.length ? there : flightsOf(form, state), expected: comingIn(form, there), kind: form.kind,
       ...(wantsPad(form) && { farp: true, ...(form.farpTrucks && { farpTrucks: form.farpTrucks }) }) },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },

@@ -157,6 +157,7 @@ function outcome({ store: { state }, work: { intel } }, story) {
   const hour = seconds => hourText(startS + seconds), told = seconds => hour(toldHour(story, seconds, { startS, intel }));
   const flown = startUpMin ? (summary.flights ?? []).flatMap(({ overS }) => overS ?? []) : [];
   const over = flown.length ? hour(summary.package?.atS ?? Math.min(...flown)) : '';
+  if (genre === 'transport') return carriedOutcome(summary, { story, hour, over });
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
@@ -165,6 +166,16 @@ function outcome({ store: { state }, work: { intel } }, story) {
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
+}
+
+/** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
+function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
+  const { loads = [] } = lift ?? {}, sum = field => loads.reduce((total, load) => total + load[field], 0), all = sum('groups');
+  const enough = sum('enough'), trips = Math.max(1, ...loads.map(load => load.trips));
+  const key = all === 1 ? '.single' : enough === all ? '.all' : '';
+  const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
+    trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];
+  return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
 }
 
 /** What the draw says of the mission and that is nothing missing: a note, not a warning. */

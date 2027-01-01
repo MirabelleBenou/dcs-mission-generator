@@ -29,6 +29,9 @@ const WRITTEN = {
   headingDeg: deg => ({ towards: spoken().towards(deg), heading: spoken().heading(deg) }),
   fromS: seconds => ({ from: hourText(seconds) }),
   untilS: seconds => ({ until: hourText(seconds) }),
+  atS: seconds => ({ time: hourText(seconds) }),
+  clearM: metres => ({ clear: distanceText(metres) }),
+  type: name => ({ type: anyTypeName(name) }),
 };
 
 /** A reason that is said in several ways: which one goes with its values. */
@@ -36,7 +39,9 @@ const VARIANTS = {
   ALREADY_ON_MAP: ({ widthM }) => (widthM ? '' : '.length'),
   WEAPON_RANGE: ({ coversObjective }) => (coversObjective ? '' : '.short'),
   ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
-  ROUTE: ({ groundMin, airMin }) => (groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
+  TRIPS: ({ trips, groups }) => (groups === 1 ? '.single' : trips > 1 ? '.again' : ''),
+  MEN_GET_OFF: ({ groups }) => (groups === 1 ? '.single' : ''),
+  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
 };
 
 /** @param {{ code: string, params?: Object }} reason */
@@ -112,7 +117,9 @@ const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROU
   'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP',
   'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
   'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'KEEPS_THE_SKY_OF', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE',
-  'FAR_FROM_ENEMY', 'OUT_OF_THEIR_REACH', 'ALONG_THE_FRONT'];
+  'FAR_FROM_ENEMY', 'OUT_OF_THEIR_REACH', 'ALONG_THE_FRONT',
+  'MEN_GET_OFF', 'MEN_IN_TIME', 'MEN_WAIT', 'MEN_AT_THE_BASE', 'OPEN_GROUND', 'OUT_OF_RANGE_THERE', 'BESIDE_THE_WAY', 'COMES_TOO_LATE',
+  'TRIPS', 'LANDS_AT'];
 
 /**
  * Where the players find the objective, or null. One that drives starts elsewhere: it is as far from there now as it was at the draw.
@@ -130,14 +137,17 @@ export function goalOf(state, { objective, start, contact } = {}) {
  * @param {{ code: string, params?: Object }[]} reasons
  * @returns {{ code: string, params: Object, old: boolean }[]}  `old`: true at the time of the draw, and nobody can say since
  */
-export function reasonsNow({ state, terrain }, group, reasons) {
+export function reasonsNow({ state, terrain }, group, all) {
+  // what a flight that takes men waits for is on the ground, and not in the air
+  const isCarrying = all.some(({ code }) => code === 'TRIPS');
+  const reasons = all.map(({ code, params }) => ({ code, params: code === 'ROUTE' && isCarrying ? { ...params, isCarrying } : params }));
   const { summary } = state.meta.generator ?? {}, goal = goalOf(state, summary), here = group ?? goal;
   const hasMoved = (group && (group.meta.touched || !isOfLastDraw(state, group))) || !goal || !summary?.objective
     || distance(summary.objective, goal) > MOVED_M;
   if (!hasMoved) {
     return reasons.flatMap(({ code, params = {} }) => {
       const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg)
-        : code === 'ROUTE' && group?.route.length > 1 ? asFlown(group.route) : params;
+        : code === 'ROUTE' && group?.route.length > 1 ? { ...asFlown(group.route), ...(isCarrying && { isCarrying }) } : params;
       return said ? [{ code, params: said, old: false }] : [];
     });
   }

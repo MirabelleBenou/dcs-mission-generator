@@ -1,11 +1,11 @@
 /** What the cards of the flights have in common: the fields that say who flies what, for what, from where, and the line that sums it up. */
-import { FLIGHT_ROLES, isShut, mayHave, modelYear, roleOptions, tooRecent } from '../../core/roles.js';
+import { CARRIES, FLIGHT_ROLES, isShut, mayHave, modelYear, roleOptionsIn, tooRecent } from '../../core/roles.js';
 import { countryHas, loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
 import { note, numberField, select } from '../kit.js';
 import { anyTypeName, listText } from '../words.js';
 import { SUPPORTS, isPiloted, placesOf, supportOf } from './cards.js';
-import { castFor, roleFor } from './cast.js';
+import { castFor, roleFor, takesMen } from './cast.js';
 import { baseField } from './order_base.js';
 import { recentTypes } from './usual.js';
 import { aircraftCategories } from '../sorts.js';
@@ -43,7 +43,7 @@ export function flightFields(app, card, { index, setting, change }) {
   const model = type && tooRecent(type, year, tables);
   // the AI flies what can do the thing that it is asked; players fly what they want
   const types = aircraftChoices(setting, { role: card.role, isAi });
-  const early = type && !isAi && roleOptions(type, year, tables).find(one => one.role === card.role && one.why?.code === 'NOT_YET');
+  const early = type && !isAi && roleOptionsIn(setting.genre, type, year, tables).find(one => one.role === card.role && one.why?.code === 'NOT_YET');
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: (!(isAi && cast) && type) || '',
       categories: aircraftCategories(),
@@ -52,7 +52,7 @@ export function flightFields(app, card, { index, setting, change }) {
       change({ count: value }) }),
     tooRecent: model && note(t('order.tooRecent', { type: anyTypeName(type), model, year })),
     role: select({ label: t('order.role'), name: `order.role.${index}`, value: roleOf(card, setting) ?? '',
-      options: [...(isAi ? [] : [usualRole(card, setting)]), ...(type && !isAi ? rolesOfType(type, year) : rolesOfSide(setting))],
+      options: [...(isAi ? [] : [usualRole(card, setting)]), ...(type && !isAi ? rolesOfType(type, setting) : rolesOfSide(setting))],
       onChange: value => change({ role: value || undefined }) }),
     early: early && note(t('order.role.early', { year: early.why.params.year })),
     base: baseField(app, card, { index, setting, change }),
@@ -67,7 +67,7 @@ function usualRole({ role: _, ...card }, setting) {
   const tables = loadTables(), usual = roleFor(card, setting, tables);
   if (!usual) return { value: '', label: t('order.role.none') };
   const label = t('order.role.usual', { role: t(`order.role.${usual}`) });
-  const why = card.type && roleOptions(card.type, setting.year, tables).find(one => one.role === usual).why;
+  const why = card.type && roleOptionsIn(setting.genre, card.type, setting.year, tables).find(one => one.role === usual).why;
   return { value: '', label: why ? t('order.role.not', { role: label, why: t(`order.role.${why.code}`, why.params) }) : label };
 }
 
@@ -76,7 +76,7 @@ function usualRole({ role: _, ...card }, setting) {
  * the device first; then the other ones, by the year of their model, each with the one reason that counts most: it did not exist yet, or no
  * country of the side has it, or it had no weapon for the role yet.
  */
-function aircraftChoices({ side, year }, { role, isAi }) {
+function aircraftChoices({ genre, side, year }, { role, isAi }) {
   const tables = loadTables(), { types } = tables.aircraft;
   // the countries of the side are those of both periods, as for a ship
   const names = Object.values(tables.countries.sides).flatMap(period => period[side]).filter(name => !name.startsWith('CJTF'));
@@ -84,11 +84,12 @@ function aircraftChoices({ side, year }, { role, isAi }) {
   const whyOther = type => {
     if (tooRecent(type, year, tables)) return t('order.ship.why.since', { from: modelYear(tables, type) });
     if (!names.some(name => countryHas(tables, name, categoryOf(type), type))) return t('order.ship.why.side');
-    const why = role && roleOptions(type, year, tables).find(one => one.role === role).why;
+    const why = role && roleOptionsIn(genre, type, year, tables).find(one => one.role === role)?.why;
     return why?.code === 'NOT_YET' ? t('order.role.NOT_YET', why.params) : null;
   };
+  const mayDo = type => (role === CARRIES ? takesMen(type, tables) : mayHave(type, role, year, tables));
   // players fly what DCS lets them fly; the AI comes in what can do what it is asked
-  const all = Object.keys(types).filter(type => (isAi ? types[type].task && mayHave(type, role, year, tables) : types[type].task));
+  const all = Object.keys(types).filter(type => (isAi ? types[type].task && mayDo(type) : types[type].task));
   const whys = new Map(all.map(type => [type, whyOther(type)]));
   const others = all.filter(type => whys.get(type))
     .map(type => ({ value: type, label: t('order.ship.dated', { ship: anyTypeName(type), why: whys.get(type) }) }))
@@ -120,7 +121,7 @@ const roleChoice = (role, why) => ({ value: role, disabled: isShut(why),
     : t(`order.role.${role}`) });
 
 /** Every role is shown: one that the type cannot have is greyed, and says why. */
-const rolesOfType = (type, year) => roleOptions(type, year, loadTables()).map(({ role, why }) => roleChoice(role, why));
+const rolesOfType = (type, { genre, year }) => roleOptionsIn(genre, type, year, loadTables()).map(({ role, why }) => roleChoice(role, why));
 
 /** What a side has an aircraft for, that year: the draw is to find one. */
-const rolesOfSide = setting => FLIGHT_ROLES.filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));
+const rolesOfSide = setting => (setting.genre === 'transport' ? [CARRIES, ...FLIGHT_ROLES] : FLIGHT_ROLES).filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));

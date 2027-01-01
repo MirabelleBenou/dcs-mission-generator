@@ -11,7 +11,7 @@ import { isBackToShip, keptOff, needOf } from './flights.js';
 import { COME_AFTER, beforeMin, flyingS, wayWith } from './hours.js';
 import { elsewhere, isKept, toldTarget, withOwnWay } from './kept.js';
 import { longestWayM } from '../core/session.js';
-import { canFollow } from './team.js';
+import { asCover, canFollow } from './team.js';
 import { TRACK, ownFire, planCap, planEscort, planHalfway, planSead } from './stations.js';
 import { planRoute, safetyOf } from './route.js';
 
@@ -239,7 +239,7 @@ const ROUTES = {
     const last = scene.objective.pickup ? targets.opening.filter((one) => !isOthers(one)).slice(0, 1) : [targets.objective];
     // it waits with what it has, as those who keep the sky do
     const waits = () => {
-      const waiting = { ...flight, part: 'cap', teamRole: 'cap', role: 'cap', rank: done.filter((f) => f.part === 'cap').length };
+      const waiting = asCover(flight, done.filter((f) => f.part === 'cap').length);
       return { ...ROUTES.cap(random, waiting, context), code: 'NOTHING_TO_OPEN', params: {} };
     };
     if (!free.length && !last.length) return waits();

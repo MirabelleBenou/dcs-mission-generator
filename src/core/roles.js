@@ -8,6 +8,7 @@
  */
 import { loadoutsOf } from './loadouts.js';
 import { taskOf } from './tasks.js';
+import { takesSquad } from './transport.js';
 
 /** The role of the core that each one goes by, and the loadouts that will do. */
 const KNOWN_AS = {
@@ -34,6 +35,16 @@ function whyNot({ role, armedFor }, type, year, tables) {
   if (!fit.length) return { code: 'NO_WEAPON', params: {} };
   const first = Math.min(...fit.map(({ from }) => from));
   return first > year ? { code: 'NOT_YET', params: { year: first } } : null;
+}
+
+/**
+ * The roles that a type may have in a kind of mission: in a transport, a helicopter has one more, that its cabin decides.
+ * @returns {RoleOption[]}
+ */
+export function roleOptionsIn(genre, type, year, tables) {
+  const options = roleOptions(type, year, tables);
+  if (genre !== 'transport' || !tables.aircraft.types[type]?.helicopter) return options;
+  return [{ role: CARRIES, why: takesSquad(tables, type) ? null : { code: 'NO_ROOM', params: {} } }, ...options];
 }
 
 /** DCS keeps the type from that role: it has no such task for it, or nothing to arm it with. The year only advises. */

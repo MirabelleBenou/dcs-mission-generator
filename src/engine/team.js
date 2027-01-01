@@ -120,9 +120,11 @@ export function withSomebodyToLead({ flights, others }) {
   const isLed = (escort) => [...flights, ...others.filter(({ part }) => part === 'attack')]
     .some((led) => (!escort.serves || led.slot === escort.serves) && canFollow(escort, led));
   let rank = others.filter(({ part }) => part === 'cap').length;
-  return others.map((f) => (f.part !== 'escort' || isLed(f) ? f
-    : { ...f, teamRole: 'cap', part: 'cap', role: CORE_ROLES.cap, rank: rank++ }));
+  return others.map((f) => (f.part !== 'escort' || isLed(f) ? f : asCover(f, rank++)));
 }
+
+/** A flight that has nobody to go with, or nothing to strike, keeps the sky. @param {number} rank among those who do */
+export const asCover = (flight, rank) => ({ ...flight, teamRole: 'cap', part: 'cap', role: CORE_ROLES.cap, rank });
 
 /** What a new flight has that is not of that year, its model or else its weapons, and one that nothing arms. */
 function sayOfItsTime({ type, category, group, teamRole, isEarly }, { year, tables, say }) {
