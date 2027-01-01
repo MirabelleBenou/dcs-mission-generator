@@ -22,9 +22,11 @@ test('a year that the catalogue has nothing for says that once, and promises no 
   for (const side of ['blue', 'red']) {
     const order = orderWith({ side, date: '1944-06-07', seed: 'first', extras: { fighters: true, patrols: true, friendly: true },
       players: { flights: [{ type: 'F-5E-3', count: 2 }] } });
-    const { summary, refused } = draw(order, { terrain, state: blank(), tables, tries: {} });
+    const { summary, refused, operations } = draw(order, { terrain, state: blank(), tables, tries: {} });
+    // an airfield is furnished all the same: what stands on it may be destroyed
+    const stands = operations.some(({ op }) => ['add_static', 'add_group'].includes(op));
     assert.deepEqual(refused.map(({ code }) => code).filter((code) => code !== 'DATE_OUT_OF_PERIOD' && code !== 'AIRCRAFT_TOO_RECENT'),
       ['NOTHING_IN_CATALOGUE']);
-    assert.deepEqual([summary.success.nobody, summary.unspent.points], [true, 0]);
+    assert.deepEqual([Boolean(summary.success.nobody), summary.unspent.points], [!stands, 0]);
   }
 });
