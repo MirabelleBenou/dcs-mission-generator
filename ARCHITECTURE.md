@@ -160,7 +160,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | transport | `carry_troops`, `leave_troops`, `set_load` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_group_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
 | tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
-| route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
+| route | `set_start`, `set_landing_stands`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_life`, `set_event`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
@@ -551,12 +551,12 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 
 ## 8 bis · The life of the bases — `src/engine/life/`
 
-What is there for the eye alone, and changes nothing of the mission: statics, of `source: 'life'`. `isLife(group)` of `src/core/life.js` knows a piece by its notes, or by its name, `AMB-01-07`, once the DCS editor has thrown them away; `AMB-01` is the code of its base (`site`), and `set` the aircraft that it stands around: both move, stay and go together (a scene), not the whole base.
+What is there for the eye alone, and changes nothing of the mission: statics, and for two kinds flights and vehicles, of `source: 'life'`. `isLife(group)` of `src/core/life.js` knows a piece by its notes, or by its name, `AMB-01-07`, once the DCS editor has thrown them away (a static, or what is hidden and has no player); `AMB-01` is the code of its base (`site`), and `set` the aircraft that it stands around: both move, stay and go together (a scene), not the whole base.
 
 ```js
 lifeFor(asked, { state, terrain, tables })  // { operations: [one `set_life`], told: [{ code, params }], count: { statics, flights, bases, ships }, bases }
 asked = { level: 'light' | 'normal' | 'rich', kinds: ['stands', 'decks', 'pads', 'traffic', 'battles', 'radio'],
-          where: 'players' | 'side' | 'chosen', chosen: [{ airbaseId } | { padId } | { shipId }], side, keepFree, radioLang, seed }
+          where: 'players' | 'side' | 'chosen', chosen: [{ airbaseId } | { padId } | { shipId }], side, keepFree, radioLang, foe, seed }
 set_life({ asked, operations, count, told, sites, evenIfTouched })   // asked: null takes it away
 ```
 
@@ -568,7 +568,12 @@ set_life({ asked, operations, count, told, sites, evenIfTouched })   // asked: n
 - **A draw** never sees it: `clearLastDraw` takes it away first, and `withLife` (`after_draw.js`) puts it again once the mission is drawn. `order.life`: `{ level, … }`, `null` for none, nothing to keep what the mission had.
 - **The decks** (`decks.js`): `data/tables/life_decks.json` says which places of a deck are taken, in order, when nobody uses the ship (`none`), when helicopters alone do (`helicopter`) and when a plane does (`plane`); then the gear, the men, and the aircraft by year. **`open`** is the one thing to change once DCS has shown that what stands there hinders nobody: with `false`, the deck takes nothing as long as flights use it, and `DECK_UNSEEN` says so. A place may name the type that DCS parks there: for it, the island and the lifts are not asked. `src/core/life-aboard.js` sends the pieces away when a flight comes, when the ship has another deck or goes (LIFE_LEFT_DECK).
 - **It makes way**: `parkedBut` of `stands.js` counts a stand that only holds life as free, and `runOperation` takes the scene away when a flight starts there (LIFE_MADE_WAY). What a padlock holds, or something else names, stays.
-- The checks say nothing of a ladder that leans on its aircraft, nor of its year; the briefing and the exports leave it out (`picture.js`).
+- **What moves comes first** (`FIRST` in `index.js`), and is not ticked at first (`KINDS_USUAL`): `world.state` then has it, and the statics keep off its stands. `played.js` reads the mission for both: the session, when those of the mission leave and land on each airfield (`moves`), the ways of the players, where the enemy is, and the conditions of the triggers that look at a whole side (`isWatched`).
+- **The traffic** (`traffic.js`): `flightAt` draws an hour, then a base, those of the players first, then what the flight does (`MAKERS`), and keeps the first that `checked` lets through: the hours on the runways (`isQuietAt`, `APART_S`), the stands, how many are up at once (`flying`), then its way. One that lands nowhere counts as up until the end of the session: nobody knows what DCS does of it. `fromEnemyKm` of `life.json` is the distance from the enemy; with 80, four drawn missions in ten have no traffic.
+- **The fights** (`battles.js`): everything fires at a place and by the hour, as a list of `hold` until an hour and `fireAtPoint`, without any trigger; all of it is immortal and unseen by others, so it can neither meet anybody nor end. Two forces left face to face did not fire in DCS, or were gone in two minutes. Without an enemy in the mission nor a `foe`, nothing (`NO_FOE`).
+- **Where a flight parks once it has landed** (`src/core/landing-stands.js`, `set_landing_stands`): `parking_landing`, the number of the stand, and `parking_landing_id`, its name, in each unit, as the DCS editor writes them; `UnitView.landingStandId` and `landingStand`. `putRoute` takes them away with the airfield where the route ended. Nobody has seen DCS follow them yet.
+- `add_flight` with `peaceful`: no weapon, no task (« Nothing »), holds its fire, does not swerve, radar off.
+- The checks say nothing of a ladder that leans on its aircraft, nor of its year, nor anything of what flies or fights there; a file that only has life added to it is still one that nobody touched. The briefing and the exports leave it out (`picture.js`), but for one line of the situation (`src/export/life.js`).
 
 ## 9 · Checks — `src/core/checks.js`
 

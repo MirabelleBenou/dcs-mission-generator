@@ -36,6 +36,22 @@ yet**: how many objects, and where they stand, is still to be confirmed in the g
 - The order of « Generate… » has it too, and the assistant: « put some life on the base ».
 - By hand, the same equipment is in the list of the buildings, and any static can stand on a parking stand.
 
+**Traffic in the sky, and fights far away.** Two more boxes in « Give life », not ticked at first. No script, and the mission is no other
+one: same draw, same threat, same checks, same file for Mission Plan. **Neither has been tried in DCS yet**, and the page says so.
+
+- **Air traffic**: friendly flights go from one base to another, turn around theirs, come in from far away, leave, or only pass over, at
+  hours spread over the session. They have no weapon, no radar on, a frequency of their own, and types of the country and of the year. Each
+  one that lands has a stand that nobody else gets. Nothing moves on the base of the players in the ten minutes before the first of them
+  leaves, nor, where it has one runway, until they are back; the ways of the players stay clear, and so do the zones of the triggers that
+  watch a whole side. Nothing comes within 80 km of an enemy that the mission has: near the front there may be no flight at all, and the
+  page says why.
+- **Fights far away**: smoke on the horizon; with « Normal », a battery on each side that fires at a field every eight minutes; with « Rich »,
+  tanks that shell each other and two fighters high up. It lasts as long as the session, further from the players and from the objective than
+  any of its weapons goes. On a mission without an enemy, the page asks which country it is.
+- The count says « 62 objects, 5 flights »; one touch still takes all of it away. On the map, the ways of the traffic are thin grey dots. The
+  briefing says one sentence and where the traffic is heard.
+- A `.miz` that says on which stand a flight parks after it has landed keeps it, and its copies do not take the same one.
+
 **The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
 parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
 tied to the ship: they move and turn with it. Never seen in DCS yet.
