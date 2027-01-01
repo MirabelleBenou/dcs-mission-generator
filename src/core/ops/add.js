@@ -15,6 +15,7 @@ import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, ship
 import { crateRange, isLoad } from '../transport.js';
 import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
+import { GROUP_KEYS } from './groups.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 
 const UNIT_SPEC = fields({
@@ -156,8 +157,12 @@ export function routed(ctx, group, table, route) {
   return putRoute(ctx, whole, [...pointsOf(table), ...route.map((point) => waypoint(ctx, whole, point))]).table;
 }
 
+/** On no map of the game: neither F10, nor the screens of an aircraft, nor the planner. */
+const HIDDEN = Object.fromEntries(['hiddenOnMap', 'hiddenOnMfd', 'hiddenOnPlanner'].map((name) => [GROUP_KEYS[name].key, true]));
+
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
-export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, look: given, massKg, meta }) {
+export function addOneStatic(ctx, state, input) {
+  const { side, country, type, pos, headingDeg = 0, name, livery, dead, hidden, look: given, massKg, meta } = input;
   const drawn = requireStatic(ctx, { type, look: given }, pos),
     look = massKg === undefined ? drawn : { ...drawn, mass: massOf(ctx.tables, { type, look: drawn }, massKg) },
     ids = nextIds(state),
@@ -178,6 +183,7 @@ export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg 
     livery: colours,
     dead,
   });
+  if (hidden) Object.assign(group, HIDDEN);
   const next = insertGroup(ctx, state, { side, country, category: 'static' }, fromJS(group), { source: 'placed', role: 'placed', ...meta });
   return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
 }
@@ -289,6 +295,7 @@ export const addStatic = defineOp({
     'name?': NAME,
     'livery?': NAME,
     'dead?': YES_NO,
+    'hidden?': YES_NO,
     'massKg?': MASS,
     'meta?': META,
   }),

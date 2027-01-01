@@ -82,5 +82,5 @@ export function requireStatic({ tables, terrain }, { type, look }, place) {
 
 /** Is this static an aircraft, by its DCS category? It can stand on an airfield. */
 export const isAircraftStatic = (kind) => kind === 'Planes' || kind === 'Helicopters';
-/** What the ground must know of a static, by its DCS category. */
-export const staysLike = (kind) => ({ aircraft: isAircraftStatic(kind), ship: kind === 'Ships' });
+/** What the ground must know of a static, by its DCS category. Whatever it is, it can stand on a parking stand. */
+export const staysLike = (kind) => ({ aircraft: isAircraftStatic(kind), ship: kind === 'Ships', onStand: true });

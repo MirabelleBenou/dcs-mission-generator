@@ -1,0 +1,141 @@
+{
+ "note": [
+  "What gives life to a base. Kept by hand.",
+  "levels: by level, the ceiling of the mission (statics) and the number of bases; then, by base, how many aircraft, how many things around them, how many camps beside it, and how many helicopters in the grass around a pad. They wait for a measure in DCS.",
+  "hosts: by map, then by side, the countries whose base it is when nobody of a real country flies from there, the first that the mission has on that side; from, until: in which years. joint: the task forces, that fly everything."
+ ],
+ "levels": {
+  "light": {
+   "statics": 40,
+   "bases": 1,
+   "aircraft": 4,
+   "objects": 8,
+   "camps": 0,
+   "helicopters": 2
+  },
+  "normal": {
+   "statics": 100,
+   "bases": 2,
+   "aircraft": 8,
+   "objects": 20,
+   "camps": 1,
+   "helicopters": 4
+  },
+  "rich": {
+   "statics": 200,
+   "bases": 4,
+   "aircraft": 16,
+   "objects": 45,
+   "camps": 2,
+   "helicopters": 6
+  }
+ },
+ "joint": [
+  "CJTF Blue",
+  "CJTF Red"
+ ],
+ "hosts": {
+  "any": {
+   "blue": [
+    {
+     "country": "USA"
+    }
+   ],
+   "red": [
+    {
+     "country": "USSR",
+     "until": 1991
+    },
+    {
+     "country": "Russia"
+    },
+    {
+     "country": "USSR"
+    }
+   ]
+  },
+  "Syria": {
+   "red": [
+    {
+     "country": "Syria"
+    }
+   ]
+  },
+  "GermanyCW": {
+   "blue": [
+    {
+     "country": "USA"
+    },
+    {
+     "country": "Germany"
+    }
+   ]
+  },
+  "PersianGulf": {
+   "red": [
+    {
+     "country": "Iran"
+    }
+   ]
+  },
+  "Iraq": {
+   "red": [
+    {
+     "country": "Iraq"
+    }
+   ]
+  },
+  "Falklands": {
+   "blue": [
+    {
+     "country": "UK"
+    }
+   ],
+   "red": [
+    {
+     "country": "Argentina"
+    }
+   ]
+  },
+  "Normandy": {
+   "blue": [
+    {
+     "country": "USA"
+    },
+    {
+     "country": "UK"
+    }
+   ],
+   "red": [
+    {
+     "country": "Third Reich"
+    }
+   ]
+  },
+  "TheChannel": {
+   "blue": [
+    {
+     "country": "UK"
+    }
+   ],
+   "red": [
+    {
+     "country": "Third Reich"
+    }
+   ]
+  },
+  "SinaiMap": {
+   "blue": [
+    {
+     "country": "Israel"
+    }
+   ],
+   "red": [
+    {
+     "country": "Egypt",
+     "until": 1978
+    }
+   ]
+  }
+ }
+}
