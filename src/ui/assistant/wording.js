@@ -74,7 +74,7 @@ const PUT = { vehicle: 'addGroup', ship: 'addGroup', static: 'addStatic', plane:
 function groupWords(thing, ctx) {
   const { before, after, isCounted } = ctx, { id } = thing, [was, is] = [before, after].map((state) => groupById(state, id));
   if (!was) return isCounted(is) ? [] : [{ label: op(is.meta?.template ? 'placeTemplate' : PUT[is.category]),
-    detail: `${groupTitle(is)}, ${composition(is)}` }];
+    detail: titled(groupTitle(is), composition(is)) }];
   if (!is) return goneGroup(was, ctx);
   const leaves = new Set(thing.leaves);
   const take = (test) => {
@@ -85,6 +85,9 @@ function groupWords(thing, ctx) {
   const lines = GROUP.flatMap((rule) => rule({ was, is, take, title: groupTitle(was), table: thing.is.table, ...ctx }));
   return [...lines, ...left([...leaves], groupTitle(was))];
 }
+
+/** « ZSU-23-4 Shilka, 2 × ZSU-23-4 Shilka » says it twice: a group that DCS names by its type is named once. */
+export const titled = (title, made) => (made.endsWith(title) ? made : `${title}, ${made}`);
 
 function goneGroup(was, ctx) {
   const scripts = hasScript(ctx.before, was.id) ? `, ${says('withScript')}` : '';

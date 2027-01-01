@@ -186,3 +186,13 @@ test('a check of the proposal names a site by what it is', () => {
   assert.ok(checks.some((line) => /à portée de tir/.test(line) && line.includes(groupTitle(site))), checks.join('\n'));
   assert.doesNotMatch(checks.join('\n'), CODE);
 });
+
+test('a decoy is told to who makes the mission, and a group named by its type is named once', () => {
+  const draft = draws({ genre: 'interdiction', difficulty: 'hard', flights: [{ aircraft: 'plane', count: 2 }],
+    objective: { kind: 'convoy' } });
+  const enemy = proposalOf(draft, env).changes.find((line) => line.startsWith('Adversaire'));
+  assert.match(enemy, /Colonne logistique, leurre/);
+  const put = changed(blankDraft(), ['add_group', { side: 'red', pos: { place: 'Homs', towards: 'E', km: 15 },
+    units: [{ type: 'ZSU-23-4 Shilka', count: 2 }] }]);
+  assert.match(proposalOf(put, env).changes.join('\n'), /Poser un groupe\s: 2 × ZSU-23-4 Shilka$/m);
+});

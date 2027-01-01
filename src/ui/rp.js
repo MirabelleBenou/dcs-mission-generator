@@ -313,6 +313,8 @@ export function overlay(name, zIndex) {
 
 /** On a small screen something must still be seen: what stands at the bottom counts for no more than this part of the height. */
 const MOST_COVERED = 0.6;
+/** Under the sheet of the assistant nothing at all is seen: more of the height counts, and the symbols keep their own size clear. */
+const MOST_UNDER_SHEET = 0.8, SYMBOL_PX = 28;
 
 /**
  * Shows all these points, or the whole theatre without any.
@@ -320,9 +322,11 @@ const MOST_COVERED = 0.6;
  */
 export function showOnMap(points = [], maxZoom = 13, morePx = 0) {
   if (points.length) {
-    const covered = Math.min(coveredPx() + morePx, map().getSize().y * MOST_COVERED);
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered],
-      paddingTopLeft: [0, bandPx()] });
+    const isSqueezed = document.body.matches('.mg-assisted.mg-drafting') && matchMedia('(max-width: 1023.98px)').matches;
+    const covered = Math.min(coveredPx() + morePx, map().getSize().y * (isSqueezed ? MOST_UNDER_SHEET : MOST_COVERED));
+    const clear = isSqueezed ? SYMBOL_PX : 0;
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(isSqueezed ? 0 : 0.2), { animate: false, maxZoom,
+      paddingBottomRight: [clear, covered + clear], paddingTopLeft: [clear, bandPx() + clear] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());

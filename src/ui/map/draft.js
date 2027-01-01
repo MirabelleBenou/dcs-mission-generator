@@ -5,7 +5,9 @@
 import { distance } from '../../core/geo.js';
 import { diffOf } from '../../core/ops/registry.js';
 import { groupById } from '../../core/views.js';
+import { t } from '../i18n.js';
 import { leaflet, overlay, toLatLng } from '../rp.js';
+import { groupTitle } from '../titles.js';
 import { INK, PAPER } from './look.js';
 import { markLayer } from './marks.js';
 import { where } from './where.js';
@@ -33,11 +35,15 @@ export function changesOnMap({ base, state }) {
   return found;
 }
 
-const cross = { html: '<span class="mg-offer-no">×</span>', size: 24 };
+// as large as a finger: it is touched to know what goes away
+const cross = { html: '<span class="mg-offer-no">×</span>', size: 44, look: 'mg-gone', focusable: true };
+
+/** « Dépôt, retiré ». */
+export const goneTitle = (group) => t('map.gone', { name: groupTitle(group) });
 
 /** The crosses, and a line from where a group stood to where it goes. */
 export function draftLayer() {
-  const marks = markLayer('draft', 604, 'mg-mark'), lines = overlay('draft-lines', 602), { pane } = lines.options;
+  const marks = markLayer('draft', 630, 'mg-mark'), lines = overlay('draft-lines', 602), { pane } = lines.options;
   lines.getPane().style.pointerEvents = 'none';
   let drawn = null;
   return {
@@ -48,8 +54,9 @@ export function draftLayer() {
           .polyline([from, to].map(toLatLng), { pane, interactive: false, ...line }).addTo(lines));
         drawn = proposed;
       }
-      const gone = [...(proposed?.left ?? []), ...(proposed?.moved ?? []).map(({ from }) => from)];
-      marks.draw(new Map(gone.map((group, i) => [`gone ${i}`, { at: where(group).at, ...cross }])));
+      const gone = [...(proposed?.left ?? []).map((group) => ({ group, grip: `gone ${group.id}`, title: goneTitle(group) })),
+        ...(proposed?.moved ?? []).map(({ from }) => ({ group: from, grip: `gone ${from.id}`, title: groupTitle(from) }))];
+      marks.draw(new Map(gone.map(({ group, grip, title }) => [grip, { at: where(group).at, grip, title, ...cross }])));
     },
   };
 }

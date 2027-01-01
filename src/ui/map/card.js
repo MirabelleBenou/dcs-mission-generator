@@ -59,7 +59,8 @@ function lookOf({ kind, view }, tables) {
 /** What a thing of a proposal is, whose it is, and what becomes of it. Nothing there is to be changed: there is no button for it. */
 function proposedContent({ session }, thing, tables, { title, becomes }) {
   const { kind, key, view } = thing, lines = becomes(key);
-  const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
+  const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true,
+    onClick: () => (thing.close ? thing.close() : session.selection.set(null)) });
   return [
     el('header', {}, lookOf(thing, tables), el('b', {}, title), close),
     kind === 'group' && el('p', {}, [sideName(view.side), composition(view)].join(', ')),

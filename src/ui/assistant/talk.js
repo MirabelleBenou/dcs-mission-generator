@@ -20,6 +20,17 @@ export const MOST_TURNS = 12;
 /** What is sent again at each turn: past that, the oldest requests are forgotten. */
 const MOST_KEPT = 160000;
 
+/** The first message of a request: what is asked, and the mission as it stands. */
+function opening(request, draft, env, news) {
+  const summary = missionSummary({ state: draft.state, ...env }, { isFresh: draft.isFresh && !isChanged(draft) });
+  return [{ role: 'user', content: [{ type: 'text', text: requestText(request, summary, { news }) }] }];
+}
+
+const lettersWith = (own, env) => lettersOf([systemText(), toolList(env), own]);
+
+/** What the first turn of a request on this mission sends, before anything is written in it: what the lowest limit is counted on. */
+export const openingLetters = (draft, env) => lettersWith(opening('', draft, env, ''), env);
+
 /**
  * @param {{ send: Function }} service  as `claudeService` gives it
  * @returns {{ ask: (request: object) => Promise<Answer>, forget: () => void }}
@@ -37,8 +48,7 @@ export function createTalk(service) {
    *   `pause`: gives the page its turn between two calls, for a draw takes a while
    */
   async function ask({ request, draft, env, news = '', signal, purse = openPurse, model, onDoing = () => {}, pause = async () => {} }) {
-    const summary = missionSummary({ state: draft.state, ...env }, { isFresh: draft.isFresh && !isChanged(draft) });
-    const own = [{ role: 'user', content: [{ type: 'text', text: requestText(request, summary, { news }) }] }];
+    const own = opening(request, draft, env, news);
     const system = systemText(), tools = toolList(env), refused = [], spent = { input: 0, output: 0, turns: 0 };
     let now = draft, short = null;
     const done = (say) => {
@@ -47,7 +57,8 @@ export function createTalk(service) {
     };
     // from here on, nothing of what goes out changes but what is added at its end: what the model thought holds for that alone
     const before = withinReach(exchanges, (some) => isUseful(purse.next(lettersOf([system, tools, some, own]), false)));
-    if (!before) throw new ServiceError('LIMIT_TOO_LOW', { dollars: leastLimit(model, lettersOf([system, tools, own])) });
+    // the very amount that the settings say, unless what is written here is long enough to raise it
+    if (!before) throw new ServiceError('LIMIT_TOO_LOW', { dollars: leastLimit(model, lettersWith(own, env)) });
     for (let turn = 1; ; turn++) {
       const messages = [...before, ...own], room = purse.next(lettersOf([system, tools, messages]), turn === MOST_TURNS);
       // not even a last word is left: it ends there, with what was done so far

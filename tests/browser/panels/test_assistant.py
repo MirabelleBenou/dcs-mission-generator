@@ -1,5 +1,6 @@
 """The assistant, with a service that plays its part: what is proposed shows and touches nothing, and the key goes to one address."""
 import json
+import re
 
 import pytest
 
@@ -451,3 +452,82 @@ def test_the_panel_speaks_both_languages_and_holds_in_every_theme(assisted):
     page.locator('#btn-lang').click()
     assert page.locator('.mg-a-card h3').inner_text().upper() == 'PROPOSAL'
     assert page.locator('.mg-draft-band b').inner_text() == 'Proposal of the assistant.'
+
+
+def removal(mission):
+    """A strike that is applied, then a proposal that takes all of one enemy group away."""
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.click('[name="assistant.apply"]')
+    foe = page.evaluate("""() => missionGenerator.store.run('list_objects', { kind: 'group', limit: 200 }).items
+        .find(({ id }) => missionGenerator.store.run('get_object', { ref: { kind: 'group', id } }).object.side === 'red').id""")
+    mission.service.answers += [calls(('change_mission', {'operations': [
+        {'op': 'delete_objects', 'input': {'refs': [{'kind': 'group', 'id': foe}], 'evenIfReferenced': True}}]})), words('Parti.')]
+    ask(mission, 'Moins')
+    proposed(mission)
+
+
+@pytest.mark.parametrize('size', SIZES)
+def test_the_cross_of_what_is_taken_away_says_what_goes(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    removal(mission)
+    page.click('[name="assistant.close"]')
+    cross = page.locator('.mg-mark.mg-gone').first
+    assert cross.get_attribute('title').endswith(', retiré')
+    cross.tap() if touch else cross.click()
+    rows = page.locator('.mg-folded-list button.mg-item')
+    if rows.count():
+        rows.first.click()
+    said = page.locator('.mg-card-map').inner_text()
+    assert 'Rouge, ' in said and 'Supprimer' in said, said
+
+
+def test_a_change_of_language_writes_the_whole_card_again(assisted):
+    mission = assisted(STRIKE, words('Voilà.'))
+    page = mission.page
+    ask(mission)
+    card = proposed(mission)
+    assert any(line.startswith('Générer') for line in card.locator('[data-part=changes] li').all_inner_texts())
+    page.evaluate("document.getElementById('btn-lang').click()")
+    lines = card.locator('[data-part=changes] li').all_inner_texts()
+    assert any(line.startswith('Generate') for line in lines) and not any('Générer' in line for line in lines), lines
+
+
+@pytest.mark.parametrize('size', ['tablet', 'phone'])
+def test_the_open_sheet_leaves_what_is_proposed_in_sight(assisted, size):
+    width, height, touch = SIZES[size]
+    mission = assisted(STRIKE, words('Voilà.'), width=width, height=height, touch=touch)
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.wait_for_timeout(400)
+    objective = page.locator('.mg-mark.mg-proposed[title*="dump"], .mg-mark.mg-proposed[title*="Dépôt"]').first.bounding_box()
+    band, sheet = [page.locator(one).bounding_box() for one in ('.mg-draft-band', '.mg-assistant')]
+    middle = objective['y'] + objective['height'] / 2
+    assert band['y'] + band['height'] < middle < sheet['y'], (band, objective, sheet)
+
+
+def test_what_cannot_be_done_yet_says_why(assisted):
+    mission = assisted(key=None, width=800, height=1090, touch=True)
+    page = mission.page
+    assert 'il faut une clé' in page.locator('.mg-a-sends').inner_text()
+    assert page.locator('[name="assistant.send"]').is_disabled()
+    assert 'pas l’abonnement Claude' in page.locator('.mg-a-setup').inner_text()
+
+
+def test_the_settings_and_the_refusal_say_the_same_lowest_limit(assisted):
+    mission = assisted()
+    page = mission.page
+    page.click('[name="assistant.settings"]')
+    for name, value in (('model', 'claude-opus-5-6'), ('limit', '0.1')):
+        page.locator(f'[name="assistant.{name}"]').evaluate(
+            "(field, value) => { field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); }", value)
+    short = page.locator('.mg-a-setup .mg-a-short').inner_text()
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    error.wait_for()
+    amount = re.search(r'au moins (\S+)\s\$', short).group(1)
+    assert re.search(rf'au moins {amount}\s\$', error.inner_text()), (short, error.inner_text())

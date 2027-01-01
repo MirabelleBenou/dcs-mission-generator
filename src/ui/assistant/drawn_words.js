@@ -14,7 +14,8 @@ import { groupTitle, objectiveOf, templateName } from '../titles.js';
 import { hasText, t } from '../i18n.js';
 import { composition, listText } from '../words.js';
 import { baseNameOf, roleInDraw } from './summary.js';
-import { fromBase } from './wording.js';
+import { fromBase, titled } from './wording.js';
+import { kindOfSlot } from '../../engine/names.js';
 
 const says = (name, params) => t(`assistant.says.${name}`, params);
 const said = (label, detail) => ({ label, detail });
@@ -44,7 +45,7 @@ export function drawnWords({ base, state }, env) {
       ...flights.map((group) => said(says('flights'), textOf(group))),
       ...ours.map((site) => said(t('list.role.friendly'), siteName(site))),
       ...foesText(state, foes, isAbout).map((text) => said(level, text)),
-      ...own.map((group) => said(t('op.delete'), `${groupTitle(group)}, ${composition(group)}`)),
+      ...own.map((group) => said(t('op.delete'), titled(groupTitle(group), composition(group)))),
       former.length > 0 && said(null, says('redrawn', { count: countText(former) || t('count.groups', { n: former.length }) })),
     ].filter(Boolean),
     long: [...[...foes, ...ours].map((site) => said(siteName(site), madeOf(site))).filter(({ label, detail }) => label !== detail),
@@ -88,7 +89,9 @@ function foesText(state, sites, isAbout) {
   return [first, ...rest.map((site) => {
     const own = armsOf(site), [{ meta }] = site;
     if (meta.role === 'fighters') return says('fighters', { made: madeOf(site) });
-    return own.n ? says('with', { what: siteName(site), arms: listText(own.names) }) : siteName(site);
+    // whoever makes the mission is told which column is not the one to stop
+    const what = kindOfSlot(meta.slot ?? '') === 'decoy' ? says('decoy', { what: siteName(site) }) : siteName(site);
+    return own.n ? says('with', { what, arms: listText(own.names) }) : what;
   })].filter(Boolean);
 }
 

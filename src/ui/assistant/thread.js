@@ -34,8 +34,12 @@ function errorText({ code, params }) {
   return params.dollars ? t('assistant.error.LIMIT_TOO_LOW', { dollars: dollarsText(params.dollars) }) : t('assistant.error.TOO_LONG');
 }
 
+/** Those after which nobody knows what the service has done: what is counted is the most that it can be. */
+const CUT_SHORT = ['STOPPED', 'NETWORK', 'NOT_READ'];
+
 const errorView = (entry, { retry, setup }) => el('div', { class: 'mg-a-error', role: 'alert' },
   el('p', {}, errorText(entry), ' ', t('assistant.error.same')), entry.spent && spentNote(entry.spent),
+  entry.spent && CUT_SHORT.includes(entry.code) && note(t('assistant.spent.ceiling')),
   el('div', { class: 'mg-a-actions' }, OF_THE_SETTINGS.includes(entry.code)
     && button({ label: t('assistant.settings'), name: 'assistant.setup', onClick: setup }),
   entry.request && button({ label: t('assistant.retry'), name: 'assistant.retry', onClick: () => retry(entry) })));
@@ -81,6 +85,10 @@ const part = (id, lines, look = '') => lines.length > 0 && el('div', { class: `m
 
 /** The ones that somebody opened: they stay so, whatever is written again around them. */
 const opened = new WeakSet();
+/** A card that is written again stays open, or folded, as it was. */
+export const stayOpen = (before, after) => {
+  if (opened.has(before)) opened.add(after);
+};
 const folded = (proposal) => el('details', { class: 'mg-a-part', 'data-part': 'details', open: opened.has(proposal),
   ontoggle: ({ target }) => opened[target.open ? 'add' : 'delete'](proposal) },
 el('summary', {}, t('assistant.details')), listOf(proposal.details));
@@ -106,6 +114,7 @@ function pasteView({ text, isBack }, { paste }) {
   };
   return el('section', { class: 'mg-a-card mg-a-paste' },
     isBack && el('p', { class: 'mg-a-short' }, t('assistant.paste.back')),
+    !isBack && note(t('assistant.paste.long')),
     el('h4', {}, t('assistant.paste.text')), given,
     button({ label: t('assistant.paste.copy'), icon: 'copy', name: 'assistant.copy', onClick: () => copy(given) }),
     el('h4', {}, t('assistant.paste.answer')), answer, refusal,
