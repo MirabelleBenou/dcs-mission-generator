@@ -65,10 +65,12 @@ export function drawPoint(random, progress, world, base) {
   }
   const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
   if (atLine) return atLine;
-  const furthestM = reach.maxM + (isTooFar ? progress * FURTHER_M : 0);
-  return (islands && drawLand(random, islands, base, [reach.minM, furthestM]))
-    ?? travel(base, random() * 360, between(random, reach.minM, furthestM));
+  return drawWithin(random, world.terrain, base, [reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)]);
 }
+
+/** A point so far from a place, at least and at most; of the land, on a map of islands. */
+export const drawWithin = (random, { islands }, place, [leastM, mostM]) => (
+  (islands && drawLand(random, islands, place, [leastM, mostM])) ?? travel(place, random() * 360, between(random, leastM, mostM)));
 
 /** A point of the islands, this far from a place at least and at most: anywhere around it, all would fall in the sea. */
 function drawLand(random, { sideM, middles }, place, [leastM, mostM]) {

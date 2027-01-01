@@ -8,7 +8,7 @@ import { GENRES, genresOn } from '../../../src/engine/genres.js';
 import { createRandom } from '../../../src/engine/random.js';
 import { drawPoint } from '../../../src/engine/search.js';
 import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
-import { genresAnywhere, terrain } from './theatre.js';
+import { terrain } from './theatre.js';
 
 const WITHOUT = { MarianaIslands: ['support'], MarianaIslandsWWII: ['support', 'interdiction'] };
 const isOfIslands = { skip: !terrain.islands && `${THEATRE} is no map of islands` };
@@ -30,12 +30,23 @@ test('from every airfield of the islands, a helicopter and a plane have somethin
   // Pagan is alone in the north, out of reach of a helicopter
   const fields = terrain.airfields.filter(({ stands, name }) => stands.length >= 4 && !name.startsWith('Pagan'));
   assert.ok(fields.length >= 7);
-  for (const genre of genresAnywhere) for (const { id, name } of fields) for (const type of ['Mi-24P', 'A-10A']) {
+  for (const genre of ['strike', 'airDefence']) for (const { id, name } of fields) for (const type of ['Mi-24P', 'A-10A']) {
     const order = orderOf(genre, type, { players: { flights: [{ type, count: 2, airfieldId: id }] } });
     const { after, result } = play(order, terrain);
     assert.ok(result.summary, `${genre} ${type} ${name}: ${JSON.stringify(result.refused)}`);
     const onLand = groups(after).filter(({ category }) => category === 'vehicle').flatMap(({ units }) => units);
     for (const unit of onLand) assert.notEqual(terrain.ground(unit), 'water', `${genre} ${type} ${name}`);
+  }
+});
+
+test('men are taken from one clearing to another, and no tree stands where a helicopter comes down', isOfIslands, () => {
+  for (const type of ['UH-1H', 'Mi-8MT']) for (let i = 0; i < 6; i++) {
+    const { result } = play(orderOf('transport', type, { seed: `clearing ${i}`, side: type === 'UH-1H' ? 'blue' : 'red' }), terrain);
+    assert.ok(result.summary, `${type} ${i}: ${JSON.stringify(result.refused)}`);
+    const { x, y } = result.summary.objective;
+    for (let dx = -60; dx <= 60; dx += 5) for (let dy = -60; dy <= 60; dy += 5) if (Math.hypot(dx, dy) <= 60) {
+      assert.equal(terrain.ground({ x: x + dx, y: y + dy }), 'free', `${type} ${i}: ${dx}, ${dy} from the drop-off`);
+    }
   }
 });
 

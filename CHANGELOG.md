@@ -82,6 +82,16 @@ half after the first shot, before the pilots came.
 - The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
 - « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
 
+**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
+of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
+
+- The generator draws strikes, air defence and transports there, and ships at sea for the flights that are to leave from one. It does not offer
+  a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
+  road most often when you ask for a place.
+- The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
+- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
+- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
+
 **What DCS has shown since.**
 
 - **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.
@@ -135,16 +145,6 @@ T-72 by T-55 and make it rain », « further from the town ».
   that it cannot spend, in the place of reasons of budget or of ranges. A success is promised, on the page and in the briefing, when there
   is something to destroy: a bridge, a building, aircraft or units, and not a bare runway. An airfield of a side that has nothing is left
   bare, and before 1961 nothing born later is put on one.
-
-**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges, read on the DCS map tiles that
-the DCS Olympus team shares. The two maps leave the list of those without their ground. Each file is downloaded once (less than 1 MB), and has
-its offline page.
-
-- The generator draws strikes and air defence there, from any airfield but Pagan for a helicopter, and ships at sea for the flights that are to
-  leave from one. It does not offer a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An
-  interdiction of today finds its road most often when you ask for a place.
-- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
-- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
 
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded

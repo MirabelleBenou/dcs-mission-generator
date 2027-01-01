@@ -27,7 +27,7 @@ export const { far, theirs, ours } = {
 }[THEATRE];
 
 /** The genres that find a place on this map wherever they look: on islands, the others want more open ground, or a longer road. */
-export const genresAnywhere = terrain.islands ? ['strike', 'airDefence'] : Object.keys(GENRES);
+export const genresAnywhere = terrain.islands ? ['strike', 'airDefence', 'transport'] : Object.keys(GENRES);
 
 /** What has to have a sea cannot be asked of a map that has none: the test says so, and is skipped. */
 export const seaTest = (name, run) => test(name, { skip: THEATRE === 'Nevada' && `${THEATRE} has no sea` }, run);
