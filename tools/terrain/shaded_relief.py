@@ -6,7 +6,7 @@ light, and hardly anything of the other direction. Followed from a shore to the 
 altitude, which is known at both ends: it is 0. What is missing between the two is where the shade says the least, in the dark of the
 cliffs and in the full light. The contour lines of the world, every 200 m, and a little of what is beside give the rest.
 
-    python3 shaded_relief.py --theatre MarianaIslands --shade <relief.pmtiles> --basemap <fond.pmtiles> --out elevation.npy
+    python3 shaded_relief.py --theatre MarianaIslands --shade <relief.pmtiles> --basemap <fond.pmtiles> --sea sea.npz --out elevation.npy
 
 It is the relief of the world, and not that of the game. The result is that of elevation.py.
 """
@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from basemap import Basemap, features
+from ground import read_cover, sea_cells
 from projection import from_pixels, to_pixels
 from theatres import CELL_M, GRIDS
 from tiles import TILE
@@ -221,6 +222,7 @@ def main():
     p.add_argument('--theatre', required=True, choices=GRIDS)
     p.add_argument('--shade', required=True, help='relief.pmtiles of a basemap')
     p.add_argument('--basemap', required=True, help='fond.pmtiles of the same, for its contour lines')
+    p.add_argument('--sea', required=True, help='the cover of zoom 11, whole: where it says all water the altitude is 0')
     p.add_argument('--out', required=True)
     a = p.parse_args()
     shade, tiles = Basemap(a.shade), {}
@@ -228,7 +230,9 @@ def main():
         image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
         if image.ndim == 3 and image.shape[2] == 4 and image[:, :, 3].any():
             tiles[column, row] = image[:, :, 3]
-    np.save(a.out, relief(a.theatre, tiles, shade.zoom, Basemap(a.basemap)))
+    metres = relief(a.theatre, tiles, shade.zoom, Basemap(a.basemap))
+    metres[sea_cells(read_cover(a.sea)[0], GRIDS[a.theatre]) & ~(metres > 0)] = 0
+    np.save(a.out, metres)
 
 
 if __name__ == '__main__':
