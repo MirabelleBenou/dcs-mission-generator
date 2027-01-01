@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { countsOf, ensembleOf, goesIn, middleOfBox, problemOfEnsemble, within } from '../../../src/core/ensembles.js';
 import { check } from '../../../src/core/checks.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
-import { isServiceTruck } from '../../../src/core/ops/farp.js';
+import { isServiceTruck } from '../../../src/core/pad-trucks.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { createStore } from '../../../src/core/store.js';
 import { countryHas, typeInfo } from '../../../src/core/tables.js';
