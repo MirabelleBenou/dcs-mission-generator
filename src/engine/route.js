@@ -65,7 +65,8 @@ export function planRoute(random, need) {
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, home, isFromShip, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
+function drawLine(random, asked, { isUsual, isOverWater }) {
+  const { base, objective, home, isFromShip, terrain, category, arrivalDeg, longestM, closeTo } = asked;
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;

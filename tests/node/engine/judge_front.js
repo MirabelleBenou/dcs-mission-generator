@@ -57,7 +57,8 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
 
   // men are taken to our own side, or just in front: further, it is said
   const isHome = order.genre === 'transport';
-  if (isHome && !behindM && objectiveM > AHEAD_M && !told.includes('DROP_ACROSS_THE_LINE')) say('F1 across the line and not told', 'drop-off', objectiveM);
+  if (isHome && !behindM && objectiveM > AHEAD_M && !told.includes('DROP_ACROSS_THE_LINE'))
+    say('F1 across the line and not told', 'drop-off', objectiveM);
   if (!isHome && objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
   if (behindM && !isGiven(struck) && (objectiveM < behindM[0] - RUNWAY_M || objectiveM > behindM[1] + RUNWAY_M)) {
     say('F1 not as deep as the real one', 'objective', objectiveM);

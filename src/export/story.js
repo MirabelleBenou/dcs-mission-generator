@@ -5,11 +5,12 @@
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the
- *   objective, when it is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the
- *   mission; `waves`: the flights that do not go over the objective together, the first ones first; `stops`: the column has reached the end
- *   of its way, at that hour, before the players can stop it: it is to be destroyed there, and nobody is told that it must not reach it;
- *   of a transport, `place` is where the men get off, `byS` the hour by which they have to, `lateS` that of the patrol that comes after it
+ *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[],
+ *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
+ *   the hour of the column at that place, in seconds from the start of the mission; `waves`: the flights that do not go over the objective
+ *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
+ *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
+ *   hour by which they have to, `lateS` that of the patrol that comes after it
  */
 import { distance } from '../core/geo.js';
 

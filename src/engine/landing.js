@@ -80,7 +80,8 @@ const hasRoomFor = (world, flight, spot, axisDeg) => world.terrain.slopeDeg(spot
 function marksAround(world, flights, middle, axisDeg, isGood = () => true) {
   const taken = [];
   for (const flight of flights) {
-    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle)).map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
+    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle))
+      .map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
     const spot = wanted.find((p) => taken.every((other) => distance(other, p) >= MARKS_APART_M) && isGood(p)
       && hasRoomFor(world, flight, p, axisDeg));
     if (!spot) return null;
@@ -164,7 +165,8 @@ function keptPickup(world, drop) {
   if (!marks) return null;
   const left = [...keptMen];
   const zones = marks.map((mark, i) => ({ ...mark,
-    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups).map(({ id, units }) => ({ groupId: id, units })) }));
+    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups)
+      .map(({ id, units }) => ({ groupId: id, units })) }));
   return { ...middle, isKept: true, zones, trips: Infinity };
 }
 
@@ -184,9 +186,12 @@ function searchPickup(world, base, drop) {
     const nearOwn = range === PICKUP_M.beside;
     for (let i = 0; i < TRIES.pickups; i++) {
       const spread = nearOwn ? 180 : PICKUP_SPREAD_DEG[i < TRIES.pickups / 2 ? 0 : 1];
-      const p = travel(base, axis + between(random, -spread, spread), between(random, range[0], Math.min(range[1], Math.max(range[0], straight * 0.6))));
+      const headingDeg = axis + between(random, -spread, spread), furthest = Math.min(range[1], Math.max(range[0], straight * 0.6));
+      const p = travel(base, headingDeg, between(random, range[0], furthest));
       if (terrain.ground(p) !== 'free' || distance(p, drop) < Math.max(ONWARD.leastM, ONWARD.share * straight)) continue;
-      if (line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side)) : distance(p, base) > distance(p, drop)) continue;
+      const isInFront = line ? line.depthM(p, order.side) < Math.min(PICKUP_DEPTH_M, line.depthM(base, order.side))
+        : distance(p, base) > distance(p, drop);
+      if (isInFront) continue;
       const trips = tripsIn(world, base, p, drop);
       if (!trips || !isQuiet(world, p) || isBesideAnother(world, p, nearOwn ? base.airfield : null)) continue;
       const axisDeg = headingTo(p, drop), marks = marksAround(world, flights, p, axisDeg, (q) => ground.apart(q, MARK_RADIUS_M));
@@ -208,7 +213,8 @@ function searchHolder(random, world, drop, marks, outDeg) {
   const owner = { year: means.year, side: order.side, country: world.mission.countryOf(order.side) };
   const template = resolverFor(owner, tables)(id, 'easy');
   // at home, unless the men themselves are taken just in front
-  const leastM = line ? Math.min(AT_HOME_M, line.depthM(drop, order.side)) : 0, isHome = (p) => !line || line.depthM(p, order.side) >= leastM;
+  const leastM = line ? Math.min(AT_HOME_M, line.depthM(drop, order.side)) : 0;
+  const isHome = (p) => !line || line.depthM(p, order.side) >= leastM;
   const accept = (p) => isHome(p) && marks.every((mark) => distance(p, mark) >= template.radiusM + HOLDS.offMarksM) && isQuiet(world, p);
   const area = { centre: drop, minM: HOLDS.minM, maxM: HOLDS.maxM, headingDeg: outDeg, spreadDeg: HOLDS.spreadDeg };
   const site = findSite(random, world, template, area, { side: order.side, face: travel(drop, outDeg, 5000), nearOwn: true, accept });
@@ -260,7 +266,8 @@ export function searchLanding(world, random, kind, base) {
 export function landingBeside(world, random, objective, base) {
   const { group, given } = objective, { last } = world.mission, { isKept } = world.order.objective;
   const before = isKept && last.drop && distance(last.drop, group) < SAME_PLACE_M ? [last.drop] : [];
-  const around = [300, 500, 800, 1200, BESIDE_THEM_M].flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
+  const around = [300, 500, 800, 1200, BESIDE_THEM_M]
+    .flatMap((metres) => LOOK.deg.map((deg) => travel(group, headingTo(group, base) + deg, metres)));
   const isOff = (p) => group.units.every((u) => distance(u, p) >= HOLDS.offMarksM);
   for (const p of [...before, ...around]) {
     if (!isOff(p) || !marksAround(world, world.players.flights, p, headingTo(base, p), isOff)) continue;

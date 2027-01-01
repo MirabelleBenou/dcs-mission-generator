@@ -25,12 +25,13 @@ import { pieceOf, templateInput } from './templates.js';
 import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
-  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyLate, whyObjective, whyOnAirfield, whyPad, whyPost,
-  whyRoute, whySecond,
+  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyLate, whyObjective, whyOnAirfield,
+  whyPad, whyPost, whyRoute, whySecond,
 } from './why.js';
 
 /** The role that a sort of group plays; every other one is air defence. */
-const ROLE_OF = { close: 'close', patrol: 'patrol', late: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly', second: 'objective' };
+const ROLE_OF = { close: 'close', patrol: 'patrol', late: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly',
+  second: 'objective' };
 /** What a group that comes with an objective is, in the name of its site. */
 const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD' };
 /** Helicopters find their ship again at a point of their own, once it has gone so far. */
@@ -224,7 +225,8 @@ function writeObjective(context, airfield) {
 /** The troops who hold the place where men get off: they are what the mission is about. */
 function writeHolder(context) {
   const { world, scene, nameFor } = context, notes = { role: 'friendly', slot: 'objective', why: whyObjective(world, scene) };
-  return { groupId: `$${writeTemplate(context, { ...scene.objective.holder, name: nameFor('friendly') }, notes, world.order.side)}.groupIds.0` };
+  const at = writeTemplate(context, { ...scene.objective.holder, name: nameFor('friendly') }, notes, world.order.side);
+  return { groupId: `$${at}.groupIds.0` };
 }
 
 /** The force to help, a site of its own: whoever takes ours in hand does not take the enemy's with it. */
@@ -413,7 +415,8 @@ function pointsOf(world, flight, padId, words) {
     return {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: words ? nameOfStop(words, p, i + 1) : p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
-      ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }),
+      ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };

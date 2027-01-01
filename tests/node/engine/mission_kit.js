@@ -65,7 +65,8 @@ export function firstMission(orderOf, terrain, hasIt, among = 20) {
 }
 
 /** What every judge has against a mission that was drawn. */
-export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews, judgeSupport, judgeFront, judgeTransport]
+export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews, judgeSupport, judgeFront,
+  judgeTransport]
   .flatMap((reads) => reads(mission, order, result, { terrain, tables }));
 
 /** What stands in a mission, without the ids: two missions that say the same are the same for whoever flies them. */

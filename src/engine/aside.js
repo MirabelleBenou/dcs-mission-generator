@@ -45,7 +45,8 @@ export function placeAside(random, world, scene, group) {
   const isOff = (p, reachM) => !isMoved || ways.every((way) => distanceToPath(p, way) > reachM + OFF_THE_WAY_M);
   const way = ways[0], layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
   const leastM = LEAST_M[group.slot] ?? LEAST_M.usual;
-  const looks = [...(isMoved ? [] : FURTHER_M.map((furtherM) => [true, furtherM])), ...[...FURTHER_M, FURTHEST_M].map((metres) => [false, metres])];
+  const looks = [...(isMoved ? [] : FURTHER_M.map((furtherM) => [true, furtherM])),
+    ...[...FURTHER_M, FURTHEST_M].map((metres) => [false, metres])];
   for (const [isOnTheWay, furtherM] of looks) for (const layout of layouts) {
     const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
     if (template.moving || (isOnTheWay && !template.rangeM)) continue;
@@ -54,7 +55,8 @@ export function placeAside(random, world, scene, group) {
       && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES) && isOff(p, reachM);
     const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);
     const area = { centre: objective, minM, maxM: minM + furtherM, headingDeg: objective.outDeg, spreadDeg: SPREAD_DEG };
-    const rules = { side: world.enemy, face: approach.ip, roadWithinM: furtherM === FURTHEST_M ? undefined : ROAD_WITHIN_M, wantsView: group.slot === 'earlyWarning', accept };
+    const rules = { side: world.enemy, face: approach.ip, roadWithinM: furtherM === FURTHEST_M ? undefined : ROAD_WITHIN_M,
+      wantsView: group.slot === 'earlyWarning', accept };
     const site = findSite(random, world, template, area, rules);
     if (site) return { ...site, template };
   }
@@ -81,7 +83,7 @@ const SAFE_KMH = 1;
  * @param {number} byS that hour, from the start of the mission
  * @returns {object|null} a plan, with `comesS`, when it is there
  */
-export function placeLate(random, world, scene, group, byS) {
+function placeLate(random, world, scene, group, byS) {
   const { terrain, means, enemy, ground, mission } = world, { objective, bases } = scene;
   const template = means.resolve(group.templateId, group.level, 'B'), { lengthM: columnM } = columnOf(template);
   const isEnemys = isTheirs(world, scene), marks = marksOf(objective), goal = roadOf(terrain, objective);
@@ -122,3 +124,27 @@ export function lateGroup({ means }, budget) {
   return templateId && points <= budget ? { slot: 'late', templateId, level: 'easy', points } : null;
 }
 
+/** The men are on the ground by then, or it is too late: so much after the last of them gets off, when everybody does as was reckoned. */
+const SPARE_S = 10 * 60;
+/** An hour is given to the five minutes of the clock. */
+const ROUND_S = 5 * 60;
+
+/**
+ * The hour by which the men have to be on the ground, once the ways are known, and in a hard mission the patrol that is there after it.
+ * Nothing of it changes what stands there already.
+ * @returns {object} the scene, with `byS` in its story
+ */
+export function withHour(world, random, scene, forces, flights) {
+  const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
+  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
+  const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
+  const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS;
+  const told = { ...scene, story: { ...scene.story, byS } };
+  if (!group) return told;
+  const plan = placeLate(random, world, { ...scene, placed: forces.groups.flatMap(({ units }) => units) }, group, byS);
+  if (plan) {
+    forces.groups.push(plan);
+    forces.points += plan.points;
+  } else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
+  return told;
+}

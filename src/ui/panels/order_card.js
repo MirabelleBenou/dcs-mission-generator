@@ -43,7 +43,8 @@ export function flightFields(app, card, { index, setting, change }) {
   const model = type && tooRecent(type, year, tables);
   // the AI flies what can do the thing that it is asked; players fly what they want
   const types = aircraftChoices(setting, { role: card.role, isAi });
-  const early = type && !isAi && roleOptionsIn(setting.genre, type, year, tables).find(one => one.role === card.role && one.why?.code === 'NOT_YET');
+  const isEarly = one => one.role === card.role && one.why?.code === 'NOT_YET';
+  const early = type && !isAi && roleOptionsIn(setting.genre, type, year, tables).find(isEarly);
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: (!(isAi && cast) && type) || '',
       categories: aircraftCategories(),
@@ -124,4 +125,5 @@ const roleChoice = (role, why) => ({ value: role, disabled: isShut(why),
 const rolesOfType = (type, { genre, year }) => roleOptionsIn(genre, type, year, loadTables()).map(({ role, why }) => roleChoice(role, why));
 
 /** What a side has an aircraft for, that year: the draw is to find one. */
-const rolesOfSide = setting => (setting.genre === 'transport' ? [CARRIES, ...FLIGHT_ROLES] : FLIGHT_ROLES).filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));
+const rolesOfSide = setting => (setting.genre === 'transport' ? [CARRIES, ...FLIGHT_ROLES] : FLIGHT_ROLES)
+  .filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));

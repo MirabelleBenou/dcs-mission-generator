@@ -40,7 +40,8 @@ export function judgeGenre({ before, after }, order, result, { terrain, tables }
   return wrong;
 }
 
-const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE', transport: 'DELIVER' };
+const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE',
+  transport: 'DELIVER' };
 
 /** The mission says what it is won with, and that thing is in it. */
 function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, say }) {

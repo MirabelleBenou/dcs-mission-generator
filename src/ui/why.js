@@ -41,7 +41,8 @@ const VARIANTS = {
   ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
   TRIPS: ({ trips, groups }) => (groups === 1 ? '.single' : trips > 1 ? '.again' : ''),
   MEN_GET_OFF: ({ groups }) => (groups === 1 ? '.single' : ''),
-  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
+  ROUTE: ({ groundMin, airMin, isCarrying }) => (isCarrying && airMin ? '.stops' : groundMin && airMin ? '.both' : groundMin ? '.ground'
+    : airMin ? '.air' : ''),
 };
 
 /** @param {{ code: string, params?: Object }} reason */
@@ -123,10 +124,12 @@ const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROU
 
 /**
  * Where the players find the objective, or null. One that drives starts elsewhere: it is as far from there now as it was at the draw.
+ * Men get off at the mark of the drop-off, whatever becomes of those who hold the place.
  * @param {import('../core/state.js').State} state @param {Object} [summary]  what the last draw noted
  */
-export function goalOf(state, { objective, start, contact } = {}) {
+export function goalOf(state, { objective, start, contact, lift } = {}) {
   const goal = objectiveOf(state);
+  if (lift) return { ...goal, x: lift.drop.x, y: lift.drop.y };
   if (!goal || !start || contact?.stance === 'advances') return goal;
   return { ...goal, x: goal.x + objective.x - start.x, y: goal.y + objective.y - start.y };
 }

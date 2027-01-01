@@ -16,8 +16,7 @@ const LEAST_MEN = 4;
 const SPARE = { ways: 1.4, least: 1 / 3 };
 /** One aircraft alone goes twice when the session has the time for it: one squad is no mission. */
 const ALONE = 2;
-export const MOST_TRIPS = 3;
-/** What a stop takes, from the last metres of the way in to the first ones of the way out: a choice of ours, the AI of DCS made it in 30 s. */
+/** What a stop takes, from the last metres of the way in to the first ones out: a choice of ours, the AI of DCS made it in 30 s. */
 export const STOP_S = 3 * 60;
 /** Of the groups that one sentence takes, the share that makes a success; below three groups, all of them. */
 const SHARE = { enough: 0.75, from: 3 };

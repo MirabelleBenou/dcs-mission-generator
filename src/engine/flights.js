@@ -253,7 +253,8 @@ export const needOf = (world, objective, circles, flight) => {
   const { base, category, kmh, longestM, lift } = flight, { x, y } = base.airfield || base;
   // who carries goes by where the men wait: his way to the place begins there
   const from = lift && objective.pickup, home = isBackToShip(flight) ? shipAt(flight, objective) : from ? { x, y } : null;
-  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: from ? keptOff(circles) : circles, category, kmh, terrain: world.terrain,
+  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: from ? keptOff(circles) : circles, category, kmh,
+    terrain: world.terrain,
     longestM: from ? longestM - distance(base, from) - againM(flight, objective) : longestM,
     ...(home && { home }), ...(isBackToShip(flight) && { isFromShip: true }),
     dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
@@ -283,7 +284,8 @@ function byTheMen(route, flight, objective, circles) {
     return { name, x: at.x, y: at.y, ...(waits[name] && { waitS: Math.round(waits[name]) }) };
   });
   const key = points.findIndex((p) => p.name === 'OBJ'), lengthM = pathLength(points);
-  return { ...route, points, ...safetyOf({ points, key }, circles), lengthM, againM: moreM, minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
+  return { ...route, points, ...safetyOf({ points, key }, circles), lengthM, againM: moreM,
+    minutes: (secondsFor(lengthM) + waits.PICK + waits.OBJ) / 60,
     minutesToObjective: (secondsFor(pathLength(points.slice(0, key + 1))) + waits.PICK) / 60 };
 }
 

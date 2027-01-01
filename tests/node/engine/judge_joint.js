@@ -194,7 +194,8 @@ function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
   const tasks = group.route.flatMap((_, i) => tasksAt(after, group.id, i).map((t) => t.task));
   // helicopters have no task of air cover in DCS: they go as an escort, and keep their racetrack
   const covers = group.task === 'CAP' ? ['cap', 'orbit'] : ['orbit'];
-  const wanted = role === 'transport' ? ['pickUp', 'dropOff'] : atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
+  const wanted = role === 'transport' ? ['pickUp', 'dropOff'] : atS === undefined && role === 'sead' ? ['engageGroup'] :
+    role === 'cap' ? covers : role === 'escort' ? ['escort']
     : ['attackGroup', 'bombPoint'];
   const isEnough = ['cap', 'transport'].includes(role) ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
   const excuses = ['AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED', 'NO_RADAR_TO_HUNT'];

@@ -8,7 +8,8 @@ import { engineOrder, freshOrder, lastForm, orderFor, outOfOrder, settingOf, wit
 import { FLIGHT_ROLES, flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
 import { coversIn, withCast, withFoes } from '../../../src/ui/panels/cover.js';
 import { SUPPORTS, isPiloted, supportOf, withoutFlight } from '../../../src/ui/panels/cards.js';
-import { castFor, chosenRole, castForGenre, firstYear, lacksAttack, recast, roleFor, supportsFor, withAi } from '../../../src/ui/panels/cast.js';
+import { castFor, chosenRole, castForGenre, firstYear, lacksAttack, recast, roleFor, supportsFor, withAi
+  } from '../../../src/ui/panels/cast.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
 import { groups } from '../../../src/core/views.js';
 import { apply, blank, tables } from '../engine/mission_kit.js';

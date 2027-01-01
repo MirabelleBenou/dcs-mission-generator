@@ -2,7 +2,7 @@
 
 import { distance, headingTo, offset } from '../core/geo.js';
 import { LOW, RECIPE, SHORT_M, WAIT_M, marksIn, wordsOf } from '../core/ops/transport.js';
-import { recipeOf } from '../core/triggers/recipes.js';
+import { recipeOf, thereValues } from '../core/triggers/recipes.js';
 import { roundM } from './geometry.js';
 import { MARK_RADIUS_M } from './landing.js';
 import { enoughOf } from './lift.js';
@@ -14,21 +14,22 @@ const isCarrying = (flight) => Boolean(flight.lift);
 
 /**
  * What the crews of each flight read on their map: one mark where their men wait, one where these get off, with a number from the second
- * flight on. The same words as those of « Carry troops » placed by hand.
+ * flight on. The same words as those of « Carry troops » placed by hand. With several flights, each message says which drop-off it is
+ * about: the men of one are not the whole mission.
  * @returns {Map<string, object>} the words of the sentence, by the slot of the flight
  */
 export function wordsFor({ state, tables, order: { lang } }, flights) {
-  const marks = marksIn({ tables, state });
-  return new Map(flights.filter(isCarrying).map(({ slot }) => {
+  const marks = marksIn({ tables, state }), carriers = flights.filter(isCarrying);
+  return new Map(carriers.map(({ slot }) => {
     const words = wordsOf(tables, marks, lang);
     [words.fromMark, words.toMark].forEach((mark) => marks.add(mark));
-    return [slot, words];
+    return [slot, carriers.length > 1 ? { ...words, ...thereValues(tables, RECIPE, lang, words.toMark) } : words];
   }));
 }
 
 /** What a point of the route of a carrier is called: the names of the two marks, and nothing that an attack would be read in. */
-export const nameOfStop = (words, { name }, i) => ({ PICK: words.fromMark.toUpperCase(), OBJ: words.toMark.toUpperCase(), IP: `WP${i}` })[name]
-  ?? name;
+export const nameOfStop = ({ fromMark, toMark }, { name }, i) =>
+  ({ PICK: fromMark.toUpperCase(), OBJ: toMark.toUpperCase(), IP: `WP${i}` })[name] ?? name;
 
 /** A flight of the AI comes low to where it lands, its point short of the place: as in the mission where DCS was seen to do it. */
 export const shortOf = (place, from) => ({ altM: LOW.altM, altRef: LOW.altRef,
@@ -83,7 +84,8 @@ export function writeCarriages(context, flights, { written, men, words }) {
   const sentences = [], loads = [];
   flights.filter(isCarrying).forEach((flight) => forFlight(flight, () => {
     const { slot, crew, group, lift, route } = flight, groupId = written[slot].ref ?? group.id, troops = men.get(slot);
-    const all = { groupId, troops, route, words: words.get(slot), pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
+    const marks = { pickup: at(objective.pickup.zones, slot), drop: at(objective.marks, slot) };
+    const all = { groupId, troops, route, words: words.get(slot), ...marks };
     const isAi = crew === 'ai';
     if (!isAi) sentences.push(bySentence(context, all));
     // the route of somebody else is his: he gives the orders on it
@@ -91,5 +93,6 @@ export function writeCarriages(context, flights, { written, men, words }) {
     loads.push({ groupId, men: lift.men, groups: troops.length, come: lift.come, trips: lift.trips, enough: enoughOf(troops.length) });
   }));
   const { x, y } = objective.pickup, late = context.late?.comesS;
-  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads, ...(late !== undefined && { lateS: late }) };
+  return { sentences, pickup: placeOf({ x, y }), drop: placeOf(objective), byS: story.byS, loads,
+    ...(late !== undefined && { lateS: late }) };
 }

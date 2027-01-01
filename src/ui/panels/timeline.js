@@ -24,7 +24,7 @@ const LEAST_MIN = 20;                                      // on each side of H
 const STEPS_MIN = [5, 10, 15, 20, 30, 60];
 const MOST_STEPS = 3;                                      // on each side of H: their numbers have room at 390 px
 /** What a flight does has the picture of the kind of mission that is about the same thing. */
-const ROLE_ICONS = { strike: 'bridge', support: 'tank', sead: 'radar', cap: 'cap', escort: 'escort' };
+const ROLE_ICONS = { strike: 'bridge', support: 'tank', sead: 'radar', cap: 'cap', escort: 'escort', transport: 'lift' };
 
 /**
  * The scale of the bars, H in the middle.

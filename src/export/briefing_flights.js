@@ -303,7 +303,8 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS, stops = []) {
   const { attack, target, end } = legs,
     hours = [];
   const isStop = ({ etaS }) => stops.some((stop) => stop.etaS === etaS), say = ({ etaS }, text) => hours.push({ etaS, text });
-  if (attack?.from.etaS && !isStop(attack.from)) say(attack.from, words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
+  if (attack?.from.etaS && !isStop(attack.from))
+    say(attack.from, words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
   if (target?.etaS && !isStop(target)) say(target, words.say('timings.target', { time: time(target) }));
   if (end.etaS && end !== target && !isStop(end)) {
     const at = { point: end.name, time: time(end) };

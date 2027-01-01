@@ -24,7 +24,8 @@ const STEP_S = 30;
 const MOST_MEN = 8;
 const [THREE, IN_FOUR] = [3, 4];
 
-const middleOf = (units) => ({ x: units.reduce((sum, u) => sum + u.x, 0) / units.length, y: units.reduce((sum, u) => sum + u.y, 0) / units.length });
+const middleOf = (units) => ({ x: units.reduce((sum, u) => sum + u.x, 0) / units.length,
+  y: units.reduce((sum, u) => sum + u.y, 0) / units.length });
 
 /** @returns {string[]} one line per broken rule. The arguments are those of `judge`. */
 export function judgeTransport({ before, after }, order, result, { terrain, tables }) {
@@ -58,7 +59,8 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
     if (left < men * MAN_KG) say('T3 too heavy with them', flight.name, `${Math.round(left)} for ${men * MAN_KG}`);
     if ((how === 'ai') !== !flight.players) say('T3 not in the way of who flies', flight.name, how);
     if (how === 'ai') return;
-    const sentence = sentences.find(({ id }) => id === sentenceId), { values, made } = sentence, problems = problemsOf(after, sentence, null, tables);
+    const sentence = sentences.find(({ id }) => id === sentenceId), { values, made } = sentence,
+      problems = problemsOf(after, sentence, null, tables);
     const enough = troops.length < THREE ? troops.length : Math.ceil(troops.length * (THREE / IN_FOUR));
     if ((values.enough ?? troops.length) !== enough) say('T4 not the share that it should be', flight.name, values.enough);
     if (values.beforeS !== byS || !values.late) say('T4 another hour', flight.name, values.beforeS);
@@ -72,32 +74,41 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
   if (loads !== waiting.length) say('T2 more or fewer than those who wait', '', `${loads} ${waiting.length}`);
 
   // ---- the ground where they land
-  const landing = all.filter((g) => !g.lateActivation && !['plane', 'helicopter'].includes(g.category)).flatMap((g) => g.units.map((u) => ({ u, g })));
+  const landing = all.filter((g) => !g.lateActivation && !['plane', 'helicopter'].includes(g.category))
+    .flatMap((g) => g.units.map((u) => ({ u, g })));
   marks.forEach(({ at, flightId, isPickup }) => {
-    const { name, units } = byId(flightId), heading = isPickup ? [at, lift.drop] : [lift.pickup, at], what = isPickup ? 'pick-up' : 'drop-off';
+    const { name, units } = byId(flightId), heading = isPickup ? [at, lift.drop] : [lift.pickup, at],
+      what = isPickup ? 'pick-up' : 'drop-off';
     const [dx, dy] = [heading[1].x - heading[0].x, heading[1].y - heading[0].y], far = Math.hypot(dx, dy) || 1;
-    const places = units.map((_, i) => (i - (units.length - 1) / 2) * 60).map((right) => ({ x: at.x - dy / far * right, y: at.y + dx / far * right }));
+    const places = units.map((_, i) => (i - (units.length - 1) / 2) * 60)
+      .map((right) => ({ x: at.x - dy / far * right, y: at.y + dx / far * right }));
     const around = Array.from({ length: 12 }, (_, i) => i * Math.PI / 6);
     // the row is square to the way, give or take a few degrees: each place has its open ground all the same
-    const open = (p, metres) => around.every((a) => terrain.ground({ x: p.x + metres * Math.cos(a), y: p.y + metres * Math.sin(a) }) === 'free');
-    if (!places.every((p) => terrain.ground(p) === 'free' && open(p, OPEN_M / 2) && open(p, OPEN_M * 0.8))) say(`T5 no open ground at the ${what}`, name);
+    const open = (p, metres) => around.every((a) => terrain.ground({ x: p.x + metres * Math.cos(a), y: p.y + metres * Math.sin(a) })
+      === 'free');
+    if (!places.every((p) => terrain.ground(p) === 'free' && open(p, OPEN_M / 2) && open(p, OPEN_M * 0.8)))
+      say(`T5 no open ground at the ${what}`, name);
     if (terrain.slopeDeg(at) > MOST_SLOPE_DEG) say(`T5 a slope at the ${what}`, name, terrain.slopeDeg(at));
     landing.forEach(({ u, g }) => {
       const metres = Math.min(...places.map((p) => distance(p, u)));
-      if (metres < (g.meta?.slot === 'pickup' ? MEN_OFF_M : OTHERS_OFF_M)) say(`T5 somebody stands at the ${what}`, name, `${g.name} ${Math.round(metres)}`);
+      if (metres < (g.meta?.slot === 'pickup' ? MEN_OFF_M : OTHERS_OFF_M))
+        say(`T5 somebody stands at the ${what}`, name, `${g.name} ${Math.round(metres)}`);
     });
-    marks.filter((other) => other.flightId !== flightId && distance(other.at, at) < 300).forEach((other) => say('T5 two flights on one mark', name, byId(other.flightId).name));
+    marks.filter((other) => other.flightId !== flightId && distance(other.at, at) < 300)
+      .forEach((other) => say('T5 two flights on one mark', name, byId(other.flightId).name));
 
     // ---- nobody lands under fire, before the hour that they have
     foes.forEach((foe) => {
-      const reachM = Math.max(weapons(foe), foe.route.length > 1 ? GUNS_M : 0), spreadM = Math.max(...foe.units.map((u) => distance(u, foe)));
+      const reachM = Math.max(weapons(foe), foe.route.length > 1 ? GUNS_M : 0),
+        spreadM = Math.max(...foe.units.map((u) => distance(u, foe)));
       if (foe.route.length < 2) {
         const metres = Math.min(...foe.units.map((u) => distance(u, at)));
         if (metres < reachM + OUT_OF_RANGE_M) say(`T6 the ${what} is under fire`, name, `${foe.name} ${Math.round(metres)} for ${reachM}`);
         return;
       }
       const inTime = placesUntil(foe, byS, terrain).find((p) => distance(p, at) < reachM);
-      if (inTime) say(`T6 the ${what} is under fire before the hour`, name, `${foe.name} ${Math.round(inTime.s / 60)} of ${Math.round(byS / 60)} ${Math.round(spreadM)}`);
+      if (inTime) say(`T6 the ${what} is under fire before the hour`, name,
+        `${foe.name} ${Math.round(inTime.s / 60)} of ${Math.round(byS / 60)} ${Math.round(spreadM)}`);
     });
   });
 
@@ -106,7 +117,8 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
   const isAmong = ([least, most]) => metres >= least && metres <= most;
   // men that somebody holds where they are wait there, wherever the flights come from
   const isHeld = waiting.some(({ id }) => groups(before).some((g) => g.id === id));
-  if (!isShip && !isHeld && !isAmong(FROM_BASE_M.usual) && !(order.difficulty === 'easy' && isAmong(FROM_BASE_M.beside))) say('T7 the pick-up is too near or too far', '', Math.round(metres));
+  if (!isShip && !isHeld && !isAmong(FROM_BASE_M.usual) && !(order.difficulty === 'easy' && isAmong(FROM_BASE_M.beside)))
+    say('T7 the pick-up is too near or too far', '', Math.round(metres));
   const holder = byId(after.meta.objective.group);
   if (!holder || !ours(holder) || distance(holder, lift.drop) > 1800) say('T7 nobody holds the drop-off');
 
@@ -118,16 +130,21 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
     if (pick !== 1 || drop <= pick || drop >= route.length - 1) { say('T8 does not go by them', name, `${pick} ${drop}`); return; }
     if (route.some((p) => ['IP', 'OBJ', 'TGT', 'PICK'].includes(p.name))) say('T8 told as an attack', name);
     if (distance(route[0], route.at(-1)) > 5000 && !isShip) say('T8 does not come home', name);
-    const stop = route[pick + 1].etaS - route[pick].etaS, flies = distance(route[pick], route[pick + 1]) / 1000 / route[pick + 1].speedKmh * 3600;
+    const stop = route[pick + 1].etaS - route[pick].etaS,
+      flies = distance(route[pick], route[pick + 1]) / 1000 / route[pick + 1].speedKmh * 3600;
     if (stop < flies + 100) say('T8 no time for them to climb aboard', name, `${Math.round(stop)} ${Math.round(flies)}`);
     const again = (load.trips - 1) * 2 * distance(from, to) / 1000 / route[drop].speedKmh * 3600;
-    if (route[drop].etaS + again + 120 > byS) say('T8 the hour is too soon', name, `${Math.round(route[drop].etaS / 60)} and ${Math.round(again / 60)} for ${byS / 60}`);
-    const homeS = route.at(-1).etaS, isSaid = ['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'OWN_HOUR'].some((code) => codes.has(code));
+    if (route[drop].etaS + again + 120 > byS)
+      say('T8 the hour is too soon', name, `${Math.round(route[drop].etaS / 60)} and ${Math.round(again / 60)} for ${byS / 60}`);
+    const homeS = route.at(-1).etaS,
+      isSaid = ['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'OWN_HOUR'].some((code) => codes.has(code));
     if (homeS > order.sessionMin * 60 + 90 && !isSaid) say('T8 home too late', name, Math.round(homeS / 60));
     if (load.trips * flight.units.length < load.groups) say('T8 not enough trips', name, `${load.trips} ${load.groups}`);
-    const fire = foes.filter((foe) => foe.route.length < 2 && weapons(foe) > 0).map((foe) => ({ foe, m: metresUnder(route, foe, weapons(foe)) }))
+    const fire = foes.filter((foe) => foe.route.length < 2 && weapons(foe) > 0)
+      .map((foe) => ({ foe, m: metresUnder(route, foe, weapons(foe)) }))
       .filter(({ m }) => m > BRUSH_M);
-    if (fire.length && !codes.has('WAY_UNDER_FIRE')) say('T9 goes through fire, unsaid', name, fire.map(({ foe, m }) => `${foe.name} ${Math.round(m)}`).join());
+    if (fire.length && !codes.has('WAY_UNDER_FIRE'))
+      say('T9 goes through fire, unsaid', name, fire.map(({ foe, m }) => `${foe.name} ${Math.round(m)}`).join());
   });
   // nobody attacks the troops that the men are taken to
   all.filter((g) => ours(g) && ['plane', 'helicopter'].includes(g.category)).forEach((g) => g.route.forEach((_, i) => {
@@ -137,7 +154,9 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
       if (task === 'bombPoint' && all.some((one) => ours(one) && distance(one, params.pos) < 1000)) say('T9 bombs our own', g.name);
     });
   }));
-  if (order.difficulty === 'hard' && !all.some((g) => g.meta?.slot === 'late') && !result.refused.some(({ role }) => role === 'late') && !lift.noLate) say('T9 no patrol after the hour, unsaid');
+  if (order.difficulty === 'hard' && !all.some((g) => g.meta?.slot === 'late')
+    && !result.refused.some(({ role }) => role === 'late') && !lift.noLate)
+    say('T9 no patrol after the hour, unsaid');
   if (told.length < mine.length) say('T9 a flight that nobody tells');
   return wrong;
 }
@@ -147,10 +166,12 @@ function placesUntil(g, untilS, terrain) {
   const places = [];
   let s = 0;
   for (let i = 1; i < g.route.length && s < untilS; i++) {
-    const [a, b] = [g.route[i - 1], g.route[i]], points = terrain.roads.path(a, b)?.points ?? [a, b], perS = b.speedKmh / 3.6 * HELD_ON_ROAD;
+    const [a, b] = [g.route[i - 1], g.route[i]], points = terrain.roads.path(a, b)?.points ?? [a, b],
+      perS = b.speedKmh / 3.6 * HELD_ON_ROAD;
     for (let k = 1; k < points.length && s < untilS; k++) {
       const [p, q] = [points[k - 1], points[k]], far = distance(p, q), takesS = far / perS, steps = Math.max(1, Math.ceil(takesS / STEP_S));
-      for (let n = 0; n < steps && s + takesS * n / steps < untilS; n++) places.push({ x: p.x + (q.x - p.x) * n / steps, y: p.y + (q.y - p.y) * n / steps, s: s + takesS * n / steps });
+      for (let n = 0; n < steps && s + takesS * n / steps < untilS; n++)
+        places.push({ x: p.x + (q.x - p.x) * n / steps, y: p.y + (q.y - p.y) * n / steps, s: s + takesS * n / steps });
       s += takesS;
     }
   }

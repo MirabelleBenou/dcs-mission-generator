@@ -2,6 +2,7 @@
  * « Vols des joueurs »: one card for each flight that players will fly, all alike, and none before the others. Each says in what, for what,
  * and what the AI does for it.
  */
+import { CARRIES } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';

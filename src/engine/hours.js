@@ -47,7 +47,7 @@ export const readyMin = (flight, from, objective, sessionMin) => beforeMin(fligh
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
 
-/** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with; and what it waits there. */
+/** Seconds from one place of a route to another, at the pace of the flight or of those that it goes with; and what it waits there. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + (points[from + i].waitS ?? 0) + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = (flight) => (

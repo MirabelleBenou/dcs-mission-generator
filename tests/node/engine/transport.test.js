@@ -35,12 +35,14 @@ test('one group for each aircraft, one sentence for the flight, and its marks ar
 test('the men never weigh more than the aircraft takes: a Hind leaves some of its fuel, a lone aircraft goes twice', () => {
   const { after } = play(liftOf([{ type: 'Mi-24P', count: 2 }], { side: 'red' }), flatland);
   assert.deepEqual(inSlot(after, 'pickup').map(({ units }) => units.length), [8, 8]);
-  const alone = firstMission((i) => liftOf([{ ...HUEYS, count: 1 }], { seed: `A${i}` }), flatland, ({ after: one }) => noted({ after: one }).lift.loads[0].trips === 2);
+  const alone = firstMission((i) => liftOf([{ ...HUEYS, count: 1 }], { seed: `A${i}` }), flatland,
+    ({ after: one }) => noted({ after: one }).lift.loads[0].trips === 2);
   assert.equal(inSlot(alone.after, 'pickup').length, 2);
 });
 
 test('when fewer come than there are seats, they go several times, and the hour counts it', () => {
-  const four = [{ ...HIPS, count: 4 }], hourOf = (expected) => noted(play(liftOf(four, { sessionMin: 150, seed: 'L3', players: { expected } }), flatland));
+  const four = [{ ...HIPS, count: 4 }],
+    hourOf = (expected) => noted(play(liftOf(four, { sessionMin: 150, seed: 'L3', players: { expected } }), flatland));
   const [all, two] = [hourOf(4), hourOf(2)];
   assert.deepEqual([all.lift.loads[0].trips, two.lift.loads[0].trips], [1, 2]);
   assert.deepEqual([all.lift.loads[0].groups, two.lift.loads[0].groups], [4, 4]);
@@ -68,7 +70,8 @@ test('who takes nobody is told something else to do, and never strikes those who
     const { flights } = noted({ after }).package, [hips, ...others] = flights;
     assert.equal(hips.role, 'transport');
     assert.ok(others.every(({ role }) => role !== 'transport'));
-    others.filter(({ targetId }) => targetId).forEach(({ targetId }) => assert.equal(groups(after).find(({ id }) => id === targetId).side, 'blue'));
+    others.filter(({ targetId }) => targetId).forEach(({ targetId }) =>
+      assert.equal(groups(after).find(({ id }) => id === targetId).side, 'blue'));
   });
 });
 
@@ -102,13 +105,15 @@ test('a padlock on the men, or on those who hold the place, keeps it there in an
 });
 
 test('asked again, the men wait elsewhere and get off at the same place', () => {
-  const order = liftOf([HIPS], { seed: 'L7', side: 'red' }), [first, again] = [{}, { pickup: 1 }].map((tries) => play(order, terrain, blank(), tries));
+  const order = liftOf([HIPS], { seed: 'L7', side: 'red' }),
+    [first, again] = [{}, { pickup: 1 }].map((tries) => play(order, terrain, blank(), tries));
   assert.ok(metres(noted(first).lift.pickup, noted(again).lift.pickup) > 100);
   assert.ok(metres(noted(first).lift.drop, noted(again).lift.drop) < 1500);
 });
 
 test('troops of ours that somebody chose are those that the men join; the enemy is no place to take anybody', () => {
-  const at = { x: 60324, y: 90484 }, force = (side) => ({ op: 'add_group', input: { side, country: side === 'red' ? 'CJTF Red' : 'CJTF Blue',
+  const at = { x: 60324, y: 90484 }, force = (side) => ({ op: 'add_group', input: { side,
+    country: side === 'red' ? 'CJTF Red' : 'CJTF Blue',
     units: [{ type: side === 'red' ? 'BMP-2' : 'M-2 Bradley' }], pos: at } });
   const withForce = (side) => { const state = apply(blank(), [force(side)], flatland); return [state, groups(state)[0].id]; };
   const [ours, groupId] = withForce('blue'), mission = play(liftOf([HUEYS], { objective: { groupId } }), flatland, ours);

@@ -63,7 +63,8 @@ export function placeColumn(random, world, scene, group) {
     const path = roadPath(terrain, from, to, Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR));
     if (path && i < tries / 2 && !isByRoad(path)) continue;
     const way = path && (sort === 'convoy' ? cutNearest(path, objective) : path);
-    if (!way || way.milestones.some((p) => isTheirs(p) || isNearMen(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    const isBad = (p) => isTheirs(p) || isNearMen(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M });
+    if (!way || way.milestones.some(isBad)) continue;
     const drivenM = way.lengthM - columnM;
     const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < tries / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;

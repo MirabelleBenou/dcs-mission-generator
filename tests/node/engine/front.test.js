@@ -37,6 +37,8 @@ import { largeBases, terrain } from './theatre.js';
 const [fr, en] = ['fr', 'en'].map((lang) => JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')));
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
 const DRAWS_OF_A_GENRE = 36;
+/** The genres whose prints were taken: a draw that carries men is judged by `judge_transport.js`. */
+const OF_THEN = ['strike', 'support', 'interdiction', 'airDefence'];
 
 /** From anywhere, from a base, near a place, by a team, with all the extras or none. */
 function orderNumber(genre, i) {

@@ -442,7 +442,8 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   return {
     objective: place, radars,
     opening: drawn.filter(({ slot }) => OPENS_THE_WAY.has(slot) && !hunted.includes(slot))
-      .filter((plan) => distance(plan, objective) < (objective.pickup ? ON_THE_WAY_M : NEAR_OBJECTIVE_M)).sort((a, b) => fromAxis(a) - fromAxis(b))
+      .filter((plan) => distance(plan, objective) < (objective.pickup ? ON_THE_WAY_M : NEAR_OBJECTIVE_M))
+      .sort((a, b) => fromAxis(a) - fromAxis(b))
       .map(({ x, y, slot, units }) => ({ x, y, slot, units, isObjective: false })),
   };
 }

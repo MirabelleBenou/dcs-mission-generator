@@ -41,7 +41,7 @@ export function roleOfAi(tables, { type, category, part, role, target }) {
 const NONE = { job: null };
 const isAttack = ({ part }) => part === 'main' || part === 'attack';
 
-/** The jobs that would do, the best first, each with what its target is. Who carries men is told where he takes them, and nothing of a target. */
+/** The jobs that would do, the best first, each with what its target is. Who carries men is told where he takes them, and of no target. */
 function wantedOf(tables, { part, category, target, lift }) {
   if (lift) return [{ job: 'pickUp' }];
   const isGuided = target?.units?.some((u) => hasRadar(tables, u.type));

@@ -131,7 +131,8 @@ const HOME_OF_MEN_M = 20000;
  */
 export function basesForMen(world, random, place) {
   const { mission, order, players: { flights } } = world;
-  const near = flights.some((f) => f.base || f.pad) ? [] : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
+  const near = flights.some((f) => f.base || f.pad) ? []
+    : [...fieldsFor(world, flights), ...mission.pads.filter((p) => p.side === order.side)]
     .filter((a) => (a.side === order.side || a.side === null) && distance(a, place) <= HOME_OF_MEN_M && isSafe(world, a));
   const isLast = ({ id }) => id !== undefined && id === mission.last.baseId;
   const bases = near.toSorted((a, b) => isLast(b) - isLast(a) || distance(a, place) - distance(b, place))

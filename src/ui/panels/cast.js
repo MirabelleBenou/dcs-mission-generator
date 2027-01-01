@@ -109,7 +109,7 @@ export const supportsFor = (card, setting, tables) => (HELPS[roleFor(card, setti
   .filter(role => role !== 'escort' || !isRotor(card.type, tables));
 
 /**
- * Is nobody there to attack, once somebody flies, or to take the men in a mission of transport? Who hunts radars for another one does not go
+ * Is nobody there to attack, once somebody flies, or to take the men of a transport? Who hunts radars for another one does not go
  * for the objective.
  */
 export const lacksAttack = (flights, setting, tables) => flights.length > 0 && !flights.some(card => !isSupport(card)

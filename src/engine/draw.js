@@ -8,7 +8,7 @@ import { placeDefence, placeSecond } from './defence.js';
 import { clearLastDraw } from './clean.js';
 import { withClimb } from './climb.js';
 import { furnishAirfield } from './airfield.js';
-import { lateGroup, placeAside, placeLate } from './aside.js';
+import { lateGroup, placeAside, withHour } from './aside.js';
 import { forwardPad } from './farp.js';
 import { placeFighters } from './fighters.js';
 import { beginnings } from './fleet.js';
@@ -219,15 +219,12 @@ const nothing = (role, { code, params }, more = []) => ({
 });
 
 /** Every range that a way should keep out of, once the enemy is placed. */
-const everyCircle = (world, goal, forces) => {
-  const isAll = Boolean(goal.objective.pickup);
-  return [...knownCircles(world.mission, goal.objective, isAll), ...circlesOf(sitesOf(goal, forces), isAll)];
-};
+const everyCircle = (world, goal, forces, isAll = Boolean(goal.objective.pickup)) =>
+  [...knownCircles(world.mission, goal.objective, isAll), ...circlesOf(sitesOf(goal, forces), isAll)];
 
 /** The flights over the objective first; the others of a team go around them. In the order of the order. */
 function routeAll(random, world, goal, forces) {
-  const circles = everyCircle(world, goal, forces);
-  const all = [...goal.flights, ...goal.others];
+  const circles = everyCircle(world, goal, forces), all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
   if (!world.players.isTeam) return { flights: main.map(withClimb), refused: [] };
   const ways = main.map((f) => (isKept(f) ? withOwnWay(world, f, goal.objective, circles) : f));
@@ -272,30 +269,6 @@ function clearAtTheirHour(world, goal, { flights }, routeTo) {
   if (!known.size || !hasRotors || !timed.some((f) => f.part === 'attack' && !f.fixed)) return null;
   const at = (list) => list.map((f) => ({ ...f, ...known.get(f.slot) }));
   return routeTo({ ...goal, flights: at(goal.flights), others: at(goal.others) });
-}
-
-/** The men are on the ground by then, or it is too late: so much after the last of them gets off, when everybody does as was reckoned. */
-const SPARE_S = 10 * 60;
-/** An hour is given to the five minutes of the clock. */
-const ROUND_S = 5 * 60;
-
-/**
- * The hour by which the men have to be on the ground, once the ways are known, and in a hard mission the patrol that is there after it.
- * Nothing of it changes what stands there already.
- * @returns {object} the scene, with `byS` in its story
- */
-function withHour(world, random, scene, forces, flights) {
-  const { order } = world, { late: group } = forces, carrying = flights.filter((f) => f.lift && f.part === 'main');
-  const lastS = (f) => (f.hours?.onStationS ?? f.overS) + (f.route.points.find(({ name }) => name === 'OBJ')?.waitS ?? 0);
-  const latestS = carrying.length ? Math.max(...carrying.map(lastS)) : order.sessionMin * 30;
-  const byS = Math.ceil((order.startS + latestS + SPARE_S) / ROUND_S) * ROUND_S - order.startS, told = { ...scene, story: { ...scene.story, byS } };
-  if (!group) return told;
-  const plan = placeLate(random, world, { ...scene, placed: forces.groups.flatMap(({ units }) => units) }, group, byS);
-  if (plan) {
-    forces.groups.push(plan);
-    forces.points += plan.points;
-  } else forces.refused.push({ role: 'late', code: 'NO_ROAD' });
-  return told;
 }
 
 /** The fighters that come for a team: around H, and nobody waits for them all the mission long. Without any flight, there is no H. */
@@ -620,7 +593,8 @@ function summarize(world, scene, forces, flights) {
       slot, lengthM: Math.round(route.lengthM), minutes: Math.round(route.minutes), underFireM: Math.round(route.underFireM),
       ...(overS !== undefined && { overS }),
     })),
-    ...(story.byS && { byS: story.byS }), ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }), ...(start && { start }),
+    ...(story.byS && { byS: story.byS }), ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }),
+    ...(start && { start }),
     ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
   };
 }

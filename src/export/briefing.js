@@ -448,7 +448,8 @@ function orderText({ objective, intel, story, startS, transports }, words) {
     names = namesIn(words, objective);
   if (story?.genre === 'transport' && transports.length) {
     const men = transports.reduce((sum, one) => sum + one.men, 0);
-    return words.say('objective.transport', { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
+    return words.say('objective.transport',
+      { counts: words.count('infantry', men), at: atOf(words, place), time: words.time(startS + story.byS) });
   }
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
   const own = { support: 'objective.support', interdiction: story?.stops ? 'objective.destroy' : 'objective.stop' }[story?.genre];
