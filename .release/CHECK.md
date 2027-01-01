@@ -1,0 +1,8 @@
+- OK, manifest: MG-V0.13.0, at 365c80a6e28bf4062cd601d8776dc4a843b3572f
+- OK, commit: only .release/ is added to the commit, which is the head of main
+- OK, version: SUITE_VERSION = 0.13.0, DEV_BUILD = 0
+- OK, changelog: CHANGELOG.md has "## MG-V0.13.0 — 2027-01-01"
+- OK, notes: notes.md says what is new and how versions are numbered
+- OK, tag: MG-V0.13.0 is free
+- OK, tests: the action Tests is green: https://github.com/MirabelleBenou/dcs-mission-generator/actions/runs/53195844694
+- OK, build: built: dcs_mission_generator.html, 11389840 bytes, SHA-256 d6573bb50b95985ead64b335a760c0641326554f9bf27ada4fb2fbad2cc9e047; dcs_mission_generator_offline_caucasus.html, 17419618 bytes, SHA-256 fff1e375f900fdad8d14a93734f9d783819cb4db0d115023eef71b8d4643fc94; dcs_mission_generator_offline_germanycw.html, 29393923 bytes, SHA-256 65e70d590449a7aa8f1142c1f3859daa49993f3b6c5f25ed9be2e32bcdc508ae; dcs_mission_generator_offline_marianaislands.html, 11900288 bytes, SHA-256 75208712a7a797ae8ea2c13d231d65dc02a9729d7fc59e5aa1675854a5c3a9a8; dcs_mission_generator_offline_marianaislandswwii.html, 11630052 bytes, SHA-256 6644eb76b4bd012867e2016fd2a30fe7fbc9e75fd90bc98b289af83d065423a5; dcs_mission_generator_offline_nevada.html, 16220536 bytes, SHA-256 58de65c92fc6626471ed918ac126ce4ff78a185725ef6f7f3af73faecf44a13e; dcs_mission_generator_offline_normandy.html, 17595214 bytes, SHA-256 414af97e957aa12817ff64aba4e1af012a456640f4960501bfa5426323ce4850; dcs_mission_generator_offline_persiangulf.html, 19475645 bytes, SHA-256 5fdd9b353b37df87abcfaa6ea37ea5a6f6d0a2da00d0f20fe082c1919de7049b; dcs_mission_generator_offline_syria.html, 28455391 bytes, SHA-256 7bce9ca2fcfe69afda344bf61fe072fd744e1bbc186f809f5ff5f518d75b10c6
