@@ -1,5 +1,6 @@
 /**
- * The traffic and the far fights, over many missions of a map: MG_SKY says how many, 25 of each map usually, which makes a hundred and fifty
+ * The traffic and the far fights, over many missions of a map: MG_SKY says how many, 25 of each map usually, which makes a hundred and
+ * fifty
  * over the six maps that have their ground; then maps where there is nothing yet but a flight of players.
  */
 import assert from 'node:assert/strict';
@@ -36,7 +37,8 @@ function orderNumber(i) {
   return orderWith({ seed: `K${i}`, period, genre: pick(random, ['strike', 'support', 'interdiction', 'airDefence', 'transport']),
     side: pick(random, ['blue', 'red']), difficulty: pick(random, ['easy', 'normal', 'hard']), sessionMin: pick(random, [60, 90, 120, 180]),
     extras: { fighters: random() < 0.4, patrols: random() < 0.4, friendly: random() < 0.4, awacs: random() < 0.2 },
-    players: { flights: Array.from({ length: 1 + Math.floor(random() * 2) }, () => ({ type: typeOf(), count: 1 + Math.floor(random() * 4) })) } });
+    players: { flights: Array.from({ length: 1 + Math.floor(random() * 2) },
+      () => ({ type: typeOf(), count: 1 + Math.floor(random() * 4) })) } });
 }
 
 /** When the players leave their base, as their route is written, and when they are back: read here, not asked of who draws the traffic. */
@@ -50,7 +52,8 @@ function hoursOfPlayers(state) {
   });
 }
 
-const codesOf = (state) => check(state, { terrain, tables }).map(({ status, code, params }) => `${status} ${code} ${JSON.stringify(params)}`);
+const codesOf = (state) => check(state, { terrain, tables }).map(({ status, code,
+  params }) => `${status} ${code} ${JSON.stringify(params)}`);
 const told = (state) => ['known', 'exact', 'none'].map((intel) => {
   const { picture: { life, ...picture } } = pictureOf(state, { terrain, intel });
   return [picture, writeBriefing(state, { terrain, intel }).sections.map(({ lines }) => lines.filter(({ key }) => !key.includes('.life'))
@@ -101,8 +104,10 @@ test(`${MANY} missions of ${THEATRE} have traffic and far fights, and are no oth
 });
 
 /** A map with nothing but players on an airfield, and the airfields around it that are theirs. */
-function emptyMap(at, { type = 'Mi-24P', country = 'USSR', side = 'red', count = 2, neighbours = 3, on = terrain, date = '1985-06-15' } = {}) {
-  const near = on.airfields.filter((one) => one !== at && one.stands.length).sort((a, b) => distance(a, at) - distance(b, at)).slice(0, neighbours);
+function emptyMap(at, { type = 'Mi-24P', country = 'USSR', side = 'red', count = 2, neighbours = 3, on = terrain,
+  date = '1985-06-15' } = {}) {
+  const near = on.airfields.filter((one) => one !== at && one.stands.length).sort((a, b) => distance(a, at) - distance(b, at)).slice(0,
+    neighbours);
   return apply(blank(), [{ op: 'set_date_time', input: { date } },
     ...near.map(({ id }) => ({ op: 'set_airbase', input: { airbaseId: id, side } })),
     { op: 'add_flight', input: { side, country, type, count, start: 'parkingCold', airbaseId: at.id, player: true } }], on);
@@ -125,17 +130,22 @@ test(`${EMPTY} empty maps of ${THEATRE} with players alone: it flies, and it fig
 });
 
 test('the judge sees what must not be', () => {
-  const isWhole = (state) => ((sky) => sky.some(({ category }) => category === 'plane') && sky.some(({ route }) => route.at(-1).type === 'land')
+  const isWhole = (state) => ((sky) => sky.some(({ category }) => category === 'plane')
+    && sky.some(({ route }) => route.at(-1).type === 'land')
     && sky.some(({ route }) => route[0].type === 'parkingHot'))(skyOfMission(state).filter(({ meta }) => meta.role === 'traffic'));
-  const [plain, lived, at] = largeBases.map((one) => [emptyMap(one), one]).map(([state, one]) => [state, give(state, { level: 'rich' }), one])
+  const [plain, lived, at] = largeBases.map((one) => [emptyMap(one), one]).map(([state, one]) => [state, give(state, { level: 'rich' }),
+    one])
     .find(([, state]) => isWhole(state)), ctx = { terrain, tables };
-  const judged = (state) => judgeSky({ plain, lived: state, terrain, asked: { level: 'rich' }, endS: 5400, players: hoursOfPlayers(plain) }).join();
-  const sky = skyOfMission(lived).filter(({ meta }) => meta.role === 'traffic'), run = (op, input) => runOperation({ ...ctx, state: lived }, op, input).state;
+  const judged = (state) => judgeSky({ plain, lived: state, terrain, asked: { level: 'rich' }, endS: 5400,
+    players: hoursOfPlayers(plain) }).join();
+  const sky = skyOfMission(lived).filter(({ meta }) => meta.role === 'traffic'),
+    run = (op, input) => runOperation({ ...ctx, state: lived }, op, input).state;
   assert.equal(judged(lived), '');
   const armed = sky.find(({ category }) => category === 'plane');
   assert.match(judged(run('set_ai_option', { groupId: armed.id, option: 'roe', value: 'free' })), /may fire/);
   const late = sky.find(({ route }) => route[0].type === 'parkingHot'), [hour] = hoursOfPlayers(plain);
-  assert.match(judged(run('set_start', { groupId: late.id, start: 'parkingHot', airbaseId: at.id, startS: Math.round(hour.leavesS - 300) })),
+  assert.match(judged(run('set_start', { groupId: late.id, start: 'parkingHot', airbaseId: at.id,
+    startS: Math.round(hour.leavesS - 300) })),
     /just before the players/);
   const enemy = (state, flight, metres) => apply(state, [{ op: 'add_flight', input: { side: 'blue', country: 'USA', type: 'F-15C', count: 1,
     player: false, start: 'air', pos: beside(flight, metres), route: [{ pos: beside(flight, metres + 2000) }] } }], terrain);
@@ -163,8 +173,9 @@ test('a trigger that looks at the whole side keeps the traffic out of its zone',
   assert.ok(crosses(through, zone));
   const watched = apply(state, [{ op: 'add_group', input: { side: 'red', country: 'USSR', pos: clearNear({ x: FIRST.x + 9000, y: FIRST.y }),
     name: 'RESERVE', lateActivation: true, units: [{ type: 'Ural-375' }] } },
-  { op: 'add_zone', input: { name: 'GATE', pos: { x: zone.x, y: zone.y }, radiusM: 500 } },
-  { op: 'add_trigger', input: { recipe: 'playerNear', values: { side: 'red', distanceM: zone.radiusM, around: { kind: 'zone', id: '$1.zoneId' },
+  { op: 'add_zone', input: { name: 'GATE', shape: 'circle', pos: { x: zone.x, y: zone.y }, radiusM: 500 } },
+  { op: 'add_trigger', input: { recipe: 'playerNear', values: { side: 'red', distanceM: zone.radiusM,
+    around: { kind: 'zone', id: '$1.zoneId' },
     spawnId: '$0.groupId' } } }], terrain);
   const kept = trafficOf(give(watched));
   assert.ok(kept.length > 0 && kept.every((one) => !crosses(one, zone)));
@@ -172,7 +183,8 @@ test('a trigger that looks at the whole side keeps the traffic out of its zone',
 
 test('a mission with it is written and read again, its stands at landing too', async () => {
   const lived = give(emptyMap(FIRST), { level: 'rich' }), again = await openMiz(await saveMiz(lived));
-  const standsOf = (state) => skyOfMission(state).flatMap(({ name, units }) => units.map(({ landingStand, landingStandId }) => [name, landingStand,
+  const standsOf = (state) => skyOfMission(state).flatMap(({ name, units }) => units.map(({ landingStand, landingStandId }) => [name,
+    landingStand,
     landingStandId]));
   assert.ok(standsOf(lived).some(([, name]) => name));
   assert.deepEqual(standsOf(again), standsOf(lived));

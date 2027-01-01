@@ -9,7 +9,6 @@ import { landOnLeg, requireGround, requireInside, waterOnLeg } from './ground.js
 import { mapUnits } from './edit.js';
 import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
-import { landsAt, withoutLandingStands } from './landing-stands.js';
 import { Refusal } from './refusal.js';
 import { isWait } from './session.js';
 
@@ -119,6 +118,15 @@ export function pointFields(ctx, group, input, old = null) {
     ...typeAndBase(ctx, group, { type, airbaseId, padId }, old),
   };
 }
+
+/** What an aircraft has that parks where DCS sends it once it has landed, and not on a stand of its own. */
+export const LANDS_ANYWHERE = { parking_landing: undefined, parking_landing_id: undefined };
+/** The table of a flight without the stands where it was to park, if it had some. */
+export const withoutLandingStands = (table) => (list(get(table, 'units')).some((unit) => get(unit, 'parking_landing') !== undefined)
+  ? mapUnits(table, () => LANDS_ANYWHERE) : table);
+const LANDINGS = LANDS.map((type) => POINT_TYPES[type].action);
+/** The airfield where a route comes down for the last time, or undefined. */
+const landsAt = (points) => get(points.findLast((point, i) => i > 0 && LANDINGS.includes(get(point, 'action'))), 'airdromeId');
 
 /** What ties a point to nothing. */
 export const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined };

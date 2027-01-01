@@ -18,7 +18,7 @@ import { sentenceOf } from '../panels/equipment/words.js';
 import { textOf } from '../panels/triggers/words.js';
 import { groupTitle, objectiveOf, targetTitle } from '../titles.js';
 import { hasText, t } from '../i18n.js';
-import { basesText, lifeByBase, lifeTold } from '../life.js';
+import { basesText, countText, lifeByBase, lifeCount, lifeIn, lifeTold } from '../life.js';
 import { distanceText, heightText, speedText } from '../units.js';
 import { anyTypeName, bothWays, composition, hourText, listText, sideName, spoken, taskName } from '../words.js';
 import { hasScript } from './scripts.js';
@@ -410,7 +410,7 @@ const other = ({ id, leaves }) => [{ label: says('other'), detail: [says('the.mi
 function lifeWords({ was, is }, { after }) {
   if (!is) return [{ label: op('lifeAway'), detail: t('life.pieces', { n: was }) }];
   const bases = basesText(lifeByBase({ state: after, terrain: null }));
-  return [{ label: op('life'), detail: [t('life.pieces', { n: is }), bases].filter(Boolean).join(', ') }, ...lifeTold(after)
+  return [{ label: op('life'), detail: [countText(lifeCount(lifeIn(after))), bases].filter(Boolean).join(', ') }, ...lifeTold(after)
     .map((detail) => ({ label: null, detail }))];
 }
 

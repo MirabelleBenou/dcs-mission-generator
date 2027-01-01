@@ -137,7 +137,8 @@ function landingOn(state, airbaseId) {
 }
 
 /** Can somebody come there during the game? */
-export const airbaseIsOpen = ({ docs }, id) => Boolean(docs.warehouses && stockView(get(docs.warehouses.root, 'airports', id))?.dynamicSpawn);
+export const airbaseIsOpen = ({ docs }, id) => Boolean(docs.warehouses && stockView(get(docs.warehouses.root, 'airports',
+  id))?.dynamicSpawn);
 
 /**
  * Who may still take a stand: a stand for each aircraft that lands, on those that take it, so many kept free, and half of the rest at most.

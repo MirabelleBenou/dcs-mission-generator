@@ -3,7 +3,7 @@
  * read here once, and never changed.
  */
 import { get, list } from '../../core/lua.js';
-import { distance, lengthInCircle } from '../../core/geo.js';
+import { distance } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { endsAt } from '../../core/landing-stands.js';
 import { hotStartMinOf, startUpMinOf, timesOf } from '../../core/session.js';
@@ -25,8 +25,7 @@ const AFTER_PLAYERS_S = 5 * 60;
 /** Two that use one airfield, whoever they are: what is reckoned is not what DCS does, to a minute and a half or so. */
 export const APART_S = 210;
 /** Around an airfield that both use, the hours keep them apart; further, the ground or the height does. */
-export const TERMINAL_M = 12000;
-export const BESIDE_M = 5000, ABOVE_M = 1500;
+const TERMINAL_M = 12000, BESIDE_M = 5000, ABOVE_M = 1500;
 /** A shorter runway is a strip beside the real one. */
 const REAL_RUNWAY_M = 900;
 /** From one place where somebody is to the next, when there are many of them: more would say the same. */
@@ -163,7 +162,3 @@ export const fieldsOf = ({ state, terrain }, side) => {
   const sides = airbaseSides(state);
   return (terrain?.airfields ?? []).filter(({ id, stands }) => sides[id] === side && stands.length);
 };
-
-/** Is a place within so much of the circle of anybody? @param {{ x: number, y: number, reachM: number }[]} circles */
-export const isCrossed = (circles, route) => route.slice(1).some((to, i) => circles.some((circle) => (
-  lengthInCircle(route[i], to, circle, circle.reachM) > 0)));

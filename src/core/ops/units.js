@@ -4,12 +4,11 @@ import { checkName, findGroup, findUnit, freeName, mapUnits, nextIds, originOf, 
 import { aircraftUnit, hasStock, usualRadio, vehicleUnit } from '../build.js';
 import { nextCallsign, withCallsign } from '../callsigns.js';
 import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
-import { isParked, pointsOf } from '../route.js';
+import { LANDS_ANYWHERE, isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
 import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
-import { LANDS_ANYWHERE } from '../landing-stands.js';
 import { chooseStands, onStand, standOf } from '../stands.js';
 import { groupById, groups } from '../views.js';
 import { newPayload } from '../loadouts.js';

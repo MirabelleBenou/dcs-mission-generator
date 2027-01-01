@@ -5,9 +5,10 @@
  *
  * @typedef {{ id: number, name: string, type: string, kind: string | null, x: number, y: number, headingDeg: number, skill: string | null,
  *   player: boolean, livery: string | null, onboard: string | null, callsign: string | null, stand: string | null, linkedTo: number | null,
- *   standId: string | null, landingStand: string | null, landingStandId: string | null, look: import('./looks.js').Look | null }} UnitView  `stand` is the name painted on the ground, that several
- *   may have; `standId` its number, that no other has; `landingStand` and `landingStandId`, the same for where it parks once it has
- *   landed; `kind` the DCS category of a static, and `look` all that DCS draws it with
+ *   standId: string | null, landingStand: string | null, landingStandId: string | null, look: import('./looks.js').Look | null }} UnitView
+ *   `stand` is the name painted on the ground, that several may have; `standId` its number, that no other has; `landingStand` and
+ *   `landingStandId`, the same for where it parks once it has landed; `kind` the DCS category of a static, and `look` all that DCS
+ *   draws it with
  * @typedef {{ x: number, y: number, name: string, type: string, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
  *   timeLocked: boolean, speedLocked: boolean, formation: string | null, airbaseId: number | null, padUnitId: number | null,
  *   tasks: number }} PointView

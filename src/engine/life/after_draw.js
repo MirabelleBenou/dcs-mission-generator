@@ -4,7 +4,7 @@
  */
 import { runOperation } from '../../core/ops/registry.js';
 import { lifeOf, usualLife } from '../../core/life.js';
-import { KINDS_READY, lifeFor } from './index.js';
+import { KINDS_USUAL, lifeFor } from './index.js';
 
 /**
  * What is asked of the life by an order, or null: an order that says nothing of it keeps what the mission was asked last, `life: null` is
@@ -13,7 +13,7 @@ import { KINDS_READY, lifeFor } from './index.js';
  */
 export function lifeAsked({ life, seed = '' }, state) {
   if (life === undefined) return lifeOf(state)?.asked ?? null;
-  return life && { ...usualLife(KINDS_READY), ...life, seed: life.seed ?? String(seed) };
+  return life && { ...usualLife(KINDS_USUAL), ...life, seed: life.seed ?? String(seed) };
 }
 
 /**

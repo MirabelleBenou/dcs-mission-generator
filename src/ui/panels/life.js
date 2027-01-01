@@ -1,16 +1,19 @@
 /** « Donner de la vie »: what makes a base look lived in, put in one touch and taken away in another. */
-import { LIFE_KINDS, LIFE_LEVELS, lifeOf, sortLife, usualLife } from '../../core/life.js';
+import { LIFE_KINDS, LIFE_LEVELS, isLife, lifeOf, sortLife, usualLife } from '../../core/life.js';
 import { lifeDeckOf } from '../../core/deck-room.js';
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
-import { groups } from '../../core/views.js';
-import { KINDS_READY, lifeFor } from '../../engine/life/index.js';
+import { countriesOfSides, groups } from '../../core/views.js';
+import { KINDS_READY, KINDS_USUAL, lifeFor } from '../../engine/life/index.js';
 import { isPad } from '../../engine/pads.js';
 import { KEPT_FREE } from '../../engine/life/stands.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, message, note, numberField, section, segmented, select, tick } from '../kit.js';
-import { basesText, isLifeShown, lifeByBase, lifeIn, lifeTold, showLife, toldTexts } from '../life.js';
+import {
+  basesText, countText, isLifeShown, lifeByBase, lifeCount, lifeIn, lifeText, lifeTold, onTheSpot, showLife,
+  toldTexts,
+} from '../life.js';
 import { baseOption } from '../names.js';
 import { refusalText } from '../refusals.js';
 import { setMode, showOnMap } from '../rp.js';
@@ -29,7 +32,7 @@ const MOST_FREE = 40;
 /** As close as the map goes to show a base: its things are then apart. */
 const CLOSE_ZOOM = 17;
 
-const fresh = app => ({ ...usualLife(KINDS_READY), side: sideOfPlayers(app) ?? 'blue', seed: newSeed() });
+const fresh = app => ({ ...usualLife(KINDS_USUAL), side: sideOfPlayers(app) ?? 'blue', seed: newSeed() });
 const askedIn = app => viewOf(app)?.asked ?? lifeOf(app.store.state)?.asked ?? fresh(app);
 const contextOf = ({ store: { state, terrain } }) => ({ state, terrain, tables: loadTables() });
 
@@ -61,16 +64,19 @@ function planFor(app, asked) {
   return life;
 }
 
+const planCount = ({ count: { statics, flights } }) => ({ n: statics, flights });
+const isSome = ({ count: { statics, flights } }) => statics + flights > 0;
+
 /**
  * Puts what is asked in the place of what was there. @returns {boolean} was anything put?
  * @param {import('../app.js').App} app @param {import('../../engine/life/index.js').Asked} asked
  */
 function put(app, asked) {
   const life = planFor(app, asked);
-  if (!life.count.statics) return false;
+  if (!isSome(life)) return false;
   const result = app.store.run('apply_batch', { label: 'op.life', operations: life.operations }, 'op.life');
   if (!result.ok) return void message(refusalText(result.error), { kind: 'error' });
-  const text = t('life.done', { n: life.count.statics, bases: basesText(given(life)) });
+  const text = lifeText('life.done', planCount(life), { bases: basesText(given(life)) });
   message(text, { kind: 'done', ...(!isLifeOpen(app) && { action: { label: t('life.settings'), run: () => openLife(app) } }) });
   return true;
 }
@@ -98,7 +104,7 @@ export function lifePart(app, { unfolded, redraw }) {
     redraw();
   };
   const line = el('button', { type: 'button', class: 'mg-item', name: 'life.line', 'aria-expanded': String(isOpen), onclick: toggle },
-    el('span', { class: 'mg-item-text' }, el('b', {}, t('life.line', { n: all.length })),
+    el('span', { class: 'mg-item-text' }, el('b', {}, lifeText('life.line', lifeCount(all))),
       el('small', {}, basesText(lifeByBase(app.store)))));
   const eye = button({ label: t(isLifeShown() ? 'life.hide' : 'life.show'), icon: 'eye', iconOnly: true, quiet: true, name: 'life.eye',
     pressed: isLifeShown(), onClick: () => {
@@ -114,8 +120,8 @@ export function lifePart(app, { unfolded, redraw }) {
 }
 
 const baseRow = ({ site, name, list }) => el('button', { type: 'button', class: 'mg-item', name: `life.${site}`,
-  onclick: () => showOnMap(list, CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name), el('small', {}, t('life.pieces',
-  { n: list.length }))));
+  onclick: () => showOnMap(onTheSpot(list), CLOSE_ZOOM) }, el('span', { class: 'mg-item-text' }, el('b', {}, name),
+  el('small', {}, countText(lifeCount(list)))));
 
 // ---- the panel
 
@@ -127,8 +133,9 @@ export function lifePanel(app) {
   };
   return el('div', { class: 'mg-life-panel' },
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('life.title')), el('p', {}, t('life.text')))),
-    el('div', { class: 'mg-pad' }, has > 0 && el('div', { class: 'mg-life-there' }, note(t('life.there', { n: has,
-      bases: basesText(lifeByBase(app.store)) })), button({ label: t('life.remove'), icon: 'trash', name: 'life.remove',
+    el('div', { class: 'mg-pad' }, has > 0 && el('div', { class: 'mg-life-there' }, note(lifeText('life.there',
+      lifeCount(lifeIn(app.store.state)), { bases: basesText(lifeByBase(app.store)) })),
+        button({ label: t('life.remove'), icon: 'trash', name: 'life.remove',
       onClick: () => takeAway(app) })),
     segmented({ label: t('life.level'), name: 'life.level', value: asked.level, onChange: level => set({ level }),
       options: LIFE_LEVELS.map(value => ({ value, label: t(`life.level.${value}`) })) }),
@@ -137,7 +144,8 @@ export function lifePanel(app) {
     previewOf(app, plan, asked)),
     section({ id: 'life.settings', title: t('life.settings.title'), open: asked.where === 'chosen' || !plan.bases.length,
       summary: t(`life.where.${asked.where}`), body: settingsOf(app, asked, set) }),
-    el('div', { class: 'mg-pad' }, note(t('life.unseen'))));
+    el('div', { class: 'mg-pad' }, note(t('life.unseen')),
+      ['traffic', 'battles'].some(kind => asked.kinds.includes(kind)) && note(t('life.unseen.sky'))));
 }
 
 /** A kind that has nowhere to go says why, and cannot be ticked. */
@@ -145,13 +153,27 @@ function kindRow(app, kind, asked, set) {
   const why = whyNot(app, kind), on = asked.kinds.includes(kind) && !why;
   return [tick({ label: t(`life.kind.${kind}`), name: `life.kind.${kind}`, value: on, disabled: Boolean(why),
     onChange: wanted => set({ kinds: LIFE_KINDS.filter(one => (one === kind ? wanted : asked.kinds.includes(one))) }) }),
-  why && note(why)].filter(Boolean);
+  why && note(why), on && MORE[kind]?.(app, asked, set)].filter(Boolean);
+}
+
+/** What a kind says or asks once it is ticked. */
+const MORE = { traffic: () => note(t('life.traffic.help')), battles: foeField };
+
+/** Against whom: asked only where the mission has nobody on the other side. */
+function foeField({ store: { state } }, asked, set) {
+  const side = groups(state).find(({ players }) => players > 0)?.side ?? asked.side ?? 'blue', foe = side === 'blue' ? 'red' : 'blue';
+  if (groups(state).some(group => group.side === foe && group.category !== 'static' && !isLife(group))) return note(t('life.battles.help'));
+  const { countries } = loadTables().countries, members = new Set(countriesOfSides(state)[foe]);
+  const names = Object.keys(countries).filter(name => members.has(countries[name].id)).sort((a, b) => a.localeCompare(b));
+  return select({ label: t('life.foe'), name: 'life.foe', search: true, value: asked.foe ?? '',
+    options: [{ value: '', label: t('life.foe.none') }, ...names.map(value => ({ value, label: value }))],
+    onChange: value => set({ foe: value || undefined }) });
 }
 
 function whyNot({ store: { state, terrain } }, kind) {
   if (kind === 'pads') return groups(state).some(isPad) ? '' : t('life.none.pads');
   if (kind === 'decks') return SHIPS(state).length ? '' : t('life.none.decks');
-  return kind !== 'stands' || terrain?.airfields.length ? '' : t('life.none.stands');
+  return !['stands', 'traffic'].includes(kind) || terrain?.airfields.length ? '' : t('life.none.stands');
 }
 
 /** Whose is a base that is nobody's: asked only then. */
@@ -169,10 +191,11 @@ const isThere = (app, asked) => lifeIn(app.store.state).length > 0
 
 /** How many, before it is put; and what will be missing. */
 function previewOf(app, { count, bases, told }, asked) {
-  const texts = toldTexts(told.filter(({ code }) => code !== 'NO_BASE_OF_PLAYERS' && code !== 'NO_BASE_CHOSEN'));
+  // the field of the adversary already asks it
+  const texts = toldTexts(told.filter(({ code }) => !['NO_BASE_OF_PLAYERS', 'NO_BASE_CHOSEN', 'NO_FOE'].includes(code)));
   return el('div', { class: 'mg-life-plan', role: 'status' },
-    isThere(app, asked) ? null : bases.length ? el('p', {}, el('b', {}, t('life.plan', { n: count.statics })),
-      count.statics > 0 && ` ${t('life.plan.where', { bases: basesText(given({ bases })) })}`)
+    isThere(app, asked) ? null : bases.length ? el('p', {}, el('b', {}, lifeText('life.plan', planCount({ count }))),
+      count.statics > 0 && given({ bases }).length > 0 && ` ${t('life.plan.where', { bases: basesText(given({ bases })) })}`)
       : el('p', {}, t(asked.where === 'chosen' ? 'life.choose' : 'life.nobody')),
     texts.length > 0 && el('ul', { class: 'mg-warnings' }, ...texts.map(text => el('li', {}, text))),
     !bases.length && el('div', { class: 'mg-row' },
@@ -252,7 +275,7 @@ export function lifeFoot(app) {
   };
   return [button({ label: t('life.back'), name: 'life.back', onClick: () => closeLife(app) }),
     isThere(app, asked) ? button({ label: t('life.again'), icon: 'dice', primary: true, name: 'life.again', onClick: again })
-      : button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !plan.count.statics,
+      : button({ label: t(has ? 'life.replace' : 'life.put'), icon: 'life', primary: true, name: 'life.put', disabled: !isSome(plan),
         onClick: () => put(app, asked) })];
 }
 

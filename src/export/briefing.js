@@ -19,6 +19,7 @@ import { executionLines, flightLines, frequencyLines, teamLines, timingLines } f
 import { carryLines, waitingLines } from './briefing_carried.js';
 import { atOf, nearestOf, whereOf } from './briefing_places.js';
 import { weatherLines } from './briefing_weather.js';
+import { lifeLines } from './life.js';
 import { LEVELS, pictureOf } from './picture.js';
 import { LANGUAGES, wordsFor } from './words.js';
 
@@ -268,7 +269,7 @@ function situationLines(picture, words) {
   const carried = waitingLines(picture, words);
   if (!objective) {
     const free = carried.length ? carried : [['situation.objective', words.say('situation.free')]];
-    return [...free, ...carrierLines(picture, words)];
+    return [...free, ...carrierLines(picture, words), ...lifeLines(picture, words)];
   }
   const troops = troopLines(picture, words);
   return [
@@ -277,6 +278,7 @@ function situationLines(picture, words) {
     ...(troops.length && !friends.length ? [] : friendLines(picture, words, friends)),
     ...carried,
     ...carrierLines(picture, words),
+    ...lifeLines(picture, words),
   ];
 }
 

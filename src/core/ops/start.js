@@ -2,8 +2,8 @@
 import { assign, get, relist, setIn } from '../lua.js';
 import { findGroup, mapUnits, saveGroup } from '../edit.js';
 import { isAircraft, placeOf } from '../kinds.js';
-import { NO_BASE, pointsOf, putRoute, withHeading } from '../route.js';
-import { LANDS_ANYWHERE, endsAt, keptForLanding, landsOn } from '../landing-stands.js';
+import { LANDS_ANYWHERE, NO_BASE, pointsOf, putRoute, withHeading } from '../route.js';
+import { endsAt, keptForLanding, landsOn } from '../landing-stands.js';
 import { befriend, chooseStands } from '../stands.js';
 import {
   NOT_ON_STAND, STARTS, START_REFUSALS, deckWarnings, isShip, lateWarnings, levelAtStart, placesOf, requireStart, tieOf,
@@ -121,7 +121,8 @@ export const setLandingStands = defineOp({
       { table, category } = placement,
       view = groupById(ctx.state, groupId);
     if (!isAircraft(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'stands', category });
-    const done = (fieldsOf) => ({ state: saveGroup(ctx.state, placement, mapUnits(table, fieldsOf)), changed: [{ kind: 'group', id: groupId }] });
+    const done = (fieldsOf) => ({ state: saveGroup(ctx.state, placement, mapUnits(table, fieldsOf)),
+      changed: [{ kind: 'group', id: groupId }] });
     if (!stands) return { ...done(() => LANDS_ANYWHERE), stands: null };
     const airbaseId = endsAt(view),
       { type } = view.units[0],

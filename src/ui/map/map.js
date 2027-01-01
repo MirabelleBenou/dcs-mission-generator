@@ -2,7 +2,7 @@
  * The mission on the map. It is drawn again when the state, the choice, the tool, the view or the Display menu changes; each layer touches
  * only what is not the same as before.
  */
-import { isLife } from '../../core/life.js';
+import { isLife, isLifeFlight } from '../../core/life.js';
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { heldBy, heldName, wholeRef } from '../held.js';
@@ -29,7 +29,7 @@ import { listenToHands } from './hands.js';
 import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { lettersIn } from '../letters.js';
-import { onLifeShown } from '../life.js';
+import { isLifeShown, onLifeShown } from '../life.js';
 import { labelLayer } from './labels.js';
 import { isLifeGrip, lifeLayer, openLifeSign } from './life.js';
 import { liftAboveBar } from './lift.js';
@@ -198,7 +198,7 @@ function groupsInFrame({ things }, { left, top, right, bottom }) {
   }).map(({ id }) => id);
 }
 
-const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], contours: [], many: new Set(), held: null,
+const NOTHING = { state: { meta: { targets: [] } }, things: [], passing: [], leads: [], contours: [], many: new Set(), held: null,
   company: new Set(), close: new Set(), display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} },
   selection: null, selected: null, objective: null, editing: false, reading: false, terrain: null };
 
@@ -213,12 +213,14 @@ function sceneOf(app) {
   const key = keyOf(state, selection), tool = session.tool.get(), inHand = new Set(session.many.get());
   // what gives life to a base has its own layer, and is a thing like another once it is in hand
   const things = thingsOf(state, tables).filter(thing => thing.key === key || inHand.has(thing.id) || !isLife(thing.view));
+  const isPassing = ({ kind, view }) => kind === 'group' && isLifeFlight(view) && !inHand.has(view.id) && `group ${view.id}` !== key;
+  const passing = isLifeShown() && state.docs ? thingsOf(state, tables).filter(isPassing) : [];
   const isDraft = Boolean(app.draft), editing = mode() === 'edit' && !isDraft, reading = mode() === 'read' && !isDraft;
   const selected = things.find(thing => thing.key === key) ?? null;
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
   const spots = deckSpots(groups(state), tables);
-  return { state, terrain, tables, spots, letters: lettersIn(app), company, things, tool, selection, selected, held, editing,
+  return { state, terrain, tables, spots, letters: lettersIn(app), company, things, passing, tool, selection, selected, held, editing,
     reading, proposed: isDraft ? changesOnMap({ base: app.draft.base, state }) : null,
     offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
     objective: things.find(thing => thing.objective) ?? null,

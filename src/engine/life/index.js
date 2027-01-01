@@ -21,15 +21,16 @@ import { trafficLife } from './traffic.js';
  *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, with how many `pieces` each was given
  *
  * @typedef {object} LifeWorld what a kind works with
- * @property {object} state the mission, without the life that goes away, and with what moves of the one that comes: it is put first @property {object|null} terrain @property {object} tables
+ * @property {object} state the mission, without the life that goes away, and with what moves of the one that comes: it is put first
+ * @property {object|null} terrain @property {object} tables
  * @property {number} year
  * @property {object} level the numbers of the level, from life.json
  * @property {{ statics: number }} room what is left of the ceiling of the mission
  * @property {import('./bases.js').LifeBase[]} bases those that are to be given life, in order
  * @property {(base: object, role: string, input: object) => { op: string, input: object }} put the operation that adds a static of a base:
  *   its name, its country, its notes, and that no map of the game shows it. `input`: what `add_static` takes besides
- * @property {(base: object, role: string, notes?: object) => { name: string, meta: object }} named the name and the notes alone, of anything
- *   else that belongs to a base
+ * @property {(base: object, role: string, notes?: object) => { name: string, meta: object }} named the name and the notes alone, of
+ *   anything else that belongs to a base
  * @property {(place: object) => void} found a place that is no base, a fight far away, is given a code of its own, as if it were one
  */
 
@@ -69,7 +70,8 @@ export function lifeFor(asked, { state, terrain, tables }) {
       count: added(life.count, made.count) };
     world.room = { statics: world.room.statics - made.count.statics };
     if (FIRST.includes(kind) && made.operations.length) {
-      world.state = runOperation({ state: world.state, terrain, tables }, 'apply_batch', { label: kind, operations: made.operations }).state;
+      world.state = runOperation({ state: world.state, terrain, tables }, 'apply_batch',
+        { label: kind, operations: made.operations }).state;
     }
   }
   const said = { asked, count: life.count, told: life.told, sites };

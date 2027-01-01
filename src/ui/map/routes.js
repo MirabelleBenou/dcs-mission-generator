@@ -22,9 +22,10 @@ export function routeLayer(redraw) {
   ].filter(Boolean);
 
   return {
-    draw({ things, display, selected, editing, terrain, letters }) {
+    draw({ things, passing, display, selected, editing, terrain, letters }) {
       const shown = thing => display.routes === 'all' || (thing === selected && (editing || display.routes === 'active'));
-      const wanted = new Map(inSight(things).filter(shown).map(thing => [thing.key, thing]));
+      const wanted = new Map(inSight([...things, ...(display.routes === 'all' ? passing : [])])
+        .filter(thing => passing.includes(thing) || shown(thing)).map(thing => [thing.key, thing]));
       const known = legs.start(terrain), patternOf = thing => (thing === selected ? undefined : letters.get(thing.id)?.dash);
       for (const [key, { thing, whole, lines, dash }] of drawn) {
         if (wanted.get(key) === thing && whole && known && dash === patternOf(thing)) continue;
@@ -35,7 +36,8 @@ export function routeLayer(redraw) {
         if (drawn.has(key)) continue;
         const found = thing.view.category === 'vehicle' ? legs.of(thing.view, thing === selected) : null;
         const dash = patternOf(thing);
-        const lines = (found ? groundLines(thing.view, found) : airLine(thing.view, dash)).flatMap(line);
+        const inTheAir = () => (passing.includes(thing) ? passingLine(thing.view) : airLine(thing.view, dash));
+        const lines = (found ? groundLines(thing.view, found) : inTheAir()).flatMap(line);
         lines.forEach(item => item.addTo(layer));
         drawn.set(key, { thing, lines, dash, whole: !found || found.every(leg => leg.kind !== 'later') });
       }
@@ -91,3 +93,5 @@ function groundLines({ route, side }, legs) {
 
 const airLine = ({ route, side }, dash) => [{ points: route.map(point => where(point).at), colour: SIDE_COLOURS[side], weight: 2.5,
   casing: 6, dash }];
+/** One that is there for the eye alone: thin and grey, under the ways of the mission. */
+const passingLine = ({ route }) => [{ points: route.map(point => where(point).at), colour: '#4b5563', weight: 1.2, dash: '2 6' }];

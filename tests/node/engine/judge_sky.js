@@ -1,5 +1,6 @@
 /**
- * What the flights and the fights that are there for the eye alone must never do, looked at in the mission itself, minute by minute: nothing
+ * What the flights and the fights that are there for the eye alone must never do, looked at in the mission itself, minute by minute:
+ * nothing
  * here comes from the code that draws them. The limits are written out again, as they were asked for.
  */
 import { distance, headingTo, offset } from '../../../src/core/geo.js';
@@ -16,7 +17,8 @@ const REACH_M = { 'M-109': 18000, L118_Unit: 17200, 'SAU Gvozdika': 15300, 'SAU 
 const flies = ({ category }) => category === 'plane' || category === 'helicopter';
 const OTHER = { blue: 'red', red: 'blue' };
 
-export const skyOfMission = (state) => groups(state).filter(({ meta }) => meta?.source === 'life' && ['traffic', 'battles'].includes(meta.role));
+export const skyOfMission = (state) => groups(state).filter(({ meta }) => meta?.source === 'life'
+  && ['traffic', 'battles'].includes(meta.role));
 
 /** Every kilometre of a way, with the height above the sea that it has there, as its points are written. */
 function flown(route, groundAt, stepM = 1000) {
@@ -34,7 +36,8 @@ const toLegM = (p, a, b) => {
 };
 const toWayM = (p, way) => (way.length < 2 ? distance(p, way[0]) : Math.min(...way.slice(1).map((to, i) => toLegM(p, way[i], to))));
 /** When the wheels leave the ground: the hours that are written at the points do not count the engines, nor the taxi. */
-const upS = ({ route: [start], category }) => (start.type === 'turningPoint' ? 0 : start.type === 'runway' || category === 'helicopter' ? 60 : 180);
+const upS = ({ route: [start], category }) => (start.type === 'turningPoint' ? 0 : start.type === 'runway' || category === 'helicopter'
+  ? 60 : 180);
 const downS = (group) => group.route.at(-1).etaS + upS(group) + (group.category === 'plane' ? 180 : 90);
 const landsOn = ({ route }) => (['land', 'landRefuelRearm'].includes(route.at(-1).type) ? route.at(-1).airbaseId : null);
 
@@ -44,7 +47,8 @@ const landsOn = ({ route }) => (['land', 'landRefuelRearm'].includes(route.at(-1
  * @returns {string[]} what is wrong, in words
  */
 export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
-  const wrong = [], say = (one, text) => wrong.push(`${one.name} (${one.units[0].type}) ${text}`), groundAt = (p) => terrain.altitudeM?.(p) ?? 0;
+  const wrong = [], say = (one, text) => wrong.push(`${one.name} (${one.units[0].type}) ${text}`),
+    groundAt = (p) => terrain.altitudeM?.(p) ?? 0;
   const all = groups(plain), sky = skyOfMission(lived), traffic = sky.filter(({ meta }) => meta.role === 'traffic');
   const seats = all.filter((group) => group.players > 0), side = seats[0]?.side ?? traffic[0]?.side ?? sky[0]?.side;
   const enemies = all.filter((group) => group.side === OTHER[side] && group.category !== 'static' && !group.dead);
@@ -66,7 +70,8 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
   function quiet(flights) {
     return flights.flatMap((flight) => {
       const { table } = indexOf(lived.docs.mission.root).groups.get(flight.id), told = tasksAt(lived, flight.id, 0);
-      const armed = list(get(table, 'units')).some((unit) => list(get(unit, 'payload', 'pylons')).length || get(unit, 'payload', 'gun') > 0);
+      const armed = list(get(table, 'units')).some((unit) => list(get(unit, 'payload', 'pylons')).length
+        || get(unit, 'payload', 'gun') > 0);
       const has = (option, value) => told.some((entry) => entry.option === option && entry.value === value);
       const bad = [armed && 'is armed', get(table, 'task') !== 'Nothing' && `is there for ${get(table, 'task')}`,
         !has('roe', 'hold') && 'may fire', !has('reactionToThreat', 'none') && 'swerves', !has('radar', 'never') && 'has its radar on'];
@@ -78,7 +83,8 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
   function upAtOnce(flights) {
     const most = UP[asked.level], bad = [];
     for (let s = 0; s <= endS; s += MINUTE_S) {
-      const up = flights.filter(({ route, meta, category }) => route[0].etaS <= s && (meta.role === 'battles' || landsOn({ route }) === null || route.at(-1).etaS + upS({ route, category }) > s));
+      const up = flights.filter(({ route, meta, category }) => route[0].etaS <= s
+        && (meta.role === 'battles' || landsOn({ route }) === null || route.at(-1).etaS + upS({ route, category }) > s));
       const count = up.reduce((sum, { units }) => sum + units.length, 0);
       if (count > most) bad.push(`${count} aircraft in the air at minute ${s / MINUTE_S}`);
     }
@@ -153,20 +159,23 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
     const points = one.units.map(({ x, y }) => ({ x, y })), reachM = REACH_M[one.units[0].type], { objective, targets } = plain.meta;
     const objectiveAt = objective && (all.find(({ id }) => id === objective.group) ?? targets.find(({ id }) => id === objective.target));
     const toPlayersM = Math.min(Infinity, ...ways.flatMap(({ route }) => points.map((p) => toWayM(p, route))));
-    if (toPlayersM < Math.max(LIMITS.waysM, (reachM ?? 0) + LIMITS.beyondReachM)) say(one, `is ${Math.round(toPlayersM / 1000)} km from the players`);
+    if (toPlayersM < Math.max(LIMITS.waysM, (reachM ?? 0) + LIMITS.beyondReachM)) say(one,
+      `is ${Math.round(toPlayersM / 1000)} km from the players`);
     if (objectiveAt && distance(one, objectiveAt) < LIMITS.objectiveM) say(one, 'is near the objective');
     if (flies(one)) return void (one.orders.invisible || say(one, 'can be seen by others'));
     if (terrain.airfields.some((field) => distance(field, one) < 4000)) say(one, 'would take an airfield');
     if (one.category === 'static') return void (['water', 'outside'].includes(terrain.ground(one)) && say(one, 'burns on the sea'));
     if (!one.orders.immortal || !one.orders.invisible) say(one, 'can be seen, or die');
     for (const p of points) if (terrain.ground(p) !== 'free') say(one, `stands on ${terrain.ground(p)}`);
-    const told = tasksAt(lived, one.id, 0), fires = told.filter(({ task }) => task === 'fireAtPoint'), waits = told.filter(({ task }) => task === 'hold');
+    const told = tasksAt(lived, one.id, 0), fires = told.filter(({ task }) => task === 'fireAtPoint'),
+      waits = told.filter(({ task }) => task === 'hold');
     if (!fires.length || waits.length !== fires.length) say(one, 'does not fire by the hour');
     const hours = waits.map(({ until }) => until?.atS), lastS = hours.at(-1);
     if (hours.some((s, i) => !(s > (hours[i - 1] ?? 0)))) say(one, 'has no hour of its own for each salvo');
     if (!(lastS > endS - 12 * MINUTE_S)) say(one, `is silent from minute ${Math.round(lastS / MINUTE_S)} on`);
     for (const { params: { pos } } of fires) {
-      const shotM = distance(one, pos), hit = [...all, ...sky.filter(flies)].flatMap(({ units }) => units).find((unit) => distance(unit, pos) < 3000);
+      const shotM = distance(one, pos), hit = [...all, ...sky.filter(flies)].flatMap(({ units }) => units).find((unit) => distance(unit,
+        pos) < 3000);
       if (hit) say(one, `fires at ${hit.name}`);
       if (shotM > (reachM ?? 3000)) say(one, `fires at ${Math.round(shotM)} m, further than it reaches`);
     }
@@ -174,4 +183,5 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
 }
 
 /** For the tests of the judge itself: a place that far from a flight, across its way. */
-export const beside = ({ route: [from, to] }, metres) => offset({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, headingTo(from, to) + 90, metres);
+export const beside = ({ route: [from, to] }, metres) => offset({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+  headingTo(from, to) + 90, metres);

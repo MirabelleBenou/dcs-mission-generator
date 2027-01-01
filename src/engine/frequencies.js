@@ -63,7 +63,8 @@ export function tuneTeam(flights, { tables, taken, sharedMhz = null,
  * @returns {(flight: { category: string, type: string }) => number|null}
  */
 export function quietFrequencies(flights, { tables, taken, random }) {
-  const used = [...taken], given = new Map(), hears = (flight, mhz) => bandsOf(flight, tables).some(([low, high]) => mhz >= low && mhz <= high);
+  const used = [...taken], given = new Map(), hears = (flight, mhz) => bandsOf(flight, tables).some(([low, high]) => mhz >= low
+    && mhz <= high);
   for (const flight of flights) {
     if (given.has(flight.type)) continue;
     const shared = [...given.values()].find((mhz) => mhz !== null && hears(flight, mhz));

@@ -6,6 +6,7 @@ import { problemWith } from './schema.js';
 import { heldGroups, siteKey } from './locks.js';
 import { referencesTo } from './references.js';
 import { isAircraft } from './kinds.js';
+import { endsAt } from './landing-stands.js';
 import { groupById, groups } from './views.js';
 import { distance } from './geo.js';
 
@@ -74,8 +75,14 @@ const NAMED = /^(AMB-\d{2,})-\d{2,}$/;
 export const lifeName = (site, n) => `${site}-${String(n).padStart(2, '0')}`;
 export const lifeSite = (n) => `AMB-${String(n).padStart(2, '0')}`;
 
+/** What nobody sits in, and that the maps of the game do not show. */
+const isNobodys = ({ category, hidden, players }) => category === 'static' || (hidden && !players);
+
 /** @param {import('./views.js').GroupView} group */
-export const isLife = ({ name, meta }) => meta?.source === 'life' || (meta?.source === undefined && NAMED.test(name));
+export const isLife = (group) => group.meta?.source === 'life'
+  || (group.meta?.source === undefined && NAMED.test(group.name) && isNobodys(group));
+/** Of those, does it fly? */
+export const isLifeFlight = (group) => isAircraft(group.category) && isLife(group);
 
 /** Is there anything of it in a mission, or anything asked? */
 export const hasLife = (state) => Boolean(state.meta.life) || groups(state).some(isLife);
@@ -125,7 +132,12 @@ export function inTheWayOf(state, changed) {
   if (!coming.length) return [];
   const units = coming.flatMap((group) => group.units), notes = state.meta.groups;
   const pieces = groups(state).filter((group) => isLife(group) && makesWay(state, group.id));
-  const isHit = (piece) => units.some((unit) => distance(unit, piece) < IN_THE_WAY_M);
+  // the stand of somebody who comes later is his too
+  const taken = new Set(coming.flatMap((group) => [...group.units.map(({ standId }) => [group.route[0].airbaseId, standId]),
+    ...group.units.map(({ landingStandId }) => [endsAt(group), landingStandId])]).filter(([base, id]) => base && id).map(String));
+  const isKept = (piece) => piece.units.some(({ landingStandId }) => landingStandId && taken.has(String([endsAt(piece), landingStandId])));
+  const isHit = (piece) => isKept(piece) || units.some((unit) => piece.route[0]?.type !== 'turningPoint'
+    && piece.units.some((one) => distance(unit, one) < IN_THE_WAY_M));
   const hit = new Set(pieces.filter(isHit).map(({ id }) => siteKey(notes, id)));
   return pieces.filter(({ id }) => hit.has(siteKey(notes, id))).map(({ id }) => id);
 }

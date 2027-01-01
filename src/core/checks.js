@@ -146,10 +146,11 @@ const known = new WeakMap();
 export function check(state, { terrain, tables, untold = null }) {
   const last = known.get(state);
   if (last && last.terrain === terrain && last.tables === tables && last.untold === untold) return last.checks;
-  const all = groups(state),
+  // what flies or fights for the eye alone is nobody's business here; what stands on a base may be in somebody's way
+  const all = groups(state).filter((group) => group.category === 'static' || !isLife(group)),
     ours = all.filter((group) => group.meta && !isOnlyLocked(group.meta)),
     ctx = { state, terrain, tables, untold, ours, flights: playerFlights(all) };
-  const isUntouched = !ours.length && all.length > 0;
+  const isUntouched = ours.every(isLife) && all.length > 0; // life changes nothing of the mission of somebody else
   const lacks = ({ needs = [], everything = false }) => {
     const missing = needs.find((need) => !NEEDS[need].has(ctx));
     if (isUntouched && !everything && !NEEDS[missing]?.first) return 'untouched';

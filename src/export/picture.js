@@ -47,6 +47,7 @@
  */
 import { carriageOf } from '../core/carriage.js';
 import { isLife } from '../core/life.js';
+import { lifeToldOf } from './life.js';
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset, headingTo } from '../core/geo.js';
@@ -190,6 +191,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
+    life: lifeToldOf(state, side),
   };
   const known = [...told, ...(intel === 'none' ? [site?.main].filter(Boolean) : (site?.groups ?? []))];
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups), known: new Set(known.map(({ id }) => id)) };

@@ -6,7 +6,7 @@
  */
 import { countryHas, countryInfo } from '../../core/tables.js';
 import { distance, headingTo, offset } from '../../core/geo.js';
-import { hasGround } from '../../core/ground.js';
+import { groundProblem, hasGround } from '../../core/ground.js';
 import { isAircraft } from '../../core/kinds.js';
 import { clock, countriesOfSides, groups } from '../../core/views.js';
 import { distanceToPath, samplesOf } from '../geometry.js';
@@ -21,7 +21,7 @@ const BEYOND_REACH_M = 15000;
 /** No gun of the table fires further. */
 const GUN_REACH_M = 22000;
 /** Near enough to be seen from the air: the nearest of a few places that will do. */
-const SEEN_FROM_M = 62000, TRIES = { places: 900, good: 10, around: 40, sky: 300 };
+const SEEN_FROM_M = 62000, TRIES = { places: 900, good: 10, around: 40, sky: 300, smokes: 60 };
 /** Ahead of the middle, on the side of each: its tanks, and where the shells of the others fall; and how far behind its guns are. */
 const TANKS_M = 850, SHELLS_M = 1900, GUNS_M = 7500;
 const ROOM = { slopeDeg: 6, roadM: 35, houseM: 80, apartM: 60, share: 0.85 };
@@ -109,7 +109,8 @@ const isLand = ({ world: { terrain } }, p) => !['water', 'outside', 'unknown', '
  * @returns {{ x: number, y: number, axisDeg: number, guns: object[], tanks: object[] }|null}
  */
 function placeOf(scene, random, { guns, tanks }) {
-  const { ways, world: { bases } } = scene, seen = ways.length ? ways.flatMap((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]], 10000))
+  const { ways, world: { bases } } = scene, seen = ways.length ? ways.flatMap((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]],
+    10000))
     : bases.map(({ x, y }) => ({ x, y }));
   const good = [];
   for (let i = 0; i < TRIES.places && good.length < TRIES.good; i++) {
@@ -132,7 +133,9 @@ function axisAt({ world, side }, p) {
   return Math.round(headingTo(from, p));
 }
 
-/** Free ground near a place ahead of the middle, or behind it, wide enough for a row of vehicles, which must all be apart from everybody. */
+/**
+ * Free ground near a place ahead of the middle, or behind it, wide enough for a row of vehicles, which must all be apart from everybody.
+ */
 function roomNear(scene, spot, aheadM, arm, count, playersM) {
   const radiusM = (count - 1) * ROOM.apartM / 2 + 40, stepM = arm === 'guns' ? 300 : 120;
   for (let i = 0; i < TRIES.around; i++) {
@@ -146,23 +149,26 @@ function roomNear(scene, spot, aheadM, arm, count, playersM) {
 
 /** Columns of smoke around the middle, each on the side of whoever was hit, off those who fight. */
 function addSmokes(operations, { world }, random, spot, teams) {
-  const { world: { level: { fight } } } = { world }, others = [...spot.guns, ...spot.tanks], put = [];
-  for (let i = 0; i < 60 && put.length < fight.smokes; i++) {
-    const team = teams[put.length % 2], p = offset(spot, spot.axisDeg, team.way * between(random, ...SMOKES_M), between(random, -1, 1) * SMOKES_M[1]);
+  const { level: { fight }, terrain } = world, others = [...spot.guns, ...spot.tanks], put = [];
+  for (let i = 0; i < TRIES.smokes && put.length < fight.smokes; i++) {
+    const team = teams[put.length % 2], p = offset(spot, spot.axisDeg, team.way * between(random, ...SMOKES_M),
+      between(random, -1, 1) * SMOKES_M[1]);
     const at = { x: Math.round(p.x), y: Math.round(p.y) };
-    if (['water', 'outside', 'unknown', 'airfield'].includes(world.terrain.ground(at))) continue;
-    if (hasGround(world.terrain) && (world.terrain.ground(at) !== 'free' || world.terrain.slopeDeg(at) > 15)) continue;
+    if (!isLand({ world }, at) || (hasGround(terrain) && groundProblem(terrain, 'static', at))) continue;
     if ([...others, ...put].some((one) => distance(one, at) < SMOKE_APART_M)) continue;
-    const { name, meta } = world.named(spot, 'battles', { slot: 'smoke' });
-    operations.push({ op: 'add_static', input: { side: team.side, country: team.country, type: 'big_smoke', pos: at, name, meta, hidden: true,
+    const { name, meta } = world.named(spot, 'battles');
+    operations.push({ op: 'add_static', input: { side: team.side, country: team.country, type: 'big_smoke', pos: at, name, meta,
+      hidden: true,
       look: { category: 'Effects', effectPreset: SMOKES[put.length % SMOKES.length], effectTransparency: 1 } } });
     put.push(at);
   }
 }
 
 /** The countries of a side that could field this, the one that fights first. */
-const mates = ({ state, tables }, { side, country }) => [country, ...tables.countries.countries ? countriesOfSides(state)[side]
-  .map((id) => Object.keys(tables.countries.countries).find((name) => tables.countries.countries[name].id === id)).filter(Boolean) : []];
+function mates({ state, tables: { countries: { countries } } }, { side, country }) {
+  const ids = new Set(countriesOfSides(state)[side]);
+  return [country, ...Object.keys(countries).filter((name) => name !== country && ids.has(countries[name].id))];
+}
 
 /** A type of that year that the country has, or one of its friends, and whose it is then. */
 function armOf({ world, year }, team, arm) {
@@ -184,10 +190,12 @@ function addArms(operations, scene, spot, teams, arm) {
     if (!armed[i]) return;
     const at = spot[arm][i], pos = at.row[0], facing = (spot.axisDeg + (team.way < 0 ? 0 : 180)) % 360, first = operations.length;
     const aim = arm === 'guns' ? offset(spot, spot.axisDeg, -team.way * SHELLS_M) : offset(spot[arm][1 - i], facing, -80, 110);
-    const target = { x: Math.round(aim.x), y: Math.round(aim.y) }, { name, meta } = world.named(spot, 'battles', { slot: arm });
+    const target = { x: Math.round(aim.x), y: Math.round(aim.y) }, { name, meta } = world.named(spot, 'battles');
     operations.push({ op: 'add_group', input: { side: team.side, country: armed[i].country, name, meta, pos, headingDeg: facing,
-      units: at.row.map((place) => ({ type: armed[i].type, pos: place, skill: 'Average' })), orders: { immortal: true, invisible: true } } },
-    { op: 'set_group', input: { groupId: `$${first}.groupId`, hiddenOnMap: true, hiddenOnMfd: true, hiddenOnPlanner: true, touch: false } });
+      units: at.row.map((place) => ({ type: armed[i].type, pos: place, skill: 'Average' })),
+        orders: { immortal: true, invisible: true } } },
+    { op: 'set_group', input: { groupId: `$${first}.groupId`, hiddenOnMap: true, hiddenOnMfd: true, hiddenOnPlanner: true,
+      touch: false } });
     for (let k = 0; k < salvos; k++) {
       const atS = FIRST_S + k * everyS + i * Math.round(everyS / 2), told = { groupId: `$${first}.groupId`, index: 0, touch: false };
       operations.push({ op: 'add_task', input: { ...told, task: 'hold', until: { atS } } },
@@ -197,14 +205,18 @@ function addArms(operations, scene, spot, teams, arm) {
   return armed.some((one) => !one) ? [say('BATTLE_NO_ARMS', { year: scene.year })] : [];
 }
 
-/** One of each side that turn beside each other, high up: no weapon, no radar, and nobody else sees them. @returns {number} how many flights */
+/**
+ * One of each side that turn beside each other, high up: no weapon, no radar, and nobody else sees them. @returns {number} how many
+ * flights
+ */
 function addFighters(operations, scene, random, spot, teams, count) {
   const { world, played, ways, objective, year } = scene, { tables, terrain } = world;
   const types = teams.map(({ country }) => aircraftOf(tables, country, year).filter(({ sort }) => sort === 'fighter'));
   if (types.some((some) => !some.length)) return 0;
   const from = ways.length ? ways.flatMap((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]], 10000)) : world.bases, good = [];
   for (let i = 0; i < TRIES.sky && good.length < TRIES.good; i++) {
-    const p = offset(pick(random, from), 360 * random(), between(random, ...DUEL.fromM)), ring = [0, 90, 180, 270].map((deg) => offset(p, deg, DUEL.marginM));
+    const p = offset(pick(random, from), 360 * random(), between(random, ...DUEL.fromM)),
+      ring = [0, 90, 180, 270].map((deg) => offset(p, deg, DUEL.marginM));
     if (ring.some((one) => terrain.ground(one) === 'outside') || !isFar(p, [...ways, ...objective], DUEL.fromM[0] + DUEL.apartM)) continue;
     if (!played.isFarFromEnemy([offset(p, 0, DUEL.marginM), offset(p, 180, DUEL.marginM)])) continue;
     if (teams.some(({ side }) => played.isWatched(side, 'plane', [p], DUEL.marginM))) continue;
@@ -218,13 +230,15 @@ function addFighters(operations, scene, random, spot, teams, count) {
   teams.forEach(({ side, country, way }, i) => {
     const middle = offset(at, axisDeg, way * DUEL.apartM / 2), { type } = pick(random, types[i]), first = operations.length;
     const pos = { x: Math.round(middle.x), y: Math.round(middle.y) }, altM = Math.round(between(random, ...DUEL.altM) / 100) * 100;
-    const next = offset(pos, axisDeg + 90 * way, DUEL.apartM), { name, meta } = world.named(place, 'battles', { slot: 'fighters' });
+    const next = offset(pos, axisDeg + 90 * way, DUEL.apartM), { name, meta } = world.named(place, 'battles');
     const groupId = `$${first}.groupId`;
-    operations.push({ op: 'add_flight', input: { side, country, type, count, player: false, peaceful: true, start: 'air', pos, startS, name, meta,
+    operations.push({ op: 'add_flight', input: { side, country, type, count, player: false, peaceful: true, start: 'air', pos, startS,
+      name, meta,
       route: [{ pos: { x: Math.round(next.x), y: Math.round(next.y) }, altM, speedKmh: DUEL.kmh }] } },
     { op: 'set_payload', input: { groupId, fuelShare: 1, touch: false } },
     { op: 'add_task', input: { groupId, index: 1, task: 'orbit', params: { pattern: 'circle', altM, speedKmh: DUEL.kmh }, touch: false } },
-    { op: 'set_group', input: { groupId, orders: { invisible: true }, hiddenOnMap: true, hiddenOnMfd: true, hiddenOnPlanner: true, touch: false } });
+    { op: 'set_group', input: { groupId, orders: { invisible: true }, hiddenOnMap: true, hiddenOnMfd: true, hiddenOnPlanner: true,
+      touch: false } });
   });
   return teams.length;
 }

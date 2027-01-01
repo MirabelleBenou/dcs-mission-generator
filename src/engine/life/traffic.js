@@ -19,7 +19,10 @@ import { FROM_DEPARTURE_M } from './room.js';
 import { KEPT_FREE, airbaseIsOpen, underTheSky } from './stands.js';
 import { aircraftOf } from './things.js';
 
-/** From the stand to the air, the engines running; and from where a route ends to the stand, a turn to be in line with the runway included. */
+/**
+ * From the stand to the air, the engines running; and from where a route ends to the stand, a turn to be in line with the runway
+ * included.
+ */
 const UP_IN_S = Object.fromEntries(['plane', 'helicopter'].map((category) => [category, 60 * hotStartMinOf({ category }, 'parkingHot')]));
 const LANDS_IN_S = { plane: 180, helicopter: 90 };
 const MINUTE_S = 60, USUAL_SESSION_S = 90 * MINUTE_S;
@@ -36,7 +39,8 @@ const FINAL_M = 11000, CLIMB_M = 45000;
 const HEIGHT_M = { transport: [3000, 6000], fighter: [5000, 8000], attack: [3500, 6000], trainer: [2500, 4500], helicopter: [150, 300] };
 const FINAL_AGL_M = 600, OVER_GROUND_M = 900, HOME_STEP_M = 10000;
 /**
- * The first two are there while the players start their engines: one is on the runway as the mission starts and leaves at once, and the next
+ * The first two are there while the players start their engines: one is on the runway as the mission starts and leaves at once, and the
+ * next
  * one comes down as soon as it can.
  */
 const ON_RUNWAY_S = 60, FIRST_S = [ON_RUNWAY_S, 300], FIRST = ['base', 'in'];
@@ -44,10 +48,13 @@ const TRIES = { hours: 6, ways: 6, places: 4 };
 const FUEL = { short: 0.5, long: 0.8 };
 /** What is drawn first is not always possible: the others then take its place. */
 const KINDS = [['base', 5], ['round', 4], ['in', 4]], LAST_S = 35 * MINUTE_S;
+/** One that only passes uses no runway: so near the base it comes, and it is there from so far before. */
+const PASSES_M = [1000, 9000], PASSES_FROM_M = 140000;
 /** One that goes away is in the air for as long as one plays: late ones, or some when nothing else can be. */
 const GO_EARLY = { most: 1, mostRich: 2 };
 const FLIES_AS = { base: ['transport', 'transport', 'helicopter'], round: ['helicopter', 'helicopter', 'trainer', 'fighter'],
-  in: ['transport', 'fighter', 'attack', 'trainer'], out: ['fighter', 'transport', 'attack'] };
+  in: ['transport', 'fighter', 'attack', 'trainer'], out: ['fighter', 'transport', 'attack'],
+  past: ['transport', 'transport', 'helicopter', 'fighter'] };
 const IN_PAIRS = ['fighter', 'attack'];
 /** So many types of each sort, but for those that carry: an air force flies a few. */
 const SORTS = 2;
@@ -72,7 +79,8 @@ export function trafficLife(asked, world, random) {
   const operations = written(world, scene, plan.flights, random), placed = plan.flights.length;
   const [reason] = [...plan.why].sort((a, b) => b[1] - a[1]).map(([code]) => code);
   const told = placed === wanted ? [] : placed ? [{ code: 'TRAFFIC_FEWER', params: { placed, wanted } }]
-    : [{ code: reason ?? 'TRAFFIC_NO_WAY', params: reason === 'TRAFFIC_NO_TYPE' ? { year: world.year } : {} }];
+    : [{ code: reason ?? 'TRAFFIC_NO_WAY', params: reason === 'TRAFFIC_NO_TYPE' ? { year: world.year }
+      : reason === 'TRAFFIC_ENEMY_NEAR' ? { distanceM: 1000 * world.tables.life.fromEnemyKm } : {} }];
   return { ...nothing, operations, told, count: { ...nothing.count, flights: placed } };
 }
 
@@ -83,7 +91,8 @@ function sceneOf(asked, world, played, side) {
   const keepFree = asked.keepFree ?? KEPT_FREE;
   const fields = all.map((field) => {
     const base = nearest(field), isHome = base.kind === 'airfield' && base.id === field.id, isOpen = airbaseIsOpen(world.state, field.id);
-    return { id: field.id, field, base, isHome, x: field.x, y: field.y, metres: distance(base, field), landings: 0, hours: [], known: new Map(),
+    return { id: field.id, field, base, isHome, x: field.x, y: field.y, metres: distance(base, field), landings: 0, hours: [],
+      known: new Map(),
       held: new Set(), isQuiet: isQuietAt(field, played.moves, isOpen), isFar: played.isFarFromEnemy([field]), isOpen,
       kept: isHome && base.players || isOpen ? keepFree : 0 };
   });
@@ -91,7 +100,8 @@ function sceneOf(asked, world, played, side) {
   const [ours, theirs] = [known.filter(({ id }) => sides[id] === side), known.filter(({ id }) => sides[id] !== side)];
   const nearestM = (some, { x, y }) => some.reduce((least, one) => Math.min(least, (one.x - x) ** 2 + (one.y - y) ** 2), Infinity);
   const isHomeGround = (p) => !theirs.length || nearestM(ours, p) <= nearestM(theirs, p);
-  return { world, played, side, isHomeGround, most: world.level.flying, fields, goneEarly: 0, up: fightersUp(world, asked, played.endS), casts: new Map(),
+  return { world, played, side, isHomeGround, most: world.level.flying, fields, goneEarly: 0, up: fightersUp(world, asked, played.endS),
+    casts: new Map(),
     used: fields.filter(({ metres, isHome }) => isHome || metres <= NEAR_M).sort((a, b) => b.isHome - a.isHome || a.metres - b.metres) };
 }
 
@@ -107,15 +117,17 @@ function flightAt(scene, random, aimedS, { stepS, first, why }) {
       .map(([kind, weight]) => [kind, kind === first && i < 3 ? 50 : weight])), ...(!isLate && mayGo && i > 1 ? ['out'] : [])];
     for (const at of places.slice(0, TRIES.places)) {
       const closed = whyClosed(scene, at, atS);
-      if (closed) { say(closed); continue; }
-      for (const kind of wishes) {
+      if (closed) say(closed);
+      for (const kind of closed ? [] : wishes) {
         const made = MAKERS[kind](scene, random, at, atS, say);
-        if (made) {
-          scene.goneEarly += kind === 'out' && !isLate;
-          return keep(scene, made);
-        }
+        if (!made) continue;
+        scene.goneEarly += kind === 'out' && !isLate;
+        return keep(scene, made);
       }
     }
+    // where no runway is to be used, the sky still is
+    const past = i > 1 && places[0].isFar && acrossTheSky(scene, random, places[0], atS);
+    if (past) return keep(scene, past);
   }
   return null;
 }
@@ -142,7 +154,8 @@ function crewFor(scene, random, kind, places) {
     casts.set(key, some);
   }
   const can = casts.get(key).filter((one) => places.every((place) => takes(place, one, tables)));
-  const sorts = shuffledByWeight(random, FLIES_AS[kind].map((sort) => [sort, 1])), sort = sorts.find((one) => can.some((c) => c.sort === one));
+  const sorts = shuffledByWeight(random, FLIES_AS[kind].map((sort) => [sort, 1])),
+    sort = sorts.find((one) => can.some((c) => c.sort === one));
   if (!sort) return null;
   const chosen = pick(random, can.filter((one) => one.sort === sort)), { kmh } = tables.life;
   return { ...chosen, kmh: kmh.types[chosen.type] ?? kmh.sorts[sort], count: IN_PAIRS.includes(sort) && scene.most >= 4 ? 2 : 1 };
@@ -257,7 +270,8 @@ function freeStands({ world }, place, { category, sizeM, count }) {
   const { state, terrain, tables } = world, { field, base, isHome } = place;
   place.free ??= (() => {
     const holders = holdersOf({ state, terrain }, field.id), kept = keptForLanding(state, field.id);
-    const parked = groups(state).filter((group) => ['plane', 'helicopter'].includes(group.category) && group.route[0]?.type !== 'turningPoint')
+    const parked = groups(state).filter((group) => ['plane', 'helicopter'].includes(group.category)
+      && group.route[0]?.type !== 'turningPoint')
       .flatMap(({ units }) => units).filter((unit) => distance(unit, field) < 6000);
     const halfOf = ({ type }) => Math.hypot(...(tables.aircraft.types[type]?.sizeM ?? [20, 20]).slice(0, 2)) / 2;
     const isBeside = (stand) => parked.some((unit) => distance(unit, stand) < FROM_DEPARTURE_M + halfOf(unit));
@@ -306,7 +320,8 @@ function aroundHome(scene, random, at, atS, say) {
     if (!crew) return void say('TRAFFIC_NO_TYPE');
     const outDeg = 360 * random(), turnDeg = between(random, 45, 80) * (random() < 0.5 ? 1 : -1), altM = heightFor(random, crew);
     const farM = between(random, ...ROUND_M[crew.category]), route = [placeAt(at)];
-    for (const point of [0, 1, ...(crew.category === 'helicopter' ? [2] : [])].map((k) => placeAt(offset(at, outDeg + k * turnDeg, farM)))) {
+    for (const point of [0, 1, ...(crew.category === 'helicopter' ? [2]
+      : [])].map((k) => placeAt(offset(at, outDeg + k * turnDeg, farM)))) {
       route.push({ ...point, ...flownAt(scene, crew, altM, route.at(-1), point) });
     }
     if (crew.category === 'plane') {
@@ -340,9 +355,7 @@ function fromTheEdge(scene, random, at, atS, say) {
     if (metres < (isThere ? COMES_FROM_M.atStart : COMES_FROM_M.least)) { say('TRAFFIC_NO_WAY'); continue; }
     const from = placeAt(offset(at, headingDeg, metres * 0.999)), route = wayBetween(scene, crew, { from, to: at, lands: true, altM });
     const leavesS = Math.max(0, Math.round(downS - pathLength(route) * 3.6 / crew.kmh));
-    // nobody sees it come out of nowhere once the game has begun
-    if (leavesS > 0 && played.ways.some((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]], 5000)
-      .some((p) => distance(p, from) < UNSEEN_M))) { say('TRAFFIC_NO_WAY'); continue; }
+    if (isSeenComing(scene, from, leavesS)) { say('TRAFFIC_NO_WAY'); continue; }
     const made = checked(scene, crew, { kind: 'in', from: null, to: at, route, leavesS, atS }, say);
     if (made) return made;
   }
@@ -364,6 +377,31 @@ function toTheEdge(scene, random, at, atS, say) {
   return null;
 }
 
+/** Across the sky beside a base, or high over it, from one side of the map to the other: it is still on its way when the session ends. */
+function acrossTheSky(scene, random, at, atS) {
+  const { played } = scene, say = () => {};
+  for (let i = 0; i < TRIES.ways; i++) {
+    const crew = crewFor(scene, random, 'past', [at]);
+    if (!crew) return null;
+    const headingDeg = 360 * random(), middle = offset(at, headingDeg, 0, between(random, ...PASSES_M) * (i % 2 ? 1 : -1));
+    const mps = crew.kmh / 3.6, goesM = (played.endS - atS + 5 * MINUTE_S) * mps, altM = heightFor(random, crew);
+    const beforeM = Math.min(atS * mps, PASSES_FROM_M, toEdgeM(scene, middle, headingDeg + 180, PASSES_FROM_M));
+    if (toEdgeM(scene, middle, headingDeg, goesM + 5000) < goesM) continue;
+    const from = placeAt(offset(middle, headingDeg, -beforeM)), to = placeAt(offset(middle, headingDeg, goesM));
+    const flown = flownAt(scene, crew, altM, from, to), leavesS = Math.max(0, Math.round(atS - beforeM / mps));
+    const sure = { altM: flown.altM, altRef: flown.altRef, leastM: crew.category === 'plane' ? flown.altM : 0 };
+    if (isSeenComing(scene, from, leavesS)) continue;
+    const made = checked(scene, crew, { kind: 'past', from: null, to: null, route: [{ ...from, ...sure }, { ...to, ...sure }], leavesS,
+      atS }, say);
+    if (made) return { ...made, beside: at };
+  }
+  return null;
+}
+
+/** Would a player see it come out of nowhere, once the game has begun? */
+const isSeenComing = ({ played: { ways } }, from, startS) => startS > 0
+  && ways.some((way) => samplesOf(way.length > 1 ? way : [way[0], way[0]], 5000).some((p) => distance(p, from) < UNSEEN_M));
+
 const MAKERS = { base: fromBaseToBase, round: aroundHome, in: fromTheEdge, out: toTheEdge };
 
 /** The operations that write the flights, each with a frequency that nobody of the mission has. */
@@ -372,8 +410,8 @@ function written(world, { side }, flights, random) {
   const byCount = [...Map.groupBy(flights, ({ type }) => type).values()].sort((a, b) => b.length - a.length).map(([one]) => one);
   const mhzOf = quietFrequencies(byCount, { tables, taken, random }), operations = [];
   for (const flight of flights) {
-    const { from, to, route, startS, kmh, type, count, kind } = flight, first = operations.length, groupId = `$${first}.groupId`;
-    const home = from?.isHome ? from : to ?? from, { base } = home, [start, ...points] = route;
+    const { from, to, route, startS, kmh, type, count } = flight, first = operations.length, groupId = `$${first}.groupId`;
+    const home = flight.beside ?? (from?.isHome ? from : to ?? from), { base } = home, [start, ...points] = route;
     const isLong = pathLength(route) > 2 * COMES_FROM_M.usual, mhz = mhzOf(flight);
     const way = points.map(({ x, y, altM, altRef }, i) => ({ pos: { x, y }, ...(to && i === points.length - 1
       ? { type: 'land', airbaseId: to.id, speedKmh: kmh } : { altM, altRef, speedKmh: kmh }) }));
@@ -381,7 +419,7 @@ function written(world, { side }, flights, random) {
       ...(from ? { airbaseId: from.id, ...(flight.starts
         ? { start: 'parkingHot', stands: flight.starts.map((stand) => standRef(from.field, stand)) } : { start: 'runway' }) }
         : { start: 'air', pos: { x: start.x, y: start.y } }),
-      route: way, ...world.named(base, 'traffic', { slot: kind }) } },
+      route: way, ...world.named(base, 'traffic') } },
     { op: 'set_payload', input: { groupId, fuelShare: isLong ? FUEL.long : FUEL.short, touch: false } },
     { op: 'set_group', input: { groupId, ...(mhz && { frequencyMhz: mhz, modulation: 'AM' }), hiddenOnMap: true, hiddenOnMfd: true,
       hiddenOnPlanner: true, touch: false } });

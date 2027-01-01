@@ -89,7 +89,7 @@ test('every operation that changes a group that is there takes it', () => {
   const takes = listOperations()
     .filter(({ input }) => input.properties.touch)
     .map(({ name }) => name);
-  assert.deepEqual(takes.length, 35);
+  assert.deepEqual(takes.length, 36);
   const some = ['set_group', 'set_group_type', 'set_route', 'set_task', 'move_objects', 'delete_objects'];
   assert.ok(some.every((name) => takes.includes(name)));
 });
