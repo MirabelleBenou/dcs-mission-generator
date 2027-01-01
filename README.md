@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Seen there too: fuel taken in flight, helicopters that leave from a ship, a runway that is bombed, the rescue helicopter beside its ship. Corrected, not yet seen again in DCS: close supports where our troops were gone before the players came, the hours of a strike, a tanker that had gone by when its flight arrived, and radar hunters that left without their missiles. Players have flown some of its missions, with no complaint so far; neither the Persian Gulf, nor Nevada, nor Normandy, nor the Marianas, nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
+> **Tried in DCS World 2.9.32.** Its missions open and save in the DCS editor, play in the game, and players have flown some of them. Seen there, on Syria, Cold War Germany, the Caucasus, the Persian Gulf, Normandy and the Marianas: aircraft that leave a ship and land on it, fuel taken in flight, columns on their roads, troops carried by helicopters, bases and decks full of parked aircraft where nobody is hindered, the wind and the fog as they were set. What has not been seen yet is said where you meet it. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -63,7 +63,7 @@ Ask for a strike, a close support, an interdiction, an air defence hunt or a tra
 
 One touch puts parked aircraft, trucks, tents and men on the bases and on the decks of ships, away from the flights; another takes it all away. You choose how much and see the number of objects first (DCS has played the bases with the AI, not with players yet).
 
-<img src="docs/screenshots/life.jpg" alt="The Give life panel, set to rich with 73 objects to put at Incirlik, and a view in 3D of aircraft and helicopters parked in a row with their ground equipment" width="99%">
+<img src="docs/screenshots/life.jpg" alt="The Give life panel, set to rich with 73 objects to put at Incirlik; a view in 3D of parked jets and a helicopter with their trucks, men and gear; the deck of the Tarawa with helicopters parked along it" width="99%">
 
 ### Rescue helicopter
 
@@ -103,6 +103,8 @@ No route to draw for it: tick a box on the ship and the helicopter follows at th
 **The roads of the Persian Gulf, of Nevada and of Normandy** are read on the F10 map, and they cross here and there where the game does not. In DCS, one journey in two was the same on the Gulf and one in three on Normandy; on the Gulf, a column turned back half way. Look at the way of a column in DCS before you count on it. The roads of the game itself, as on the other maps, come next.
 
 **The Marianas, today and in 1944, are small islands in a wide jungle**. The generator draws strikes, air defence and transports there. It does not offer a close support: two forces have nowhere the open ground to see each other. An interdiction finds its road today in the south of Guam, hardly anywhere else, and is not offered in 1944. The roads are those of the game today, and those of its F10 map in 1944. Their relief is that of the real world, and not that of DCS: often to fifteen metres, sometimes to seventy and more, and the ground of the game is often steeper. Look at a place in DCS before a flight goes there.
+
+**Not tried in DCS yet**: Nevada, the Marianas of 1944, and the maps without their ground.
 
 **Not yet**: Syria, Cold War Germany, the Caucasus, the Persian Gulf, Nevada, Normandy and the Marianas are the only maps with their ground: slopes, woods, villages, buildings and roads. Six others, listed as "Without the ground" (The Channel, Kola, Sinai, Afghanistan, South Atlantic, Iraq), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.
 
