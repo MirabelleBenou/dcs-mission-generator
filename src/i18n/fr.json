@@ -3660,7 +3660,7 @@
  "warning.LIFE_LEFT_DECK.one": "{n} objet de vie quitte le pont : un vol s’en sert, ou le navire a changé.",
  "warning.LIFE_LEFT_DECK.other": "{n} objets de vie quittent le pont : un vol s’en sert, ou le navire a changé.",
  "life.hereDeck": "Peupler ce pont",
- "life.told.DECK_UNSEEN": "{ship} : des vols se servent de ce pont, et ce pont attend un essai dans DCS. Rien n’y est posé.",
+ "life.told.DECK_UNSEEN": "{ship} : des vols s’en servent, et ce pont attend un essai dans DCS. Rien n’y est posé.",
  "life.told.DECK_OPEN": "{ship} : des joueurs peuvent y apparaître en cours de partie. Rien n’y est posé.",
  "life.told.DECK_UNKNOWN": "{ship} : le plan de ce pont n’est pas connu. Rien n’y est posé.",
  "life.told.DECK_FULL": "{ship} : aucun appareil, chaque place gênerait un vol ou est trop petite.",
