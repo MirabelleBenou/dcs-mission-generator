@@ -56,7 +56,8 @@ class Scale:
 
 def hidden(image, drawing):
     """Where a line would not be seen."""
-    over = (drawing.roads(image) & flat_map.SURE > 0) | drawing.dark(image) | drawing.wet(image) | drawing.ink(image) | ~drawn(image)
+    over = (drawing.roads(image) & flat_map.SURE > 0) | drawing.dark(image) | drawing.track(image) | drawing.wet(image)
+    over |= drawing.ink(image) | ~drawn(image)
     over |= flat_map.near(image, drawing.village, 10) | flat_map.near(image, drawing.concrete, 10)
     return cv2.dilate(over.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
 
