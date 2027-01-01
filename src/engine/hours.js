@@ -5,7 +5,7 @@
 
 import { distance } from '../core/geo.js';
 import { LOOP, SESSION } from '../core/limits.js';
-import { HOT_START_MIN, comesInMin, startUpMinOf } from '../core/session.js';
+import { comesInMin, hotStartMinOf, startUpMinOf } from '../core/session.js';
 import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
@@ -42,7 +42,7 @@ export function beforeMin(flight, sessionMin) {
 
 /** Minutes from the start of the mission until H, for one flight to be in its place by then: it has no route yet. */
 export const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sessionMin) + (flight.opensS ?? 0) / 60
-  + comesInMin({ startUpMin: startUpMinOf(flight), kmh: flight.kmh, category: flight.category }, from, objective);
+  + comesInMin({ startUpMin: startUpMinOf(flight, from.airfield), kmh: flight.kmh, category: flight.category }, from, objective);
 
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
@@ -51,11 +51,17 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + (points[from + i].waitS ?? 0) + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = (flight) => (
-  (flight.crew === 'ai' && HOT_START_MIN[flight.group?.route[0]?.type]) || startUpMinOf(flight)) * 60;
+  (flight.crew === 'ai' && hotStartMinOf(flight, flight.group?.route[0]?.type)) || startUpMinOf(flight, flight.base?.airfield)) * 60;
 /** A way there and back that hardly parts is this much longer than the straight line. */
 const LEAST_LOOP = 1.07;
 /** Home so much after the end of the session is still in time. */
-export const LATE_HOME_MIN = 1;
+const LATE_HOME_MIN = 1;
+/**
+ * The same for flights that go together: what a large airfield adds to the engines of one of them was not known when the session was shared
+ * out, and puts them all back by as much.
+ */
+export const lateHomeS = (flights) => LATE_HOME_MIN * 60
+  + Math.max(0, ...flights.map((f) => startUpMinOf(f, f.base?.airfield) - startUpMinOf(f))) * 60;
 
 /**
  * An hour that somebody gave to a flight, `opensS`, is his: the others wait for it, as for the slowest of them. When the session does not
@@ -70,7 +76,7 @@ export const LATE_HOME_MIN = 1;
  */
 export function waitForOwnHours(flights, settle, homeS, sessionMin) {
   const all = settle(() => true);
-  const isLate = (f) => homeS(f) > (sessionMin + LATE_HOME_MIN) * 60;
+  const latestS = sessionMin * 60 + lateHomeS(flights), isLate = (f) => homeS(f) > latestS;
   // a route that is its author's has his hours already
   const isOwn = (f) => Boolean(f.opensS) && !f.fixed;
   if (!flights.some(isOwn) || !all.flights.some((f) => !f.fixed && isLate(f) && (f.crew !== 'ai' || isOwn(f)))) return all.flights;

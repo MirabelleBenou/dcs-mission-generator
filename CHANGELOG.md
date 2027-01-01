@@ -13,6 +13,30 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+**In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a
+half after the first shot, before the pilots came.
+
+- **The two forces wait for the players**, out of range of each other, and neither fires nor moves until a flight is near, whatever the hour:
+  one that is late finds no graveyard, and one that is early does not wait over an empty field. From then on the time counts: the enemy is
+  in range some five minutes later, two minutes after the flights are over the objective.
+- How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs.
+- The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
+- « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
+
+**What DCS has shown since.**
+
+- **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.
+- A cold start is longer on a large airfield (14 minutes) and shorter on a ship (6). With its engines running, a helicopter is in the air in a
+  minute, and a plane in three.
+- Columns are reckoned at the speed that DCS gives them on each map, light armour across the fields too.
+- **A plane that takes fuel finds the tanker at its point**: the tanker starts a little later for it. When it cannot, for it serves another
+  flight or has an hour of its own, the page says that joining it and coming back takes 10 to 16 minutes more. The racetrack on the map is the
+  one that DCS flies.
+- **F-4E that hunt radars**: in our test, DCS counted no AGM-45A aboard, and the page says so where this loadout is chosen. From 1972 on, they
+  get the AGM-45B, which this aircraft has fired in DCS; the one that we write has not been seen yet.
+- A deck that has room for the planes and the helicopters of a mission is no longer said to be full.
+- The temperatures that DCS allows, by season, are known for Germany and the Caucasus.
+
 **On a ship, the place is no longer chosen: it is expected.** Tried in DCS, the aircraft of a sort, helicopters or planes, take the places
 of a deck in an order of the ship, in the order of the mission file, group after group. That order is not that of the numbers: on a Nimitz
 the fifth and sixth planes go to A20 and A19. That the number of a place written in a mission chooses nothing there was seen with

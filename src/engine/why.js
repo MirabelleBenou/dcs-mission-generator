@@ -48,7 +48,7 @@ export const REASONS = {
   FACES_OURS: ['distanceM', 'headingDeg'],
   STRONGER: ['percent'],
   COMES_TO_OURS: ['minutes'],
-  HOLDS_ALONE: ['minutes'],
+  WAITS_FOR_PLAYERS: ['distanceM', 'minutes'],
   COMES_TO_THEM: ['minutes'],
   ROAD_BETWEEN: [],
   WATER_BETWEEN: [],
@@ -206,9 +206,10 @@ function whyInStory({ objective, story: { meeting, contact, end } }) {
 
 /** The force that the players help. */
 export function whyContact(world, { objective, story: { contact } }) {
-  const { stance, line, holdsMin, atS } = contact;
+  const { stance, line, waits, atS } = contact;
   return [
-    ...nearPlace(world.terrain, contact), fromObjective(objective, contact), because('HOLDS_ALONE', { minutes: holdsMin }),
+    ...nearPlace(world.terrain, contact), fromObjective(objective, contact),
+    ...(waits ? [because('WAITS_FOR_PLAYERS', { distanceM: waits.distanceM, minutes: minutesOf(waits.drivesS) })] : []),
     ...(stance === 'advances' ? [because('COMES_TO_THEM', { minutes: minutesOf(atS) })] : []),
     ...(line ? [because(line === 'water' ? 'WATER_BETWEEN' : 'ROAD_BETWEEN')] : []),
   ];

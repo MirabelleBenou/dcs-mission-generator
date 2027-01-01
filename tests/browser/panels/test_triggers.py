@@ -7,7 +7,7 @@ from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
 from user import open_miz
 
 SIZES = [(390, 844), (1024, 768), (1440, 900)]
-RECIPES = ['ambush', 'playerNear', 'reinforceAtTime', 'reinforceMaybe', 'convoyLeaves', 'reactToLosses', 'groupDestroyed',
+RECIPES = ['ambush', 'playerNear', 'reinforceAtTime', 'reinforceMaybe', 'convoyLeaves', 'fightWaits', 'reactToLosses', 'groupDestroyed',
            'threatSwitchedOff', 'troopsCarried', 'loadDelivered', 'troopsArrived', 'messageAtStart', 'radioCommand', 'flightLanded',
            'endMission']
 

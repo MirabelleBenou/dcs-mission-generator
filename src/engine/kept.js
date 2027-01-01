@@ -66,7 +66,8 @@ export function withOwnWay(world, flight, objective, circles) {
   const last = Math.min(key + 1, points.length - 1);
   const lengthM = wayLengthM(own);
   const [here, next] = [points[key], points[last]];
-  const hours = hoursOf(own, { key, last, crew, category, type, count, tasks: tasksAt(state, id, key) });
+  const startUpS = startUpMinOf({ category, type, count }, flight.base?.airfield) * 60;
+  const hours = hoursOf(own, { key, last, crew, startUpS, tasks: tasksAt(state, id, key) });
   return {
     ...flight, fixed: { isOver: away[key] <= OVER_M, awayM: Math.min(...away), ...hours },
     route: {
@@ -78,12 +79,11 @@ export function withOwnWay(world, flight, objective, circles) {
   };
 }
 
-function hoursOf(own, { key, last, crew, category, type, count, tasks }) {
+function hoursOf(own, { key, last, crew, startUpS, tasks }) {
   const [start, first] = own;
   const flyingS = distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600;
   // whoever has an hour at his first point waits for it on the ground
   const leavesS = Math.round(first.timeLocked ? Math.max(start.etaS, first.etaS - flyingS) : start.etaS);
-  const startUpS = startUpMinOf({ category, type, count }) * 60;
   const lateS = crew === 'players' && ENGINES_OFF.has(start.type) ? Math.max(0, Math.round(start.etaS) + startUpS - leavesS) : 0;
   const takeOffS = leavesS + lateS;
   const startS = crew === 'ai' ? Math.min(takeOffS, start.etaS) : Math.max(start.etaS, takeOffS - startUpS);

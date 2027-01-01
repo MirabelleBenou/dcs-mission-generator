@@ -22,12 +22,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { longestRunwayM } from '../../../src/core/runways.js';
 import { headingTo } from '../../../src/core/geo.js';
-import { airbaseSides } from '../../../src/core/views.js';
+import { LARGE_FIELD_M } from '../../../src/core/limits.js';
+import { airbaseSides, groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { angleBetween } from '../../../src/engine/geometry.js';
 import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
+import { reachM, shortestOnTheMoveM } from '../../../src/engine/strength.js';
 import { REFUSALS } from '../../../src/engine/why.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { depthOf, judgeFront } from './judge_front.js';
@@ -133,6 +135,41 @@ test('the racetracks that lean only changed the draws where a flight keeps the s
     assert.notEqual(Syria[genre][i], was, draws);
     assert.ok(flights.some(({ role }) => role === 'cap'), draws);
   }
+});
+
+const drawnAgain = (draws) => {
+  const [genre, i] = draws.split(' ');
+  return draw(orderNumber(genre, Number(i)), { terrain, state: blank(), tables });
+};
+
+test('every close support changed: its two forces wait for the players, and ours go no more to weapons that reach further', ofSyria, () => {
+  const { Syria, changedByWaiting } = JSON.parse(readFileSync(PRINTS, 'utf8')), changed = Object.entries(changedByWaiting);
+  assert.equal(changed.length, DRAWS_OF_A_GENRE);
+  assert.ok(changed.some(([, { why }]) => why === 'outranged'));
+  for (const [draws, { was, why }] of changed) {
+    const [genre, i] = draws.split(' '), { operations, summary: { contact } } = drawnAgain(draws);
+    assert.notEqual(Syria[genre][i], was, draws);
+    assert.ok(contact.waits.drivesS >= 150 && contact.waits.distanceM >= 4000, draws);
+    if (why !== 'outranged') continue;
+    const all = groups(apply(blank(), operations, terrain));
+    const [foe, ours] = ['OBJ-01', 'FRD-01'].map((name) => all.find((g) => g.name === name));
+    assert.ok(contact.stance === 'holds' && reachM(foe.units, tables) > shortestOnTheMoveM(ours.units, tables), draws);
+  }
+});
+
+test('the other genres only changed by their hours: the engines of a strike, the roads of Syria, a large airfield', ofSyria, () => {
+  const { Syria, changedByHours } = JSON.parse(readFileSync(PRINTS, 'utf8'));
+  for (const [draws, { was, why }] of Object.entries(changedByHours)) {
+    const [genre, i] = draws.split(' '), { summary } = drawnAgain(draws);
+    assert.notEqual(Syria[genre][i], was, draws);
+    const isOnLargeField = () => terrain.airfields.find(({ id }) => id === summary.base.airfieldId).runways
+      .some(({ lengthM }) => lengthM >= LARGE_FIELD_M);
+    const isTrue = { engines: () => genre === 'strike' && summary.startUpMin >= 10,
+      road: () => genre === 'interdiction' && Boolean(summary.end), largeField: isOnLargeField }[why];
+    assert.ok(isTrue(), `${draws}: ${why}`);
+  }
+  const defences = Object.keys(changedByHours).filter((draws) => draws.startsWith('airDefence'));
+  assert.ok(defences.length < 10, 'most air defences are as they were');
 });
 
 const { front, bullseyes } = tables.theatres.theatres[THEATRE];

@@ -190,7 +190,7 @@
     "situation.column.somewhere": "An enemy column is driving to the front{where}.",
     "situation.troops.holds": "They hold a line{bearing}{at}: {counts}.",
     "situation.troops.advances": "They will stop{bearing}{at}: {counts}.",
-    "situation.holds": "Without support they would hold for about {minutes} min: this is an estimate.",
+    "situation.holds": "Without support they will not hold for long.",
     "ship.kind.carrier": "carrier",
     "ship.kind.helicopters": "helicopter carrier",
     "ship.kind.amphibious": "amphibious ship",

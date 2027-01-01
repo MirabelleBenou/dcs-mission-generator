@@ -12,7 +12,7 @@ import { button, note, openWindow, segmented, select, tick } from '../../kit.js'
 import { refusalText } from '../../refusals.js';
 import { redo, undo } from '../../undo.js';
 import { composition, listText } from '../../words.js';
-import { kilos, loadsOf, readyMade, weaponsText } from './carried.js';
+import { kilos, loadsOf, notAboardText, readyMade, weaponsText } from './carried.js';
 import { copyToOthers, LEAST_FUEL } from './copy.js';
 import { Craft } from './craft.js';
 import { countFields, fuelField, giver, massScale } from './load_fields.js';
@@ -169,7 +169,8 @@ class LoadWindow {
   // ---- around the aircraft
 
   topFields() {
-    const { group, loads, app, unitId } = this, isOneType = group.units.every(({ type }) => type === this.type);
+    const { group, loads, app, unitId, load } = this, isOneType = group.units.every(({ type }) => type === this.type);
+    const ready = readyMade(this.type, load);
     const names = group.units.map(({ id }, i) => ({ value: String(id), label: String(i + 1) }));
     const one = group.units.find(({ id }) => id === unitId), hasTwins = this.stations.some(({ station }) => this.twinOf(station));
     return [
@@ -180,6 +181,7 @@ class LoadWindow {
           this.draw();
         } }),
       this.fromField(),
+      ready?.notAboard && note(`${notAboardText(ready)}.`),
       hasTwins && tick({ label: t('load.window.symmetric'), name: 'load.symmetric', value: isSymmetric, onChange: on => {
         isSymmetric = on;
         this.drawPoints();

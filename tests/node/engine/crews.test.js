@@ -81,9 +81,10 @@ test('hunters go for a radar that guides missiles, never for what sees with its 
 
 test('a hunter goes for the group of a site that has the radar, be it the one that guards the armour', () => {
   let guards = 0;
-  const hunters = ['FA-18C_hornet', 'F-16C_50', 'F-4E-45MC'].map((type) => byAi(type, 'sead'));
+  // in 1970 ours may still go to the enemy, who then stands with his guns around him
+  const hunters = ['F-4E-45MC', 'F-4E-45MC'].map((type) => byAi(type, 'sead')), date = '1970-06-15';
   for (let i = 0; i < 40 * DRAWS && !guards; i++) {
-    const order = withHinds(hunters, { genre: 'support', difficulty: 'hard', seed: `R${i}`, objective: { kind: 'mechanised' } });
+    const order = withHinds(hunters, { genre: 'support', difficulty: 'hard', date, seed: `R${i}`, objective: { kind: 'armour' } });
     const { result, after } = play(order, syria);
     if (!result.summary || codes(result).includes('NO_RADAR_TO_HUNT')) continue;
     const { group: main } = after.meta.objective, all = groups(after);

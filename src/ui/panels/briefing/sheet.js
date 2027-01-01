@@ -76,7 +76,7 @@ function unsureOf(app, sentences) {
     ...ours.flatMap(group => unseenTasks(state, group)),
     ...all.filter(({ id, lateActivation }) => lateActivation && !called.has(id))
       .map(group => t('sheet.neverCalled', { name: groupTitle(group) })),
-    story?.holdsMin && t('sheet.holds', { minutes: story.holdsMin }),
+    story?.isUrgent && t('sheet.holds'),
     f10Drawings(state).drawings.length > 0 && t('sheet.f10'),
     wantsMaps(state) && t('sheet.map'),
     ...wrong.map(({ code, params }) => t('sheet.check', { title: firstText([`check.${code}`, 'check.other'], { code }),

@@ -4,7 +4,7 @@
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { teamOf } from '../../../src/core/team.js';
-import { WAY, startMinOf } from './judge.js';
+import { WAY, startMinAt, startMinOf } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const MIN = 60;
@@ -16,7 +16,7 @@ const [NEAR_M, NEAR_S, NEAR_BASE_M, NEAR_TARGET_M, ATTACK_S] = [2000, 5 * MIN, 1
  * height keeps a plane that only passes away from helicopters. */
 const [DIVES_WITHIN_M, CLIMBS, ABOVE_M] = [25000, 0.25, 1500];
 /** An AI whose engines somebody chose to have running leaves this soon. */
-const AI_IS_HOT_MIN = { runway: 1, groundHot: 2, parkingHot: 5 };
+const AI_IS_HOT_MIN = { helicopter: { parkingHot: 1, groundHot: 1, runway: 1 }, plane: { parkingHot: 3, groundHot: 3, runway: 1 } };
 const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
@@ -52,7 +52,9 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
   const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category)).map(metAt);
   const rangeOf = (g) => Math.max(0, ...g.units.map((u) => tables.threatWeights.units[u.type]?.rangeM ?? 0));
   const circles = enemies.filter((g) => rangeOf(g) > 3000).map((g) => ({ x: g.x, y: g.y, reachM: rangeOf(g) }));
-  const context = { before, after, order, team, members, all, circles, told, tables, terrain, say };
+  // what a large airfield adds to the engines of one of them puts everybody back, and the session was shared out without it
+  const taxiMin = Math.max(0, ...members.map(({ group }) => startMinAt(group, { after, terrain }) - startMinOf(group)));
+  const context = { taxiMin, before, after, order, team, members, all, circles, told, tables, terrain, say };
 
   // the route of its author is as it was: only the hours that are told of it are ours
   const isKept = (m) => refused.some((r) => r.code === 'ROUTE_KEPT' && r.params.groupId === m.group.id);
@@ -123,10 +125,11 @@ function stationOf({ at }, hour) {
   return best.away <= DOUBT_S ? best.i : -1;
 }
 
-function checkClock(member, { team, after, order, told, say }) {
+function checkClock(member, { team, after, order, told, say, terrain, taxiMin }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
-  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[route[0].type]) || startMinOf(group);
+  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[category][route[0].type])
+    || startMinAt(group, { after, terrain });
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
   if (takeOffS - startS < startMin * MIN - 1) say('J2 no time to start', name, takeOffS - startS);
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
@@ -153,7 +156,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   // the stops of who takes men somewhere are in his route already
   const homeS = way.at.at(-1) + (atS === team.atS && role !== 'transport' ? overMin * MIN : 0);
-  const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
+  const isLate = homeS > (order.sessionMin + taxiMin) * MIN + 2 * DOUBT_S;
   const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);

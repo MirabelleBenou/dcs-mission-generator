@@ -31,10 +31,12 @@ test('in any drawn mission, each sentence that is offered can be written as it i
         else assert.deepEqual(written(state, { recipe, values }).warnings, [], `${genre} S${seed} ${recipe}`);
       }
     }
+  // few missions have two forces face to face that no draw has put there
+  delete lacks.fightWaits;
   const mayLack = ['convoyLeaves', 'ambush', 'threatSwitchedOff', 'troopsArrived', ...CALLING];
   assert.ok(Object.keys(lacks).every((recipe) => mayLack.includes(recipe)));
   const total = Object.values(lacks).flat().length;
-  assert.ok(total < 0.15 * GENRES.length * 12 * RECIPES.length, `${total} sentences without a start`);
+  assert.ok(total < 0.15 * GENRES.length * 12 * (RECIPES.length - 1), `${total} sentences without a start`);
 });
 
 const noLua = inRealLua([]) === null && 'there is no Lua 5.1 here (pip install lupa)';
@@ -160,6 +162,7 @@ test('an empty mission can only greet its players, and says what the other sente
     reactToLosses: 'called',
     convoyLeaves: 'column',
     troopsArrived: 'lift',
+    fightWaits: 'facing',
     flightLanded: 'flight',
     radioCommand: 'place',
     threatSwitchedOff: 'threat',

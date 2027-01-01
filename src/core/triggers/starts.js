@@ -15,6 +15,7 @@ import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
 import { MEDIUM_RANGE_M, SESSION } from '../limits.js';
 import { startUpMinOf } from '../session.js';
+import { leftFrom } from '../starts.js';
 import { flownWay, meetingPlace } from '../player-checks.js';
 import { teamOf } from '../team.js';
 import { freeName, usedNames } from '../edit.js';
@@ -64,8 +65,8 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     target = targets.find(({ id }) => id === objective?.target) ?? null;
   const enemies = all.filter((group) => group.side === OTHER[side]),
     players = all.filter((group) => group.side === side && group.players);
-  const sentences = sentencesOf(state, tables),
-    taken = new Set([...spare, ...sentences.flatMap(({ values }) => [values.spawnId, values.groupId])]),
+  const named = ({ values: { spawnId, groupId, otherId } }) => [spawnId, groupId, otherId], sentences = sentencesOf(state, tables),
+    taken = new Set([...spare, ...sentences.flatMap(named)]),
     carried = new Set(sentences.flatMap(({ values }) => values.troops ?? []));
   const middle = main ?? target ?? enemies.find(({ category }) => category === 'vehicle') ?? enemies[0] ?? players[0] ?? all[0] ?? null;
   const team = teamFor(state, all, side),
@@ -88,6 +89,7 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     lead,
     metAt,
     hasCover,
+    startUpS: (flight) => missingS({ state, terrain }, flight),
     ranges: (group) => rangeOf(group.units, tables),
   };
 }
@@ -141,13 +143,14 @@ function clearOf({ all, side }, middle, usualM) {
 }
 
 /** The hours of a flight that somebody put may leave no time to start the engines; those of a draw do. This is what they lack. */
-const startUpS = ({ category, units, route }) =>
-  route[0].type === 'parkingCold' && route.length > 1
-    ? Math.max(0, startUpMinOf({ category, type: units[0].type, count: units.length }) * 60 - flownWay(route)[0].etaS)
-    : 0;
+function missingS(ctx, { category, units, route }) {
+  if (route[0].type !== 'parkingCold' || route.length < 2) return 0;
+  const startUpMin = startUpMinOf({ category, type: units[0].type, count: units.length }, leftFrom(ctx, route[0]));
+  return Math.max(0, startUpMin * 60 - flownWay(route)[0].etaS);
+}
 
 /** When the first players are over the objective, in seconds from the start; undefined when nobody goes there. */
-function arrivalS({ players, team, metAt }) {
+function arrivalS({ players, team, metAt, startUpS }) {
   if (team) return team.atS;
   const overS = (flight) => flight.route.slice(1).sort(byNearest(metAt(flight)))[0]?.etaS;
   const hours = players.filter((flight) => overS(flight) > 0).map((flight) => overS(flight) + startUpS(flight));
@@ -175,7 +178,7 @@ function hourFor(scene, called, isAsked) {
  * After this, everybody has landed, even a little late: the team and the players, or the flights of the AI when they are alone. The hours
  * of a route say nothing of the time that those who go for the objective spend over it. Undefined when nobody has a way home.
  */
-function homeS({ all, side, team, players }) {
+function homeS({ all, side, team, players, startUpS }) {
   const over = ({ category }) => SESSION[category].overMin * 60,
     members = team?.members ?? [],
     flights = team || players.length ? players : all.filter((group) => group.side === side && AIRCRAFT.includes(group.category));
@@ -230,7 +233,7 @@ const placeOfAsked = (scene, called, metres) => firstPassed(called, (place) => f
 function hourPassed(scene, called) {
   if (distance(called, scene.middle) <= AROUND_M) return undefined;
   const place = placeOfAsked(scene, called, NEAR_M),
-    metS = Math.min(...guestsOf(scene).map((flight) => meetsAtS(flight, [place], NEAR_M) + startUpS(flight)));
+    metS = Math.min(...guestsOf(scene).map((flight) => meetsAtS(flight, [place], NEAR_M) + scene.startUpS(flight)));
   return metS < Infinity ? Math.max(1, Math.floor((metS - place.afterS) / FIVE_MINUTES_S)) * FIVE_MINUTES_S : undefined;
 }
 
@@ -304,6 +307,14 @@ const STARTS = {
     const lift = lifts.find(isOurs);
     return lift ? { troops: lift.troops, to: { x: lift.to.x, y: lift.to.y } } : 'lift';
   },
+  fightWaits(scene) {
+    const fights = (side) => scene.all.filter((group) => group.category === 'vehicle' && group.side === side && !group.lateActivation
+      && !scene.taken.has(group.id) && group.units.length > 1);
+    const foes = fights(OTHER[scene.side]),
+      pairs = fights(scene.side).flatMap((ours) => foes.map((theirs) => ({ ours, theirs, metres: distance(ours, theirs) })));
+    const { ours, theirs } = pairs.filter(({ metres }) => metres < FACING_M).sort((a, b) => a.metres - b.metres)[0] ?? {};
+    return ours ? { groupId: ours.id, otherId: theirs.id, distanceM: clearOf(scene, ours, 9000) } : 'facing';
+  },
   flightLanded(scene) {
     const flight =
       scene.players.find(({ category }) => category === 'helicopter') ??
@@ -336,6 +347,8 @@ const STARTS = {
 /** The sentences that start from a thing of the map, and not from the list of the triggers: what one has to choose there. */
 export const FROM_THE_MAP = { troopsCarried: 'troops', loadDelivered: 'load' };
 
+/** Two forces this near are there for each other. */
+const FACING_M = 15000;
 const CUT = { fr: 'Couper :', en: 'Switch off:' };
 const ROAD_OF = { fr: 'la route de', en: 'the road of' };
 

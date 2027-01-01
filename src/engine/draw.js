@@ -24,7 +24,7 @@ import { longestWayM, neededMin, startUpMinOf } from '../core/session.js';
 import { laneOf } from './contact.js';
 import { settledIn } from './landing.js';
 import { isKept, withOwnWay } from './kept.js';
-import { LATE_HOME_MIN, withRealRoom } from './hours.js';
+import { lateHomeS, withRealRoom } from './hours.js';
 import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
@@ -43,6 +43,7 @@ import { servedIn, strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
+import { withWake } from './waiting.js';
 import { firstOnItsWay, onTheWayIn } from './way-in.js';
 import { warnings } from './warnings.js';
 import { createWorld } from './world.js';
@@ -131,10 +132,11 @@ function compose(order, context, isAdvising) {
   const { forces, met, routed } = again && again.met.story.meeting.atS < drawn.met.story.meeting.atS ? again : drawn;
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
-  let scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
-  const timed = timeFlights(world, scene, routed.flights);
+  const known = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
+  const timed = timeFlights(world, known, routed.flights);
   const flights = world.players.isTeam
-    ? withoutTheirFlight(world, scene.objective, pastTheHunters(timed, everyCircle(world, scene, forces))) : timed;
+    ? withoutTheirFlight(world, known.objective, pastTheHunters(timed, everyCircle(world, known, forces))) : timed;
+  let scene = withWake(world, known, flights);
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
   if (scene.objective.pickup) scene = withHour({ ...world, ground }, random('late'), scene, forces, flights);
   // once everybody of the enemy has his place
@@ -437,11 +439,8 @@ function withSession(said, order, context) {
 
 /**
  * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
- * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
- */
-/**
- * What is said of ways that the session does not hold. One that no session holds goes first, whoever flies it: the checks say so of every
- * flight.
+ * the flight that lacks the most time, with the session that it takes and the nearest base that would do. One that no session holds goes
+ * first, whoever flies it: the checks say so of every flight.
  */
 function whyLong(empty, world, { scene, main, flights }) {
   const isEndless = ([first]) => first?.params.neededMin === null;
@@ -483,11 +482,11 @@ const ownHours = (flights) => flights.filter((f) => f.isUnlocked).map(({ group: 
   { role: 'flight', code: 'OWN_HOUR', params: { name, minutes: Math.round(opensS / 60), ...(isHomeInTime && { fits: true }) } }));
 
 /** At the end of the route of somebody else, no session is too short: he drew it. */
-const isHomeLate = ({ hours, fixed, isUnlocked }, sessionMin) => Boolean(hours) && !fixed && !isUnlocked
-  && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
+const isHomeLate = ({ hours, fixed, isUnlocked }, sessionMin, allowedS) => Boolean(hours) && !fixed && !isUnlocked
+  && hours.endS > sessionMin * 60 + allowedS;
 
 /** The AI has all its time, but the mission may be closed before it is home. */
-const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin))
+const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin, lateHomeS([])))
   .map(({ type, hours }) => ({ role: 'flight', code: 'AI_HOME_LATE', params: { type, minutes: Math.ceil(hours.endS / 60 - sessionMin) } }));
 
 /**
@@ -520,14 +519,14 @@ const keptElsewhere = (flights) => flights.filter((f) => f.fixed && !f.fixed.isO
 
 /** A flight of players that has to wait for the others, or that they wait for, and that is not home when the session ends. */
 function tooShort({ order: { sessionMin } }, flights) {
-  const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin));
+  const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin, lateHomeS(flights)));
   if (!ours.length) return [];
   const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;
   return [{ role: 'flight', code: 'TOO_SHORT_TOGETHER', params: { type: last.type, sessionMin, neededMin: needed } }];
 }
 
-const leastStartUp = (flights) => Math.min(...flights.map(startUpMinOf));
+const leastStartUp = (flights) => Math.min(...flights.map((f) => startUpMinOf(f, f.base?.airfield)));
 
 function summarize(world, scene, forces, flights) {
   const { objective, base, kind, story } = scene, { airfield } = base, { meeting, contact, end, start } = story;
@@ -550,6 +549,6 @@ function summarize(world, scene, forces, flights) {
     })),
     ...(story.byS && { byS: story.byS }), ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }),
     ...(start && { start }),
-    ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
+    startUpMin: leastStartUp(flights.length ? flights : [world.players]),
   };
 }

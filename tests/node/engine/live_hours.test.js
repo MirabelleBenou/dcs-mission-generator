@@ -9,6 +9,7 @@ import { teamOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { baseOperations, basesFor, closestFit } from '../../../src/ui/bases.js';
+import { startMinAt } from './judge.js';
 import { apply, firstMission, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
@@ -16,14 +17,14 @@ const byAi = (type, role) => ({ type, count: 2, crew: 'ai', role });
 const HINDS = { type: 'Mi-24P', count: 4 };
 const FLIGHTS = [HINDS, byAi('F-4E-45MC', 'strike'), byAi('Mirage-F1CE', 'cap')];
 const [MAIN, ATTACK, COVER] = ['flight1', 'flight2', 'flight3'];
-/** The engines of four Mi-24P, as DCS showed them. */
-const ENGINES_S = 13 * 60;
+/** The engines of four Mi-24P, as DCS showed them, where they leave from. */
+const enginesS = (state) => startMinAt(flightIn(state, MAIN), { after: state, terrain }) * 60;
 /** What a point 2 km aside takes of a helicopter, and a little more. */
 const TO_SPARE_S = 90;
 /** The first mission whose helicopters have that time to spare on the ground: many leave as soon as their engines are ready. */
 const { order, after: drawn } = firstMission((i) => (
   orderWith({ seed: i ? `W1x${i}` : 'W1', period: 'coldWar', sessionMin: 90, players: { flights: FLIGHTS } })), terrain,
-({ after }) => memberIn(after, MAIN).takeOffS - ENGINES_S >= TO_SPARE_S);
+({ after }) => memberIn(after, MAIN).takeOffS - enginesS(after) >= TO_SPARE_S);
 
 const open = (state = drawn) => createStore(state, { terrain, tables });
 function flightIn(state, slot) { return inSlot(state, slot)[0]; }
@@ -109,7 +110,7 @@ test('one that cannot leave soon enough is late, by as much as is said; the othe
   assert.equal(late.onStationS, planned + late.gapS);
   assert.equal(late.atS, late.onStationS);
   assert.equal(team.atS, planned, 'H is still what the others were set by');
-  assert.equal(late.takeOffS, ENGINES_S, 'it leaves as soon as its engines are ready');
+  assert.equal(late.takeOffS, enginesS(store.state), 'it leaves as soon as its engines are ready');
   const found = check(store.state, { terrain, tables }).find(({ code }) => code === 'LATE_FOR_TEAM').params.found;
   assert.deepEqual(found.map(({ why, minutes }) => [why, minutes]), [['late', Math.round(late.gapS / 60)]]);
 
@@ -137,9 +138,9 @@ test('a base from which it cannot be there in time is given all the same, and th
   for (const base of bases) {
     const store = open(), result = store.run('apply_batch', { label: 'base', operations: baseOperations(flight, 'both', base) }, 'base');
     assert.ok(result.ok, `${base.name}: ${JSON.stringify(result.error)}`);
-    const { gapS, takeOffS } = hoursIn(store.state, MAIN), { route } = flightIn(store.state, MAIN);
+    const { gapS, takeOffS } = hoursIn(store.state, MAIN), { route } = flightIn(store.state, MAIN), readyS = enginesS(store.state);
     assert.deepEqual([route[0].airbaseId, route.at(-1).airbaseId], [base.id, base.id]);
-    assert.ok(gapS === 0 || (gapS > 0 && Math.abs(takeOffS - ENGINES_S) <= 1), `${base.name}: ${gapS} s late, off at ${takeOffS}`);
+    assert.ok(gapS === 0 || (gapS > 0 && Math.abs(takeOffS - readyS) <= 1), `${base.name}: ${gapS} s late, off at ${takeOffS}`);
     assertFlown(flightIn(store.state, MAIN), [1]);
     if (gapS >= 60) late++;
   }
@@ -204,7 +205,7 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   const store = open();
   putBack(store);
   const over = memberIn(store.state, MAIN).key, { onStationS: planned, takeOffS } = hoursIn(store.state, MAIN), his = planned + 300;
-  const waitS = takeOffS - ENGINES_S;
+  const waitS = takeOffS - enginesS(store.state);
   assert.ok(waitS >= 600, `it waits ${waitS} s on the ground`);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: his });
   assert.deepEqual([hoursIn(store.state, MAIN).onStationS, hoursIn(store.state, MAIN).gapS], [his, 300]);
@@ -215,11 +216,11 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   assertFlown(flightIn(store.state, MAIN), [1]);
   // much too soon for a helicopter: it holds all the same, and the checks say so. The core takes what is flown at less than 400 km/h
   const legS = distance(route[over - 1], route[over]) / 1000 / 180 * 3600, now = hoursIn(store.state, MAIN);
-  const soon = Math.round(now.onStationS - (now.takeOffS - ENGINES_S) - legS + legS * 180 / 350);
+  const soon = Math.round(now.onStationS - (now.takeOffS - enginesS(store.state)) - legS + legS * 180 / 350);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: soon });
   const found = check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').params.found[0];
   assert.equal(flightIn(store.state, MAIN).route[over].etaS, soon);
-  assert.equal(hoursIn(store.state, MAIN).takeOffS, ENGINES_S, 'it leaves as soon as it can');
+  assert.equal(hoursIn(store.state, MAIN).takeOffS, enginesS(store.state), 'it leaves as soon as it can');
   assert.equal(found.index, over);
   assert.ok(store.run(found.fix.op, found.fix.input, 'fix').ok);
   assert.equal(check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').state, 'good');

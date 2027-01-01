@@ -4,7 +4,7 @@
  *
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
- *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
+ *   isUrgent: boolean, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[],
  *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
  *   the hour of the column at that place, in seconds from the start of the mission; `waves`: the flights that do not go over the objective
@@ -73,7 +73,7 @@ function isSomethingThere({ meta }, all, side) {
     && g.units.some((unit) => distance(unit, aim) <= reachM));
 }
 
-const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };
+const NOTHING = { place: null, friends: null, stance: null, atS: null, isUrgent: false, end: null, signal: null, stops: false };
 
 const TOLD = {
   strike: () => ({}),
@@ -95,7 +95,7 @@ const TOLD = {
       friends,
       stance: contact.stance === 'advances' ? 'advances' : 'holds',
       atS: Number.isFinite(contact.atS) ? contact.atS : null,
-      holdsMin: Number.isFinite(contact.holdsMin) ? contact.holdsMin : null,
+      isUrgent: true,
       signal: signalOf(summary),
     };
   },
@@ -108,7 +108,7 @@ const TOLD = {
 };
 
 function signalOf({ signals }) {
-  const [signal] = Array.isArray(signals) ? signals : [];
+  const signal = Array.isArray(signals) ? signals.find((one) => one?.menuText) : undefined;
   return typeof signal?.menuText === 'string' && ['green', 'red'].includes(signal.colour) ? signal : null;
 }
 

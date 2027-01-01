@@ -14,6 +14,8 @@ import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 const ATTACK_HELICOPTER = 2;
 /** At its usual pace, a column is then further than one looks around a waypoint. */
 const COLUMN_PASSED_MIN = 4;
+/** So long after the first shot, the weaker force is gone. */
+const GONE_MIN = 2;
 
 /** How close the road of a column comes to the troops of a side, in metres; infinite when it stays well clear. */
 const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
@@ -44,7 +46,7 @@ export function warnings(world, { bases, objective, isAnywhere, story: { contact
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
     ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
-    ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
+    ...said(contact && !contact.waits && lateMin >= GONE_MIN, 'flight', 'FRIENDS_GONE', { minutes: lateMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
     ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),
     ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),

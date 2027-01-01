@@ -121,11 +121,12 @@ function ofNames(sentence, untold) {
 }
 
 /** Who is in the zone from the start? A group that waits for a trigger is not there. */
-function ofZone(state, { values: { flightId, aircraft, side, distanceM, around, groupId, loadId, troops } }) {
+function ofZone(state, { values: { flightId, flights, aircraft, side, distanceM, around, groupId, loadId, troops } }) {
   if (!distanceM || loadId || troops) return [];
   const middle = placeOf(state, around ?? { kind: 'group', id: groupId });
   const kinds = aircraft ? [aircraft] : AIRCRAFT,
-    watched = flightId ? [groupById(state, flightId)] : groups(state).filter((g) => g.side === side && kinds.includes(g.category));
+    named = flightId ? [flightId] : flights,
+    watched = named ? named.map((id) => groupById(state, id)) : groups(state).filter((g) => g.side === side && kinds.includes(g.category));
   const nearest = (g) => Math.min(...g.units.map((unit) => distance(unit, middle))),
     there = watched.filter((g) => !g.lateActivation && nearest(g) < distanceM);
   if (!there.length) return [];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blankMission } from '../../../../src/core/blank.js';
-import { along, distance } from '../../../../src/core/geo.js';
+import { distance, headingTo, offset } from '../../../../src/core/geo.js';
 import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { groupById } from '../../../../src/core/views.js';
@@ -24,18 +24,32 @@ function flight(...orbits) {
   return orbitsOf(store.state, groupById(store.state, groupId));
 }
 
-test('a racetrack goes round the two points, a circle round one', () => {
+const between = (a, b, share) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+
+/** From a place to the straight line between two others. */
+function distanceToLeg(place, a, b) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const share = Math.min(1, Math.max(0, ((place.x - a.x) * dx + (place.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return distance(place, { x: a.x + dx * share, y: a.y + dy * share });
+}
+
+test('a racetrack goes by the two points, a circle round one', () => {
   const [oval] = flight({ pattern: 'raceTrack', altM: 6000, speedKmh: 700 });
-  const fromLeg = oval.map(point => Math.min(...along(A, B, 100).map(place => distance(place, point))));
-  assert.ok(Math.max(...fromLeg) - Math.min(...fromLeg) < 5, 'as wide everywhere');
-  assert.ok(fromLeg[0] > 3000 && fromLeg[0] < 12000, `${fromLeg[0]} m at 700 km/h`);
-  const [ring] = flight({ pattern: 'circle', altM: 6000, speedKmh: 700 });
-  assert.ok(ring.every(point => Math.abs(distance(point, A) - fromLeg[0]) < 5));
+  const [ring] = flight({ pattern: 'circle', altM: 6000, speedKmh: 700 }), radiusM = distance(ring[0], A);
+  assert.ok(ring.every(point => Math.abs(distance(point, A) - radiusM) < 5));
+  // it flies from A to B on the line between them, and comes back on its left: a KC-135 at 727 km/h did so 15.4 km away
+  const middle = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, heading = headingTo(A, B) - 90;
+  const centres = Array.from({ length: 101 }, (_, i) => between(A, B, i / 100)).map(place => offset(place, heading, radiusM));
+  const fromMiddle = oval.map(point => Math.min(...centres.map(place => distance(place, point))));
+  assert.ok(Math.max(...fromMiddle) - Math.min(...fromMiddle) < 5, 'as wide everywhere');
+  assert.ok(Math.abs(2 * radiusM - 15400 * 700 / 727) < 500, `${2 * radiusM} m wide at 700 km/h`);
+  const isOn = place => oval.some((point, i) => distanceToLeg(place, point, oval[(i + 1) % oval.length]) < 5);
+  assert.ok(isOn(middle) && isOn(offset(middle, heading, 2 * radiusM)) && !isOn(offset(middle, heading + 180, 2 * radiusM)));
 });
 
 test('faster is wider; a flight that goes round nowhere has nothing, nor has a task that is out of use', () => {
   const [slow, fast] = [400, 800].map(speedKmh => distance(flight({ pattern: 'circle', altM: 6000, speedKmh })[0][0], A));
-  assert.ok(Math.abs(fast / slow - 4) < 0.01);
+  assert.ok(Math.abs(fast / slow - 2) < 0.01, 'it turns in the same time at any speed');
   assert.deepEqual(flight(), []);
   assert.deepEqual(flight({ pattern: 'circle', altM: 6000, speedKmh: 700, enabled: false }), []);
 });

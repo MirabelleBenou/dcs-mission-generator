@@ -41,6 +41,18 @@ export const START_REFUSALS = [
 ];
 
 /**
+ * What a flight leaves from, as `startUpMinOf` takes it: a ship, or its airfield with its runways; null for a pad, and for an airfield that
+ * nobody has the ground of.
+ * @param {{ state: object, terrain: object | null }} ctx
+ * @param {import('./views.js').PointView} point its first one
+ */
+export function leftFrom({ state, terrain }, { airbaseId, padUnitId }) {
+  const { units } = indexOf(state.docs.mission.root);
+  if (padUnitId !== null && padUnitId !== undefined) return units.get(padUnitId)?.category === 'ship' ? { isDeck: true } : null;
+  return terrain?.airfields.find(({ id }) => id === airbaseId) ?? null;
+}
+
+/**
  * Refuses a start that lacks what it needs, or that is given what it would not follow. `legs`: how many points come after the start.
  * @param {{ start: string, airbaseId?: number, padId?: number, stands?: string[], pos?: object, count: number, legs: number,
  *   headingDeg?: number }} asked

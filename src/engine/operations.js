@@ -5,7 +5,7 @@ import { PAD_SERVICES } from '../core/pad-trucks.js';
 import { supportInput } from '../core/support-place.js';
 import { SESSION } from '../core/limits.js';
 import { hasChannelFor } from '../core/radios.js';
-import { SHIP_POINT, startUpMinOf } from '../core/session.js';
+import { SHIP_POINT } from '../core/session.js';
 import { countryHas } from '../core/tables.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
@@ -82,7 +82,8 @@ export function writeOperations(world, scene, drawn, flights) {
   const airbases = writeFront(context, drawn);
   const { site, friends, ...objective } = writeObjective(context, drawn.airfield);
   push('set_objective', objective);
-  const signals = [...world.mission.signals, ...writeSignal(context, { site, friends, enemy: objective.groupId })];
+  const fight = { site, friends, enemy: objective.groupId };
+  const signals = [...world.mission.signals, ...writeSignal(context, fight)];
   if (scene.base.pad?.isNew) context.padId = writeFarp(context, scene);
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
@@ -100,6 +101,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const firstOf = (target) => (target.isObjective ? objective.groupId : `$${slots[target.slot]}.groupIds.0`);
   const idOf = (target) => target.groupId ?? (target.isAirfield ? `$${context.airfield}.groupId`
     : withRadar(target, firstOf(target), { operations, tables: world.tables }));
+  signals.push(...writeWaiting(context, fight, written));
   const refused = isTeam ? [...writeTasks(context, flights, written, idOf), ...lostSupports(flights, written)] : [];
   const lift = isCarrying ? writeCarriages(context, flights, { written, men, words: context.words }) : null;
   const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
@@ -160,6 +162,18 @@ function writeSignal({ world, scene, push }, { site, friends, enemy }) {
   const index = push('add_trigger', { recipe, name, values: { menuText, colour: signal.colour, at, side: world.order.side } });
   // between two forces of the user, it belongs to no site of ours: the next draw takes it away
   return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', ...signal, menuText }];
+}
+
+/** What keeps the two forces asleep until the players come near. `waits`: the two, for the next draw to know them again. */
+function writeWaiting({ world, scene, push }, { site, friends, enemy }, written) {
+  const { contact } = scene.story;
+  if (!contact?.waits) return [];
+  const { distanceM, slots } = contact.waits, recipe = 'fightWaits', { lang, side } = world.order;
+  const [groupId, otherId] = contact.stance === 'advances' ? [enemy, friends] : [friends, enemy];
+  const flights = slots?.map((slot) => written[slot].ref ?? scene.flights.find((f) => f.slot === slot)?.group?.id).filter(Boolean);
+  const index = push('add_trigger', { recipe, name: world.tables.triggerRecipes.recipes[recipe].title[lang],
+    values: { groupId, otherId, distanceM, side, ...(flights?.length && { flights }) } });
+  return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', waits: [groupId, otherId] }];
 }
 
 /**
@@ -422,17 +436,21 @@ function pointsOf(world, flight, padId, words) {
     };
   });
   const ship = isBackToShip(flight) ? shipAtReturn(flight) : null;
-  // the landing is tied to the ship, and written where it is at the start: the point before it says where to look for it
-  return ship ? points.toSpliced(-1, 0, { pos: placeOf(ship), name: SHIP_POINT, speedKmh: kmh, ...altitudeOf(flight), altRef: 'MSL' })
+  // the landing is tied to the ship, and written where it is at the start: the point before it says where to look for it, and when
+  return ship ? points.toSpliced(-1, 0, { pos: placeOf(ship), name: SHIP_POINT, speedKmh: kmh, etaS: ship.atS, ...altitudeOf(flight),
+    altRef: 'MSL' })
     : points;
 }
 
-/** Where the ship of a flight is when that one is back; null when it has hardly moved. */
+/** Where the ship of a flight is when that one is back, and at what hour that is; null when it has hardly moved. */
 function shipAtReturn(flight) {
-  const { base: { airfield: deck }, category, hours, overS, route: { minutes, minutesToObjective } } = flight;
-  const atS = overS ?? (startUpMinOf(flight) + minutesToObjective) * 60;
-  const place = whereAt(deck, hours?.endS ?? atS + (SESSION[category].overMin + minutes - minutesToObjective) * 60);
-  return distance(place, deck) < SHIP_MOVED_M ? null : place;
+  const { base: { airfield: deck }, category, crew, hours, part, overS, route: { minutes, minutesToObjective } } = flight;
+  // the AI leaves as soon as it has fired; the players have their time over the objective, which the hours of a team count for everyone
+  const stayS = SESSION[category].overMin * 60, isGone = crew === 'ai';
+  const backS = hours ? hours.endS - (isGone && part === 'main' ? stayS : 0)
+    : overS + (isGone ? 0 : stayS) + (minutes - minutesToObjective) * 60;
+  const atS = Math.round(backS), place = whereAt(deck, atS);
+  return distance(place, deck) < SHIP_MOVED_M ? null : { ...place, atS };
 }
 
 const isOnStation = ({ part }) => part === 'cap' || part === 'sead';

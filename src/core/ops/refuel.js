@@ -1,14 +1,15 @@
 /** The point where a plane takes fuel from a tanker on its way: put with its task, and taken away. */
 import { distance } from '../geo.js';
 import { fitOf } from '../refuelling.js';
-import { REFUEL_POINTS, refuelIndex, refuelStop } from '../refuel-point.js';
+import { REFUEL_POINTS, meetingAt, refuelIndex, refuelStop, startToMeet, tankerOf } from '../refuel-point.js';
 import { Refusal } from '../refusal.js';
 import { climbingKmh } from '../session.js';
-import { circuitOf, supportKind } from '../support.js';
-import { groupById, tasksAt } from '../views.js';
-import { findGroup } from '../edit.js';
+import { circuitOf, supportKind, supportOf } from '../support.js';
+import { groupById, groups, tasksAt } from '../views.js';
+import { asUntouched, findGroup } from '../edit.js';
 import { ID, REFUSALS, defineOp, fields } from './define.js';
 import { addTask, removeTask } from './jobs.js';
+import { setStart } from './start.js';
 import { addWaypoint, deleteWaypoint } from './waypoints.js';
 
 export const setRefuelling = defineOp({
@@ -16,7 +17,8 @@ export const setRefuelling = defineOp({
   touches: true,
   summary:
     'Sends a plane by the circuit of a tanker of its side before it does its part, with the task of taking fuel there: two points, ' +
-    'one at each end. Without a tanker, takes them away. The hours follow, as for any other way.',
+    'one at each end. Without a tanker, takes them away. The hours follow, as for any other way. A tanker in the air that serves ' +
+    'nobody else, and that nobody gave an hour, starts a little later so as to pass there when the flight comes: it is then in `changed`.',
   input: fields({ groupId: ID, tankerId: { ...ID, type: ['integer', 'null'] } }),
   refuses: [
     REFUSALS.notFound,
@@ -35,12 +37,45 @@ export const setRefuelling = defineOp({
       return result;
     };
     const flightNow = () => groupById(said.state, findGroup(said.state, groupId).id);
+    const before = tankerOf(said.state, flightNow()),
+      shifted = before && isShiftedFor(ctx, said.state, flightNow(), before) ? before.id : null;
     takeAway(said, does, flightNow());
+    if (shifted !== null) startAt(ctx, said, shifted, 0);
     const index = tankerId === null ? null : putPoints(ctx, does, { flight: flightNow(), tankerId, state: said.state });
-    return { state: said.state, changed: said.state === ctx.state ? [] : [{ kind: 'group', id: groupId }], warnings: said.warnings, index,
-      route: flightNow().route };
+    if (index !== null) meetThere(ctx, said, flightNow());
+    const startOf = (state, id) => groupById(state, id)?.route[0]?.etaS,
+      moved = groups(said.state).map(({ id }) => id).filter((id) => id !== groupId && startOf(said.state, id) !== startOf(ctx.state, id)),
+      changed = said.state === ctx.state ? [] : [groupId, ...moved].map((id) => ({ kind: 'group', id }));
+    return { state: said.state, changed, warnings: said.warnings, index, route: flightNow().route };
   },
 });
+
+const SAME_S = 1;
+
+/** Did this operation choose when the tanker starts, for this flight? */
+function isShiftedFor({ terrain }, state, flight, tanker) {
+  const meeting = meetingAt({ state, terrain }, flight, tanker);
+  return Boolean(meeting) && meeting.startS > 0 && Math.abs(meeting.startS - startToMeet(meeting)) <= SAME_S;
+}
+
+/** The tanker starts at another hour. It is not in hand for that: the next draw still does as it likes with one of its own. */
+function startAt(ctx, said, tankerId, startS) {
+  const { state } = setStart.run({ ...ctx, state: said.state }, { groupId: tankerId, start: 'air', startS });
+  said.state = asUntouched(said.state, state);
+}
+
+/** One tanker passes the point of one flight at its hour: the first that asks. One that is held, escorted or somebody's keeps its own. */
+function meetThere(ctx, said, flight) {
+  const { state } = said,
+    tanker = tankerOf(state, flight),
+    meeting = tanker && meetingAt({ state, terrain: ctx.terrain }, flight, tanker);
+  if (!meeting || meeting.startS > 0 || tanker.route[0].type !== 'turningPoint' || tanker.meta?.locked) return;
+  const isServed = groups(state).some((group) => group.id !== flight.id && group.side === flight.side && group.category === 'plane'
+    && tankerOf(state, group)?.id === tanker.id);
+  if (isServed || supportOf({ ...ctx, state }, tanker).escortIds.length) return;
+  const startS = startToMeet(meeting);
+  if (startS > 0) startAt(ctx, said, tanker.id, startS);
+}
 
 /** Our two points go away; of a point that somebody drew, the task alone. */
 function takeAway(said, does, flight) {

@@ -90,10 +90,12 @@ function givenContact(world, random, objective, base) {
     const isComing = distance(facing, facing.group) > 1;
     const advance = isComing ? { by: 'friends' } : fights.isMoving ? { by: 'enemy' } : null;
     const friends = { ...facing, line: lineBetween(world.terrain, fights, facing) };
-    return { ...place, isThere: true, friends, advance, strength: compared(world, facing.units, group.units, level) };
+    // two forces of an earlier draw that stay still wait for the players; those of the user have their own hour
+    const isOurs = world.mission.last.waits.some(({ waits }) => [group, facing.group].every(({ id }) => waits.includes(id)));
+    return { ...place, isThere: true, hasOwnHour: !isOurs, friends, advance, strength: compared(world, facing.units, group.units, level) };
   }
   const placed = friendsFacing(world, random, fights, base);
-  return placed ? { ...place, ...placed } : { code: 'NO_PLACE' };
+  return placed ? { ...place, hasOwnHour: fights.isMoving, ...placed } : { code: 'NO_PLACE' };
 }
 
 /**
@@ -102,7 +104,7 @@ function givenContact(world, random, objective, base) {
  */
 function givenMarch(world, random, objective) {
   const { group, given } = objective;
-  const drive = driveOf(world.terrain, group);
+  const drive = driveOf(world.terrain, group, world.tables);
   if (group.category !== 'vehicle' || !drive) return notForGenre(objective);
   const metAt = (meeting, base) => (
     { ...metOnTheWay({ radiusM: objective.radiusM, given, group, road: drive.points }, drive, meeting), base });
@@ -140,7 +142,7 @@ export function metOnTheWay(objective, { end }, { x, y, atS }) {
 
 /** The first hour at which the players can be where the group is; the end of its way when it gets there first. */
 function meetSoonest({ players }, drive, base) {
-  const comesS = (place) => comesInMin(players, base, place) * 60;
+  const pace = { ...players, startUpMin: players.leavingFrom(base) }, comesS = (place) => comesInMin(pace, base, place) * 60;
   const atS = Math.round(firstHour(drive, LOOK_EVERY_S, (hour) => comesS(drive.at(hour)) <= hour) ?? comesS(drive.end));
   return { ...drive.at(atS), atS };
 }
