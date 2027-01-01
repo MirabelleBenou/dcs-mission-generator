@@ -192,12 +192,16 @@ export function nextIds(state, units = 1) {
   const used = highestIds(mission(state)),
     mentioned = mentionedNumbers(state);
   const next = (kind, count) => {
-    let first = used[kind] + 1;
+    let first = Math.max(used[kind], state.floor ?? 0) + 1;
     for (let id = first; id < first + count; id++) if (mentioned.has(id)) first = id + 1;
     return first;
   };
   return { group: next('group', 1), unit: next('unit', units), zone: next('zone', 1) };
 }
+
+/** The highest number of anything that operations number. */
+export const highestNumber = (state) =>
+  highestOf([...Object.values(highestIds(mission(state))), ...state.meta.targets.map(({ id }) => id)]);
 
 /** The names that are taken, in several sets, and those that are being given. */
 class Taken {

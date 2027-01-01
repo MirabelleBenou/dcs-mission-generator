@@ -146,6 +146,26 @@ def test_the_year_of_an_open_mission_casts_the_aircraft(online, year, known, lac
 
 
 @BOTH
+def test_a_mission_of_1944_is_told_where_the_generator_starts_and_moves_there_at_a_touch(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page, press = mission.page, lambda button: button.tap() if touch else button.click()
+    mission.start('blank')
+    page.wait_for_function('missionGenerator.store')
+    mission.ask('set_date_time', date='1944-06-06')
+    if touch:
+        mission.tab('mission')
+    press(generate(mission))
+    told = page.get_by_text(mission.text('order.tooEarly', year=1944))
+    assert told.is_visible() and page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    press(mission.field('order.tooEarly'))
+    told.wait_for(state='detached')
+    assert mission.field('order.date').input_value() == '1961-06-06'
+    mission.tab('settings')
+    mission.unfold()
+    assert mission.field('settings.date').input_value() == '1961-06-06'
+
+
+@BOTH
 def test_two_f100_that_attack_with_a_cover_take_four_touches(online, width, touch):
     mission = online(width, 844, touch=touch).with_terrain()
     page, press = mission.page, lambda button: button.tap() if touch else button.click()

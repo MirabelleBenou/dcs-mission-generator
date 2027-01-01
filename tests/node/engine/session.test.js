@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { longestWayM, neededMin } from '../../../src/core/session.js';
+import { standsFor } from '../../../src/core/stands.js';
 import { airbaseSides, groups } from '../../../src/core/views.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { SPARE, flatland, numberOf } from './flatland.js';
@@ -69,8 +70,11 @@ test('no way is longer than the session allows, unless both its ends were asked:
         const { objective } = result.summary;
         // where a front line parts the sides, the airfields beyond it are nobody's to leave from
         const sides = airbaseSides(after), isOpen = (a) => !tables.theatres.theatres[after.theatre].front || sides[a.id] === side;
-        const nearestKm = Math.min(...syria.airfields.filter((a) => a.runways.length && isOpen(a)).map((a) => metres(a, objective) / 1000)
-          .filter((km) => km > 5));
+        // an airfield that has not the stands for every flight is no base of theirs, however near
+        const hasRoom = (a) => flights.every(({ type, count }) => standsFor({ state: blank(), terrain: syria, tables }, a.id,
+          tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane', type).length >= count);
+        const nearestKm = Math.min(...syria.airfields.filter((a) => a.runways.length && isOpen(a) && hasRoom(a))
+          .map((a) => metres(a, objective) / 1000).filter((km) => km > 5));
         const isAlone = place ? nearestKm > MOST_KM[flights[0].type][sessionMin] * 0.4 : asks === 'base';
         assert.ok(isAlone, `${Math.round(nearestKm)} km: ${JSON.stringify(order)}`);
         kept.said++;

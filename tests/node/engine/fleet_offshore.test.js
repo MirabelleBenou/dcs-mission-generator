@@ -5,7 +5,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { THEATRE, apply, blank, orderWith, tables } from './mission_kit.js';
 import { offshoreOf } from './offshore.js';
-import { terrain } from './theatre.js';
+import { seaTest, terrain } from './theatre.js';
 
 const DRAWS = 200, NATO = { side: 'blue' }, EAST = { side: 'red', period: 'modern', date: '2004-05-12' };
 const WISHES = [
@@ -23,8 +23,22 @@ function orderOf(i) {
 }
 /** How many of them a map has no sea for: Germany has little of it near its front line, and none for its helicopters in support. */
 const MOST_ASHORE = { GermanyCW: DRAWS / 2 };
+/** This map, said to have no sea: the one case of a map that has none. */
+const LANDLOCKED = new Proxy(terrain, {
+  get: (map, key) => (key === 'isLandlocked' ? true : typeof map[key] === 'function' ? map[key].bind(map) : map[key]),
+});
 
-test(`${DRAWS} ships are 15 km off every coast on their whole way, escorts too, and what is said of the land is true`, () => {
+test('a map without a sea says so of each ship that is asked, without looking for any, and the mission leaves from land', () => {
+  for (let i = 0; i < WISHES.length; i++) {
+    const { summary, refused, operations } = draw(orderOf(i), { terrain: LANDLOCKED, state: blank(), tables, tries: {} });
+    assert.ok(summary, `${i}: a mission, without a ship`);
+    const codes = refused.map(({ code }) => code);
+    assert.ok(codes.includes('NO_SEA') && !codes.includes('NO_SEA_NEAR'), `${i}: ${codes}`);
+    assert.ok(!groups(apply(blank(), operations, LANDLOCKED)).some(({ category }) => category === 'ship'), `${i}`);
+  }
+});
+
+seaTest(`${DRAWS} ships are 15 km off every coast on their whole way, escorts too, and what is said of the land is true`, () => {
   let ashore = 0;
   for (let i = 0; i < DRAWS; i++) {
     const order = orderOf(i), result = draw(order, { terrain, state: blank(), tables, tries: {} });

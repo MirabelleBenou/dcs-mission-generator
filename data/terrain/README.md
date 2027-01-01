@@ -7,9 +7,9 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | section | what | from |
 |---|---|---|
 | `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
-| `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
-| `altitude` | the altitude every 500 m, to the nearest 10 m | relief tiles, zoom 10 |
-| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, the F10 map: no track, no one-way road |
+| `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10; on Nevada and on Normandy, the contour lines of the F10 map |
+| `altitude` | the altitude every 500 m, to the nearest 10 m | the same |
+| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, on Nevada and on Normandy, the F10 map: no track, no one-way road |
 | `railways` | the railways | the road file of the game |
 | `bridges` | the viaducts, from end to end; the crossings of roads and railways with rivers; some decks measured one by one | the road file of the game; map layers; F10 map tiles, zooms 14 to 16 |
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
@@ -22,8 +22,9 @@ Not known: the relief of two corners, south-west and south-east (the slope is 90
 
 - **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the road files (`.rn4`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
 - The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
-- **Caucasus** and **PersianGulf** are read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
-- The names of the places of **PersianGulf** are © OpenStreetMap contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); so is the section `towns` of that file, which can be taken out and used on its own under that licence. Its airfields, stands and names of runways come from pydcs 1.0.0 (LGPL-3.0-or-later).
+- **Caucasus**, **PersianGulf**, **Nevada** and **Normandy** are read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
+- The names of the places of **PersianGulf**, of **Nevada** and of **Normandy** are © OpenStreetMap contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); so is the section `towns` of those files, which can be taken out and used on its own under that licence. Their airfields, stands and names of runways come from pydcs 1.0.0 (LGPL-3.0-or-later).
+- The relief of **Nevada** and that of **Normandy** are those of the contour lines of their F10 maps, set on those of the world. Relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
 The roads were checked against ten ways that DCS found by itself for a column (`tests/fixtures/terrain/ways_of_dcs.json`): eight are the same to 1 % and 10 m. The rest has not been checked by driving on it in DCS.
@@ -157,6 +158,49 @@ python3 osm_names.py        --theatre PersianGulf --basemap <region.pmtiles> --c
 ```
 
 The rest is made as for the Caucasus, without `--taxiways` nor `--shelters`, and with `.work/airfields.json` for airfields.
+
+### Nevada
+
+Its tiles come from DCS Olympus, in the drawing of the Persian Gulf with colours of its own (`DESERT` in `flat_map.py`): a brown that darkens with the altitude, woods in a browner green, railways in a dark brown line beside the military grid. Zoom 14 has the whole detailed part, 28,458 tiles; `fill_tiles.py` makes the few that miss from zoom 13, and zoom 11 gives the rest of the map, as on the Caucasus.
+
+- **The runways**: the compass is twelve degrees east there, and the small airfields have no stripes that the tiles show: those are the longest straight strips with their heading. 22 of 26 are found; Echo Bay, Lincoln County, Mina and the second runway of Tonopah are not.
+- **The dry lakes** are of the grey of concrete: beyond 6 km from every airfield, that grey is bare ground (`--concrete-within 6000`).
+- **The relief**: nobody has the relief tiles of this map. Its F10 map draws a contour line every 25 m. `extract_contours.py` counts them along both ways, which gives the slope; `drawn_relief.py` makes a surface of these counts, set on the contour lines of the world, every 200 m, that a basemap carries. Those lines and the colour of the ground, that darkens up to 1,300 m, say which way is up, and never the slope. On the Persian Gulf, where the relief of the game is known, the same tools are 17 m off in the middle and 83 m for one place in ten, and 2.7 % of the ground that they say under 10° is steeper; on Nevada, twelve airfields are within 20 m of their altitude in the middle, and 110 m at worst, at the bottom of a closed valley (Lincoln County).
+- **The railways**: a single track is thinner than a pixel, and a line that leans is never pure; both are told by how much of the black is in them, over the ground around. No name of this map is black, so that a railway of 800 m that touches no other is kept (`--island 800`): 666 km in 67 lines. By a reader of their own, 3 to 4 % of the black lines of the tiles still have none beside them, by pieces of 200 to 800 m; and every new line that was looked at is one. Pieces shorter than a house is long are put together along their line (`_dashes`). A blend is good for a railway alone, that is a long thin line: a shade has the same colour, and `_desert_dark` and `_desert_deck` only take the pure black for a house or a deck.
+- **The names of the ranges** are written across the map in letters of a kilometre: what is under them is not read, and passes for bare ground.
+- **The stands are on level ground** (`drawn_relief.py --airfields`): their numbers, the edges of the taxiways and the pads beside them have the colour of a contour line, and no cell within 150 m of a stand counts them.
+- **`slope.py --at-least`** never says less than what the lines say by themselves: a surface is always smoother than they are.
+
+```sh
+python3 extract_contours.py --theatre Nevada --tiles <tiles of zoom 14> --below <tiles of zoom 13> --out .work/contours.npz
+python3 drawn_relief.py     --theatre Nevada --contours .work/contours.npz --cover .work/cover.npz --airfields .work/airfields.json --basemap <region.pmtiles> --out .work/elevation.npy --steepness .work/steepness.npy
+python3 extract_roads.py    --theatre Nevada --tiles <tiles of zoom 14> --source "<their name>" --tolerance 2 --side 20 --pieces 500 --out .work/roads.npz
+python3 extract_railways.py --theatre Nevada --tiles <tiles of zoom 14> --source "<their name>" --tolerance 5 --side 20 --pieces 500 --island 800 --out .work/rails.npz
+python3 ground.py           --theatre Nevada --layers <names> --airfields .work/airfields.json --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --concrete-within 6000 --out .work/sections
+python3 slope.py            --theatre Nevada --elevation .work/elevation.npy --at-least .work/steepness.npy --source "<contour lines>" "<Copernicus>" --cover .work/cover.npz .work/around.npz --out .work/sections
+python3 altitude.py         --theatre Nevada --elevation .work/elevation.npy --source "<contour lines>" "<Copernicus>" --within 20 --out .work/sections
+```
+
+The rest is made as for the Persian Gulf, without the sea.
+
+### Normandy
+
+Its tiles come from DCS Olympus, in the drawing of the Caucasus without the line along the coast (`MEADOW` in `flat_map.py`): 37,720 tiles of zoom 14 on both shores of the Channel, those that miss made from zoom 13, and the sea from zoom 11 (24,299 tiles), so that the two shores are one piece.
+
+- **The names of the villages** are written in a dark blue that is a blend of no water: without that rule, a village became a pond at the altitude of the sea.
+- **The small roads** are thin, and half of the brown of the others: `_meadow_roads` tells them from the contour lines, that are a quarter of it.
+- **Bridges without a deck**: some roads stop at a river, each at a small pale mark, and the map draws nothing between the two. Two roads are one over the water, and a bridge is there, only when both marks are seen: 514 bridges. Where one is missing, or is but the edge of a quay (`_quays`), and no deck in black is drawn, nothing is joined: 44 places, for which 4 ways in 1,300 are lost.
+- **The runways** have no marks: a runway is the longest straight strip of concrete with its heading, sixteen degrees off at most, for the compass was ten degrees west in 1944. 85 are found at 59 airfields; 22 airfields are of grass, and the map draws no runway there.
+- **Eight airfields came after the tiles** (`UNSEEN` in `theatres.py`): the tiles show fields and houses there. `airfields.py` marks them, and the generator sends nobody from there.
+- **The relief** is read as that of Nevada. The colours of the ground are those of the Caucasus a quarter higher up: so say the ground of 22 airfields and the contour line of 200 m of the world. Fourteen airfields are within 15 m of their altitude in the world in the middle, and 68 m at worst, on top of a hill (Biggin Hill).
+
+The commands are those of Nevada, with the sea:
+
+```sh
+python3 fill_tiles.py       --theatre Normandy --tiles <tiles of zoom 14> --sea <tiles of zoom 11>
+python3 drawn_relief.py     --theatre Normandy --contours .work/contours.npz --cover .work/cover.npz --airfields .work/airfields.json --sea .work/sea.npz --basemap <region.pmtiles> --out .work/elevation.npy --steepness .work/steepness.npy
+python3 ground.py           --theatre Normandy --layers <names> --airfields .work/airfields.json --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --sea .work/sea.npz --out .work/sections
+```
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 

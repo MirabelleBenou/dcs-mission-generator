@@ -9,6 +9,16 @@
     "file": "GermanyCW-4fcb8f3897da.mgt",
     "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
   },
+  "Nevada": {
+    "bytes": 3622966,
+    "file": "Nevada-797d955fcaa1.mgt",
+    "sha256": "797d955fcaa1783125175bacb613b71d966d770dfa9e3cb35649b39acdb828ec"
+  },
+  "Normandy": {
+    "bytes": 4653975,
+    "file": "Normandy-1eadc5c529b1.mgt",
+    "sha256": "1eadc5c529b18e16231d55c6c47d4e78a05a113b432c263ffd688d26127d5c39"
+  },
   "PersianGulf": {
     "bytes": 6064294,
     "file": "PersianGulf-766428f95ec5.mgt",

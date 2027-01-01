@@ -33,6 +33,8 @@ const FLOWN = {
     helicopter: { 'Mi-8MT': STILL, 'Mi-24P': STILL, 'Ka-50': STILL },
   },
 };
+/** Is it one of those that this side is expected to fly, whatever the year? */
+export const isOfSide = (type, side) => Object.values(FLOWN[side] ?? {}).some(line => type in line);
 /** Who escorts is who covers, and who supports the troops is who attacks. */
 const LIKE = { escort: 'cap', support: 'strike' };
 
@@ -118,6 +120,18 @@ function drawnFor(card, isEscorted, setting, tables) {
   if (role && castFor(role, setting, tables).length) return pick(createRandom(seed, 'cast', side, role), kinds[0]);
   const random = createRandom(seed, 'main', side, genre);
   return pick(random, pick(random, kinds));
+}
+
+/**
+ * An aircraft of a sort, when somebody says « helicopters » and no model: one that the side flew that year. Null when it had none.
+ * @param {'helicopter' | 'plane'} sort @param {string | undefined} role @param {Setting} setting
+ */
+export function castOfSort(sort, role, setting, tables) {
+  const { side, year, seed } = setting, wanted = role ?? roleOfGenre(setting, tables);
+  const able = one => (sort === 'helicopter' ? ableIn(FLOWN[side].helicopter, one, year, tables) : castFor(one, setting, tables));
+  // no helicopter hunts radars: it goes for what is on the ground
+  const list = [wanted, 'strike'].map(able).find(some => some.length);
+  return list ? pick(createRandom(seed, 'cast', side, sort), list) : null;
 }
 
 const isEscortedIn = flights => (_, i) => supportOf(flights, i, 'escort') >= 0;

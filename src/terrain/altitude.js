@@ -20,6 +20,8 @@ export class Altitude {
     this.rows = meta.rows;
     this.columns = meta.columns;
     this.stepM = meta.stepM;
+    /** How far off the altitudes usually are, when they were read on the map of the game and not in the game; else null. */
+    this.withinM = meta.withinM ?? null;
     /** Altitudes in steps plus one; 0 where the relief is not known. */
     this.steps = steps;
     const { columns } = this;

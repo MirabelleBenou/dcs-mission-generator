@@ -170,7 +170,7 @@ export function drawnText({ role, code, params: own = {} }, pad) {
   const variant = isTooFar ? wayOut(params, pad) : params.what ? `.${params.what}` : code === 'OWN_HOUR' && params.fits ? '.fits' : '';
   return t(`draw.${code}${variant}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type), ...(params.served && { served: anyTypeName(params.served) }),
-    ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
+    ...(params.wanted && wantedText(params)), ...(params.base && { from: fromPlace(baseTitle(params.base)) }),
     ...(isTooFar && params.base && { base: fromPlace(baseTitle(params.base)) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
@@ -179,6 +179,10 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     ...(params.leastM !== undefined && { least: distanceText(params.leastM), most: distanceText(params.mostM) }),
     ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
+
+/** What was asked and could not be: a role, and what keeps it from being, or the base that had no room. */
+const wantedText = ({ wanted, why, ...params }) => (why ? { wanted: t(`order.role.${wanted}.short`), why: t(`order.role.${why}`, params) }
+  : { wanted: baseTitle(wanted) });
 
 /** What is there though it is not of the year of the mission. */
 const OF_OTHER_YEARS = ['OF_OTHER_YEARS', 'SHIP_OF_OTHER_YEARS'];

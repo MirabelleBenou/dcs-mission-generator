@@ -51,12 +51,10 @@ function savePoint(state, placement, index, point) {
 /** Refuses what the group cannot be told: DCS would take it away when its editor opens the mission. */
 function requireMayDo(tables, { category, table }, job) {
   const task = get(table, 'task');
-  if (mayDo(job, category, task)) {
-    const type = strangeTo(tables, job, list(get(table, 'units')).map((unit) => get(unit, 'type')));
-    if (type !== undefined) throw new Refusal('NOT_ON_FOOT', { task: job, type });
-    return;
-  }
   if (!JOBS[job].for.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'task', task: job, category });
+  const type = strangeTo(tables, job, list(get(table, 'units')).map((unit) => get(unit, 'type')));
+  if (type !== undefined) throw new Refusal(JOBS[job].cabin ? 'NO_CABIN' : 'NOT_ON_FOOT', { task: job, type });
+  if (mayDo(job, category, task)) return;
   const can = typeInfo(tables, category, get(table, 'units', 1, 'type'))?.tasks ?? [];
   throw new Refusal('TASK_NOT_FOR_ROLE', { task: job, has: task, tasks: can.filter((other) => mayDo(job, category, other)) });
 }
@@ -140,6 +138,7 @@ export const addTask = defineOp({
       when: 'the task of the flight does not allow it; `tasks` gives those that would, to be set with `set_task`',
     },
     { code: 'NOT_ON_FOOT', when: 'the DCS editor only lets infantry wait for a helicopter; `type` is the first that is not' },
+    { code: 'NO_CABIN', when: 'DCS lets nobody climb aboard this type of helicopter' },
     { code: 'MISSING_TARGET', when: 'the task needs a target; `field` says which' },
     { code: 'WRONG_TARGET', when: 'of the wrong side, or not of a kind that this can be done to; `why` says which' },
     { code: 'NEVER_REACHED', when: 'it would come after something that never ends; `until` ends it' },
@@ -204,7 +203,7 @@ export const changeTask = defineOp({
     'enabled?': YES_NO,
     'auto?': { ...YES_NO, description: 'true: it stays what DCS gives with the task of the flight, and goes away with it' },
   }),
-  refuses: addTask.refuses.filter(({ code }) => !['TASK_NOT_FOR_ROLE', 'NOT_ON_FOOT'].includes(code)),
+  refuses: addTask.refuses.filter(({ code }) => !['TASK_NOT_FOR_ROLE', 'NOT_ON_FOOT', 'NO_CABIN'].includes(code)),
   returns: { taskIndex: 'the place of the task now', tasks: `${TASKS}; that of \`toIndex\` if there is one` },
   run(ctx, { groupId, index, taskIndex, toIndex = index, ...changes }) {
     const { placement, point } = pointOf(ctx.state, groupId, index),

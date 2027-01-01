@@ -65,8 +65,8 @@ export function isByShip({ order: { fleet }, mission }, point) {
   return !deck || distance(deck, point) <= fleet.reachM[1];
 }
 
-/** The airfields of the mission, and the decks that the draw offers to one at least of these flights. */
-export const fieldsFor = (world, flights) => [...world.mission.airfields,
+/** The airfields of the mission that were seen on the map, and the decks that the draw offers to one at least of these flights. */
+export const fieldsFor = (world, flights) => [...world.mission.airfields.filter((airfield) => !airfield.isUnseen),
   ...world.mission.decks.filter((deck) => flights.some((flight) => isOffered(world, deck, flight)))];
 
 /** One of them by its id, or undefined. */

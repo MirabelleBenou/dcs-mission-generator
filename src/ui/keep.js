@@ -132,7 +132,8 @@ export function keepWork(app) {
   });
   document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? flush() : lookAgain()));
   addEventListener('pagehide', flush);
-  addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
+  // a proposal of the assistant is kept nowhere
+  addEventListener('beforeunload', event => (wouldBeLost() || app.draft) && event.preventDefault());
 
   /**
    * Before 0.3, a work did not say whether it had been changed. It then counts as changed: a briefing that is up to date is worth more than

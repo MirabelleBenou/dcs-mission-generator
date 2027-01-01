@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Players have flown some of its missions, with no complaint so far; neither the Persian Gulf nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Players have flown some of its missions, with no complaint so far; neither the Persian Gulf, nor Nevada, nor Normandy, nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -33,13 +33,14 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
 - **Keep a whole base and place it again**: what stands in a circle of the map, with its zones, its drawings and its routes, shows before it is placed elsewhere, turned as you like. Twelve are ready: helicopter bases, fire bases, depots, headquarters, checkpoints, camps.
 - **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
-- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. None of what players do has been seen in DCS yet.
+- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. Seen in DCS with the AI, not with a player yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
+- **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, on the place chosen on the plan of its deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
@@ -55,7 +56,11 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Served by a Squadron Ready Room**, prepare the mission of an event (name, map, length and seats are filled in) and give the files back to it.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany, the Caucasus and the Persian Gulf are the only maps with their ground: slopes, woods, villages, buildings and roads. Ten others, listed as "Without the ground" (Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.
+**The relief of Nevada and of Normandy** is read on the F10 map of DCS, whose contour lines often give it to twenty metres, sometimes to sixty and more: a slope or a line of sight may be wrong there. The altitude of an airfield was found 110 m out at worst on Nevada, 70 m on Normandy. The close support is offered all the same, and the page says that the two forces may not see each other at the start: look at their places in DCS.
+
+**Normandy is a map of 1944, and the generator is made for 1961 and later**: before that, the enemy is scarce or from another time, for it fields the units of the Cold War. Eight airfields came to this map after the tiles that were read (Guernsey, Jersey, Alderney, Headcorn, Saint-Pol-Bryas, Northolt, Holmsley South, Bembridge): the generator sends nobody from there, and you place there by hand as anywhere.
+
+**Not yet**: Syria, Cold War Germany, the Caucasus, the Persian Gulf, Nevada and Normandy are the only maps with their ground: slopes, woods, villages, buildings and roads. Eight others, listed as "Without the ground" (The Channel, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.
 
 ## 📸 Screenshots
 
@@ -83,7 +88,7 @@ The briefing written from the mission, and a mission on a phone.
 
 ## 🔒 Local-first & non-destructive
 
-- **100% local** — your missions are read and written in the browser; nothing leaves your device
+- **100% local** — your missions are read and written in the browser; nothing leaves your device, unless you write to the assistant: then your request, a summary of the mission and what the assistant reads in it go to the service whose key you gave, or in the text that you copy
 - **Kept on the device** — your work stays in the browser storage
 - **Non-destructive** — what you did not touch comes out as it was; the generator adds to a mission and never moves what you placed
 - **Undo and redo** everything
@@ -93,11 +98,11 @@ The briefing written from the mission, and a mission on a phone.
 **Option A — online (nothing to download)**
 
 1. Open **[the hosted version](https://mirabellebenou.github.io/dcs-mission-generator/)**
-2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB), the Caucasus (5 MB) or the Persian Gulf (6 MB), is downloaded once, then kept on the device
+2. The terrain of the map that the bar shows, Syria (13 MB), Cold War Germany (13 MB), the Caucasus (5 MB), the Persian Gulf (6 MB), Normandy (5 MB) or Nevada (4 MB), is downloaded once, then kept on the device
 
 **Option B — offline file**
 
-1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (28 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB), `dcs_mission_generator_offline_normandy.html` (16 MB), `dcs_mission_generator_offline_nevada.html` (15 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
 2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
 
 `dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
@@ -136,8 +141,9 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
 - **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers, the airfields and the plans of the decks. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)). **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0): the projection, airfields, runways, parking stands, first view and bullseyes of Iraq and of the Marianas of 1944.
-- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus and that of the Persian Gulf are read too, and **Flappie** for the navigation chart of the Caucasus.
-- **[OpenStreetMap](https://www.openstreetmap.org/copyright)**, © its contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): the names of the places of the Persian Gulf (the section `towns` of its terrain file, which is under that licence too).
+- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus, of the Persian Gulf, of Nevada and of Normandy is read too, and **Flappie** for the navigation chart of the Caucasus.
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)**, © its contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): the names of the places of the Persian Gulf, of Nevada and of Normandy (the section `towns` of their terrain files, which is under that licence too).
+- **Copernicus**: the contour lines of the F10 maps of Nevada and of Normandy are set on those of the world. Relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - **[Natural Earth](https://www.naturalearthdata.com/)** (public domain): the 1:10m coastline, taken from DCS Mission Plan, that says where the open sea is on the maps without their ground, and beyond the map tiles of the others.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.

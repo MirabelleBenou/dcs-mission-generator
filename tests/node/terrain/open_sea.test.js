@@ -20,10 +20,11 @@ const OFF = {
     Rostock: [54.4, 12], Kiel: [54.6, 10.5], Wilhelmshaven: [53.95, 7.9],
     'the German Bight': [54.1, 7.6], 'the North Sea': [54.5, 6], 'the Baltic, off Ustka': [55, 16.5],
   },
+  Normandy: { Cherbourg: [49.8, -1.65], 'the Seine bay': [49.55, -0.5], Brighton: [50.6, -0.1], 'the middle of the Channel': [50.1, -0.5] },
   PersianGulf: { Fujairah: [25.2, 56.6], Dubai: [25.45, 55.05], 'the middle of the Gulf': [26, 53.5], 'the Gulf of Oman': [24.6, 58.5] },
   Syria: { Latakia: [35.5, 35.5], 'the south of Cyprus': [34.4, 33], Haifa: [32.9, 34.7] },
 };
-const BEYOND_TILES = { Caucasus: 1, GermanyCW: 3, PersianGulf: 0, Syria: 0 };
+const BEYOND_TILES = { Caucasus: 1, GermanyCW: 3, Normandy: 0, PersianGulf: 0, Syria: 0 };
 const known = new Map();
 /** A map as the page opens it, and as its file says it. */
 async function both(theatre) {
@@ -32,8 +33,8 @@ async function both(theatre) {
   return known.get(theatre);
 }
 
-test('every map with a terrain file has its open sea', () => {
-  assert.deepEqual(Object.keys(seas).sort(), Object.keys(index).sort());
+test('every map with a terrain file has its open sea, but Nevada, that has no coast', () => {
+  assert.deepEqual([...Object.keys(seas), 'Nevada'].sort(), Object.keys(index).sort());
   assert.ok(Object.keys(seas).every((theatre) => !Object.hasOwn(tables.bareMaps.maps, theatre)));
 });
 

@@ -28,6 +28,7 @@ import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
+import { ofItsYear, whyNoObjective } from './nothing.js';
 import { noteDraw, writeOperations } from './operations.js';
 import { placePosts } from './posts.js';
 import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
@@ -82,6 +83,8 @@ function compose(order, context, isAdvising) {
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
   // the world without the last draw, with the ship that the flights are to leave from, if they are to leave from one
   const { bare, empty, chosen, begun } = firstThatHolds(read.order, { state, terrain, tables, random });
+  const ofTheYear = whyNoObjective(chosen.code, bare);
+  if (ofTheYear) return nothing('order', ofTheYear, [...begun.refused, ...bare.players.refused]);
   if (chosen.code) return nothing('objective', chosen, [...begun.refused, ...bare.players.refused]);
   const settled = settleFlights(empty, chosen);
   const placed = { ...chosen, flights: settled.flights, others: withSomebodyToLead(settled) };
@@ -160,11 +163,16 @@ function compose(order, context, isAdvising) {
   const isThere = ({ groupId }) => groupId !== undefined;
   const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter(isThere),
     tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
-  const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
+  const { refused: said, unspent } = ofItsYear(refused, summary.unspent, bare);
+  summary.unspent = unspent;
+  // of a runway with nothing beside it, there is nothing for DCS to count
+  if (forces.airfield && !forces.airfield.units.length)
+    summary.objective = { ...summary.objective, why: summary.objective.why.filter(({ code }) => code !== 'RUNWAY_NOT_COUNTED') };
+  const batch = [...kept.operations, noteDraw({ order, tries, refused: said, summary }, { operations: kept.operations, slots })];
   return {
     operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,
-    name: missionName(random('name')),
-    refused,
+    name: missionName(random('name'), read.order.startS),
+    refused: said,
     summary: { ...summary, slots },
   };
 }
@@ -543,6 +551,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
+    ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
     ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
     ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),

@@ -12,8 +12,8 @@ const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
 test('an escort whose flight has no stand keeps the sky, and the draw says which flight is left out', () => {
   let alone = 0;
   const standsOn = (terrain, { id }) => standsFor({ state: blank(), terrain, tables }, id, 'plane', 'F-16C_50').length;
-  // where every airfield has room for the four, one in three keeps two stands
-  const isLarge = map.airfields.filter((one) => standsOn(map, one) < 4).length < 2;
+  // where almost every airfield has room for the four, one in three keeps two stands: a flight goes to the next airfield that has some
+  const isLarge = map.airfields.filter((one) => standsOn(map, one) < 4).length < 4;
   const terrain = isLarge ? withAirfields((a, i) => (i % 3 ? a : { ...a, stands: a.stands.filter((s) => s.plane).slice(0, 2) })) : map;
   const stands = (one) => standsOn(terrain, one);
   terrain.airfields.filter((one) => stands(one) < 4).forEach(({ id: airfieldId }, i) => {
@@ -22,9 +22,10 @@ test('an escort whose flight has no stand keeps the sky, and the draw says which
       players: { flights: [main, { type: 'F-4E-45MC', count: 2, crew: 'ai', role: 'escort' }] } });
     // not through the judge of the genres: it takes every flight that is left for one that goes to the objective
     const state = blank(), result = draw(order, { terrain, state, tables, tries: {} });
-    const left = result.refused.find(({ code }) => code === 'NO_STAND');
+    // an airfield that is alone at the edge of the map may have none for the escort either: then nobody flies
+    const [left, ...more] = result.refused.filter(({ code }) => code === 'NO_STAND');
     assert.ok(result.operations.length || result.refused.length, `${i}: nothing is drawn, and nothing is said`);
-    if (!result.summary || left?.params.count !== main.count) return;
+    if (!result.summary || more.length || left?.params.count !== main.count) return;
     const ours = groups(apply(state, result.operations, terrain))
       .filter(({ side, meta }) => side === order.side && meta?.role === 'flight');
     assert.deepEqual(ours.map(({ task, players }) => [task, players]), [['CAP', 0]], `${i}`);

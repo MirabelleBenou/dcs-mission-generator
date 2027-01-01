@@ -15,7 +15,8 @@ import { refusalText } from '../../refusals.js';
 import { templateById } from '../../panels/templates/shelf.js';
 import { isInSight, language, map, showOnMap } from '../../rp.js';
 import { wayText } from '../../units.js';
-import { facing, inARowButton, setOption, sideField, tapText } from '../place.js';
+import { facing } from '../facing.js';
+import { inARowButton, setOption, sideField, tapText } from '../place.js';
 
 const ROAD_WITHIN_M = 1000;                    // a checkpoint goes to the closest road, when there is one that near
 const STEP_DEG = 5;

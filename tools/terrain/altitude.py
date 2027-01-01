@@ -1,9 +1,10 @@
 """The altitude of the ground every 500 m, to the nearest 10 m: enough to tell a height from a hollow, and to look far.
 
 A number is the altitude in steps plus one, 0 where the relief is not known. Row by row, each is written as its difference with the
-average of its western and northern neighbours, rounded down.
+average of its western and northern neighbours, rounded down. --within says how good the altitudes are, when they were not read in the game
+but on its map (drawn_relief.py): the page then says so.
 
-    python3 altitude.py --elevation elevation.npy --source <where the tiles come from> --out <sections>
+    python3 altitude.py --elevation elevation.npy --source <where the tiles come from> [--within METRES] --out <sections>
 """
 import numpy as np
 
@@ -31,13 +32,14 @@ def differences(steps):
 def main():
     p = section_parser(__doc__)
     p.add_argument('--elevation', required=True, help='the altitudes, from elevation.py')
-    p.add_argument('--source', required=True, help='the name of the relief, for the header')
+    p.add_argument('--source', required=True, nargs='+', help='the name of the relief, for the header')
+    p.add_argument('--within', type=int, metavar='METRES', help='how far off they usually are, when they come from the lines of the map')
     a = p.parse_args()
     grid = grid_of(a)
     steps = coarse(grid.part_of(GRIDS[a.theatre], np.load(a.elevation, mmap_mode='r')))
     meta = {'north': grid.north, 'west': grid.west, 'cellM': EVERY * CELL_M, 'rows': steps.shape[0], 'columns': steps.shape[1],
-            'stepM': STEP_M}
-    write_section(a.out, 'altitude', varints(differences(steps)), meta, [a.source])
+            'stepM': STEP_M, **({'withinM': a.within} if a.within else {})}
+    write_section(a.out, 'altitude', varints(differences(steps)), meta, a.source)
 
 
 if __name__ == '__main__':

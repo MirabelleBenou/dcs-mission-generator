@@ -59,3 +59,17 @@ test('a missing text is said in the console and shows its key', context => {
   assert.equal(t('nowhere'), 'nowhere');
   assert.equal(said.mock.callCount(), 1);
 });
+
+test('a year is never written as a quantity, whatever its text calls it', () => {
+  /** What comes before a parameter that is a year. */
+  const BEFORE_A_YEAR = /(?:\ben|\bdepuis|\bjusqu’en|à partir de|\bin|\bsince|\buntil|\bstarts in|\bto)\s\{(year|first|from|to|until)\}/giu;
+  for (const [language, all] of Object.entries(texts)) {
+    useLanguage(language, all);
+    for (const key of ['order.tooEarly', 'order.tooEarly.text', 'order.tooEarly.move']) {
+      assert.match(t(key, { year: 1961 }), /1961/, `${language}: ${key}`);
+    }
+    for (const [key, text] of Object.entries(all)) {
+      for (const [, name] of text.matchAll(BEFORE_A_YEAR)) assert.match(t(key, { [name]: 1961, n: 2 }), /1961/, `${language}: ${key}`);
+    }
+  }
+});

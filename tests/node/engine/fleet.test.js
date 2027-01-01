@@ -11,7 +11,7 @@ import { trainingFrom } from '../../../src/engine/training.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { THEATRE, blank, contents, orderWith, play, tables } from './mission_kit.js';
 import { offshoreOf } from './offshore.js';
-import { terrain } from './theatre.js';
+import { seaTest, terrain } from './theatre.js';
 
 const AMPHIBIOUS = { template: 'nato-amphibious-group', rescue: true }, CARRIER = { template: 'nato-carrier-group', alone: true };
 const HINDS = { type: 'Mi-24P', count: 4, ship: AMPHIBIOUS }, HORNETS = { type: 'FA-18C_hornet', count: 2, ship: CARRIER };
@@ -23,7 +23,7 @@ const guardIn = (state) => groups(state).find(({ meta }) => meta?.rescueOf);
 const codes = (result) => result.refused.map(({ code }) => code);
 
 for (const [what, flight, [least, most]] of [['helicopters', HINDS, [20, 80]], ['planes', HORNETS, [80, 250]]]) {
-  test(`${what} find a ship off the coast, that sails all the session, and come back to it`, () => {
+  seaTest(`${what} find a ship off the coast, that sails all the session, and come back to it`, () => {
     for (let i = 0; i < 6; i++) {
       const { after, result } = play(orderOf([flight], `fleet${i}`), terrain, blank());
       const [fleet, ...others] = shipsIn(after), [{ route, units }] = pilotsIn(after), [lead] = fleet.units;
@@ -46,7 +46,7 @@ for (const [what, flight, [least, most]] of [['helicopters', HINDS, [20, 80]], [
   });
 }
 
-test('alone or with its group, guarded or not: what was asked', () => {
+seaTest('alone or with its group, guarded or not: what was asked', () => {
   const { after } = play(orderOf([HINDS], 'whole'), terrain, blank());
   assert.equal(shipsIn(after)[0].units[0].type, 'LHA_Tarawa');
   assert.ok(shipsIn(after)[0].units.length > 1);
@@ -57,7 +57,7 @@ test('alone or with its group, guarded or not: what was asked', () => {
   assert.equal(guardIn(alone), undefined);
 });
 
-test('the same order gives the same mission again, and the next draw takes the ship of the last one away with its guard', () => {
+seaTest('the same order gives the same mission again, and the next draw takes the ship of the last one away with its guard', () => {
   const first = play(orderOf([HINDS], 'one'), terrain, blank());
   const again = play(orderOf([HINDS], 'one'), terrain, first.after);
   assert.deepEqual(contents(again.after), contents(first.after));
@@ -70,7 +70,7 @@ test('the same order gives the same mission again, and the next draw takes the s
   assert.equal(pilotsIn(ashore)[0].route[0].padUnitId, null);
 });
 
-test('a ship that its author kept stays, and the flights leave from it again', () => {
+seaTest('a ship that its author kept stays, and the flights leave from it again', () => {
   const { after } = play(orderOf([HINDS], 'kept'), terrain, blank()), [{ id, units: [lead], x, y }] = shipsIn(after);
   const { state } = runOperation({ state: after, terrain, tables }, 'set_group', { groupId: id, locked: true });
   const next = play(orderOf([HINDS], 'after it'), terrain, state), [fleet, ...more] = shipsIn(next.after);
@@ -78,7 +78,7 @@ test('a ship that its author kept stays, and the flights leave from it again', (
   assert.equal(pilotsIn(next.after)[0].route[0].padUnitId, lead.id);
 });
 
-test('a flight that somebody equipped goes with the next ship, and starts as he chose', () => {
+seaTest('a flight that somebody equipped goes with the next ship, and starts as he chose', () => {
   const { after } = play(orderOf([HINDS], 'equipped'), terrain, blank()), [{ id }] = pilotsIn(after), [{ units: [deck] }] = shipsIn(after);
   const hot = runOperation({ state: after, terrain, tables }, 'set_start', { groupId: id, start: 'parkingHot', padId: deck.id }).state;
   const order = orderOf([{ groupId: id, ship: AMPHIBIOUS }], 'equipped again');
@@ -87,7 +87,7 @@ test('a flight that somebody equipped goes with the next ship, and starts as he 
   assert.deepEqual([flight.route[0].padUnitId, flight.route[0].type, flight.route.at(-1).padUnitId], [lead.id, 'parkingHot', lead.id]);
 });
 
-test('two flights share the ship as long as it has room; one that finds none is told, and leaves from elsewhere', () => {
+seaTest('two flights share the ship as long as it has room; one that finds none is told, and leaves from elsewhere', () => {
   const two = [{ ...HINDS, count: 2 }, { ...HINDS, count: 3 }], { after } = play(orderOf(two, 'shared'), terrain, blank());
   const [{ units: [deck] }, ...more] = shipsIn(after);
   assert.equal(more.length, 0);
@@ -111,7 +111,7 @@ test('without a ship that we know, or for that aircraft, or without the sea, the
   assert.deepEqual([codes(eagle.result).includes('SHIP_REFUSES'), shipsIn(eagle.after).length], [true, 0]);
   const inland = terrain.airfields.map(({ x, y }) => ({ x, y, metres: seaM({ x, y }) })).sort((a, b) => b.metres - a.metres)[0];
   const far = play(orderOf([HINDS], 'inland', { objective: { kind: 'any', near: { x: inland.x, y: inland.y } } }), terrain, blank());
-  assert.ok(codes(far.result).includes('NO_SEA_NEAR'), `${codes(far.result)}`);
+  assert.ok(codes(far.result).includes(terrain.isLandlocked ? 'NO_SEA' : 'NO_SEA_NEAR'), `${codes(far.result)}`);
 });
 
 /** How far the first water of the open sea is, looked at every ten kilometres. */
@@ -144,7 +144,7 @@ test(`the order refuses a ship that is not one, on ${THEATRE}`, () => {
   assert.deepEqual(result.refused[0].params, { field: 'players.flights.ship' });
 });
 
-test('a training keeps the ship that the flights leave from', () => {
+seaTest('a training keeps the ship that the flights leave from', () => {
   const { after } = play(orderOf([HINDS], 'school'), terrain, blank()), [was] = shipsIn(after);
   const { state, refused } = trainingFrom(after, { terrain, tables, around: 'twin', random: createRandom('chance') });
   assert.ok(state, JSON.stringify(refused));
@@ -154,7 +154,7 @@ test('a training keeps the ship that the flights leave from', () => {
     [fleet.units[0].id, fleet.units[0].id]));
 });
 
-test('the briefing of its side tells the ship, where it is and who guards it', () => {
+seaTest('the briefing of its side tells the ship, where it is and who guards it', () => {
   const { after } = play(orderOf([HINDS], 'told'), terrain, blank());
   const { sections } = writeBriefing(after, { lang: 'fr', side: 'blue' });
   const said = sections.flatMap(({ lines }) => lines.map(({ text }) => text)).join(' ').replace(/\s/g, ' ');
@@ -162,7 +162,7 @@ test('the briefing of its side tells the ship, where it is and who guards it', (
   assert.match(said, /repêcher les équipages/);
 });
 
-test('a radar aircraft and a tanker go with a ship in one draw, and the next one takes all three away', () => {
+seaTest('a radar aircraft and a tanker go with a ship in one draw, and the next one takes all three away', () => {
   const both = { extras: { fighters: false, patrols: false, friendly: false, awacs: true, tanker: true } };
   const { after, result } = play(orderOf([HORNETS], 'all three', both), terrain, blank());
   assert.equal(pilotsIn(after)[0].route[0].padUnitId, shipsIn(after)[0].units[0].id, `${codes(result)}`);
@@ -174,7 +174,7 @@ test('a radar aircraft and a tanker go with a ship in one draw, and the next one
   assert.deepEqual(slots(play(orderOf([{ type: 'FA-18C_hornet', count: 2 }], 'none'), terrain, after).after), []);
 });
 
-test('helicopters are offered the other ships where one was seen to stand, and the draw puts the one asked for alone', () => {
+seaTest('helicopters are offered the other ships where one was seen to stand, and the draw puts the one asked for alone', () => {
   const offered = (year, category) => fleetsOf({ side: 'blue', year }, { type: category === 'plane' ? 'FA-18C_hornet' : 'Mi-24P',
     category }, tables).filter(({ why }) => !why).map(({ template }) => template.lone).filter(Boolean);
   assert.ok(offered(1984, 'helicopter').includes('hms_invincible'));

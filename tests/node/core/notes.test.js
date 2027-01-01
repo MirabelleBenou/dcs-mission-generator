@@ -73,6 +73,8 @@ test('who puts by batch can change a group without taking it in hand', async () 
   does('set_group', { groupId, hiddenOnMap: true, touch: false });
   assert.deepEqual(store.state.meta.groups[groupId], { ...notes, formation, spacingM });
   assert.equal(canRestore(store.state, groupId), false);
+  does('set_group_type', { groupId, type: 'T-72B', touch: false });
+  assert.equal(store.state.meta.groups[groupId].touched, undefined);
   // a group of the file that is changed so is not touched, but the checks look at it
   does('set_route', { groupId: 5, points: [{ pos: { x: -400000, y: 2000 } }], touch: false });
   assert.deepEqual(store.state.meta.groups[5], { touched: false });
@@ -87,6 +89,7 @@ test('every operation that changes a group that is there takes it', () => {
   const takes = listOperations()
     .filter(({ input }) => input.properties.touch)
     .map(({ name }) => name);
-  assert.deepEqual(takes.length, 33);
-  assert.ok(['set_group', 'set_route', 'set_task', 'move_objects', 'delete_objects'].every((name) => takes.includes(name)));
+  assert.deepEqual(takes.length, 34);
+  const some = ['set_group', 'set_group_type', 'set_route', 'set_task', 'move_objects', 'delete_objects'];
+  assert.ok(some.every((name) => takes.includes(name)));
 });

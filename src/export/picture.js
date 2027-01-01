@@ -440,6 +440,7 @@ function toldOf(context, story) {
     stops,
     waves,
     startUpMin,
+    ...(story.nobody && { nobody: true }),
   };
 }
 

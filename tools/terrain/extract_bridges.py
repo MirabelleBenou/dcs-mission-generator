@@ -109,6 +109,15 @@ def read_lines(path, theatre, frame):
         return np.split(points, np.cumsum(f['counts'])[:-1])
 
 
+def spans_of(path):
+    """The bridges of which the map draws the two ends alone, as extract() gives the others."""
+    with np.load(path) as f:
+        ends = f['spans'] if 'spans' in f else np.zeros((0, 2, 2))
+    way = ends[:, 1] - ends[:, 0]
+    return np.column_stack([ends.mean(1).round(1), (np.degrees(np.arctan2(way[:, 1], way[:, 0])) % 180).round(1),
+                            (np.hypot(*way.T) + BANKS_M).round(), np.zeros(len(ends))])
+
+
 def extract(theatre, tiles, zoom, paths):
     """The bridges as rows of x, y, heading in degrees, length in metres, place in KINDS."""
     tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
@@ -136,7 +145,8 @@ def extract(theatre, tiles, zoom, paths):
     here = tiles.frame.to_metres(theatre, found[:, :2])
     ahead = tiles.frame.to_metres(theatre, found[:, :2] + found[:, 2:4]) - here
     heading = np.degrees(np.arctan2(ahead[:, 1], ahead[:, 0])) % 180
-    return np.column_stack([here.round(1), heading.round(1), found[:, 4].round(), found[:, 5]])
+    drawn_whole = np.column_stack([here.round(1), heading.round(1), found[:, 4].round(), found[:, 5]])
+    return np.concatenate([drawn_whole, *(spans_of(path) for path in paths)])
 
 
 def main():

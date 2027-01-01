@@ -28,14 +28,17 @@ const FELT_MS = 250;
  * and its woods are not as many: those of Syria are the first that were taken; those of Germany and of the Caucasus are the middle one of
  * three passes of this test on the machine where 0.7.0 was written, on 31 December 2026: 0.72 to 0.75, 2.94 to 3.05, 1.12 to 1.20 and
  * 1.05 to 1.09 for the one, 0.54 to 0.56, 1.19 to 1.32, 0.83 to 0.87 and 0.51 to 0.55 for the other. Those of the Persian Gulf are taken
- * in the same way: 0.48 to 0.55, 1.61 to 1.66, 0.73 to 0.78 and 0.45 to 0.49. With the front line of Germany, a close support looks for
- * two forces at home on each side of it that see each other: there are few such places.
+ * in the same way: 0.48 to 0.55, 1.61 to 1.66, 0.73 to 0.78 and 0.45 to 0.49; and those of Nevada and of Normandy, on 1 January 2027:
+ * 0.42 to 0.43, 1.00 to 1.08, 0.60 to 0.62 and 0.35 to 0.41; 0.39, 2.96 to 3.00, 0.84 to 0.93 and 0.40 to 0.43. With the front line of
+ * Germany, a close support looks for two forces at home on each side of it that see each other: there are few such places.
  */
 const USUAL_COST = {
   Syria: { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6 },
   GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08 },
   Caucasus: { strike: 0.55, support: 1.23, interdiction: 0.85, airDefence: 0.52 },
   PersianGulf: { strike: 0.54, support: 1.65, interdiction: 0.75, airDefence: 0.48 },
+  Normandy: { strike: 0.39, support: 3, interdiction: 0.89, airDefence: 0.42 },
+  Nevada: { strike: 0.43, support: 1.04, interdiction: 0.61, airDefence: 0.38 },
 }[THEATRE];
 const TOO_MUCH = 2;
 const HAS_LINE = Boolean(tables.theatres.theatres[THEATRE].front);

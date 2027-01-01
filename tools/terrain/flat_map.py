@@ -7,10 +7,15 @@ streams and paler roads.
 SAND, the Persian Gulf: the colours of the game's own map, that of Syria. The ground goes from sand to brown, then white. There is no wood.
 Roads are red, railways black, buildings and decks of one grey, power lines of the same grey but thinner than a pixel.
 
+MEADOW, Normandy: that of GREEN, with small roads of one pixel, paler than the others, and no line along the coast.
+
+DESERT, Nevada: that of SAND, with patches of shade on the slopes. Its woods are trees drawn one by one, as green dots, and its railways
+are a little less dark.
+
 A pixel at the edge of two colours is a blend of both.
 """
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -28,6 +33,7 @@ DARK = 78                   # half of a blend of a building and the ground
 PALE = 104                  # the thinnest lines are nowhere pure
 BUILDING = 7                # pixels: no railway is that wide, even that of a tile made from zoom 13
 RAIL_LEAST = 60             # pixels from one end to the other: shorter, it is a bridge or a building
+DASH_LEAST, DASH_WIDE, BETWEEN_DASHES = 4, 2.2, 9       # pixels
 WIDEST_LINE = 13
 WIRE_LEAST = 14             # pixels, 120 m: a house as long is wider than two pixels
 COAST, COAST_LEAST = 3, 40    # pixels: across its pure colour, and from one end to the other
@@ -50,6 +56,32 @@ def _green_wet(image):
     red, green, blue = channels(image)
     # at zoom 13 the streams are dark blue
     return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18) | (blue - red >= 40) & (blue >= green)
+
+
+def _meadow_wet(image):
+    """The same, without the names of the villages: they are written in a dark blue."""
+    return _green_wet(image) & ~_meadow_ink(image)
+
+
+def _meadow_ink(image):
+    return np.zeros(image.shape[:2], bool) if is_enlarged(image) else _green_wet(image) & (channels(image)[1] < 140)
+
+
+def _meadow_abutments(image):
+    """The pale ends of some bridges, one on each bank: nothing is drawn of the rest, and the river goes on between them."""
+    red, _, blue = channels(image)
+    pale = (red >= 125) & (blue >= 118) & (blue <= red + 2)
+    return pale & ~_quays(image, MEADOW.village, MEADOW.water) if pale.any() else pale
+
+
+def _quays(image, village, water, reach=2, near=5):
+    """Where a town touches the water: the line between the two is a mix of their colours."""
+    pixels, step = image[:, :, 2::-1].astype(np.float32) - village, (water - village).astype(np.float32)
+    along = pixels @ step / (step @ step)
+    mixed = np.abs(pixels - along[:, :, None] * step).max(2) <= near
+    beside = np.ones((2 * reach + 1,) * 2, np.uint8)
+    town, wet = np.abs(pixels).max(2) <= 2 * near, _meadow_wet(image)
+    return mixed & (cv2.dilate(town.astype(np.uint8), beside) > 0) & (cv2.dilate(wet.astype(np.uint8), beside) > 0)
 
 
 def _green_dark(image, most=DARK):
@@ -77,6 +109,14 @@ def _green_roads(image):
     sure = core | pale | (red >= 126) & (green <= 96) & (blue >= 20) & (blue <= 34) if is_enlarged(image) else core
     likely = pale | sure | (red >= 118) & (green <= 114) & (blue >= 22) & (100 * blue < 48 * red) & (100 * green < 92 * red)
     return (sure * np.uint8(SURE) | likely * np.uint8(LIKELY) | core * np.uint8(CORE)) * brown
+
+
+def _meadow_roads(image):
+    """The small roads are half or more of the brown of the others; the contour lines are a quarter of it. Where a village touches a wood
+    the blend is as brown, and greener; where it touches a house, it has no blue."""
+    red, green, blue = channels(image)
+    small = (red >= 114) & (red - blue >= 48) & (green <= 127) & (blue >= 36) & drawn(image)
+    return _green_roads(image) | small * np.uint8(LIKELY) | (small & (green <= 122)) * np.uint8(SURE)
 
 
 def _green_wood(image):
@@ -110,6 +150,34 @@ def _sand_roads(image):
     return (sure * np.uint8(SURE) | (likely | sure) * np.uint8(LIKELY) | core * np.uint8(CORE)) * drawn(image)
 
 
+def _desert_trees(image):
+    """The trees, each a dot of two or three pixels."""
+    return near(image, TREE, 12) | near(image, TREE_IN_TOWN, 8)
+
+
+def _pure_track(image):
+    """The lines of the military grid are as dark, and not as brown; the darkest slopes are browner."""
+    red, green, blue = channels(image)
+    return (red <= BLACK_IN_DESERT) & (red >= green) & (red - blue >= 12) & (100 * blue >= 60 * red) & drawn(image)
+
+
+def _desert_track(image):
+    """The black of the railways. A line that leans, or a single track, is part of a blend with the ground around: a line of the grid is a
+    smaller part."""
+    share, beside = _share_of(image, TRACK, darker_by=25)
+    return _pure_track(image) | (share >= PART_OF_TRACK) & (beside <= NEAR) & drawn(image)
+
+
+def _desert_dark(image):
+    """Only the pure black: a blend may be that of a shade, and nobody lives there."""
+    return _sand_dark(image) | _pure_track(image)
+
+
+def _desert_deck(image):
+    """The edge of a railway is a blend of the colours of a deck: a road would go along it."""
+    return _sand_deck(image) & (cv2.dilate(_pure_track(image).astype(np.uint8), np.ones((5, 5), np.uint8)) == 0)
+
+
 def _blend(image, ground, colour, least, by=8):
     """What is a mix of two colours, with at least that share of the second."""
     s = image[:, :, 2::-1].astype(np.float32)
@@ -130,13 +198,51 @@ def _sand_marks(image):
     return (red >= 160) & (abs(red - green) < 12) & (red - blue < 30) | (blue - red >= 20) & ~_sand_wet(image)
 
 
+def _share_of(image, colour, darker_by=None):
+    """How much of a colour is in each pixel, over the ground around, whatever that ground is; and how far it is from such a blend. With
+    `darker_by`, only of the pixels whose red is so much less than that of the ground, looked at on a third of the size: nothing is in the
+    others."""
+    if darker_by is None:
+        usual, asked = cv2.medianBlur(image[:, :, :3], AROUND), np.ones(image.shape[:2], bool)
+    else:
+        size = image.shape[1::-1]
+        small = cv2.resize(image[:, :, :3], [side // 3 for side in size], interpolation=cv2.INTER_AREA)
+        usual = cv2.resize(cv2.medianBlur(small, AROUND // 3), size, interpolation=cv2.INTER_NEAREST)
+        asked = cv2.subtract(usual[:, :, 2], image[:, :, 2]) >= darker_by
+    ground = usual[asked][:, ::-1].astype(np.float32)
+    way = colour.astype(np.float32) - ground
+    from_ground = image[asked][:, 2::-1].astype(np.float32) - ground
+    part = (from_ground * way).sum(1) / np.maximum((way * way).sum(1), 1)
+    share, beside = np.zeros(asked.shape, np.float32), np.zeros(asked.shape, np.float32)
+    share[asked], beside[asked] = part, np.abs(from_ground - part[:, None] * way).max(1)
+    return share, beside
+
+
 def _faint(image):
-    """The palest pixels of a road of one pixel: some road over the ground around, and nothing else, whatever that ground is."""
-    ground = cv2.medianBlur(image[:, :, :3], AROUND)[:, :, ::-1].astype(np.float32)
-    way = ROAD.astype(np.float32) - ground
-    from_ground = image[:, :, 2::-1].astype(np.float32) - ground
-    share = (from_ground * way).sum(2) / np.maximum((way * way).sum(2), 1)
-    return (share >= FAINT) & (np.abs(from_ground - share[..., None] * way).max(2) <= NEAR)
+    """The palest pixels of a road of one pixel: some road over the ground around, and nothing else."""
+    share, beside = _share_of(image, ROAD)
+    return (share >= FAINT) & (beside <= NEAR)
+
+
+def _from_around(image):
+    """How a pixel differs from what is usual around it, and that; a line is too thin to count."""
+    usual = cv2.medianBlur(image[:, :, :3], 5).astype(np.int16)
+    return image[:, :, :3].astype(np.int16) - usual, usual
+
+
+def _sand_contours(image):
+    """The contour lines: a little lighter than the ground, or a little darker on the lowest, that is very light."""
+    beyond, usual = _from_around(image)
+    lighter = (beyond[:, :, 2] >= 3) & (beyond[:, :, 1] >= 3) & (beyond[:, :, 0] >= 2)
+    darker = (beyond[:, :, 1:] <= -3).all(2) & (np.abs(beyond).max(2) <= 24) & (usual[:, :, 2] > 205)
+    return lighter | darker
+
+
+def _green_contours(image):
+    """The contour lines: a little browner than the ground or the wood."""
+    beyond, _ = _from_around(image)
+    blue, green, red = beyond[:, :, 0], beyond[:, :, 1], beyond[:, :, 2]
+    return ((green <= -4) & (blue <= -4) & (red <= 6) | (red >= 4) & (green <= -2)) & (np.abs(beyond).max(2) <= 40)
 
 
 def _nothing(image):
@@ -160,22 +266,47 @@ class Drawing:
     turn: float                 # cosine between a road and the deck that it goes on by: how much it may turn there
     decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
     wires: bool                 # power lines as dark as the buildings
+    contours: Callable          # the contour lines, where nothing is drawn over them
+    dashes: bool = False        # its railways are thinner than a pixel, and are seen by pieces
+    abutments: Callable = None  # the ends of the bridges that have no deck, where the map has some
+    ink: Callable = _nothing    # the names, where they have a colour that something else has
+    heights: tuple = ()         # the colour of the bare ground by altitude: metres, red, green, blue
 
 
 AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
 BLACK = 60                  # the grey of the buildings is above 70
+BLACK_IN_DESERT = 82
+TRACK, PART_OF_TRACK = np.array([65, 59, 45]), 0.38
+TREE, TREE_IN_TOWN = np.array([57, 76, 22]), np.array([75, 81, 28])
 ROAD, HOUSE, LOW_GROUND = np.array([156, 36, 19]), np.array([88, 86, 73]), np.array([235, 214, 147])
+# the middle colours of the tiles where the relief of the game is known, the Caucasus and the Persian Gulf; for Nevada, those along the
+# contour lines of the world. Higher, they say nothing
+GREEN_HEIGHTS = ((0, 101, 155, 106), (25, 102, 156, 106), (50, 104, 156, 107), (100, 106, 158, 110), (150, 109, 158, 113),
+                 (200, 112, 162, 114), (300, 117, 166, 122), (400, 123, 172, 128), (500, 133, 177, 138), (600, 140, 182, 143),
+                 (800, 161, 197, 161), (1000, 183, 211, 179), (1200, 197, 218, 185))
+# the same colours a quarter higher up: so say the ground of 22 airfields of Normandy and the contour line of 200 m of the world
+MEADOW_HEIGHTS = tuple((1.25 * metres, *colour) for metres, *colour in GREEN_HEIGHTS)
+SAND_HEIGHTS = ((0, 236, 215, 148), (25, 233, 212, 145), (50, 231, 208, 141), (100, 224, 198, 134), (150, 221, 192, 125),
+                (200, 214, 182, 119), (300, 205, 168, 105), (400, 194, 155, 90), (500, 183, 139, 77), (600, 169, 130, 71),
+                (800, 143, 110, 56), (900, 141, 107, 55))
+DESERT_HEIGHTS = ((200, 214, 182, 119), (400, 203, 168, 105), (600, 195, 154, 92), (800, 177, 138, 78), (1000, 170, 129, 71),
+                  (1200, 153, 117, 65), (1340, 143, 109, 59))
 GREEN = Drawing(village=np.array([198, 131, 0]), water=np.array([126, 186, 197]), concrete=np.array([197, 195, 173]), wood=_green_wood,
                 wet=_green_wet, dark=_green_dark, deck=_green_dark, track=_green_track, marks=_nothing, roads=_green_roads, coast=True,
-                turn=0.7, decked=False, wires=False)
+                turn=0.7, decked=False, wires=False, contours=_green_contours, heights=GREEN_HEIGHTS)
 SAND = Drawing(village=np.array([218, 156, 70]), water=np.array([54, 129, 135]), concrete=np.array([148, 144, 132]), wood=_nothing,
                wet=_sand_wet, dark=_sand_dark, deck=_sand_deck, track=_sand_track, marks=_sand_marks, roads=_sand_roads, coast=False,
-               turn=0.4, decked=True, wires=True)
+               turn=0.4, decked=True, wires=True, contours=_sand_contours, heights=SAND_HEIGHTS)
+MEADOW = replace(GREEN, roads=_meadow_roads, wet=_meadow_wet, ink=_meadow_ink, abutments=_meadow_abutments, coast=False,
+                 heights=MEADOW_HEIGHTS)
+# its patches of shade have the colours of a higher ground
+DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck, track=_desert_track, dashes=True, heights=DESERT_HEIGHTS)
+DRAWINGS = {'Caucasus': GREEN, 'Nevada': DESERT, 'Normandy': MEADOW, 'PersianGulf': SAND}
 
 
 def drawing_of(theatre):
     """How the tiles of a theatre are drawn, or None when they have the shades of the relief."""
-    return (SAND if theatre == 'PersianGulf' else GREEN) if theatre in DRAWN_FLAT else None
+    return DRAWINGS.get(theatre, GREEN) if theatre in DRAWN_FLAT else None
 
 
 def covered(image, classes, drawing=GREEN):
@@ -204,10 +335,25 @@ def dark_mask(square, decks=False):
         every[y:y + TILE, x:x + TILE] = what(image)
         lines[y:y + TILE, x:x + TILE] = square.tiles.flat.track(image)
     lines &= ~cv2.morphologyEx(lines, cv2.MORPH_OPEN, np.ones((BUILDING, BUILDING), np.uint8))
-    count, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    if square.tiles.flat.dashes:
+        lines, near = _dashes(lines)
+    else:
+        near = lines
+    count, label, stats, _ = cv2.connectedComponentsWithStats(near, connectivity=8)
     long = stats[:, 2:4].max(1) >= RAIL_LEAST
     long[0] = False
-    return every, long[label].astype(np.uint8)
+    return every, long[label].astype(np.uint8) & lines
+
+
+def _dashes(lines):
+    """Of a line thinner than a pixel, that is seen by pieces: the pieces, longer than wide as no house is, and the same with what parts
+    them filled."""
+    _, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    length = stats[:, 2:4].max(1)
+    thin = (length >= RAIL_LEAST) | (length >= DASH_LEAST) & (stats[:, 4] <= DASH_WIDE * length)
+    thin[0] = False
+    kept = thin[label].astype(np.uint8)
+    return kept, cv2.dilate(kept, np.ones((BETWEEN_DASHES, BETWEEN_DASHES), np.uint8))
 
 
 def rail_mask(square):

@@ -110,10 +110,10 @@ export function wayToStops(picture, words, flight, start) {
 
 /** « prise à 6 h 12, dépose à 6 h 25 »: the hours of the points that are there for it. @returns {{ text: string, etaS: number }[]} */
 export function stopHours(picture, words, flight, startS) {
-  return ofFlight(picture, flight).flatMap(({ from, to }) =>
+  return ofFlight(picture, flight).flatMap(({ from, to, atS: fromS, toS, byPlayers }) =>
     [
-      ['timings.pickUp', hourAt(flight.route, from)],
-      ['timings.dropOff', hourAt(flight.route, to)],
+      ['timings.pickUp', byPlayers ? hourAt(flight.route, from) : fromS],
+      ['timings.dropOff', byPlayers ? hourAt(flight.route, to) : toS],
     ]
       .filter(([, atS]) => atS !== null)
       .map(([key, etaS]) => ({ etaS, text: words.say(key, { time: words.time(startS + etaS) }) })),

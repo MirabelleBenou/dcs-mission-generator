@@ -12,7 +12,7 @@ import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
 import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
 import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
-import { crateRange, isLoad } from '../transport.js';
+import { isLoad } from '../transport.js';
 import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
@@ -182,9 +182,12 @@ export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg 
   return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
 }
 
-/** The mass that somebody gives a crate. Refused: NOT_A_LOAD, and BAD_VALUE beyond what a crate of its type weighs. */
+/**
+ * The mass that somebody gives a crate. Refused: NOT_A_LOAD, and BAD_VALUE for what no crate weighs. Beyond what the DCS editor proposes
+ * for its type (`crateRange`), DCS was seen to keep the mass that the file has.
+ */
 export function massOf(tables, unit, massKg) {
-  const { minKg, maxKg } = crateRange(tables, unit.type);
+  const [minKg, maxKg] = tables.transports.crateKg;
   if (!isLoad(unit)) throw new Refusal('NOT_A_LOAD', { type: unit.type });
   if (massKg < minKg || massKg > maxKg) throw new Refusal('BAD_VALUE', { field: 'massKg', minimum: minKg, maximum: maxKg });
   return massKg;

@@ -22,6 +22,7 @@ import {
   padNotFriendly,
   routeWithoutHours,
   standShared,
+  noCabin,
   taskOutOfPlace,
   withoutTarget,
   untriedDeck,
@@ -53,8 +54,8 @@ import { typeInfo } from './tables.js';
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
  *   params: { found: object[] }, refs: { kind: string, id: number }[] }} Check
  *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noGround`, `noTable`, `untouched` (a mission that was opened,
- *   where nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, or `unknownType`: `params.types` then names the
- *   types that the tables do not know. `ok` is true for `good` alone.
+ *   where nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `drawnHeights`, or `unknownType`: `params.types`
+ *   then names the types that the tables do not know. `ok` is true for `good` alone.
  *   `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide
  */
 
@@ -67,7 +68,7 @@ const groupRef = ({ id }) => ({ kind: 'group', id });
  * Each check gives what is wrong: a list of `{ params, refs }`, and what the tables do not know of what it looked at: `{ unknown, refs }`,
  * a list of types. `needs`: what it cannot do without, in the order in which its lack is said;
  * without `everything`, it looks only at what was put or touched here. `sees`: what it sees little without: what it then finds is wrong,
- * but nothing is good.
+ * but nothing is good. `concerns`: the check is listed only then.
  */
 const CHECKS = {
   TWO_WITH_ONE_ID: { blocking: true, find: twoWithOneId },
@@ -91,6 +92,7 @@ const CHECKS = {
   TOO_FAST_FOR_HOUR: { needs: ['ranges'], find: tooFastForHour },
   CALLSIGN_TWICE: { find: callsignTwice },
   TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
+  NO_CABIN: { everything: true, find: noCabin },
   TARGET_GONE: { everything: true, find: targetGone },
   WITHOUT_TARGET: { find: withoutTarget },
   NO_TANKER: { everything: true, find: noTanker },
@@ -105,6 +107,7 @@ const CHECKS = {
   BAD_GROUND: { needs: ['terrain'], sees: 'ground', find: badGround },
   WATER_ON_ROUTE: { needs: ['terrain'], sees: 'ground', find: waterOnRoute },
   NO_ROAD_PATH: { needs: ['terrain', 'ground'], find: noRoadPath },
+  FORCES_IN_SIGHT: { concerns: mayNotSee, needs: ['sureHeights'], find: () => [] },
   NEAR_AIRFIELD: { needs: ['terrain'], find: nearAirfield },
   SAME_PLACE: { find: samePlace },
   NAMED_BUT_GONE: { everything: true, find: namedButGone },
@@ -119,6 +122,7 @@ const CHECKS = {
 const NEEDS = {
   terrain: { why: 'noTerrain', first: true, has: ({ terrain }) => Boolean(terrain) },
   ground: { why: 'noGround', first: true, has: ({ terrain }) => hasGround(terrain) },
+  sureHeights: { why: 'drawnHeights', has: ({ terrain }) => !terrain.heightsWithinM },
   years: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.serviceYears) },
   ranges: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.threatWeights && tables.templates) },
   objective: { why: 'noObjective', has: ({ state }) => objectivePlace(state) !== null },
@@ -169,9 +173,15 @@ export function check(state, { terrain, tables, untold = null }) {
       refs: about.flatMap(({ refs }) => refs),
     };
   };
-  const checks = Object.freeze(Object.entries(CHECKS).map(run));
+  const checks = Object.freeze(Object.entries(CHECKS).filter(([, { concerns }]) => !concerns || concerns(ctx)).map(run));
   known.set(state, { terrain, tables, untold, checks });
   return checks;
+}
+
+/** The two forces of a close support were placed in sight of each other by heights that are not those of the game to the metre. */
+function mayNotSee({ state, terrain, ours }) {
+  const { friendsId } = state.meta.generator?.summary?.success ?? {};
+  return Boolean(terrain?.heightsWithinM) && ours.some(({ id }) => id === friendsId);
 }
 
 function twoWithOneId({ state, ours }) {

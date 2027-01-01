@@ -83,7 +83,8 @@ test('an escort goes with a flight whose route is not ours', () => {
 
 /** A place to strike near, a base from where the fuel is enough, another from where it is not. */
 const FUEL = { Syria: ['Hama', 'Shayrat', 'King Hussein Air College'], GermanyCW: ['Bindersleben', 'Frankfurt', 'Peenemunde'],
-  Caucasus: ['Sukhumi-Babushara', 'Kutaisi', 'Anapa-Vityazevo'], PersianGulf: ['Al Ain Intl', 'Al Minhad AFB', 'Shiraz Intl'] };
+  Caucasus: ['Sukhumi-Babushara', 'Kutaisi', 'Anapa-Vityazevo'], PersianGulf: ['Al Ain Intl', 'Al Minhad AFB', 'Shiraz Intl'],
+  Nevada: ['Tonopah', 'Tonopah Test Range', 'Laughlin'], Normandy: ['Merville Calonne', 'Amiens-Glisy', 'Lessay'] };
 
 test('what flies longer than its fuel lets is said with the time that it waits', () => {
   const [town, near, far] = FUEL[THEATRE];

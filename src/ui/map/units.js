@@ -16,23 +16,36 @@ function spreadM({ units }) {
   return spreads.get(units);
 }
 
-/** The groups in sight that are close enough to show their units. @param {import('./things.js').Thing[]} things @returns {Set<string>} */
-export function closeEnough(things) {
+/** The units of a group where they are drawn: those of a deck where DCS is expected to put them, not in the middle of their ship. */
+const drawnUnits = ({ units }, spots) => (units.some(({ id }) => spots.has(id))
+  ? units.map(unit => ({ ...unit, ...spots.get(unit.id) })) : units);
+
+/**
+ * The groups in sight that are close enough to show their units.
+ * @param {import('./things.js').Thing[]} things  @param {Map<number, Object>} spots  from `deckSpots`
+ * @returns {Set<string>}
+ */
+export function closeEnough(things, spots) {
   const frame = sight(200);
-  return new Set(things.filter(({ kind, view }) => kind === 'group' && view.units.length > 1 && inside(frame, where(view))
-    && spreadM(view) * pixelsPerMetre(view) >= SPREAD_PX).map(thing => thing.key));
+  const isSpread = view => {
+    const units = drawnUnits(view, spots);
+    const apartM = units === view.units ? spreadM(view) : Math.max(...units.map(unit => distance(unit, view.units[0])));
+    return (units.length > 1 || units !== view.units) && apartM * pixelsPerMetre(view) >= SPREAD_PX;
+  };
+  return new Set(things.filter(({ kind, view }) => kind === 'group' && inside(frame, where(view)) && isSpread(view))
+    .map(thing => thing.key));
 }
 
 export function unitLayer() {
   const layer = markLayer('units', 610, 'mg-mark mg-unit-mark');
   return {
-    draw({ things, close, selection, selected, company, tables, touch }) {
+    draw({ things, close, spots, selection, selected, company, tables, touch }) {
       const wanted = new Map(), frame = sight(20), hold = selected && where(selected.view), reach = HOLD_PX / scale();
       const inTheWay = ({ x, y }) => hold && Math.hypot(x - hold.x, y - hold.y) < reach;
       for (const { key, view } of things) {
         if (!close.has(key)) continue;
         const lean = northDeg(view);
-        for (const unit of view.units) {
+        for (const unit of drawnUnits(view, spots)) {
           if (wanted.size >= MOST || !inside(frame, where(unit)) || (!company.has(key) && inTheWay(where(unit)))) continue;
           const chosen = selection?.kind === 'unit' && selection.id === unit.id;
           wanted.set(`unit ${unit.id}`, { at: where(unit).at, html: unitLook(view.side).html, size: touch ? 36 : 26,

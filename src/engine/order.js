@@ -12,6 +12,8 @@ const ONE_OF = {
 };
 /** Below, nobody would have the time to come back. */
 export const SESSION_MIN = { least: 45, most: 360, usual: 120 };
+/** From this year on, each genre has an enemy to compose, for both sides: before, the templates have hardly anything in service. */
+export const FIRST_YEAR = 1961;
 const PERIODS = {
   coldWar: { from: 1960, to: 1991, usual: '1985-06-15' },
   modern: { from: 1992, to: Infinity, usual: '2008-05-12' },

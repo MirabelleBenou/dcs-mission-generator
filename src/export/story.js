@@ -50,7 +50,23 @@ export function storyOf(state, all, side) {
   if (summary.success.groupId !== objective.group || summary.success.targetId !== objective.target) return null;
   const group = all.find((g) => g.id === objective.group) ?? null;
   const told = TOLD[summary.genre](summary, group, all, side);
-  return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side) };
+  return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side),
+    ...(summary.genre === 'strike' && !isSomethingThere(state, all, side) && { nobody: true }) };
+}
+
+/** Around the middle of a runway, past its ends: what is there stands on its airfield. */
+const BESIDE_M = 1000;
+
+/**
+ * Is there something to destroy? A bridge or a building of the map, a group; of a runway, which DCS cannot count, what stands on its
+ * airfield. The page and the briefing promise a success by this alone.
+ */
+function isSomethingThere({ meta }, all, side) {
+  const { target } = meta.objective, aim = meta.targets.find(({ id }) => id === target);
+  if (aim?.kind !== 'runway') return true;
+  const reachM = (aim.lengthM ?? 0) / 2 + BESIDE_M;
+  return all.some((g) => g.side !== side && g.side !== 'neutrals' && !g.dead
+    && g.units.some((unit) => distance(unit, aim) <= reachM));
 }
 
 const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };

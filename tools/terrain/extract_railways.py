@@ -19,20 +19,26 @@ def rail_edges(square):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square), flat)
+    # where thin lines are looked for, a shade has the colour of a deck: nobody turns on it
+    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square), flat,
+                         winding=not (flat and flat.dashes))
     return touching(edges, dead_ends(edges))
 
 
-def extract(theatre, tiles, zoom, side, tolerance, pieces=None):
-    """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
+def extract(theatre, tiles, zoom, side, tolerance, pieces=None, island=ISLAND_M):
+    """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover. `island`: the least length, in
+    metres, of what touches no other railway."""
     tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
-    edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, ISLAND_M)
+    edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, island)
     return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces)
 
 
 def main():
-    a = tile_parser(__doc__).parse_args()
-    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces), a.source)
+    p = tile_parser(__doc__)
+    p.add_argument('--island', type=float, default=ISLAND_M, metavar='METRES',
+                   help='the least length of a railway that touches no other: short where no name of the map is black')
+    a = p.parse_args()
+    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces, a.island), a.source)
 
 
 if __name__ == '__main__':

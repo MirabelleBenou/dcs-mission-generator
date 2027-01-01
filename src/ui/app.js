@@ -12,6 +12,10 @@
  * @property {{ facts: HTMLElement, fromUnit: HTMLElement } | null} in3d  what the view in 3D lends as long as it is open, and keeps up to
  *   date: a line about what is chosen, for its panel, and the button that looks from there, for the bar
  * @property {(lent: Object|null) => void} setView3d  null: it is closed
+ * @property {{ base: Object, store: Object, session: import('./session.js').Session, becomes: (key: string) => string[] } | null} draft
+ *   what the assistant proposes, while it waits: the map shows it in the place of the mission, which has not changed; `base` is the state
+ *   that it starts from, `becomes` says what it does to one thing, `group 12`
+ * @property {(draft: App['draft']) => void} setDraft
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
@@ -19,9 +23,9 @@
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'offer'|'terrain'|'view') => void) => void} onChange
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'offer'|'terrain'|'view'|'draft') => void) => void} onChange
  *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool', 'offer': those
- *   of the session; 'terrain', 'view': the property changed
+ *   of the session; 'terrain', 'view', 'draft': the property changed
  *
  * @typedef {Object} Work
  * @property {string} id         under which it is kept on the device
@@ -58,6 +62,7 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
     onMap: false,
     view3d: false,
     in3d: null,
+    draft: null,
     openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
       lang = file.lang, side = file.side, ownBriefing = null, layersFor } = {}) {
       app.store = store;
@@ -97,6 +102,11 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
     setView3d(lent) {
       Object.assign(app, { view3d: lent !== null, in3d: lent });
       tell('view');
+    },
+    setDraft(draft) {
+      if (draft === app.draft) return;
+      app.draft = draft;
+      tell('draft');
     },
     show(view) {
       app.onMap = view === 'map';

@@ -58,7 +58,8 @@ export function followTerrain(app, { index, bare, usual }) {
     render();
     listeners.forEach(fn => fn(status));
   };
-  const render = () => element.replaceChildren(...lineOf(status, index[status.theatre], { retry: () => load(status.theatre), choose }));
+  const retry = () => load(status.theatre);
+  const render = () => element.replaceChildren(...lineOf(status, index[status.theatre], app.terrain?.heightsWithinM, { retry, choose }));
 
   /** Runs what gives a terrain; only the last one asked for counts. */
   async function take(theatre, give) {
@@ -173,7 +174,8 @@ async function keepTerrain(theatre, file, bytes) {
 
 // ---- the line
 
-function lineOf({ phase, theatre, received, total, why }, entry, { retry, choose }) {
+/** `within`: how good the relief is, on a map where it was read on the F10 map. */
+function lineOf({ phase, theatre, received, total, why }, entry, within, { retry, choose }) {
   const name = theatre && theatreName(theatre);
   if (phase === 'bare') return [el('p', {}, el('b', {}, t('terrain.bare.title', { name })), ' ', t('terrain.bare.text'))];
   if (phase === 'loading') {
@@ -181,6 +183,7 @@ function lineOf({ phase, theatre, received, total, why }, entry, { retry, choose
     return [el('p', {}, text), el('progress', { max: total, value: received, 'aria-label': text })];
   }
   if (phase === 'reading') return [el('p', { class: 'mg-reading' }, el('i', { 'aria-hidden': 'true' }), t('terrain.reading', { name }))];
+  if (phase === 'ready' && within) return [el('p', { class: 'mg-note' }, t('terrain.drawnHeights'))];
   if (phase !== 'missing') return [];
   const actions = [
     NETWORK.includes(why) && button({ label: t('terrain.retry'), onClick: retry }),

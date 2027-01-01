@@ -87,7 +87,7 @@
 "text":{"type":"text","start":{"fr":"Mission accomplie.","en":"Mission accomplished."}},
 "delayS":{"type":"seconds","shownIn":"s","min":0,"max":100,"default":60},
 "side":{"type":"side"}}},
-"troopsCarried":{"unseen":true,"title":{"fr":"Emmener des troupes","en":"Carry troops"},"fr":"{flightId} emmène {troops} jusqu’à {to}. Une fois {enough} à terre, afficher {text} et compter {points} points.","en":"{flightId} carries {troops} to {to}. With {enough} on the ground, show {text} and count {points} points.","traps":["ONLY_AT_THE_DROP","LOW_HOVER_COUNTS","MEN_ARE_LOST","HURT_MEN_GO_WHOLE","NO_DYNAMIC_SEATS"],"fields":{
+"troopsCarried":{"unseen":"players","title":{"fr":"Emmener des troupes","en":"Carry troops"},"fr":"{flightId} emmène {troops} jusqu’à {to}. Une fois {enough} à terre, afficher {text} et compter {points} points.","en":"{flightId} carries {troops} to {to}. With {enough} on the ground, show {text} and count {points} points.","traps":["ONLY_AT_THE_DROP","LOW_HOVER_COUNTS","MEN_ARE_LOST","HURT_MEN_GO_WHOLE","NO_DYNAMIC_SEATS"],"fields":{
 "flightId":{"type":"group","categories":["helicopter"]},
 "troops":{"type":"groups","categories":["vehicle"],"most":12},
 "to":{"type":"point"},
@@ -110,7 +110,7 @@
 "fromMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Prise","en":"Pick-up"}},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Dépose","en":"Drop-off"}},
 "side":{"type":"side"}}},
-"loadDelivered":{"unseen":true,"title":{"fr":"Une charge est livrée","en":"A load is delivered"},"fr":"Quand la charge {loadId} est décrochée à moins de {distanceM} de {to}, afficher {text} et compter {points} points.","en":"When the load {loadId} is unhooked within {distanceM} of {to}, show {text} and count {points} points.","traps":["CHOSEN_IN_THE_RADIO_MENU"],"fields":{
+"loadDelivered":{"unseen":"players","title":{"fr":"Une charge est livrée","en":"A load is delivered"},"fr":"Quand la charge {loadId} est décrochée à moins de {distanceM} de {to}, afficher {text} et compter {points} points.","en":"When the load {loadId} is unhooked within {distanceM} of {to}, show {text} and count {points} points.","traps":["CHOSEN_IN_THE_RADIO_MENU"],"fields":{
 "loadId":{"type":"group","categories":["static"]},
 "distanceM":{"type":"metres","shownIn":"m","min":20,"max":2000,"default":100},
 "to":{"type":"point"},

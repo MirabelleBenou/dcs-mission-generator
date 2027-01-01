@@ -28,7 +28,7 @@ export function view3d(app, tapGround) {
     if (!spot && isOverview && !landmark) message(t('view3d.nothing'));
   };
   app.onChange(what => {
-    if (what === 'mission') view?.close();
+    if (what === 'mission' || (what === 'draft' && app.draft)) view?.close();             // it shows the mission, not what is proposed
     if (what === 'terrain') view?.reload();
   });
   onMode(() => view?.followMode());

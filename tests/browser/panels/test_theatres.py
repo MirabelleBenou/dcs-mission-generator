@@ -7,9 +7,10 @@ from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
 # those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
-ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'TheChannel', 'Nevada', 'MarianaIslands', 'MarianaIslandsWWII',
+ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'Nevada', 'TheChannel', 'MarianaIslands', 'MarianaIslandsWWII',
        'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
-NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Nevada': 'Nevada', 'Normandy': 'Normandie',
+         'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
 
 
 def any_terrain(route):
@@ -46,6 +47,44 @@ def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     assert offered(page) == ALL, 'the choice comes back'
     shown = page.evaluate('[RPMM.state().theatre, document.getElementById("theatre").value]')
     assert shown == ['GermanyCW'] * 2, 'the map stays where it was'
+
+
+def test_a_relief_read_on_contour_lines_is_said_under_the_name_of_the_map_and_at_a_close_support(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    said = mission.page.locator('.mg-status', has_text=mission.text('terrain.drawnHeights'))
+    assert said.count() == 0, 'not on Syria'
+    go_to(mission, 'Nevada')
+    said.wait_for()
+    mission.start('generate')
+    mission.field('order.genre=support').click()
+    mission.order('SIGHT-1')
+    mission.page.locator('[name=generate]:visible').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    assert 'MAY_NOT_SEE' in mission.page.evaluate('missionGenerator.store.state.meta.generator.refused.map(one => one.code)')
+
+
+def test_a_map_without_a_sea_offers_no_ship_of_the_draw_and_a_runway_unknown_is_said(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    mission.start('generate', flown=None)
+    mission.choose('order.type.0', 'FA-18C_hornet')
+    lines = mission.field('order.base.0').locator('option')
+    values = lambda: lines.evaluate_all('all => all.map(one => one.value)')
+    assert any(value.startswith('fleet') for value in values()), 'Syria has its sea'
+    go_to(mission, 'Nevada')
+    mission.page.wait_for_function('document.querySelector(\'.mg-panel [name="order.base.0"]\')')
+    assert not any(value.startswith('fleet') for value in values())
+    said = lines.all_text_contents()
+    assert mission.text('base.noRunway', base='Lincoln County') in said
+
+
+def test_an_airfield_that_the_map_does_not_show_is_greyed_and_says_why(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    go_to(mission, 'Normandy')
+    mission.start('generate')
+    lines = mission.field('order.base.0').locator('option')
+    greyed = lines.evaluate_all('all => all.filter(one => one.disabled && !one.value.startsWith("fleet")).map(one => one.textContent)')
+    names = ['Alderney', 'Bembridg', 'Guernsey', 'Headcorn', 'Holmsley South', 'Jersey', 'Northolt', 'Saint-Pol-Bryas']
+    assert greyed == [mission.text('base.unseen', base=name) for name in names]
 
 
 def test_an_empty_map_is_that_of_the_bar_on_a_phone_too(online):

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { distance } from '../../../src/core/geo.js';
 import { get, list } from '../../../src/core/lua.js';
 import { rulesOf } from '../../../src/core/triggers/lists.js';
-import { sentencesOf } from '../../../src/core/triggers/ours.js';
+import { nextSentenceId, sentencesOf, writeSentence } from '../../../src/core/triggers/ours.js';
+import { completeValues } from '../../../src/core/triggers/recipes.js';
 import { groupById, groups, zones } from '../../../src/core/views.js';
 import { handMadeTerrain, smallStore, tables } from '../core/helpers.js';
 import { CRATE, FIRST, LIFT, MG, SECOND, away, carrying, noLua, onGround, playTold, ref, seat } from './carried-play.js';
@@ -267,11 +268,70 @@ test('what does not go well is said: zones that touch, men far away, squads of t
   assert.ok(codes({}).includes('PARKED_IN_PICKUP'));
 });
 
-test('a sentence that waits for the end of men who climb aboard is warned of it', async () => {
-  const { does } = await carrying();
-  const values = { target: ref(FIRST), text: 'Lost.', side: 'red' };
-  const { warnings } = does('add_trigger', { recipe: 'groupDestroyed', values });
-  assert.ok(warnings.some(({ code }) => code === 'CARRIED_COUNTS_AS_DEAD'));
+/** The mission with a sentence that the page no longer writes, as one of its older files holds it. */
+function asWritten({ store }, recipe, name, values) {
+  const ctx = { state: store.state, terrain: null, tables },
+    draft = { id: nextSentenceId(store.state, tables), recipe, name, values: completeValues(ctx, recipe, values) };
+  store.replace(writeSentence(ctx, store.state, draft).state, 'opened');
+  return draft.id;
+}
+
+test('no sentence waits for the end of men who climb aboard, whichever of the two comes first', async () => {
+  const kit = await carrying(),
+    { does, refuses } = kit,
+    lost = { target: ref(FIRST), text: 'Lost.', side: 'red' };
+  const wrong = refuses('add_trigger', { recipe: 'groupDestroyed', values: lost }, 'CARRIED_COUNTS_AS_DEAD');
+  assert.deepEqual([wrong.why, wrong.id, wrong.group], ['carried', FIRST, 'MEN-1']);
+  refuses('add_trigger', { recipe: 'endMission', values: lost }, 'CARRIED_COUNTS_AS_DEAD');
+  refuses('add_trigger', { recipe: 'reactToLosses', values: { groupId: FIRST, spawnId: 5 } }, 'CARRIED_COUNTS_AS_DEAD');
+  // the group that appears at the drop-off may be waited for
+  const { sentenceId } = does('add_trigger', { recipe: 'groupDestroyed', values: { ...lost, target: ref(kit.made.groupIds[0]) } });
+  does('delete_trigger', { sentenceId });
+  does('delete_trigger', { sentenceId: kit.sentenceId });
+  does('add_trigger', { recipe: 'groupDestroyed', name: 'End of MEN-1', values: lost });
+  const late = refuses('add_trigger', { recipe: 'troopsCarried', values: EXAMPLES.troopsCarried }, 'CARRIED_COUNTS_AS_DEAD');
+  assert.deepEqual([late.why, late.group, late.sentence], ['watched', 'MEN-1', 'End of MEN-1']);
+  // the orders of the AI are another thing: DCS does not count as destroyed those that it has aboard
+  does('carry_troops', { groupIds: [FIRST], flightId: LIFT, to: { x: 30000, y: 20000 } });
+});
+
+test('a mission that already says so keeps it, is warned of it, and can be changed in all the rest', async () => {
+  const kit = await carrying(),
+    { does, refuses } = kit;
+  const id = asWritten(kit, 'groupDestroyed', 'Old', { target: ref(FIRST), text: 'Lost.', side: 'red' });
+  const problems = () => does('list_triggers', {}).sentences.find((one) => one.id === id).problems.map(({ code }) => code);
+  assert.deepEqual(problems(), ['CARRIED_COUNTS_AS_DEAD']);
+  does('set_trigger', { sentenceId: id, values: { points: 20 } });
+  does('set_trigger', { sentenceId: kit.sentenceId, values: { points: 30 } });
+  refuses('set_trigger', { sentenceId: id, values: { target: ref(SECOND) } }, 'CARRIED_COUNTS_AS_DEAD');
+  assert.deepEqual(problems(), ['CARRIED_COUNTS_AS_DEAD']);
+});
+
+test('a crate that stands where it is to be delivered is refused, and said of a mission that has one', async () => {
+  const kit = withTroops(await storeWithTriggers([])),
+    { does, refuses, store } = kit,
+    { x, y } = groupById(store.state, CRATE);
+  const there = { ...EXAMPLES.loadDelivered, to: { x, y: y + 60 } };
+  assert.equal(Math.round(refuses('add_trigger', { recipe: 'loadDelivered', values: there }, 'LOAD_ALREADY_THERE').distanceM), 60);
+  does('add_trigger', { recipe: 'loadDelivered', values: { ...there, distanceM: 50 } });
+  const id = asWritten(kit, 'loadDelivered', 'Old', there);
+  const problems = () => does('list_triggers', {}).sentences.find((one) => one.id === id).problems.map(({ code }) => code);
+  assert.deepEqual(problems(), ['LOAD_ALREADY_THERE']);
+  does('set_trigger', { sentenceId: id, values: { text: 'Done.' } });
+  does('set_trigger', { sentenceId: id, values: { to: EXAMPLES.loadDelivered.to } });
+  assert.deepEqual(problems(), []);
+  refuses('set_trigger', { sentenceId: id, values: { to: there.to } }, 'LOAD_ALREADY_THERE');
+});
+
+test('landing on a ship that goes somewhere is said never to be seen, on one that stays it is not', async () => {
+  const { does } = await storeWithTriggers([]);
+  const at = { x: 60000, y: -60000 },
+    ship = { side: 'blue', country: 'CJTF Blue', units: [{ type: 'PERRY' }] };
+  const [still, away] = [0, 9000].map((y) => does('add_ships', { ...ship, name: `SHIP ${y}`, pos: { ...at, y: at.y + y } }).groupId);
+  does('add_waypoint', { groupId: away, point: { pos: { x: 80000, y: -60000 } } });
+  const codes = (id) => does('add_trigger', { recipe: 'flightLanded', values: { ...EXAMPLES.flightLanded, around: ref(id) } })
+    .warnings.map(({ code }) => code);
+  assert.deepEqual([codes(still), codes(away)].map((all) => all.includes('SHIP_UNDER_WAY')), [false, true]);
 });
 
 test('the men get off on dry land only: the lake is refused, its shore makes them stand on the other side', async () => {
@@ -305,4 +365,13 @@ test('a broken note of this sentence is no sentence', async () => {
   const state = { ...store.state, files: store.state.files.map((file) => (file === notes ? { ...file, packed } : file)) };
   assert.deepEqual(sentencesOf(state, tables), []);
   assert.ok(list(get(state.docs.mission.root, 'trigrules')).length);
+});
+
+test('a crate that stands where it is to be delivered does not take the place of another one in a sentence', async () => {
+  const kit = withTroops(await storeWithTriggers([])),
+    { does, refuses, store } = kit,
+    { x, y, units: [{ type }] } = groupById(store.state, CRATE);
+  const { groupId: other } = does('add_static', { side: 'blue', country: 'CJTF Blue', type, pos: { x, y: y + 30 }, massKg: 500 });
+  const id = asWritten(kit, 'loadDelivered', 'Old', { ...EXAMPLES.loadDelivered, to: { x, y: y + 60 } });
+  refuses('set_trigger', { sentenceId: id, values: { loadId: other } }, 'LOAD_ALREADY_THERE');
 });

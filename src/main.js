@@ -1,6 +1,7 @@
 /** The page: puts the parts together. A new panel, tool, start or output is a module of src/ui and one line here. */
 import { loadTables } from './core/tables.js';
 import { createApp } from './ui/app.js';
+import { buildAssistant } from './ui/assistant/panel.js';
 import { layersOutput, missionPlanOutput, mizOutput, packageOutput, packagesOutput } from './ui/finish.js';
 import { briefingOutput } from './ui/hand_over.js';
 import { blankMap } from './ui/home.js';
@@ -66,13 +67,14 @@ mapReady().then(async () => {
   followDrawings(app);                // first: a mission that opens is shown whole, with its drawings
   drawMission(app, shell.tapGround);
   followProfile(app);
+  const assistant = buildAssistant(app, terrain), renderAll = () => [shell, assistant].forEach(part => part.render());
   onLanguage(code => {
     useLanguage(code, texts[code]);
-    shell.render();
+    renderAll();
   });
   onUnits(() => {
     useUnits(units());
-    shell.render();
+    renderAll();
   });
   onSymbols(shell.render);
   await keeper.start();

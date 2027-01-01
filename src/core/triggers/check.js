@@ -9,12 +9,12 @@ import { entriesOf } from '../entries.js';
 import { jobOf } from '../jobs.js';
 import { mentions } from '../mentions.js';
 import { pointsOf } from '../route.js';
+import { Refusal } from '../refusal.js';
 import { loadTables } from '../tables.js';
 import { isInfantry, toShed } from '../transport.js';
 import { groupById, groups, zones } from '../views.js';
 import { indexOf } from '../walk.js';
 import { arrivalsInStep } from './arrivals.js';
-import { notesOf } from './notes.js';
 import { sentencesOf } from './ours.js';
 import { fromZoneOfValues, middleOf, placeOf, refsOfValues, rolls, shortOf, zoneOfValues } from './recipes.js';
 import { SCRIPTS } from './sentences.js';
@@ -32,7 +32,8 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * What must be said of one of our sentences: `[{ code, params, refs }]`.
  * REFERENCE_GONE, ZONE_APART and FLIGHT_CHANGED: the mission changed since; writing the sentence again puts the last two right.
  * ZONE_STAYS_BEHIND: what it is about has a way to go, and its zone does not go with it; writing it again puts that right too.
- * ROLLS_LATER: the same, for a group that comes later; nothing can be done.
+ * ROLLS_LATER: the same, for a group that comes later; nothing can be done. SHIP_UNDER_WAY: a ship goes on with whoever landed on it, and
+ * DCS does not see him stop.
  * ALREADY_THERE: it comes true as soon as the mission starts, for somebody who is `distanceM` away; at less than `fitsM` it would wait.
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
@@ -54,7 +55,7 @@ export function problemsOf(state, sentence, untold = null, tables = loadTables()
     ...outOfStep(state, sentence),
     ...ofSides(state, sentence),
     ...ofZone(state, sentence),
-    ...ofGroups(state, sentence),
+    ...ofGroups(state, sentence, tables),
     ...ofTroops(state, sentence, tables),
     ...ofLoad(state, sentence),
     ...ofNames(sentence, untold),
@@ -136,25 +137,75 @@ function isLeftLater(state, values) {
   return group && group.lateActivation && rolls(group);
 }
 
-function ofGroups(state, { recipe, values }) {
-  const { target, groupId, spawnId } = values;
+/** Is somebody to land on a ship that goes somewhere? */
+function onShipUnderWay(state, { recipe, values }) {
+  const group = recipe === 'flightLanded' && values.around?.kind === 'group' && groupById(state, values.around.id);
+  return group && group.category === 'ship' && rolls(group);
+}
+
+function ofGroups(state, { recipe, values }, tables) {
+  const { groupId, spawnId } = values;
   const say = (code, id) => ({ code, params: {}, refs: [refOf({ id })] }),
     found = [];
   const losses = recipe === 'reactToLosses' ? groupId : null,
-    watched = target?.kind === 'group' ? target.id : losses;
+    watched = watchedBy({ recipe, values });
   if (losses && groupById(state, losses).lateActivation) found.push(say('APPEARS_LATER', losses));
   if (watched && groupById(state, watched).players) found.push(say('PLAYERS_COUNT_AS_DEAD', watched));
   if (spawnId && !groupById(state, spawnId).lateActivation) found.push(say('THERE_AT_ONCE', spawnId));
   if (spawnId && groupById(state, spawnId).players) found.push(say('PLAYERS_APPEAR_LATER', spawnId));
   if (isLeftLater(state, values)) found.push(say('ROLLS_LATER', middleOf(values).id));
-  if (watched && carriersOf(state, watched)) found.push(say('CARRIED_COUNTS_AS_DEAD', watched));
+  if (watched && carriersOf(state, tables, watched).length) found.push(say('CARRIED_COUNTS_AS_DEAD', watched));
+  if (onShipUnderWay(state, { recipe, values })) found.push(say('SHIP_UNDER_WAY', values.around.id));
   if (recipe === 'convoyLeaves' && groupById(state, groupId).route.length < 2) found.push(say('NO_ROUTE', groupId));
   return found;
 }
 
-/** How many sentences take this group away as it climbs aboard? */
-const carriersOf = (state, id) =>
-  notesOf(state).filter((note) => note?.recipe === 'troopsCarried' && note.values?.troops?.includes(id)).length;
+/** The group whose end a sentence waits for, or undefined. */
+function watchedBy({ recipe, values }) {
+  if (recipe === 'reactToLosses') return values.groupId;
+  return values.target?.kind === 'group' ? values.target.id : undefined;
+}
+
+/** The sentences that take this group away as it climbs aboard, and those that wait for its end, without the one of this id. */
+const carriersOf = (state, tables, id, but) =>
+  sentencesOf(state, tables).filter((one) => one.id !== but && one.recipe === 'troopsCarried' && one.values.troops.includes(id));
+const watchersOf = (state, tables, id, but) => sentencesOf(state, tables).filter((one) => one.id !== but && watchedBy(one) === id);
+
+/** How far the crate of a sentence already is from where it is to be delivered, when that is near enough for DCS; else null. */
+function deliveredAtM(state, { recipe, values: { loadId, to, distanceM } }) {
+  const load = recipe === 'loadDelivered' && groupById(state, loadId),
+    farM = load ? distance(load, to) : Infinity;
+  return farM < distanceM ? farM : null;
+}
+
+/** The groups that this sentence and another one would take for two things: taken aboard by one, destroyed for the other. */
+function mistaken({ state, tables }, sentence) {
+  const { id, recipe, values } = sentence,
+    watched = watchedBy(sentence);
+  if (recipe === 'troopsCarried')
+    return values.troops.flatMap((group) => watchersOf(state, tables, group, id).map(({ name }) => ({ group, name, why: 'watched' })));
+  return watched === undefined ? [] : carriersOf(state, tables, watched, id).map(({ name }) => ({ group: watched, name, why: 'carried' }));
+}
+
+/**
+ * Refuses what DCS would take for done long before it is: LOAD_ALREADY_THERE, for a crate that stands where it is to be delivered, and
+ * CARRIED_COUNTS_AS_DEAD, for a group that one sentence takes aboard while another waits for its end. What a file already says so stays,
+ * and can be changed in all the rest: `problemsOf` tells it.
+ * @param {import('./sentences.js').Sentence} sentence  as it would be written
+ * @param {import('./sentences.js').Sentence | null} old  as it is
+ */
+export function requireNotDoneYet(ctx, sentence, old) {
+  const { state } = ctx;
+  const distanceM = deliveredAtM(state, sentence),
+    stands = sentence.values.loadId;
+  if (distanceM !== null && !(old?.values.loadId === stands && deliveredAtM(state, old) !== null))
+    throw new Refusal('LOAD_ALREADY_THERE', { id: stands, distanceM });
+  const were = old ? mistaken(ctx, old).map(({ group }) => group) : [],
+    wrong = mistaken(ctx, sentence).find(({ group }) => !were.includes(group));
+  if (!wrong) return;
+  const { group: id, name, why } = wrong;
+  throw new Refusal('CARRIED_COUNTS_AS_DEAD', { why, id, group: groupById(state, id).name, sentence: name });
+}
 
 const FAR_FROM_PICKUP_M = 500;
 const startsDown = (table) => String(get(pointsOf(table)[0], 'type')).startsWith('TakeOff');
@@ -177,7 +228,7 @@ function ofTroops(state, { recipe, values, made }, tables) {
   const far = all.filter((group) => distance(group, from) > FAR_FROM_PICKUP_M + radiusM),
     strangers = all.filter(({ side }) => side !== flight.side),
     told = all.filter(({ id }) => waitsForAi(state, id)),
-    twice = all.filter(({ id }) => carriersOf(state, id) > 1),
+    twice = all.filter(({ id }) => carriersOf(state, tables, id).length > 1),
     late = all.filter(({ lateActivation }) => lateActivation),
     riders = all.filter((group) => !isInfantry(tables, group));
   const apartM = distance(from, to),
@@ -208,12 +259,10 @@ function ofTroops(state, { recipe, values, made }, tables) {
   return found;
 }
 
-/** A load that is there already: nobody has seen whether DCS then counts it as delivered. */
-function ofLoad(state, { recipe, values: { loadId, to, distanceM } }) {
-  if (recipe !== 'loadDelivered') return [];
-  const load = groupById(state, loadId),
-    farM = distance(load, to);
-  return farM < distanceM ? [{ code: 'LOAD_ALREADY_THERE', params: { distanceM: farM }, refs: [refOf(load)] }] : [];
+/** A load that is there already: DCS counts it as delivered as soon as the mission starts, and nobody has touched it. */
+function ofLoad(state, sentence) {
+  const distanceM = deliveredAtM(state, sentence);
+  return distanceM === null ? [] : [{ code: 'LOAD_ALREADY_THERE', params: { distanceM }, refs: [refOf({ id: sentence.values.loadId })] }];
 }
 
 /**

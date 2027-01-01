@@ -181,7 +181,7 @@ function drawSection(app, { story, way, far }, generator) {
       levelRow(state, generator),
       summary && note(t('list.budget', { n: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })),
       // nothing is won by those who cover nobody
-      story && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
+      story && !story.nobody && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map((text, i) => el('li', {}, text,
         fuelHelp(app, refused[i], generator)))),

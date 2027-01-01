@@ -16,6 +16,7 @@ import { followed } from '../radios.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
 import { defaultLivery, liveryWarnings } from '../liveries.js';
+import { withoutRoom } from '../jobs.js';
 import { Refusal } from '../refusal.js';
 import { hasDeck, hullOf, requireApart, requireShip } from '../hulls.js';
 import { requireAboard, requireDecks } from '../decks.js';
@@ -112,6 +113,14 @@ function onboardWarnings(state, { country }, unitId, onboard) {
   return refs.length ? [{ code: 'ONBOARD_TAKEN', params: { onboard, country, name: others[0].name }, refs }] : [];
 }
 
+const NO_CABIN = { code: 'NO_CABIN', when: 'the flight takes men aboard, and DCS lets nobody climb aboard this type' };
+
+/** A flight that already has such an aircraft may take another: nothing gets worse, and the check says it. */
+function requireCabin({ tables }, placement, type) {
+  const [cramped] = withoutRoom(tables, placement, [type]);
+  if (cramped && !withoutRoom(tables, placement).length) throw new Refusal('NO_CABIN', { type, task: cramped.task });
+}
+
 const WRONG_DECK = { code: 'WRONG_PAD', when: 'a deck that does not take this type, of a flight or of the ship: `why` says which' };
 
 export const setUnit = defineOp({
@@ -133,6 +142,7 @@ export const setUnit = defineOp({
     REFUSALS.unknownType,
     REFUSALS.notInCountry,
     WRONG_DECK,
+    NO_CABIN,
     REFUSALS.nameTaken,
     REFUSALS.notForCategory,
     REFUSALS.notFlyable,
@@ -152,7 +162,10 @@ export const setUnit = defineOp({
     const at = ['units', list(get(table, 'units')).indexOf(unit) + 1],
       { type = get(unit, 'type') } = wanted,
       isNew = type !== get(unit, 'type');
-    if (isNew && isAircraft(placement.category)) requireDecks(ctx, placement, type);
+    if (isNew && isAircraft(placement.category)) {
+      requireCabin(ctx, placement, type);
+      requireDecks(ctx, placement, type);
+    }
     if (isNew && placement.category === 'ship') requireAboard(ctx, unitId, get(unit, 'type'), type);
     const changes = fieldsOf(ctx, placement, unit, { ...wanted, callsign, type, isNew });
     const { table: made, warnings } = withUnit(ctx, placement, at, changes),
@@ -170,6 +183,36 @@ export const setUnit = defineOp({
   },
 });
 
+/** A company that changes its tanks: each vehicle stays where it is, with its name and its skill. */
+export const setGroupType = defineOp({
+  name: 'set_group_type',
+  touches: true,
+  summary: 'Changes the type of the vehicles of a group, all of them or those of one type; each stays in its place.',
+  input: fields({ groupId: ID, type: NAME, 'from?': NAME }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.unknownType,
+    REFUSALS.notInCountry,
+    { code: 'NOT_FOR_CATEGORY', when: 'anything but vehicles: `set_flight_type` is for a flight, `set_unit` for a ship or a static' },
+    { code: 'NONE_OF_TYPE', when: 'no vehicle of the group has the type `from`' },
+  ],
+  returns: { unitIds: 'the vehicles that changed' },
+  run(ctx, { groupId, type, from }) {
+    const { category } = findGroup(ctx.state, groupId);
+    if (category !== 'vehicle') throw new Refusal('NOT_FOR_CATEGORY', { field: 'type', category });
+    const { units } = groupById(ctx.state, groupId),
+      asked = units.filter((unit) => from === undefined || unit.type === from);
+    if (!asked.length) throw new Refusal('NONE_OF_TYPE', { type: from });
+    const unitIds = asked.filter((unit) => unit.type !== type).map(({ id }) => id),
+      first = { state: ctx.state, changed: [], warnings: [] };
+    const done = unitIds.reduce(({ state, changed, warnings }, unitId) => {
+      const one = setUnit.run({ ...ctx, state }, { unitId, type });
+      return { state: one.state, changed: [...changed, ...one.changed], warnings: [...warnings, ...one.warnings] };
+    }, first);
+    return { ...done, unitIds };
+  },
+});
+
 export const setFlightType = defineOp({
   name: 'set_flight_type',
   touches: true,
@@ -183,6 +226,7 @@ export const setFlightType = defineOp({
     REFUSALS.notFlyable,
     REFUSALS.wrongStand,
     WRONG_DECK,
+    NO_CABIN,
   ],
   returns: { group: 'the flight now, as in `groups(state)`' },
   run(ctx, { groupId, type }) {
@@ -193,6 +237,7 @@ export const setFlightType = defineOp({
       from = typesOf(table).find((one) => one !== type),
       places = units.map((_, i) => ['units', i + 1]);
     if (!from) return { state: ctx.state, changed: [], warnings: [], group: groupById(ctx.state, groupId) };
+    requireCabin(ctx, placement, type);
     requireDecks(ctx, placement, type);
     const given = (unit) => ({ type, skill: get(unit, 'skill'), isWhole: true });
     const next = mapUnits(table, (unit) => ({

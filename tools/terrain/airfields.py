@@ -7,7 +7,7 @@ Those that extract_runways.py takes from pydcs say themselves which stands are u
 import json
 import math
 
-from theatres import grid_of, section_parser, write_json_section
+from theatres import UNSEEN, grid_of, section_parser, write_json_section
 
 
 def runway(names, geometry):
@@ -42,7 +42,8 @@ def main():
             shelters = json.load(f)
     found = [{'id': d['id'], 'name': d['name'], 'x': round(d['x'], 1), 'y': round(d['z'], 1),
               'runways': [runway(n, g) for n, g in zip(d['runways'], d['runway_geometry'])],
-              'stands': [stand(s, set(shelters['airdromes'].get(str(d['id']), []))) for s in d['stands']]}
+              'stands': [stand(s, set(shelters['airdromes'].get(str(d['id']), []))) for s in d['stands']],
+              **({'isUnseen': True} if d['id'] in UNSEEN.get(a.theatre, ()) else {})}
              for d in sorted(game['airdromes'], key=lambda d: d['id']) if grid.contains(d['x'], d['z'])]
     write_json_section(a.out, 'airfields', found, [game['source'], *([shelters['source']] if a.shelters else [])])
 

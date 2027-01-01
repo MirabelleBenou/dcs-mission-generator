@@ -68,6 +68,7 @@ function newFlight({ type, count, airfieldId, padId }, side, mission, tables) {
   const airfield = fieldById(mission, airfieldId);
   if (!airfield) return { code: 'NOT_FOUND', params: { airfieldId } };
   if (airfield.side && airfield.side !== side && !airfield.isByLine) return { code: 'ENEMY_BASE', params: { base: airfield.name } };
+  if (airfield.isUnseen) return { code: 'BASE_UNSEEN', params: { base: airfield.name } };
   return { ...flight, base: asBase(airfield) };
 }
 

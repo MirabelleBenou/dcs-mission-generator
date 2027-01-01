@@ -1,5 +1,5 @@
 {
-"note": "plans: from DCS Airfield Charts, metres from the point of the ship: ahead, then to starboard. helicopter, plane: name of the place, ahead, starboard, the number that a mission writes (null: DCS puts there, in this order, those that have none), and the heading of a plane. tried: by ship and by type, how many DCS put on the deck, of how many that a mission asked for; a type that is not there was not tried.",
+"note": "plans: from DCS Airfield Charts, metres from the point of the ship: ahead, then to starboard. helicopter, plane: name of the place, ahead, starboard, the number that a mission writes (null: DCS puts there, in this order, those that have none), and the heading of a plane. tried: by ship and by type, how many DCS put on the deck, of how many that a mission asked for; a type that is not there was not tried. order: by ship and by sort, the places in the order in which DCS was seen to fill them; past the last one nobody saw where an aircraft goes.",
 "source": "DCS World 2.9.32.30490 (Eagle Dynamics): deck spots read in the game, outlines drawn from screenshots; non-commercial use",
 "plans": [
 {"types":["LHA_Tarawa"],"outline":[[-124.2,5.1],[-124.2,-4.7],[-125.5,-4.8],[-125.6,-5.7],[-128.8,-5.7],[-128.5,-7.3],[-125.5,-8.1],[-124.6,-9.3],[-119.2,-9.4],[-119.2,-15.5],[-117.1,-17.6],[-72.8,-17.6],[-72.8,-28.1],[-57.2,-28.1],[-57.2,-17.6],[92.5,-17.5],[92.5,-15.8],[95.5,-13.9],[102.4,-10.2],[118.4,-10.2],[119.2,-8.9],[119.9,-6.4],[120.2,-3.1],[120.3,1.1],[120.1,4.9],[119.6,8.6],[118.6,10.4],[102.5,10.4],[95.6,14.2],[92.5,15.9],[92.5,17.8],[38.1,17.8],[36.0,19.8],[-44.0,19.6],[-46.0,17.9],[-116.1,18.0],[-119.1,16.1],[-119.1,9.7],[-124.2,9.7],[-125.5,8.4],[-128.8,7.6],[-128.8,6.2],[-125.5,6.0],[-125.3,5.1]],"island":[[[-45.6,19.4],[-47.5,14.4],[-44.0,10.4],[-40.2,7.5],[-37.9,7.5],[-37.9,2.6],[-30.5,2.6],[-30.5,4.8],[-8.4,4.8],[-6.2,3.5],[-4.0,4.8],[12.0,4.8],[12.0,2.6],[14.5,2.6],[15.2,4.9],[17.5,6.1],[18.1,4.9],[25.1,4.9],[26.8,8.0],[29.2,12.0],[30.4,13.2],[30.4,16.9],[29.4,17.8],[28.8,19.4]]],"lifts":[[[-72.8,-28.1],[-57.2,-28.1],[-57.2,-14.9],[-72.8,-14.9]],[[-124.2,-4.7],[-104.6,-4.7],[-104.6,5.1],[-124.2,5.1]]],"labels":[["ISLAND",[-5.0,27.0],"start"],["LIFT",[-65.0,-33.0],"end"],["LIFT",[-114.5,-31.0],"end"]],"lines":[["tram",[[-125.4,-7.8],[118.4,-2.8]]]],"pads":[],"helicopter":[["H1",102.3,0.5,1],["H2",78.2,13.7,2],["H3",78.2,-14.0,3],["H4",47.2,-14.0,4],["H5",15.8,-14.0,null],["H6",-15.0,-14.0,null],["H7",-46.5,-14.0,null],["H8",-91.0,-14.0,null]],"plane":[["A1",-69.8,14.0,1,288],["A2",-84.8,14.0,2,288],["A3",-99.8,14.0,3,292],["A4",-114.8,14.0,4,288],["A5",75.0,14.0,null],["A6",60.0,14.0,null],["A7",45.0,14.0,null],["A8",90.0,14.0,null]]},
@@ -48,5 +48,21 @@
 "HandyWind":{"Mi-24P":[0,2]},
 "Seawise_Giant":{"Mi-24P":[0,2]},
 "Ship_Tilde_Supply":{"Mi-24P":[0,2]}
+},
+"order": {
+"LHA_Tarawa":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4"]},
+"hms_invincible":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4"]},
+"KUZNECOW":{"helicopter":["H1","H2","H3","H4","H5"],"plane":["A1","A2","A3"]},
+"CV_1143_5":{"helicopter":["H1","H2","H3","H4","H5"],"plane":["A1","A2","A3","A15"]},
+"Stennis":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A20","A19"]},
+"CVN_71":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A20","A19"]},
+"CVN_72":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A20","A19"]},
+"CVN_73":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A20","A19"]},
+"CVN_75":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A20","A19"]},
+"Forrestal":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A6","A5"]},
+"Essex":{"helicopter":[],"plane":["A1","A2","A3","A4","A5","A6","A7","A8","A9","A10","A11","A12","A13","A14","A15","A16"]},
+"ara_vdm":{"helicopter":["H1","H2","H3","H4","H5","H6"],"plane":["A1","A2","A3","A4","A5","A6","A7","A8"]},
+"atconveyor":{"helicopter":["H1"],"plane":["A1","A2","A3","A4"]},
+"Type_071":{"helicopter":[],"plane":[]}
 }
 }
