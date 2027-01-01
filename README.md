@@ -65,13 +65,13 @@ One touch puts parked aircraft, trucks, tents and men on the bases and on the de
 
 <img src="docs/screenshots/life.jpg" alt="The Give life panel, set to rich with 73 objects to put at Incirlik; a view in 3D of parked jets and a helicopter with their trucks, men and gear; the deck of the Tarawa with helicopters parked along it" width="99%">
 
-The same mission from the same point of view, in the page and then in DCS World 2.9.32. The button put everything you see there, apart from the flights that were already aboard (four F/A-18Cs on the carrier, two UH-1Hs on the Tarawa). On the carrier, the men in colored jerseys come with DCS.
+The same mission from the same point of view, in the page and then in DCS World 2.9.32. The button put everything you see there, apart from the flights that were already aboard (four jets on the carrier, two helicopters on the Tarawa). On the carrier, the men in colored jerseys come with DCS.
 
 | In the page | In DCS World |
 |:---:|:---:|
-| <img src="docs/screenshots/life_base_page.jpg" alt="The 3D view of the page: trucks, crates, two men, fuel drums, a Hummer and a UH-1H on the parking of a base"> | <img src="docs/screenshots/life_base_dcs.jpg" alt="The same trucks, crates, men, drums, Hummer and UH-1H in DCS World, on the parking of King Hussein Air College in Syria"> |
-| <img src="docs/screenshots/life_tarawa_page.jpg" alt="The 3D view of the page: two tractors, two men, three UH-1Hs and an AV-8B on the deck of the Tarawa"> | <img src="docs/screenshots/life_tarawa_dcs.jpg" alt="The same tractors, men, helicopters and AV-8B on the deck of the Tarawa in DCS World"> |
-| <img src="docs/screenshots/life_carrier_page.jpg" alt="The 3D view of the page: F/A-18Cs and an F-14A parked forward of the island of a carrier"> | <img src="docs/screenshots/life_carrier_dcs.jpg" alt="The same aircraft forward of the island of the Theodore Roosevelt in DCS World, with the deck crew of the game"> |
+| <img src="docs/screenshots/life_base_page.jpg" alt="The 3D view of the page: trucks, crates, two men, fuel drums, a Hummer and a helicopter on the parking of a base"> | <img src="docs/screenshots/life_base_dcs.jpg" alt="The same trucks, crates, men, drums, Hummer and helicopter in DCS World, on the parking of King Hussein Air College in Syria"> |
+| <img src="docs/screenshots/life_tarawa_page.jpg" alt="The 3D view of the page: two tractors, two men, three helicopters and a jet on the deck of the Tarawa"> | <img src="docs/screenshots/life_tarawa_dcs.jpg" alt="The same tractors, men, helicopters and jet on the deck of the Tarawa in DCS World"> |
+| <img src="docs/screenshots/life_carrier_page.jpg" alt="The 3D view of the page: a row of jets parked forward of the island of a carrier"> | <img src="docs/screenshots/life_carrier_dcs.jpg" alt="The same jets forward of the island of the Theodore Roosevelt in DCS World, with the deck crew of the game"> |
 
 ### Rescue helicopter
 
