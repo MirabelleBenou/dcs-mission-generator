@@ -70,10 +70,13 @@ tied to the ship: they move and turn with it. Played in DCS on eight ships: ever
 - The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. The flights of players are one
   success: three groups in four of all of them, so that one lost aircraft among four is no failure; of one or two groups, all. Each message says which
   drop-off it is about.
-- Put the hour H back, and the time limit and the late patrol go with it. A check says when the routes bring the men down after the limit,
+- Put the hour H back, and the time limit and the late patrol go with it, which the page says beside the button. A check says when the routes bring the men down after the limit,
   when the way of a flight no longer goes by the men or the drop-off, and when the AI would come where nobody waits. A flight that you moved
   or locked keeps its men and its drop-off in the next draw.
-- The result and the briefing say who waits, where, how many, by what hour, and what may come after it. A training, a new draw of one group,
+- The result and the briefing say who waits, where, how many, by what hour, and what may come after it. That hour is one and the same in the
+  result, the briefing, the notes and the sentences of the triggers: change the hour of the mission, or the limit itself, and all of them
+  follow. A training starts at the hour that the mission has now.
+- A training, a new draw of one group,
   the notes of whoever runs the mission and the assistant know this kind of mission.
 - Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.
 - **Played in DCS by the AI, not by players yet.** The exact slope and the power lines cannot be seen here: look at both places before you fly.
@@ -81,7 +84,7 @@ tied to the ship: they move and turn with it. Played in DCS on eight ships: ever
 **« Troops are in place »**, a new trigger sentence: it counts the squads that a flight of the AI has put down at a place, with a share that
 is enough, a time limit and a mark on the F10 map. A drawn transport has one for each flight of the AI.
 
-**« Carry troops » can have a time limit**, among its settings, with a text when it has passed. One end is told: in time, too late, or no longer
+**« Carry troops » can have a time limit**, among its settings and told in its sentence (« before 06:35 »), with a text when it has passed. One end is told: in time, too late, or no longer
 possible. Men who get off no longer stand on a railway.
 
 **In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a

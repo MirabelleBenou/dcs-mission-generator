@@ -1,11 +1,12 @@
 /** A sentence of the assistant as it reads: words, and between them the blanks, each with the word that stands in it now. */
+import { atClock } from '../../../core/lift-hour.js';
 import { loadTables } from '../../../core/tables.js';
 import { groupById, groups, zones } from '../../../core/views.js';
 import { language, t } from '../../i18n.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
 import { toMgrs } from '../../rp.js';
-import { listText, number } from '../../words.js';
+import { hourText, listText, number } from '../../words.js';
 
 /** @typedef {{ text: string } | { field: string, text: string, missing?: boolean, isText?: boolean }} Part */
 
@@ -53,7 +54,8 @@ const READ = {
   place: nameOf,
   target: nameOf,
   metres: (state, value, { shownIn }) => (shownIn === 'm' ? heightText : distanceText)(value),
-  seconds: (state, value, { shownIn }) => (shownIn === 's' ? `${number(value)} s` : `${minutes(value)} min`),
+  seconds: (state, value, { shownIn, said }) => (said ? hourText(atClock(state, value))
+    : shownIn === 's' ? `${number(value)} s` : `${minutes(value)} min`),
   percent: (state, value, { bare }) => (bare ? number(value) : `${number(value)} %`),
   number: (state, value, blank) => (blank.counts ? countText(blank, value) : number(value)),
   text: (state, value) => t('triggers.quoted', { text: value }),
@@ -83,7 +85,7 @@ export const choicesIn = (fields, field) => Object.entries(fields).filter(([, ro
  */
 export function partsOf(state, { recipe, values }) {
   const row = recipeOf(recipe);
-  const parts = row[language()].split(/(\{\w+\})/).filter(Boolean).map(part => {
+  const parts = wordsOf(row, values).split(/(\{\w+\})/).filter(Boolean).map(part => {
     const field = /^\{(\w+)\}$/.exec(part)?.[1], blank = row.fields[field], value = values[field];
     if (!field) return { text: part };
     if (value === undefined) return { field, text: emptyText(field, row, values) };
@@ -93,6 +95,10 @@ export function partsOf(state, { recipe, values }) {
   });
   return smoothed(parts);
 }
+
+/** The words of a sentence, with those of the settings that are only said when they have a value, at the place of `{?field}`. */
+const wordsOf = (row, values) => row[language()].replace(/\{\?(\w+)\}/g, (mark, field) => (
+  values[field] === undefined ? '' : row.fields[field].said[language()]));
 
 const VOWEL = /^[aeiouyàâäéèêëîïôöûüh]/i;
 

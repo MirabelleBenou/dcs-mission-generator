@@ -13,6 +13,7 @@
  *   hour by which they have to, `lateS` that of the patrol that comes after it
  */
 import { distance } from '../core/geo.js';
+import { limitOf } from '../core/lift-hour.js';
 import { notesOf } from '../core/triggers/notes.js';
 
 const SAME_PLACE_M = 400;
@@ -85,7 +86,7 @@ const TOLD = {
     const isComing = all.some((g) => g.meta?.slot === 'late' && !g.dead && g.route.length > 1);
     // somebody may have moved the drop-off since: what the first flight is told is where the men get off
     const { x, y } = notesOf(state).find(({ id, values }) => lift.sentences?.includes(id) && isPlace(values?.to))?.values.to ?? lift.drop;
-    return { place: { x, y }, byS: lift.byS, lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
+    return { place: { x, y }, byS: limitOf(state, lift), lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
   },
   airDefence: () => ({}),
   support(summary, group, all, side) {

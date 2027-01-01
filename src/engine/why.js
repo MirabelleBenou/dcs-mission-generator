@@ -70,14 +70,14 @@ export const REASONS = {
   FAR_FROM_ENEMY: ['distanceM'],
   OUT_OF_THEIR_REACH: [],
   ALONG_THE_FRONT: [],
-  MEN_GET_OFF: ['men', 'groups'],
-  MEN_IN_TIME: ['atS'],
+  MEN_GET_OFF: ['men', 'groups', 'place', 'distanceM', 'headingDeg'],
+  MEN_IN_TIME: [],
   MEN_WAIT: ['men', 'type'],
   MEN_AT_THE_BASE: ['base', 'distanceM'],
   OPEN_GROUND: ['clearM'],
   OUT_OF_RANGE_THERE: ['distanceM'],
   BESIDE_THE_WAY: [],
-  COMES_TOO_LATE: ['atS'],
+  COMES_TOO_LATE: [],
   TRIPS: ['trips', 'groups'],
   LANDS_AT: ['minutes'],
 };
@@ -160,13 +160,14 @@ export function whyObjective(world, scene) {
 
 const minutesOf = (seconds) => round(seconds / 60);
 
-/** The place where men are taken: how many, by what hour, and what keeps it safe. */
+/** The place where men are taken: how many, from where, and what keeps it safe. `MEN_IN_TIME` says no hour: the mission has it. */
 function whyLanding(world, { objective, bases: [base], story: { byS } }) {
   const { pickup, given } = objective, squads = pickup.zones.flatMap((zone) => zone.squads), metres = distance(base, objective);
   return [
     ...(given ? [because(world.order.objective.isKept ? 'KEPT_FROM_LAST_DRAW' : 'CHOSEN_BY_YOU')] : []),
-    because('MEN_GET_OFF', { men: squads.reduce((sum, { units }) => sum + units.length, 0), groups: squads.length }),
-    ...(byS === undefined ? [] : [because('MEN_IN_TIME', { atS: world.order.startS + byS })]),
+    because('MEN_GET_OFF', { men: squads.reduce((sum, { units }) => sum + units.length, 0), groups: squads.length,
+      ...nearPlace(world.terrain, pickup)[0]?.params }),
+    ...(byS === undefined ? [] : [because('MEN_IN_TIME')]),
     ...nearPlace(world.terrain, objective),
     because('FLIGHT_FROM_BASE', { base: nameOf(base), distanceM: round(metres), minutes: round(metres / 1000 / world.players.kmh * 60) }),
     because('OPEN_GROUND', { clearM: OPEN_GROUND_M }), because('OUT_OF_RANGE_THERE', { distanceM: OUT_OF_RANGE_M }),
@@ -184,9 +185,9 @@ export function whyMen(world, { objective: { pickup }, bases: [base] }, { type, 
   ];
 }
 
-/** The patrol that reaches the drop-off once the men have had their time. */
+/** The patrol that reaches the drop-off once the men have had their time: the draw notes its hour in `lift`. */
 export const whyLate = (world, { objective }, plan) => [
-  because('COMES_TOO_LATE', { atS: world.order.startS + plan.comesS }),
+  because('COMES_TOO_LATE'),
   because('ON_THE_ROAD', { lengthM: round(plan.lengthM), network: world.terrain.roads.coverage(plan) }),
   ...nearPlace(world.terrain, plan), fromObjective(objective, plan),
 ];
