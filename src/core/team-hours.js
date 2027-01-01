@@ -11,8 +11,10 @@ import { ENTRIES, deedOf, entriesOf, withConditions } from './entries.js';
 import { distance } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
 import { LANDS, pointsOf, putRoute } from './route.js';
+import { moveFight } from './fight-hour.js';
 import { moveLimit } from './lift-hour.js';
-import { fromMiddle, hotStartMinOf, startUpMinOf } from './session.js';
+import { SHIP_POINT, fromMiddle, hotStartMinOf, startUpMinOf } from './session.js';
+import { shipThen } from './ship-return.js';
 import { leftFrom } from './starts.js';
 import { withMeta } from './state.js';
 import { teamOf } from './team.js';
@@ -155,7 +157,14 @@ function held(ctx, { before, after, id, member, asked = {}, isFree = false, isSt
     const point = isFree ? assign(marked, { [FREED]: undefined }) : marked;
     if (i === 0) return isStartOurs ? assign(point, { ETA: startS }) : point;
     const { timeLocked, etaS } = route[i],
-      wasS = ours[i];
+      wasS = ours[i],
+      ship = i > 1 && wasS !== null ? backToShip(after, was.route, route, { i, fromS: hourS, speedKmh: speeds[i] }) : null;
+    if (ship) {
+      hourS = ship.atS;
+      const place = { x: ship.x, y: ship.y };
+      written.push({ i, wasS, isS: hourS, place });
+      return assign(point, { ...place, speed: speeds[i] / KMH, speed_locked: true, ETA: hourS, ETA_locked: true });
+    }
     if (i > 1) hourS += flies(i - 1, i);
     if (timeLocked && wasS === null) {
       hourS = etaS;
@@ -175,6 +184,20 @@ function held(ctx, { before, after, id, member, asked = {}, isFree = false, isSt
   const flight = isTheirs ? toldOf(noted, { route: now, member, key, readyS, engines, until, isAi: !is.players }) : null,
     changes = isDone ? { written, startS: isStartOurs ? startS : undefined, count: now.length - 1 } : {};
   return withNotes(state ?? after, { ...notes, flight, ...changes });
+}
+
+/**
+ * Where the ship of a flight is when it comes back later or sooner than it was to, when this point is the one that says so: it does as much
+ * over the objective as before, and the ship has gone on meanwhile. Null for any other point, and when nothing of it changed.
+ */
+function backToShip(state, was, is, { i, fromS, speedKmh }) {
+  const before = was.findIndex(({ name }) => name === SHIP_POINT);
+  if (is[i].name !== SHIP_POINT || i !== is.length - 2 || before < 1) return null;
+  const isAsBefore = isSame(fromS, was[before - 1].etaS) && distance(was[before - 1], is[i - 1]) < SAME_PLACE_M;
+  if (isAsBefore && Math.abs(speedKmh - was[before].speedKmh) < 1) return null;
+  const waitS = was[before].etaS - was[before - 1].etaS - flyingOf(was, speedsAsWritten(was))(before - 1, before);
+  const { x, y } = is[i - 1];
+  return shipThen(state, is.at(-1).padUnitId, { x, y, etaS: fromS, speedKmh, waitS: Math.max(0, waitS) });
 }
 
 /** The state with these points in a group that was changed already, or null when an hour that somebody fixed does not allow it. */
@@ -223,7 +246,7 @@ function withNotes(state, { id, member, flight, written = [], startS, given, cou
     pointNow = (point, i) => {
       const { etaS, ...rest } = point ?? {},
         at = written.find(({ i: k, wasS }) => (wasS === null ? isKnown && k === i + 1 : Number.isFinite(etaS) && isSame(wasS, etaS)));
-      if (at) return { ...rest, etaS: at.isS };
+      if (at) return { ...rest, ...at.place, etaS: at.isS };
       return Number.isFinite(etaS) && isGiven(etaS) ? rest : point;
     },
     points = note?.points.map(pointNow);
@@ -349,7 +372,7 @@ export function moveTeamHour(ctx, groupId) {
     const wanted = { ...member, wantedS: member.wantedS + byS };
     state = held(ctx, { before: state, after: state, id, member: wanted, isStaying: member === late });
   }
-  const moved = moveLimit(ctx, state, byS);
-  const changed = [...members.map(({ group: { id } }) => ({ kind: 'group', id })), ...moved.changed];
-  return { state: asUntouched(before, moved.state), byS, changed };
+  const moved = moveLimit(ctx, state, byS), fight = moveFight(ctx, moved.state, byS);
+  const changed = [...members.map(({ group: { id } }) => ({ kind: 'group', id })), ...moved.changed, ...fight.changed];
+  return { state: asUntouched(before, fight.state), byS, changed };
 }

@@ -27,8 +27,10 @@ export function heldSites(state, tables, isNamed = () => false) {
   const drawn = groups(state).filter(isDrawn);
   const held = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
   const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
-  const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
-  if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  for (const pair of [friendsId === undefined ? [] : [groupId, friendsId], ...notesOf(state).signals.map(({ waits = [] }) => waits)]) {
+    const atGrips = drawn.filter(({ id }) => pair.includes(id)).map(siteOf);
+    if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  }
   // a flight that stays where it is keeps the pad that it stands on
   const isStaying = staysIn(state, held);
   const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
@@ -62,11 +64,13 @@ function liftsStaying(state, tables, held) {
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
  * @returns {{ state: object, removals: { op: string, input: object }[], kept: object[], objective: object, last: object,
- *             fromSunk: object[], heldSides: object[], signals: object[], lifts: import('../core/carriage.js').Carriage[] }}
+ *             fromSunk: object[], heldSides: object[], signals: object[], fights: object[],
+ *             lifts: import('../core/carriage.js').Carriage[] }}
  *   state: the mission without what goes away; removals: the operations that take it away; kept: the groups of earlier draws that stay;
  *   objective: that of the order, or the last one when its site stays; last: what the last draw noted, `waits` being the fights that
  *   waited for its flights; heldSides: of the airfields that it
  *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay;
+ *   fights: those of two forces that stay, and that this draw is not about: they go on waiting;
  *   lifts: whom the flights that keep their way take, and where
  */
 export function clearLastDraw(before, order, { terrain, tables }) {
@@ -89,12 +93,18 @@ export function clearLastDraw(before, order, { terrain, tables }) {
     ...state.meta.targets.filter((t) => t.source === 'generated' && t.id !== objective.targetId).map(({ id }) => ({ kind: 'target', id })),
   ];
   // what carries the men is written again around them: it brings back those who would appear, whatever stays
-  // a fight waits for the flights of this draw: what made it wait for those of the last one is written again
+  // the fight that this draw is about waits for its flights: what made it wait for those of the last one is written again
   const waits = signals.filter((s) => s.waits), staying = signals.filter((s) => !s.waits && keptSites.has(s.site));
+  const isThere = (id) => all.some((g) => g.id === id) && !leaving.some((g) => g.id === id);
+  const isAbout = (pair) => order.genre === 'support' && pair.includes(objective.groupId);
+  const fights = waits.filter((s) => s.waits.every(isThere) && !isAbout(s.waits));
   const removals = [
     ...sentencesIn(state, last.carried, tables).map((sentenceId) => ({ op: 'delete_trigger', input: { sentenceId } })),
-    ...signals.filter((s) => !staying.includes(s)).map(({ sentenceId }) => ({ op: 'delete_trigger', input: { sentenceId } })),
+    ...signals.filter((s) => !staying.includes(s) && !fights.includes(s))
+      .map(({ sentenceId }) => ({ op: 'delete_trigger', input: { sentenceId } })),
     ...(refs.length ? [{ op: 'delete_objects', input: { refs, evenIfReferenced: true } }] : []),
+    ...fights.flatMap(({ sentenceId, values }) => stillWaitedFor(values, isThere)
+      .map((left) => ({ op: 'set_trigger', input: { sentenceId, values: left } }))),
   ];
   const without = removals.reduce((from, { op, input }) => run(from, op, input), state);
   const sides = airbaseSides(state);
@@ -108,9 +118,21 @@ export function clearLastDraw(before, order, { terrain, tables }) {
     removals: [...lively, ...removals], kept, objective, last: { ...last, waits },
     /** The flights whose ship goes away, as they were on it: only what they were says whose their route and their start are. */
     fromSunk: all.filter((g) => sunk.includes(g.route[0]?.padUnitId)),
-    signals: staying, lifts,
+    signals: staying, fights: fights.map(({ values, ...note }) => note), lifts,
     heldSides: last.airbases.filter((a) => sides[a.airbaseId] !== undefined && !lent.includes(a)),
   };
+}
+
+/**
+ * What a fight that goes on waiting waits for once some of its flights are gone: those that are still there, or any aircraft of the side.
+ * @returns {object[]} the values to change, or nothing when everybody is there
+ */
+function stillWaitedFor({ flights = [], others = [] }, isThere) {
+  const [now, later] = [flights, others].map((ids) => ids.filter(isThere));
+  if (now.length === flights.length && later.length === others.length) return [];
+  const isLater = now.length > 0 && later.length > 0, left = now.length ? now : later;
+  return [{ flights: left.length ? left : null, others: isLater ? later : null,
+    ...(!isLater && { othersAfterS: null, othersM: null }) }];
 }
 
 /** What the mission strikes stays as long as its site does, unless the order now wants another sort of objective, or one elsewhere. */
@@ -133,7 +155,10 @@ const isSameWish = (now, then) => !then || then.groupId !== undefined || then.ta
 function signalsIn(state, last, tables) {
   if (!last.signals.length) return [];
   const { sentences } = runOperation({ state, terrain: null, tables }, 'list_triggers', {});
-  return last.signals.filter(({ sentenceId }) => sentences.some((s) => s.id === sentenceId));
+  return last.signals.flatMap((signal) => {
+    const sentence = sentences.find(({ id }) => id === signal.sentenceId);
+    return sentence ? [signal.waits ? { ...signal, values: sentence.values } : signal] : [];
+  });
 }
 
 /** Those of these sentences that the mission still has. */
@@ -153,7 +178,8 @@ function notesOf(state) {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
     routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
-    signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'),
+    signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'
+      && (s.waits === undefined || Array.isArray(s.waits))),
     // what each flight went for
     aimOf: (group) => {
       const targetId = partIn(state.meta.generator, group)?.targetId;

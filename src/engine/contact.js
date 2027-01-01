@@ -193,18 +193,18 @@ function seesEnough(terrain, ours, theirs) {
 /** How far apart two forces are, from the one of each that is the nearest to the other. */
 export const apartM = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b) => distance(a, b))));
 
-/** How far a force drives, its first vehicle to its place on the line, before the first shot, which is fired at `rangeM`. */
+/** How far a force drives, its first vehicle to its place on the line, before the first shot, fired at `rangeM`; null: nobody fires. */
 function metresToFight(units, to, foes, rangeM) {
   const [from] = units;
   const lengthM = distance(from, to);
-  for (let metres = 0; metres < lengthM;) {
+  for (let metres = 0; ;) {
     const by = { x: (to.x - from.x) * metres / lengthM, y: (to.y - from.y) * metres / lengthM };
     const leftM = apartM(units.map((u) => ({ x: u.x + by.x, y: u.y + by.y })), foes) - rangeM;
     if (leftM <= 0) return metres;
+    if (metres === lengthM) return null;
     // nobody drives further than that before it is on
-    metres += Math.max(1, Math.floor(leftM / FIGHT_STEP_M)) * FIGHT_STEP_M;
+    metres = Math.min(lengthM, metres + Math.max(1, Math.floor(leftM / FIGHT_STEP_M)) * FIGHT_STEP_M);
   }
-  return lengthM;
 }
 
 /** What lies between two forces: `road`, `water`, or null for nothing but fields. */
@@ -273,7 +273,7 @@ function startOf(world, random, roll, place, foe, side, base) {
     // whether they see each other from there is asked last: it costs the most
     if (!start || apartM(start.units, foe.units) < outOfRangeM) continue;
     const fightM = metresToFight(start.units, place, foe.units, rangeM);
-    if (fightM < ADVANCE.leastM || !fits(terrain, start.units, place, foe.units)) continue;
+    if (fightM === null || fightM < ADVANCE.leastM || !fits(terrain, start.units, place, foe.units)) continue;
     const [slowest, fastest] = ADVANCE.kmh, heldKmh = fightM / (ADVANCE.minutes * 60) * 3.6;
     const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / held)) * 10) / 10;
     return { from: { x: from.x, y: from.y }, to: { x: place.x, y: place.y }, units: start.units, radiusM: roll.radiusM, speedKmh };
@@ -311,12 +311,13 @@ export function withAdvance(objective) {
 /**
  * What the briefing and the triggers need to know: who comes to whom, where our force fights, when the first shot is fired.
  * @param {number} atS its hour, in seconds from the start of the mission
- * @param {number} [drivesS] for two forces that wait for the players: how long after they are let go
+ * @param {{ drivesS: number, opensS: number }} [waits] for two forces that wait for the players: how long after they are let go; `opensS`:
+ *   the same for the first shot of all, since tanks open with high explosive from much further than they are counted on to hit
  */
-export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, drivesS) {
+export function contactOf({ friends: { x, y, line = null }, advance, strength: { own, foe } }, atS, waits) {
   return {
     stance: advance && advance.by === 'friends' ? 'advances' : 'holds', x, y, line, atS,
-    ratio: Math.round(foe / own * 100) / 100, ...(drivesS !== undefined && { waits: { drivesS } }),
+    ratio: Math.round(foe / own * 100) / 100, ...(waits && { waits }),
   };
 }
 

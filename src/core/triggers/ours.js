@@ -137,10 +137,11 @@ export function writeSentence(ctx, state, { id, recipe, name, values, made }, ol
     beside = isCarried && !values.from && stepBeside(ctx, state, menOfValues(state, values), values.to, old?.made.beside),
     from = fromZoneOfValues(state, values, { beside: beside || undefined }),
     [ready, fromZoneId] = putCircle(ctx, zoned, { id: old?.made.fromZoneId }, name, from),
-    { state: peopled, groupIds } = from ? putArrivals(ctx, ready, values, old, from, moved) : { state: ready };
+    { state: peopled, groupIds } = isCarried ? putArrivals(ctx, ready, values, old, from, moved) : { state: ready };
   const own = { ...(zoneId && { zoneId }), ...(fromZoneId && { fromZoneId }), ...(groupIds && { groupIds }), ...(beside && { beside }) },
     sentence = { id, recipe, name, values, made: { keys: { ...made?.keys, ...keys }, ...own, ...named } };
-  const next = putRules(peopled, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
+  const ruled = putRules(peopled, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence)),
+    next = from ? ruled : withoutZone(ruled, old?.made.fromZoneId);
   return holdGroup(old ? release(next, old) : next, sentence, old);
 }
 
@@ -149,12 +150,15 @@ export function removeSentence({ tables }, state, sentence) {
   const { keys, zoneId, fromZoneId, groupIds = [] } = sentence.made,
     [unworded] = sentence.recipe === SCRIPTS ? [state] : putTexts(state, {}, keys),
     unruled = putRules(unworded, tables.triggerCatalog, sentence.places, []);
-  const cleared = [zoneId, fromZoneId].reduce((next, id) => {
-    const zone = id && zoneTable(next, id);
-    return zone && !isCited(next, 'zone', id) ? putZone(next, zone, null) : next;
-  }, unruled);
+  const cleared = [zoneId, fromZoneId].reduce(withoutZone, unruled);
   const left = groupIds.filter((id) => !isCited(cleared, 'group', id));
   return withNotes(release(withoutArrivals(cleared, left), sentence), othersThan(state, sentence.id));
+}
+
+/** The state without a zone that was made for a sentence, unless something else names it. */
+function withoutZone(state, id) {
+  const zone = id && zoneTable(state, id);
+  return zone && !isCited(state, 'zone', id) ? putZone(state, zone, null) : state;
 }
 
 function othersThan(state, id) {

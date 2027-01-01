@@ -22,6 +22,7 @@ export const LOAD_AT = ['start', 'afterLibraries'];
 const MESSAGE_S = 15;
 const CHOSEN = 1,
   ANSWERED = 2;
+const CAME = 1;
 const UNIT_TYPES = { plane: 'AIRPLANE', helicopter: 'HELICOPTER' };
 const SMOKE_COLOURS = { green: '0', red: '1', white: '2', orange: '3', blue: '4' };
 
@@ -107,10 +108,16 @@ const WRITERS = {
     once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
-  fightWaits: (values, made) => {
-    const both = [values.groupId, values.otherId],
-      switched = (predicate) => both.map((group) => ({ predicate, group }));
-    return [once([after(1)], switched('a_group_off')), once(anyOf(fromSecond2(nearOne(values, made))), switched('a_group_on'))];
+  // `others` are there too early for the rest: that they came, within a wider zone, is remembered, and only counts from their hour on
+  fightWaits: (values, made, flag) => {
+    const { groupId, otherId, others: flights, othersAfterS } = values,
+      switched = (predicate) => [groupId, otherId].map((group) => ({ predicate, group }));
+    const asleep = once([after(1)], switched('a_group_off')),
+      wakes = fromSecond2(nearOne(values, made));
+    if (!flights) return [asleep, once(anyOf(wakes), switched('a_group_on'))];
+    const passed = fromSecond2(nearOne({ flights }, { zoneId: made.fromZoneId })),
+      comes = once(anyOf(passed), [{ predicate: 'a_set_flag_value', flag, value: CAME }]);
+    return [asleep, comes, once(anyOf([...wakes, [after(othersAfterS), flagIs(flag, CAME)]]), switched('a_group_on'))];
   },
   flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
     once(anyOf(unitIds.map((unit) => landedIn(unit, zoneId))), message(side, keys.text)),

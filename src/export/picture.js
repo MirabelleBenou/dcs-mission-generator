@@ -435,6 +435,7 @@ function toldOf(context, story) {
     genre,
     stance,
     atS: atS === null || !isTold ? null : hour(atS),
+    ...(story.waits && { waits: story.waits }),
     isUrgent,
     troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,

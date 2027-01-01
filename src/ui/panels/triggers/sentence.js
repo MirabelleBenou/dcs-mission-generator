@@ -94,8 +94,8 @@ function details(app, sentence) {
 }
 
 /** Its zone is the user's to move, unless it goes with a group: then it is said, and that nobody has seen it in DCS yet. */
-function aboutZone({ state }, { zoneId, fromZoneId }) {
-  if (fromZoneId) return t('triggers.zonesMove');
+function aboutZone({ state }, { recipe, zoneId, fromZoneId }) {
+  if (fromZoneId && recipe === 'troopsCarried') return t('triggers.zonesMove');
   const { linkedTo } = zones(state).find(({ id }) => id === zoneId);
   return linkedTo === null ? t('triggers.zoneMoves') : t('triggers.zoneRolls', { name: groupTitle(groupOfUnit(state, linkedTo)) });
 }

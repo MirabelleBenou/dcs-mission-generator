@@ -1,5 +1,5 @@
 {
-"note":"The sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. A field that is `aside` has no blank: it is a setting under the sentence; with `said`, its words come at the place of `{?field}` once it has a value, and a time is then that of the clock. In a text, `{men}`, `{kg}` and `{s}` become the men of a load, their mass and the wait. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
+"note":"The sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. A field that is `aside` has no blank: it is a setting under the sentence; with `said`, its words come at the place of `{?field}` once it has a value, and a time is then that of the clock. In a text, `{men}`, `{kg}` and `{s}` become the men of a load, their mass and the wait. Distances are in metres and times in seconds; shownIn says what the screen shows. `more` is a second sentence, told when its `field` is filled; `facing` names the field whose group is of the other side. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
 "traps":{
 "ONLY_THOSE_OF_THE_TEAM":{"fr":"Elle compte les groupes des phrases « Emmener des troupes » que le tirage a écrites avec elle. Un transport ajouté ensuite compte à part.","en":"It counts the groups of the “Carry troops” sentences that the draw wrote with it. A transport that is added later counts apart."},
 "ONLY_THOSE_OF_THE_AI":{"fr":"Pour les hommes qu’un vol de l’IA emmène, ou qui marchent. Ceux de « Emmener des troupes » n’arrivent jamais eux-mêmes : d’autres paraissent à leur place.","en":"For men whom a flight of the AI takes, or who walk. Those of “Carry troops” never arrive themselves: others appear in their place."},
@@ -65,10 +65,13 @@
 "distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":15000},
 "afterS":{"type":"seconds","shownIn":"min","min":3,"max":86400,"default":1800},
 "side":{"type":"side"}}},
-"fightWaits":{"unseen":true,"title":{"fr":"Un combat attend les joueurs","en":"A fight waits for the players"},"fr":"{groupId} et {otherId} restent inertes, et le combat s’engage quand {flights} arrive à moins de {distanceM}.","en":"{groupId} and {otherId} stay inert, and the fight begins when {flights} comes within {distanceM}.","traps":["BOTH_ARE_INERT","WATCHES_THE_SIDE"],"fields":{
-"groupId":{"type":"group","categories":["vehicle"]},
-"otherId":{"type":"group","categories":["vehicle"]},
+"fightWaits":{"unseen":"players","title":{"fr":"Un combat attend les joueurs","en":"A fight waits for the players"},"fr":"{groupId} et {otherId} restent inertes, et le combat s’engage quand {flights} arrive à moins de {distanceM}.","en":"{groupId} and {otherId} stay inert, and the fight begins when {flights} comes within {distanceM}.","more":{"field":"others","fr":" La venue de {others} à moins de {othersM}, même plus tôt, suffit à partir de {othersAfterS} de mission.","en":" From {othersAfterS} into the mission, it is enough that {others} came within {othersM}, however early."},"traps":["BOTH_ARE_INERT","WATCHES_THE_SIDE"],"fields":{
+"groupId":{"type":"group","categories":["vehicle"],"facing":"otherId"},
+"otherId":{"type":"group","categories":["vehicle"],"facing":"groupId"},
 "flights":{"type":"groups","categories":["plane","helicopter"],"most":12,"optional":true,"none":{"fr":"un joueur","en":"a player"}},
+"others":{"type":"groups","categories":["plane","helicopter"],"most":12,"optional":true,"aside":true,"hidden":true},
+"othersAfterS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"optional":true,"aside":true,"hidden":true},
+"othersM":{"type":"metres","shownIn":"km","min":50,"max":200000,"optional":true,"aside":true,"hidden":true},
 "distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":9000},
 "side":{"type":"side"}}},
 "flightLanded":{"unseen":true,"title":{"fr":"Un vol se pose","en":"A flight lands"},"fr":"Quand {flightId} se pose à moins de {distanceM} de {around}, afficher {text}.","en":"When {flightId} lands within {distanceM} of {around}, show {text}.","traps":["NEEDS_A_FLIGHT"],"fields":{

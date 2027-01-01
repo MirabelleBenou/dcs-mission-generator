@@ -11,7 +11,8 @@ import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { nameOfStop, shortOf, wordsFor, writeCarriages, writeMen } from './boarding.js';
 import { altitudeOf } from './climb.js';
-import { tieTo, whereAt } from './decks.js';
+import { whereAt } from '../core/ship-return.js';
+import { tieTo } from './decks.js';
 import { isBackToShip } from './flights.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
@@ -83,7 +84,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const { site, friends, ...objective } = writeObjective(context, drawn.airfield);
   push('set_objective', objective);
   const fight = { site, friends, enemy: objective.groupId };
-  const signals = [...world.mission.signals, ...writeSignal(context, fight)];
+  const signals = [...world.mission.signals, ...world.mission.fights, ...writeSignal(context, fight)];
   if (scene.base.pad?.isNew) context.padId = writeFarp(context, scene);
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
@@ -168,11 +169,14 @@ function writeSignal({ world, scene, push }, { site, friends, enemy }) {
 function writeWaiting({ world, scene, push }, { site, friends, enemy }, written) {
   const { contact } = scene.story;
   if (!contact?.waits) return [];
-  const { distanceM, slots } = contact.waits, recipe = 'fightWaits', { lang, side } = world.order;
-  const [groupId, otherId] = contact.stance === 'advances' ? [enemy, friends] : [friends, enemy];
-  const flights = slots?.map((slot) => written[slot].ref ?? scene.flights.find((f) => f.slot === slot)?.group?.id).filter(Boolean);
+  const { distanceM, slots, later, around } = contact.waits, recipe = 'fightWaits', { lang, side } = world.order;
+  const [groupId, otherId] = around === 'enemy' ? [enemy, friends] : [friends, enemy];
+  const idsOf = (some) => some?.map((slot) => written[slot].ref
+    ?? [...scene.flights, ...scene.others].find((f) => f.slot === slot)?.group?.id).filter(Boolean);
+  const flights = idsOf(slots), others = flights?.length ? idsOf(later?.slots) : [];
   const index = push('add_trigger', { recipe, name: world.tables.triggerRecipes.recipes[recipe].title[lang],
-    values: { groupId, otherId, distanceM, side, ...(flights?.length && { flights }) } });
+    values: { groupId, otherId, distanceM, side, ...(flights?.length && { flights }),
+      ...(others?.length && { others, othersAfterS: later.afterS, othersM: later.withinM }) } });
   return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', waits: [groupId, otherId] }];
 }
 

@@ -9,7 +9,7 @@ import { readyMin, settleHours, waitForOwnHours } from './hours.js';
 import { ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
 import { startUpMinOf } from '../core/session.js';
 import { startMarch } from './march.js';
-import { opensAtM } from './strength.js';
+import { firstShotAtM, opensAtM } from './strength.js';
 import { wakesBeforeS } from './waiting.js';
 
 /** The others come once the hunters have done their work, and before the smoke is gone. */
@@ -132,8 +132,10 @@ const SETTLE = {
     const timed = advance && !isThere ? withAdvance(objective) : objective;
     const [ours, theirs] = [timed.friends, timed].map((force) => (force.group ?? force).units);
     const [comes, stands] = advance?.by === 'friends' ? [ours, theirs] : [theirs, ours];
-    const drivesS = fightS(world, opensAtM(stands, comes, world.tables), timed, timed.friends);
-    const contact = hasOwnHour ? contactOf(objective, drivesS) : contactOf(objective, arrivalS - wakesBeforeS(drivesS) + drivesS, drivesS);
+    const [drivesS, opensS] = [opensAtM, firstShotAtM].map((rangeOf) => (
+      fightS(world, rangeOf(stands, comes, world.tables), timed, timed.friends)));
+    const contact = hasOwnHour ? contactOf(objective, drivesS)
+      : contactOf(objective, arrivalS - wakesBeforeS(drivesS) + drivesS, { drivesS, opensS: Math.min(opensS, drivesS) });
     // those who wait for the players are met whenever these come; a force that has its hour is met as it opens fire, at the soonest
     const meeting = { x, y, atS: hasOwnHour ? Math.max(arrivalS, contact.atS) : arrivalS };
     const start = advance && startOf(advance.by === 'friends' ? timed.friends : timed);

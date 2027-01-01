@@ -22,6 +22,7 @@ import { freeName, usedNames } from '../edit.js';
 import { carriages } from '../carriage.js';
 import { arrivalM } from '../transport.js';
 import { groups } from '../views.js';
+import { FACING_M } from './fight-check.js';
 import { awayFromWay, comesInS, firstPassed, hourToBeMet, isMet, meetsAtS, meetsFighters } from './hours.js';
 import { sentencesOf } from './ours.js';
 import { placeOf, rolls, shortOf, startValues } from './recipes.js';
@@ -350,8 +351,6 @@ const STARTS = {
 /** The sentences that start from a thing of the map, and not from the list of the triggers: what one has to choose there. */
 export const FROM_THE_MAP = { troopsCarried: 'troops', loadDelivered: 'load', troopsTogether: 'team' };
 
-/** Two forces this near are there for each other. */
-const FACING_M = 15000;
 const CUT = { fr: 'Couper :', en: 'Switch off:' };
 const ROAD_OF = { fr: 'la route de', en: 'the road of' };
 

@@ -283,6 +283,10 @@ function situationLines(picture, words) {
 function heldText(picture, words) {
   const { objective, story, startS } = picture,
     where = whereOf(picture, words, objective.place);
+  if (story?.genre === 'support' && story.waits) {
+    const said = words.say(`situation.support.${story.waits.isInRange ? 'inRange' : story.stance}.waits`, { where });
+    return `${said}${shotsText(picture, words)}`;
+  }
   if (story?.genre === 'support') {
     const key = story.atS ? story.stance : 'fights',
       time = words.time(startS + (story.atS ?? 0));
@@ -296,6 +300,15 @@ function heldText(picture, words) {
   if (objective.ours) return words.say('situation.ours', { where, the: theObjective(words, objective) });
   const form = objective.moves && words.text('things', objective.thing, 'moving') ? 'moving' : 'held';
   return words.ofThing(objective.thing, form, { where, ...namesIn(words, objective) });
+}
+
+/** When the first shots come, of two forces that wait for a flight: after it, and at an hour only if it is on time. */
+function shotsText({ story: { atS, waits }, startS }, words) {
+  const { afterS, isInRange } = waits;
+  if (afterS === null || (isInRange && atS === null)) return '';
+  const values = { minutes: Math.max(1, Math.round(Math.abs(afterS) / 60)), time: words.time(startS + (atS ?? 0)) };
+  const when = isInRange ? '.inRange' : afterS < 0 ? '.before' : '';
+  return words.say(`situation.support.shots${when}${atS === null ? '' : '.onTime'}`, values);
 }
 
 /** Those that the players help. */
