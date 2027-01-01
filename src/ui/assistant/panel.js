@@ -128,12 +128,13 @@ export function buildAssistant(app, terrain) {
       } })));
   }
 
-  const actions = { get isHeld() { return Boolean(desk.working); }, apply: desk.apply, drop: desk.drop, retry: desk.retry,
-    again: desk.again, paste: desk.paste, setup() {
-    isSetup = true;
-    render();
-    thread.scrollIntoView({ block: 'start' });
-  } };
+  const { apply, drop, retry, again, takeAgain, canTake, paste } = desk;
+  const actions = { get isHeld() { return Boolean(desk.working); }, get isWaiting() { return desk.isWaiting; }, apply, drop, retry, again,
+    takeAgain, canTake, paste, setup() {
+      isSetup = true;
+      render();
+      thread.scrollIntoView({ block: 'start' });
+    } };
   /** A text that is being pasted stays as it is, whatever is written around it. */
   const pastes = new WeakMap();
   function viewOf(entry) {

@@ -1,11 +1,11 @@
 /** No script comes in, goes out or is copied by the assistant, by whatever way; and what it is given to read holds none. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { serialize, setIn } from '../../../../src/core/lua.js';
+import { get, serialize, setIn } from '../../../../src/core/lua.js';
 import { runOperation } from '../../../../src/core/ops/registry.js';
 import { withRoot } from '../../../../src/core/state.js';
 import { indexOf } from '../../../../src/core/walk.js';
-import { groupById, groups, tasksAt } from '../../../../src/core/views.js';
+import { groupById, groups, tasksAt, triggers } from '../../../../src/core/views.js';
 import { proposalOf } from '../../../../src/ui/assistant/changes.js';
 import { draftOn, withBatch } from '../../../../src/ui/assistant/draft.js';
 import { hisOperations } from '../../../../src/ui/assistant/put.js';
@@ -107,4 +107,29 @@ test('what he reads says that there is a script, and not what is in it', async (
   assert.ok(!/THE FILE|getByName/.test(answers));
   assert.match(answers, /a script of \d+ characters/);
   assert.ok(groupById(state, 4));
+});
+
+test('what he reads of a trigger of the file says that it runs a script, and not what the script says', async () => {
+  const state = await smallMission(), path = ['trigrules', 2], rule = triggers(state)[1];
+  assert.deepEqual(rule.actions, ['a_do_script']);
+  const lua = { predicate: 'c_lua_predicate', text: LUA, KeyDict_text: LUA }, said = { predicate: 'a_out_text_delay', text: 'Bonjour.' };
+  const root = setIn(setIn(state.docs.mission.root, [...path, 'rules', 2], lua), [...path, 'actions', 2], said);
+  const draft = draftOn(withRoot(state, 'mission', root));
+  const refs = [{ id: 1 }, { id: 2 }, { name: rule.name }].map((ref) => ({ kind: 'trigger', ...ref }));
+  const asked = [['list_objects', { kind: 'trigger' }], ['list_triggers', {}], ['describe_mission', {}],
+    ...refs.map((ref) => ['get_object', { ref }])];
+  const read = asked.map(([question, input]) => JSON.stringify(run(draft, 'read_mission', { question, input }).answer)).join('\n');
+  assert.match(read, /a_do_script","text":"a script of \d+ characters, that is not shown"/);
+  assert.match(read, /"text":"Bonjour\."/, 'a message is no script');
+  assert.doesNotMatch(read, /NOT HIS|getByName/);
+});
+
+test('a script of the file that reads the same text as the briefing is not written again through the briefing', async () => {
+  const state = await smallMission(), root = state.docs.mission.root, key = get(root, 'descriptionText');
+  assert.match(key, /^DictKey_/);
+  const draft = draftOn(withRoot(state, 'mission', setIn(root, ['trigrules', 2, 'actions', 1, 'text'], key)));
+  const writes = ['set_briefing', { situation: 'NOT_HIS()' }], { draft: after, answer } = tries(draft, writes);
+  assert.deepEqual([after === draft, answer.refused, answer.params.why], [true, 'NOT_FOR_ASSISTANT', 'ofMission']);
+  assert.match(answer.says, /scripts of the mission/);
+  assert.equal(tries(draftOn(state), writes).isError, false, 'a briefing of its own is written as one wants');
 });

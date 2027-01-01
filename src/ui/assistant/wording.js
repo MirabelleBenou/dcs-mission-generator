@@ -12,14 +12,14 @@ import { loadTables, typeInfo } from '../../core/tables.js';
 import { airbaseSides, briefing, clock, countriesOfSides, groupById, groupOfUnit, tasksAt, weather, zones } from '../../core/views.js';
 import { sentencesOf } from '../../core/triggers/ours.js';
 import { hasProjection, mgrsOf } from '../../export/projection.js';
-import { baseTitle } from '../names.js';
+import { baseTitle, fromPlace } from '../names.js';
 import { cloudsText } from '../panels/weather/clouds.js';
 import { sentenceOf } from '../panels/equipment/words.js';
 import { textOf } from '../panels/triggers/words.js';
 import { groupTitle, objectiveOf, targetTitle } from '../titles.js';
 import { hasText, t } from '../i18n.js';
 import { distanceText, heightText, speedText } from '../units.js';
-import { anyTypeName, composition, hourText, listText, sideName, spoken, taskName } from '../words.js';
+import { anyTypeName, bothWays, composition, hourText, listText, sideName, spoken, taskName } from '../words.js';
 import { hasScript } from './scripts.js';
 import { sourceOf } from './summary.js';
 
@@ -32,12 +32,14 @@ const MOST_BASES = 3, MOST_WORDS = 90;
 /**
  * @param {import('./differences.js').Thing[]} things @param {object} before @param {object} after
  * @param {{ isCounted?: (group: object) => boolean, hasDraw?: boolean }} [how]  the groups that a draw puts are counted, and not named
- * @returns {{ lines: Line[], gone: string[] }}  `gone`: what was in the file that somebody opened, and is there no more, by its name
+ * @returns {{ lines: (Line & { of: string })[], gone: string[] }}  `of`: the kind of thing that a line is about; `gone`: what was in the
+ *   file that somebody opened, and is there no more, by its name
  */
 export function wordsOf(things, before, after, { isCounted = () => false, hasDraw = false } = {}) {
   const ctx = { before, after, isCounted, hasDraw, tables: loadTables(), has: new Set(things.map(({ key }) => key)), gone: [] };
-  const lines = things.flatMap((thing) => (WORDS[thing.kind] ?? other)(thing, ctx));
-  return { lines: lines.filter(Boolean), gone: ctx.gone };
+  const lines = things.flatMap((thing) => (WORDS[thing.kind] ?? other)(thing, ctx).filter(Boolean)
+    .map((line) => Object.assign(line, { of: thing.kind })));
+  return { lines, gone: ctx.gone };
 }
 
 /** The name of a thing in one of these states, or undefined. @param {string} key  as `differences.js` gives it */
@@ -58,6 +60,8 @@ const baseOf = ({ theatre }, id) => {
   const name = loadTables().theatres.theatres[theatre]?.airports?.[id];
   return name ? baseTitle(name) : says('the.base', { id });
 };
+/** « d’Hélistation 10 (HS10) », « from Hama ». @param {string} title  the name of an airfield as the page writes it */
+export const fromBase = (title) => (spoken().lang === 'fr' ? fromPlace(title) : spoken().from(title));
 const short = (text) => (text.length > MOST_WORDS ? `${text.slice(0, MOST_WORDS)}…` : text);
 const quoted = (text) => says('quoted', { text: short(text) });
 /** The mission was read from a file: what it loses may be the work of somebody else. */
@@ -119,8 +123,10 @@ function unitsRule({ was, is, take, title, ...ctx }) {
   take((path) => ids.includes(path[1]) && isUnit('Radio', 'AddPropAircraft', 'AddPropVehicle', 'datalinks', 'hardpoint_racks', 'ropeLength',
     'shape_name', 'category', 'canCargo', 'rate')(path));
   return [fresh.length && line('addUnit', title, made(fresh)), lost.length && line('removeUnit', title, made(lost)),
-    ...eachValue(typed, 'type', title, anyTypeName)];
+    ...typed.map(({ from, to }) => typeLine(title, ...[from, to].map((type) => (type ? anyTypeName(type) : ''))))];
 }
+/** « T-72B → T-55 »: a group that DCS names by its type is named once. */
+const typeLine = (title, was, now) => line('type', title === was ? '' : title, says('becomes', { was, now }));
 
 function nameRule({ was, is, take, title }) {
   const own = take(isOwn('name')), units = take(isUnit('name'));
@@ -137,7 +143,7 @@ function startRule({ was, is, take, title, after }) {
     'parking_landing_id'))), hours = take(isOwn('start_time'));
   if (starts.length) take((path) => (ofFirst(path) && isPoint('alt', 'alt_type', 'speed', 'speed_locked', 'ETA', 'ETA_locked',
     'formation_template')(path)) || isUnit('alt', 'alt_type', 'speed')(path));
-  const [point = {}] = is.route, place = point.airbaseId ? spoken().from(baseOf(after, point.airbaseId)) : null;
+  const [point = {}] = is.route, place = point.airbaseId ? fromBase(baseOf(after, point.airbaseId)) : null;
   const isOther = starts.length > 0 && (point.airbaseId !== was.route[0]?.airbaseId || point.type !== was.route[0]?.type);
   return [starts.length > 0 && line('start', title, place ?? (isOther ? says(point.padUnitId ? 'fromPad' : 'inTheAir') : '')),
     ...hours.map(({ to }) => line('start', title, hourText(clock(after).startS + (to ?? 0))))];
@@ -348,23 +354,30 @@ function countryWords({ leaves }, { before, after, tables }) {
 function dateWords({ leaves }, { after }) {
   const { date, startS } = clock(after), has = (name) => leaves.some(({ path }) => path[0] === name);
   const texts = [has('date') && spoken().date(date), has('start_time') && hourText(startS)];
-  return [{ label: op('date'), detail: texts.filter(Boolean).join(', ') }];
+  return [{ label: has('date') ? op('date') : says('hour'), detail: texts.filter(Boolean).join(', ') }];
 }
 
-const AIR = { atGround: 'wind', at2000: 'wind', at8000: 'wind' };
+/** The winds as DCS has them, in the order of `weather()`, each with the words that say how high it blows. */
+const WINDS = ['atGround', 'at2000', 'at8000'];
 /** The sky, then each number with the value that it has. */
 function weatherWords({ leaves }, { after }) {
   const now = weather(after), names = new Set(leaves.map(({ path }) => path[1]));
   const has = (...some_) => some_.some((name) => names.delete(name));
   const texts = [has('clouds', 'type_weather', 'atmosphere_type', 'cyclones', 'name', 'halo') && (cloudsText(now) ?? says('sky')),
-    has('wind') && says('wind', { wind: speedText(now.winds?.[0]?.speedKmh ?? 0) }),
+    ...(has('wind') ? windsText(now, leaves) : []),
     has('season') && says('temperature', { degrees: now.temperatureC }), has('qnh') && `${t('weather.qnh')} ${now.qnhHpa} hPa`,
     has('groundTurbulence') && `${t('weather.turbulence')} ${now.turbulence}`,
     has('fog', 'fog2', 'enable_fog', 'visibility') && t(hasFog(now) ? 'assistant.weather.fog' : 'assistant.weather.noFog'),
     has('dust_density', 'enable_dust') && t('assistant.weather.dust')];
   if (texts.some(Boolean)) names.delete('modifiedTime');
   return [texts.some(Boolean) && { label: op('weather'), detail: texts.filter(Boolean).join(', ') },
-    ...left(leaves.filter(({ path }) => names.has(path[1]) && !(path[1] in AIR)), op('weather'))];
+    ...left(leaves.filter(({ path: [, name, level] }) => names.has(name) || (name === 'wind' && !WINDS.includes(level))), op('weather'))];
+}
+/** Each wind that changes, and no other: where it comes from and how hard it blows. */
+function windsText({ winds }, leaves) {
+  const changed = new Set(leaves.filter(({ path }) => path[1] === 'wind').map(({ path }) => path[2]));
+  return WINDS.flatMap((level, i) => (!changed.has(level) ? [] : says(`wind.${level}`, { wind: speedText(winds[i]?.speedKmh ?? 0),
+    from: bothWays(winds[i]?.fromDeg ?? 0).from })));
 }
 const hasFog = ({ fog }) => Boolean(fog);
 

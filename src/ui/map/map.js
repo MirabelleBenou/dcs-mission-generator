@@ -99,14 +99,18 @@ export function drawMission(app, tapGround) {
       chosen();
       followChoice(app);
     }
+    if (what === 'draft') app.draft?.session.selection.subscribe(redraw);
     if (what !== 'view') redraw();
   });
   for (const listen of [onMode, onDisplay, onLanguage, onUnits]) listen(redraw);
   touch.addEventListener('change', redraw);
   map().on('moveend resize', redraw);
-  map().on('click', () => mode() === 'read' && app.session?.selection.set(null));
+  map().on('click', () => mode() === 'read' && shownIn(app).session?.selection.set(null));
 
-  const touchThing = createTouch(app, () => scene, foldedList, tapGround);
+  const touchMission = createTouch(app, () => scene, foldedList, tapGround);
+  // in a proposal a touch only says what a thing is: it is chosen there, and nothing of the mission is
+  const touchDraft = createTouch({ get session() { return app.draft.session; }, show() {} }, () => scene, foldedList, () => {});
+  const touchThing = (grip, shift) => (app.draft ? touchDraft : touchMission)(grip, shift);
   const drawFrame = createFrame(corners => groupsInFrame(scene, corners));
   const choosing = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
   const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);
@@ -161,7 +165,7 @@ const shownIn = app => (app.draft ? { ...app, ...app.draft, work: app.work ?? NO
 /** A proposal may be there before any mission is open. */
 const NO_WORK = { side: null };
 
-/** All that the layers need to know, once for all of them. Nothing of a proposal is there to be taken: it is neither edited nor read. */
+/** All that the layers need to know, once for all of them. Nothing of a proposal is there to be taken: a touch only says what it is. */
 function sceneOf(app) {
   const { store, session } = app, { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get();
@@ -177,7 +181,7 @@ function sceneOf(app) {
     contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,
     middle: many.size ? middleOfHand(session) : null, lockedInHand: Boolean(held) && isSiteLocked(state, held.group.id),
     groupOfUnit: grip => `group ${groupOfUnit(state, Number(grip.split(' ')[1]))?.id}`,
-    touchable: reading || (editing && takesThings(tool)),
+    becomes: app.draft?.becomes, touchable: reading || isDraft || (editing && takesThings(tool)),
     nameOf: (thing, count = 0) => (held && thing === selected ? heldName(state, held) : nameOf(thing, state, count)) };
 }
 

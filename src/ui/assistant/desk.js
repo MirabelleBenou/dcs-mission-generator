@@ -7,13 +7,18 @@
  * @property {string} [text]      what was asked, or the text to paste
  * @property {string} [say]       the words of the model
  * @property {import('./changes.js').Proposal | null} [proposal]  null when nothing changed
- * @property {'waiting' | 'old' | 'applied' | 'dropped' | 'lost'} [status]  of the proposal
+ * @property {'waiting' | 'old' | 'applied' | 'undone' | 'dropped' | 'lost'} [status]  of the proposal
+ * @property {number} [nth]       of what was applied: as long as its mission is there, it may be undone, and then taken again
  * @property {string} [why]       why it no longer holds
  * @property {string | null} [short]
  * @property {{ dollars: number | null, tokens: number } | null} [spent]  of an answer, or of an error that came after turns were paid
  * @property {string} [code]      of an error
+ * @property {object} [params]    what its sentence needs
  * @property {string} [request]   what to ask again
  * @property {import('./draft.js').Draft} [from]  what a text to paste was prepared on
+ *
+ * @typedef {{ draft: import('./draft.js').Draft, about: object, before: object, after: object }} Applied  a proposal that was applied,
+ *   what its card said besides what changes, and the mission before and after
  */
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -23,7 +28,7 @@ import { refusalText } from '../refusals.js';
 import { createSession } from '../session.js';
 import { embeddedTexts, language, t } from '../i18n.js';
 import { ServiceError, claudeService } from './claude.js';
-import { lostText, proposalOf } from './changes.js';
+import { becomes, lostText, proposalOf } from './changes.js';
 import { attempt, draftOn, isChanged, onMission } from './draft.js';
 import { holdsKey } from './key.js';
 import { NEWS, textToPaste } from './prompt.js';
@@ -54,6 +59,9 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   let about = { refused: [], seen: undefined, request: '' };
   /** What became of each proposal: 'applied', 'dropped', or the one that took its place. A text may come back long afterwards. */
   const fates = new WeakMap();
+  /** @type {Map<number, Applied>} what was applied to the open mission, by the number that its entry has */
+  const applied = new Map();
+  let nth = 0;
 
   const env = () => ({ terrain: app.terrain, tables: loadTables(), language: language(), newSeed, freshState,
     english: embeddedTexts('en') });
@@ -81,7 +89,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     draft = next;
     if (!next) return app.setDraft(null);
     const store = createStore(next.state, { terrain: app.terrain, tables: loadTables() });
-    return app.setDraft({ base: next.base, store, session: createSession({ store }) });
+    return app.setDraft({ base: next.base, store, session: createSession({ store }), becomes: (key) => becomes(next, key) });
   }
 
   function answered({ draft: made, say, refused, short, spent }, { back = '', request = '' } = {}) {
@@ -125,16 +133,17 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       news = '';
     } catch (error) {
       if (!(error instanceof ServiceError)) console.error(error);
-      add({ kind: 'error', code: error instanceof ServiceError ? error.code : 'BROKE', request, spent: error.spent });
+      const { code = 'BROKE', params } = error instanceof ServiceError ? error : {};
+      add({ kind: 'error', code, params, request, spent: error.spent });
     }
     working = null;
     return tell();
   }
 
   const ask = (request) => work(request, async (signal) => {
-    const purse = createPurse(choices.get());
+    const { model, limit } = choices.get(), purse = createPurse({ model, limit });
     try {
-      const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause, purse,
+      const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause, purse, model,
         onDoing: ({ key, params }) => doing(key, params) });
       // the last word may come back as he is told to stop
       if (signal.aborted) throw new ServiceError('STOPPED');
@@ -188,14 +197,52 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     if (!draft || working) return;
     const { state, base } = draft, before = app.store?.state ?? null;
     isApplying = true;
+    const made = { draft, about, before: null, after: state };
     fates.set(draft, 'applied');
-    mark('applied');
+    applied.set(nth += 1, made);
+    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, status: 'applied', nth } : entry));
     news = NEWS.applied;
     propose(null);
     if (!app.store) app.openMission(createStore(base, { terrain: app.terrain, tables: loadTables() }));
+    made.before = app.store.state;
     app.store.replace(state, 'op.assistant');
     isApplying = false;
     onApplied(before);
+    tell();
+  }
+
+  /** An undo that goes back to the mission of before takes what was applied away with it; a redo brings it back. */
+  function followUndo() {
+    const { state } = app.store;
+    const isHere = ({ status, nth: n }) => {
+      const { before, after } = applied.get(n) ?? {};
+      return applied.has(n) && state === (status === 'applied' ? before : after);
+    };
+    if (!thread.some(isHere)) return;
+    thread = thread.map((entry) => {
+      if (!isHere(entry)) return entry;
+      const status = entry.status === 'applied' ? 'undone' : 'applied';
+      fates.set(applied.get(entry.nth).draft, status === 'applied' ? 'applied' : 'dropped');
+      return { ...entry, status };
+    });
+    tell();
+  }
+
+  /** What was applied and then undone waits again, on what the mission is now. */
+  function takeAgain({ nth: n }) {
+    const made = applied.get(n);
+    if (!made || working || draft) return;
+    const held = onMission(made.draft, app.store.state, env());
+    const renew = (entry) => { thread = thread.map((one) => (one.nth === n ? { ...one, nth: undefined, ...entry } : one)); };
+    if (held.ok) {
+      about = made.about;
+      const { refused, seen } = about;
+      if (held.draft !== made.draft) fates.set(made.draft, held.draft);
+      else fates.delete(made.draft);
+      propose(held.draft);
+      renew({ status: 'waiting', proposal: proposalOf(held.draft, env(), refused, seen) });
+      queueMicrotask(() => draft === held.draft && show(draft));
+    } else renew({ status: 'lost', why: lostText(made.draft, app.store.state, held) });
     tell();
   }
 
@@ -220,9 +267,11 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     if (what === 'mission') {
       working?.stop();
       drop();
+      applied.clear();
       news = '';
       return;
     }
+    followUndo();
     if (!draft) return void (news = thread.length ? NEWS.changed : '');
     if (app.store.state === draft.base) return;
     const again = onMission(draft, app.store.state, env());
@@ -252,6 +301,9 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     paste,
     apply,
     drop: () => !working && drop(),
+    takeAgain,
+    /** Is what was undone still there to be taken? Not once its mission is closed. */
+    canTake: (entry) => entry.status === 'undone' && applied.has(entry.nth),
     /** The same thing asked once more, on what the mission has become. */
     again: ({ request }) => (choices.get().way === 'paste' ? prepare(request) : ask(request)),
     stop: () => working?.stop(),
