@@ -21,8 +21,8 @@ import { sentencesOf } from '../core/triggers/ours.js';
 import { groupById } from '../core/views.js';
 
 /** How many groups make a success, and of how many, when the flights of players are counted together; null for a flight that is alone. */
-function teamOf(sentences, { teamId }) {
-  const values = sentences.get(teamId)?.values;
+function teamOf(sentences, { countedIn }) {
+  const values = sentences.get(countedIn)?.values;
   return values ? { groups: values.groups, enough: values.enough } : null;
 }
 
@@ -39,7 +39,7 @@ export function transportsOf({ state, tables }, side, placeOf) {
     const told = values && {
       ...{ kg: made.men * values.manKg, enough: values.enough ?? null, team: teamOf(sentences, values) },
       waitS: { from: values.boardS, to: values.leaveS },
-      byS: (sentences.get(values.teamId)?.values ?? values).beforeS ?? null,
+      byS: (sentences.get(values.countedIn)?.values ?? values).beforeS ?? null,
       marks: { from: values.fromMark, to: values.toMark },
     };
     return [

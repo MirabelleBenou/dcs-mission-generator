@@ -65,7 +65,7 @@ function bySentence({ world: { tables, order: { lang, side } }, scene, push }, {
   const recipe = recipeOf(tables, RECIPE), enough = enoughOf(troops.length);
   const { late, failed, ...itsWords } = words;
   // in a team, its own sentence says when its men are down, and that of the team has the success, the hour and the points
-  const ends = team ? { ...itsWords, points: 0, teamId: team.sentenceId }
+  const ends = team ? { ...itsWords, points: 0, countedIn: team.sentenceId }
     : { ...words, beforeS: scene.story.byS, ...(enough < troops.length && { enough }) };
   const values = { ...ends, flightId: groupId, troops, to: placeOf(drop), from: placeOf(pickup), side, radiusM: MARK_RADIUS_M };
   return `$${push('add_trigger', { recipe: RECIPE, name: recipe.title[lang], values })}.sentenceId`;

@@ -120,7 +120,7 @@
 "late":{"type":"text","optional":true,"aside":true,"start":{"fr":"L’heure est passée : le transport n’a pas réussi à temps.","en":"The hour has passed: the transport did not make it in time."},"there":{"fr":"{to} : l’heure est passée, ce transport n’a pas réussi à temps.","en":"{to}: the hour has passed, this transport did not make it in time."}},
 "fromMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Prise","en":"Pick-up"}},
 "toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Dépose","en":"Drop-off"}},
-"teamId":{"type":"number","min":1,"max":1000000000,"optional":true,"aside":true,"hidden":true},
+"countedIn":{"type":"number","min":1,"max":1000000000,"optional":true,"aside":true,"hidden":true},
 "side":{"type":"side"}}},
 "troopsTogether":{"unseen":true,"title":{"fr":"Toutes les troupes de l’équipe","en":"All the troops of the team"},"fr":"Une fois {enough} à terre, tous vols de joueurs confondus, afficher {text} et compter {points} points.","en":"With {enough} on the ground, whichever player flight took them, show {text} and count {points} points.","traps":["ONLY_THOSE_OF_THE_TEAM"],"fields":{
 "enough":{"type":"number","min":1,"max":72,"counts":{"fr":["groupe","groupes"],"en":["group","groups"]}},

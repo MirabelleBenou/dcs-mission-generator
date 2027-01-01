@@ -132,9 +132,9 @@ export const togetherRules = ({ enough, groups, points, side, beforeS }, { keys 
  *   one that counts the points, and that of the sentence of its team
  */
 export function carryingRules(values, made, { id, own, points: pointsFlag, teamFlag }) {
-  const { troops, enough = troops.length, points, side, beforeS, teamId } = values,
+  const { troops, enough = troops.length, points, side, beforeS, countedIn } = values,
     { zoneId, fromZoneId, unitIds, groupIds, keys } = made;
-  const flags = { own, ...countersOf(own), ...(teamId && { team: countersOf(teamFlag(teamId)) }) },
+  const flags = { own, ...countersOf(own), ...(countedIn && { team: countersOf(teamFlag(countedIn)) }) },
     wins = winsOf(side, keys.text, points, pointsFlag);
   const isLast = (j) => j === troops.length - 1;
   return [

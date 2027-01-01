@@ -5,6 +5,7 @@ import { carriages } from '../../../src/core/carriage.js';
 import { distance } from '../../../src/core/geo.js';
 import { problemsOf } from '../../../src/core/triggers/check.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
+import { refsOfValues } from '../../../src/core/triggers/recipes.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { flatland } from './flatland.js';
@@ -162,9 +163,11 @@ test('two flights of players are one success: three groups in four, whoever brin
   const team = sentencesOf(after, tables).find(({ recipe }) => recipe === 'troopsTogether'), its = ofPlayers(after);
   assert.deepEqual([team.values.groups, team.values.enough, lift.team.groups, lift.team.enough], [4, 3, 4, 3]);
   its.forEach(({ values }) => {
-    assert.deepEqual([values.teamId, values.points, values.beforeS, values.failed], [team.id, 0, undefined, undefined]);
+    assert.deepEqual([values.countedIn, values.points, values.beforeS, values.failed], [team.id, 0, undefined, undefined]);
     for (const name of ['text', 'lost', 'nobodyLeft', 'fallen']) assert.ok(values[name].startsWith(values.toMark), name);
   });
+  assert.ok(!its.some(({ values }) => refsOfValues(values).some(({ field }) => field === 'countedIn')), 'the number of a sentence is no group');
+  assert.deepEqual(problemsIn(after), []);
   const fewer = done(after, 'delete_trigger', { sentenceId: its[1].id });
   const { values } = sentencesOf(fewer, tables).find(({ id }) => id === team.id);
   assert.deepEqual([values.groups, values.enough], [2, 2], 'a transport that goes takes its groups with it');

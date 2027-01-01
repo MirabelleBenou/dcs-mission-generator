@@ -32,7 +32,7 @@ function radiusIn(tables, { recipe }, zone) {
 
 /** The groups that the sentences of a team still carry, those that are gone left out. */
 const teamIn = (state, tables, id) =>
-  sentencesOf(state, tables).flatMap(({ values }) => (values.teamId === id ? values.troops.filter((one) => groupById(state, one)) : []));
+  sentencesOf(state, tables).flatMap(({ values }) => (values.countedIn === id ? values.troops.filter((one) => groupById(state, one)) : []));
 
 /** The values that a sentence has now: where its zones were put, and those of its groups that are still there. */
 function valuesNow(tables, before, state, { id, recipe, values, made }) {

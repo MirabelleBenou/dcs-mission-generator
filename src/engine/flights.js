@@ -271,7 +271,7 @@ const OFF_THEIR_REACH_M = 600;
 /** What a flight that goes several times flies besides the first one, straight there and back. */
 const againM = ({ lift: { trips } }, { pickup, x, y }) => (trips - 1) * 2 * AGAIN * distance(pickup, { x, y });
 /** On those trips, as on the first one, the way is not a straight line. */
-const AGAIN = 1.1;
+const AGAIN = 1.25;
 
 /**
  * The way of a flight that carries: from its base to its men, and on to where they get off, each at its own mark. `waitS`: how long it

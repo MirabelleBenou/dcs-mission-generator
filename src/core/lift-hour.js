@@ -56,7 +56,7 @@ export function enoughDownAtS(state, tables, sentence) {
 }
 
 /** The transports whose groups a sentence counts together. */
-export const membersOf = (state, tables, id) => sentencesOf(state, tables).filter(({ values }) => values.teamId === id);
+export const membersOf = (state, tables, id) => sentencesOf(state, tables).filter(({ values }) => values.countedIn === id);
 
 /** A group of the draw that sets off so much later, or sooner. */
 function setOffLater(state, id, byS) {

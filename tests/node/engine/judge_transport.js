@@ -84,10 +84,10 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
     if (how === 'ai') return judgeArrival({ flight, troops, to, byS, sentences }, say);
     const sentence = sentences.find(({ id }) => id === sentenceId), { values, made } = sentence,
       problems = problemsOf(after, sentence, null, tables);
-    const { teamId } = values, enough = teamId ? troops.length : shareOf(troops.length);
-    if (teamId ? values.points || values.beforeS || values.failed : byPlayers.length > 1) say('T4 not told as a team', flight.name);
+    const { countedIn } = values, enough = countedIn ? troops.length : shareOf(troops.length);
+    if (countedIn ? values.points || values.beforeS || values.failed : byPlayers.length > 1) say('T4 not told as a team', flight.name);
     if ((values.enough ?? troops.length) !== enough) say('T4 not the share that it should be', flight.name, values.enough);
-    if (!teamId && (values.beforeS !== byS || !values.late)) say('T4 another hour', flight.name, values.beforeS);
+    if (!countedIn && (values.beforeS !== byS || !values.late)) say('T4 another hour', flight.name, values.beforeS);
     if (values.manKg !== MAN_KG || !values.fromMark || !values.toMark || !values.boarding) say('T4 something unsaid', flight.name);
     if (made.groupIds.length !== troops.length) say('T4 somebody would not get off', flight.name);
     if (problems.length) say('T4 the sentence has a problem', flight.name, problems.map(({ code }) => code).join());
@@ -102,7 +102,7 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
       say('T4 not the share of the team', '', `${values.enough} ${values.groups}`);
     if (values.beforeS !== byS || !values.late || !values.failed || !values.text)
       say('T4 the team is told something else', '', values.beforeS);
-    if (sentences.filter((one) => one.values.teamId === id).length !== byPlayers.length) say('T4 somebody is not in the team');
+    if (sentences.filter((one) => one.values.countedIn === id).length !== byPlayers.length) say('T4 somebody is not in the team');
   });
   const loads = mine.reduce((sum, { troops }) => sum + troops.length, 0);
   if (loads !== waiting.length) say('T2 more or fewer than those who wait', '', `${loads} ${waiting.length}`);
@@ -174,7 +174,9 @@ export function judgeTransport({ before, after }, order, result, { terrain, tabl
       say('T8 the hour is too soon', name, `${Math.round(route[drop].etaS / 60)} and ${Math.round(again / 60)} for ${byS / 60}`);
     const homeS = route.at(-1).etaS,
       isSaid = ['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'OWN_HOUR'].some((code) => codes.has(code));
-    if (homeS > order.sessionMin * 60 + 90 && !isSaid) say('T8 home too late', name, Math.round(homeS / 60));
+    // of a team, `judge_joint.js` and `judge_crews.js` say it, with what a large airfield adds to the engines
+    const isAlone = !after.meta.generator.summary.package;
+    if (isAlone && homeS > order.sessionMin * 60 + 90 && !isSaid) say('T8 home too late', name, Math.round(homeS / 60));
     if (load.trips * flight.units.length < load.groups) say('T8 not enough trips', name, `${load.trips} ${load.groups}`);
     // the point of the AI is short of the place where it lands, and from which it leaves
     const flown = flight.players ? route : route.map((p, i) => ({ ...p, ...(i === pick && { x: from.x, y: from.y }),
