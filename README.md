@@ -38,7 +38,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Give life to the bases** in one touch: parked aircraft, trucks, tents and men of the year and of the country, away from the flights; aircraft, gear and men on the decks of the ships; another touch takes it all away. DCS has played the bases with the AI, not with players yet.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
-- **Generate** a strike, close support, an interdiction, an air defence hunt or a transport of troops, cold war or modern, three difficulty levels.
+- **Generate** a strike, close support, an interdiction, an air defence hunt or a transport of troops, cold war or modern, three difficulty levels. In a close support, you may choose the size of both forces.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
 - **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, what you put on that deck by hand, its beacons and a rescue helicopter. The generator can put the ship at sea itself.

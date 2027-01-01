@@ -33,6 +33,20 @@ test('in close support the friendly forces are not asked for twice', () => {
   assert.deepEqual([asked('support'), asked('strike')], [false, true]);
 });
 
+test('the sizes of two forces are only asked of a close support, and only those that somebody chose', () => {
+  const asked = (changes) => engineOrder({ ...started(), genre: 'support', ...changes }, blank()).forces;
+  assert.deepEqual([asked({}), asked({ theirSize: undefined, ourSize: undefined })], [undefined, undefined]);
+  assert.deepEqual(asked({ theirSize: 'large' }), { enemy: 'large' });
+  assert.deepEqual(asked({ theirSize: 'large', ourSize: 'small' }), { enemy: 'large', friends: 'small' });
+  assert.equal(asked({ genre: 'strike', theirSize: 'large' }), undefined);
+});
+
+test('the sizes that were chosen are those of the next draw', () => {
+  const { operations } = drawn({ ...started(), genre: 'support', seed: 'SIZE', theirSize: 'large', ourSize: 'small' });
+  const { theirSize, ourSize } = lastForm(apply(blank(), operations, flatland));
+  assert.deepEqual([theirSize, ourSize], ['large', 'small']);
+});
+
 test('a mission of the first version, whose order has no genre, is a strike', () => {
   const { operations } = drawn({ ...started(), seed: 'OLD' });
   const state = apply(blank(), operations, flatland);

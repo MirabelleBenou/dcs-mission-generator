@@ -17,6 +17,8 @@ export function strengthOf(units, level, { vehicles, threatWeights }) {
 
 /** Is there anybody left to save when somebody comes to the help of this force? */
 export const standsAgainst = (own, foe) => own > 0 && foe <= own * OUTWEIGHED_AT_MOST;
+/** Which of the two is gone in no time, when somebody chose their size: `ours`, `theirs`, or null. @param {number} ratio foe / own */
+export const crushedBy = (ratio) => (ratio > OUTWEIGHED_AT_MOST ? 'ours' : ratio < 1 / OUTWEIGHED_AT_MOST ? 'theirs' : null);
 
 const NONE = { m: 0 };
 /** How far a type hits another vehicle with its gun, and with the missiles that it only launches standing still; from how far it opens. */
@@ -29,6 +31,9 @@ const missileM = (unit, tables) => rangesOf(unit, tables).missile.m;
 /** The same, without those that are only launched from as near as a gun. */
 const launchedM = (unit, tables) => (rangesOf(unit, tables).missile.heldBack ? 0 : missileM(unit, tables));
 const farthest = (units, rangeOf) => Math.max(0, ...units.map(rangeOf));
+
+/** How many times the stronger of two forces is worth the other, to a tenth. @param {number} ratio foe / own */
+export const timesAsStrong = (ratio) => Math.round(Math.max(ratio, 1 / ratio) * 10) / 10;
 
 /** As far as any weapon of a force may go, in metres: nobody who stays further is hit. */
 export const reachM = (units, tables) => farthest(units, (u) => Math.max(gunM(u, tables), missileM(u, tables)));
@@ -60,6 +65,9 @@ export function trimmedTo(resolved, worth, level, tables) {
   const count = resolved.units.findIndex((_, i) => isEnough(i + 1)) + 1;
   return withUnits(resolved, resolved.units.slice(0, count || resolved.units.length));
 }
+
+/** The first vehicles of a template, so many of them. */
+export const cutTo = (resolved, count) => withUnits(resolved, resolved.units.slice(0, count));
 
 const withUnits = (resolved, units) => ({ ...resolved, units, radiusM: Math.max(...units.map((u) => Math.hypot(u.x, u.y)), 1) });
 

@@ -27,7 +27,7 @@ PARTS = ['''
     panels/test_year_advice.py
     panels/test_tasks.py
     panels/test_theatres.py
-    panels/test_training.py panels/test_waiting_fight.py
+    panels/test_training.py panels/test_waiting_fight.py panels/test_fight_asked.py
     test_hand_over.py
     test_offline.py
     test_open_in_mission_plan.py

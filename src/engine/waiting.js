@@ -32,8 +32,8 @@ export const wakesBeforeS = (drivesS) => Math.max(LEAST_LEAD_S, drivesS - THERE_
  * @param {object[]} flights with their routes and their hours
  * @returns {object} the scene, whose contact `waits`: { drivesS, distanceM, around, slots, later, opensS, shotsAfterS, isInRange }.
  *   `around`: which of the two its zone is around, `friends` or `enemy`; `slots`: the flights that are watched, or null for any aircraft of
- *   the side; `later`: { slots, afterS, withinM }, the planes of players that open the way for them: they are too early and too fast for the
- *   others, so that they have come only counts from the hour at which these should be there; `opensS`: the first shot, from when they wake;
+ *   the side; `later`: { slots, afterS, withinM }, the planes of players that open the way for them: too early and too fast for the others,
+ *   so that they have come only counts from the hour at which these should be there; `opensS`: the first shot, from when they wake;
  *   `shotsAfterS`: the same from the first flight over the objective, less than nothing when it is before; `isInRange`: nobody has to come
  *   to the other to fire
  */

@@ -5,9 +5,11 @@ import { distance } from '../core/geo.js';
 import { BRUSH_M, FAR_FROM_ASKED_M } from '../core/limits.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { isOverFriends } from './flights.js';
+import { FORCE_SIZES, fightersIn } from './force_size.js';
 import { acrossLine } from './line.js';
 import { isInPeriod } from './order.js';
 import { firstOver } from './story.js';
+import { crushedBy, timesAsStrong } from './strength.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 
 /** Below, a helicopter has nothing that reaches a site without flying over it: see `weight` in threat_weights.json. */
@@ -20,6 +22,23 @@ const GONE_MIN = 2;
 /** How close the road of a column comes to the troops of a side, in metres; infinite when it stays well clear. */
 const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
   ...placesNear(road, armedPlaces(mission, side, tables), ARMED_CLEARANCE_M).map(({ metres }) => metres));
+
+/**
+ * The sizes that were asked for two forces, and what came of them: there may have been no room for one, or not the points; one that was
+ * already there keeps its own. Nobody refuses a force that the other crushes: it is said, before anybody flies for nothing.
+ */
+function ofTheForces({ order: { forces = {} }, tables }, objective, contact) {
+  const friends = objective.friends ?? {}, [theirs, ours] = [objective, friends].map((one) => (one.group ?? one).units ?? []);
+  const isOther = (size, n) => Boolean(size) && !(FORCE_SIZES[size][0] <= n && n <= FORCE_SIZES[size][1]);
+  const other = (who, units, isThere) => {
+    const n = fightersIn(units, tables);
+    const params = { what: `${who}${isThere ? 'There' : ''}`, count: n };
+    return isOther(forces[who], n) ? [{ role: 'objective', code: 'FORCE_OF_OTHER_SIZE', params }] : [];
+  };
+  const crushed = (forces.enemy || forces.friends) && crushedBy(contact.ratio);
+  return [...other('enemy', theirs, Boolean(objective.given)), ...other('friends', ours, Boolean(friends.group)),
+    ...(crushed ? [{ role: 'objective', code: 'FORCE_CRUSHED', params: { what: crushed, ratio: timesAsStrong(contact.ratio) } }] : [])];
+}
 
 /** What the players should know: said once per cause, whatever the number of flights. */
 export function warnings(world, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
@@ -45,6 +64,7 @@ export function warnings(world, { bases, objective, isAnywhere, story: { contact
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
+    ...(contact ? ofTheForces(world, objective, contact) : []),
     ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
     ...said(contact && !contact.waits && lateMin >= GONE_MIN, 'flight', 'FRIENDS_GONE', { minutes: lateMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),

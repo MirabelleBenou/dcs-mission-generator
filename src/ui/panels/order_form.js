@@ -16,6 +16,7 @@ import {
   DIFFICULTIES, SESSIONS, USUAL_DATES, YEAR_OF_MAP, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn, yearFor,
 } from './asked.js';
 import { withCast } from './cover.js';
+import { fightPart } from './order_fight.js';
 import { othersPart } from './order_flights.js';
 import { foesNote, playersPart } from './order_players.js';
 import { canTrain, trainingParts } from './order_training.js';
@@ -36,7 +37,7 @@ const FAMILIES = {
  *   is open: it asks for nothing else, and `asked` is null as long as the order is for a mission; `theatre`: the map of the order
  */
 export function orderForm(app, order, set, why, training) {
-  const parts = [missionPart, playersPart, othersPart, lifePart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, playersPart, othersPart, lifePart, objectivePart, fightPart, enemyPart, seedPart];
   const body = training.asked ? [trainingPart(app, order, set, training)]
     : [app.store && keptPart(app.store.state), ...parts.map(part => part(app, order, set, training))];
   return el('div', {},
@@ -69,6 +70,7 @@ function genreChoice(app, { genre, objective }, set, { asked, ask, theatre }) {
   const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
     options: values.map(value => ({ value, label: label(value) })) });
   return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)),
+    !asked && genre === 'support' && note(t('genre.support.more')),
     !asked && genre === 'transport' && note(t('genre.transport.untried')),
     ...Object.keys(GENRES).filter(value => !here.includes(value)).map(value => note(t(`genre.${value}.notHere`))));
 }

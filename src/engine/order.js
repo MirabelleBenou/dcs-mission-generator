@@ -2,6 +2,7 @@
 
 import { FLIGHT_ROLES, TEAM_ROLES } from '../core/roles.js';
 import { problemWith } from '../core/schema.js';
+import { FORCE_SIZES } from './force_size.js';
 import { LIFE_ORDER } from '../core/life.js';
 import { GENRES } from './genres.js';
 import { LEVELS } from './templates.js';
@@ -53,12 +54,15 @@ export function readOrder(order, clock) {
   if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
   if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
+  const sizes = Object.keys(FORCE_SIZES), { forces } = order;
+  const wrongForce = ['enemy', 'friends'].find((who) => !isOneOf(forces?.[who], sizes));
+  if (wrongForce) return bad(`forces.${wrongForce}`);
   if (order.life && problemWith(LIFE_ORDER, order.life)) return bad('life');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
     order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
-      extras: { fighters: false, patrols: false, friendly: false, ...extras } },
+      ...(forces && { forces }), extras: { fighters: false, patrols: false, friendly: false, ...extras } },
   };
 }
 

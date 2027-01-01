@@ -20,6 +20,9 @@ export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
 /** The maps that show their country as it was in another time. */
 export const YEAR_OF_MAP = { MarianaIslandsWWII: 1944, Normandy: 1944 };
 
+/** Of a force whose size is left to the draw. */
+export const ANY_SIZE = 'any';
+
 /** A seed that can be read aloud. */
 export const newSeed = () => seedFrom(Math.random);
 
@@ -31,7 +34,7 @@ export function freshOrder() {
   return { genre: null, period: null, sessionMin: null, side: null,
     flights: [{ type: null, count: 2, airfieldId: null }], expected: 6, crews: null,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
-    fighters: false, patrols: true, friendly: false, seed: newSeed() };
+    fighters: false, patrols: true, friendly: false, theirSize: ANY_SIZE, ourSize: ANY_SIZE, seed: newSeed() };
 }
 
 /** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
@@ -303,6 +306,14 @@ function askedOf({ type, count, airfieldId, padId, ship, crew }, role) {
 const comingIn = ({ genre, flights, expected, crews }, there) => (genre === 'transport' && (flights.length || there.length)
   ? crews ?? undefined : expected);
 
+/** What was chosen of the fight of a close support. An enemy that is there already keeps its size. */
+function fightOf({ genre, theirSize, ourSize }, chosen) {
+  if (genre !== 'support') return {};
+  const isSaid = size => Boolean(size) && size !== ANY_SIZE;
+  const forces = { ...(!chosen && isSaid(theirSize) && { enemy: theirSize }), ...(isSaid(ourSize) && { friends: ourSize }) };
+  return Object.keys(forces).length ? { forces } : {};
+}
+
 /**
  * The order of ARCHITECTURE.md, section 8. `form` goes along: the notes of the draw keep it for the next one, with the aircraft that were
  * left to the draw.
@@ -322,6 +333,7 @@ export function engineOrder(asked, state) {
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself
     extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support', ...posts },
+    ...fightOf(form, chosen),
     // without a word of it, the draw gives back the life that the mission had
     ...(life ? { life } : lifeOf(state) && { life: null }),
     // what each card becomes is noted once it is drawn: `withPlaces`

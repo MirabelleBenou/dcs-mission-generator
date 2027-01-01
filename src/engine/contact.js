@@ -11,11 +11,12 @@ import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
+import { heldIn, sizesToTry } from './force_size.js';
 import { FOREIGN_AIRFIELD_M } from '../core/limits.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
 import {
-  opensAtM, reachM, reachesFar, rolling, shortestOnTheMoveM, standsAgainst, strengthOf, trimmedTo,
+  cutTo, opensAtM, reachM, reachesFar, rolling, shortestOnTheMoveM, standsAgainst, strengthOf, trimmedTo,
 } from './strength.js';
 import { findTemplate, inUse, resolverFor } from './templates.js';
 
@@ -51,22 +52,23 @@ const GUNS_BEHIND_M = 1500;
 /**
  * What turns a site of the enemy into a contact: gives `(site, template) => objective`, null when the ground does not allow it.
  * The objective is the place where the enemy fights; `friends` is the force to help, `advance` which of the two is still on its way.
+ * @param {string|null} [size] that of our force, when it was asked for: whatever the enemy is then worth, they fight
  */
-export function meetFriends(world, random, base) {
+export function meetFriends(world, random, base, size = null) {
   const { terrain } = world;
   const isHolding = random() < HOLDING_SHARE;
   // the force that answers a template is the same at every site where that one is tried
   const answers = new Map();
   const answerTo = (template) => {
     if (!answers.has(template)) {
-      const friends = friendsAgainst(world, template.units, template.level);
+      const friends = friendsAgainst(world, template.units, template.level, size);
       answers.set(template, { friends, strength: friends && compared(world, friends.units, template.units, template.level) });
     }
     return answers.get(template);
   };
   return (site, template) => {
     const { friends, strength } = answerTo(template);
-    if (!friends || !standsAgainst(strength.own, strength.foe)) return null;
+    if (!friends || !(size || standsAgainst(strength.own, strength.foe))) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
       const turned = at && siteAt(world, template, site, { side: world.enemy, face: at, isSame: true });
@@ -90,7 +92,14 @@ const isOutranged = ({ means: { tables } }, ours, theirs) => reachM(theirs, tabl
  * @returns {{ friends: object, advance: object|null, strength: object }|null}
  */
 export function friendsFacing(world, random, foe, base) {
-  const friends = friendsAgainst(world, foe.units, foe.level);
+  for (const { friends } of sizesToTry({ friends: world.order.forces?.friends })) {
+    const found = facedBy(world, random, { foe, base }, friendsAgainst(world, foe.units, foe.level, friends));
+    if (found) return found;
+  }
+  return null;
+}
+
+function facedBy(world, random, { foe, base }, friends) {
   const strength = friends && compared(world, friends.units, foe.units, foe.level);
   for (let i = 0; friends && i < 4 * PLACE_TRIES; i++) {
     // where the user put the enemy, there may be neither road nor water in front of it
@@ -127,8 +136,11 @@ export const compared = ({ means: { tables } }, ours, theirs, level) => ({
   own: strengthOf(ours, FRIENDS_LEVEL, tables), foe: strengthOf(theirs, level, tables),
 });
 
-/** A force of ours, tanks against tanks, that the enemy outweighs by what the difficulty says; null when nothing was in service. */
-function friendsAgainst({ means, order, mission }, foes, level) {
+/**
+ * A force of ours, tanks against tanks, that the enemy outweighs by what the difficulty says; null when nothing was in service. Of a `size`
+ * that was asked for, it comes as near to that as its bounds let it.
+ */
+function friendsAgainst({ means, order, mission }, foes, level, size) {
   const { tables, year } = means;
   const tanks = foes.filter(({ type }) => tables.vehicles.types[type]?.family === 'tank').length;
   const kind = 2 * tanks > foes.length ? 'armour' : 'mechanised';
@@ -136,12 +148,14 @@ function friendsAgainst({ means, order, mission }, foes, level) {
   const id = [...OBJECTIVES[kind][family], ...DEFENCES[family].line].find((t) => inUse(findTemplate(t, tables), year));
   if (!id) return null;
   const resolve = resolverFor({ year, side: order.side, country: mission.countryOf(order.side) }, tables);
-  const force = rolling(resolve(id, 'hard'), tables);
+  const company = rolling(resolve(id, 'hard'), tables);
   // whoever is cut from the end, somebody who can answer the enemy stays
-  const units = [...force.units].sort((a, b) => Number(reachesFar(b, tables)) - Number(reachesFar(a, tables)));
-  const whole = { ...force, units, level: FRIENDS_LEVEL, skill: resolve(id, FRIENDS_LEVEL).skill, moving: true };
+  const units = [...company.units].sort((a, b) => Number(reachesFar(b, tables)) - Number(reachesFar(a, tables)));
+  const whole = { ...company, units, level: FRIENDS_LEVEL, skill: resolve(id, FRIENDS_LEVEL).skill, moving: true };
   const worth = strengthOf(foes, level, tables) / STRONGER[means.difficulty];
-  return worth > 0 ? { ...trimmedTo(whole, worth, FRIENDS_LEVEL, tables), threatPoints: 0 } : null;
+  if (!(worth > 0)) return null;
+  const force = trimmedTo(whole, worth, FRIENDS_LEVEL, tables);
+  return { ...(size ? cutTo(whole, heldIn(size, force.units.length)) : force), threatPoints: 0 };
 }
 
 /** How far to look, and which way, from a place where the enemy may stand: as shares of what `facing` draws. */

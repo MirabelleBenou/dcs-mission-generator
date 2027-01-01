@@ -4,7 +4,9 @@ import { loadTables } from '../../core/tables.js';
 import { isLife } from '../../core/life.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { standsFor } from '../../core/triggers/arrivals.js';
-import { clock, groups } from '../../core/views.js';
+import { clock, groupById, groups } from '../../core/views.js';
+import { fightersIn } from '../../engine/force_size.js';
+import { timesAsStrong } from '../../engine/strength.js';
 import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
@@ -59,7 +61,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   const life = lifePart(app, { unfolded, redraw: () => app.show('mission') });
   const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
   return el('div', { class: 'mg-list' },
-    heading(app, { all, theirs, objective, onClose }),
+    heading(app, { all, theirs, objective, story, onClose }),
     ...unposedNotices(app, generator),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
@@ -133,13 +135,14 @@ function lockButton({ session }, list, name, what) {
     quiet: true, name: `lock.${name}`, pressed: locked, onClick: () => lock(session, list.map(({ id }) => id), !locked) });
 }
 
-function heading(app, { all, theirs, objective, onClose }) {
+function heading(app, { all, theirs, objective, story, onClose }) {
   const touched = theirs.filter(({ meta }) => meta?.touched).length;
   const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched })
     : t('list.untouched')];
   const toCarry = app.store.run('list_triggers', {}).sentences.filter(({ recipe }) => CARRYING.includes(recipe)).length;
   const about = file ? file.join(' ') : !all.length ? t('mission.empty')
-    : objective ? t(isLift(app.store.state) ? 'list.drop' : 'list.objective', { objective: objective.title })
+    : objective ? t(story?.genre === 'support' ? 'list.support' : isLift(app.store.state) ? 'list.drop' : 'list.objective',
+      { objective: objective.title })
       : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
   return el('header', { class: 'mg-heading' },
     el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')), el('p', {}, about)),
@@ -203,6 +206,18 @@ function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
   return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
 }
 
+/**
+ * How many vehicles fight on each side, as they stand now, and how strong they are, as long as nobody touched them since the draw.
+ * @param {boolean} isSaid  that one is much stronger comes with the warnings
+ */
+function forcesText(state, { friends }, isSaid) {
+  const foe = groupById(state, state.meta.objective.group), both = [foe, friends], { contact } = state.meta.generator.summary;
+  const [theirs, ours] = both.map(({ units }) => number(fightersIn(units, loadTables())));
+  const times = isSaid || both.some(({ meta }) => meta?.touched) || !contact?.ratio ? 0 : timesAsStrong(contact.ratio);
+  const who = times === 1 ? 'even' : contact.ratio > 1 ? 'theirs' : 'ours';
+  return [t('list.forces', { theirs, ours }), times && t(`list.forces.${who}`, { ratio: number(times) })].filter(Boolean).join(' ');
+}
+
 /** What the draw says of the mission and that is nothing missing: a note, not a warning. */
 const NOTED = ['NOBODY_REFUELS'];
 
@@ -218,6 +233,7 @@ function drawSection(app, { story, way, far }, generator) {
       summary && note(t('list.budget', { n: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })),
       // nothing is won by those who cover nobody
       story && !story.nobody && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
+      story?.genre === 'support' && note(forcesText(state, story, all.some(item => item.code === 'FORCE_CRUSHED'))),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map((text, i) => el('li', {}, text,
         fuelHelp(app, refused[i], generator)))),

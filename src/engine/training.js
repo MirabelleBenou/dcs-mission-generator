@@ -48,7 +48,7 @@ const NOT_GOOD = new Set(['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'NO_STAND
 /** The sites of a training are numbered from here: none has the name of one of the mission. */
 const NUMBERS_FROM = [51, 1, 101];
 /** What the notes of a training keep of its order: who plays, and what the checks count with. No draw can be made from it again. */
-const OF_THE_ORDER = ['genre', 'period', 'side', 'lang', 'sessionMin', 'difficulty', 'seed'];
+const OF_THE_ORDER = ['genre', 'period', 'side', 'lang', 'sessionMin', 'difficulty', 'seed', 'forces'];
 /** What the draw says to the user at its screen, and that is no use to whoever flies it. */
 const FOR_THE_SCREEN = new Set(['FAR_FROM_ASKED', 'FARP_POSSIBLE']);
 
@@ -179,13 +179,14 @@ const othersLike = ({ bridges, airfields }, { kind }) => (
 function orderOf(state, { flights }, { easier, lang }) {
   const { order, summary } = state.meta.generator;
   const { startS } = clock(state);
-  const { genre, period, date, side, sessionMin, difficulty, objective = {}, players = {}, extras } = order;
+  const { genre, period, date, side, sessionMin, difficulty, objective = {}, players = {}, extras, forces } = order;
   const { kinds } = GENRES[genre];
   const kind = [objective.kind, summary.kind].find((one) => kinds.includes(one)) ?? 'any';
   const level = easier ? LEVELS[Math.max(0, LEVELS.indexOf(difficulty) - 1)] : difficulty;
   const isTeam = Boolean(summary.package), placeOf = (id) => flights.findIndex(({ wasId }) => wasId === id);
   return {
     genre, lang: lang ?? order.lang ?? 'fr', period, date, startS, side, sessionMin, difficulty: level, extras: extras ?? { patrols: true },
+    ...(forces && { forces }),
     objective: { kind, ...(objective.sam && { sam: objective.sam }) },
     players: {
       flights: flights.map(({ groupId, role, crew, airfieldId, isFromPad, isRetuned, isChosen, servesId }) => ({

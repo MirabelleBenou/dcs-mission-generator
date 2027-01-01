@@ -112,6 +112,16 @@ half after the first shot, before the pilots came.
   DCS with flights of the AI, not with players yet. It says when a force or a flight has changed sides, when another sentence holds the same
   two forces, and when they are too near each other or too far to fight.
 
+**The fight of a close support is yours to set**, in « Generate… » under « The fight ».
+
+- **The size of each force**: small (3 to 4 vehicles), medium (5 to 7) or large (8 to 11), tanks and armoured vehicles alone being counted;
+  or for the draw to choose, as before. Without a word, ours are a little weaker than the enemy, by the difficulty; a size that you choose
+  goes before that. Nothing is refused: the result says how many vehicles are on each side and how strong one is against the other, and
+  warns when one crushes the other. Where there is no room for a size, or when it is more than the flights can meet, the nearest one below
+  is taken, and that is said. Another draw, a training and the assistant keep your choice.
+- **A close support says first what it is**, before and after the draw: our troops are fighting the enemy, the flights come to destroy it, and
+  this enemy is the objective.
+
 **The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges. The two maps leave the list
 of those without their ground. Each file is downloaded once (less than 1 MB), and has its offline page.
 

@@ -15,7 +15,7 @@ import { baseTitle, fromPlace } from './names.js';
 import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
-import { anyTypeName, hourText, spoken, yearsText } from './words.js';
+import { anyTypeName, hourText, number, spoken, yearsText } from './words.js';
 
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {
@@ -209,6 +209,7 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     type: params.type && anyTypeName(params.type), ...(params.served && { served: anyTypeName(params.served) }),
     ...(params.wanted && wantedText(params)), ...(params.base && { from: fromPlace(baseTitle(params.base)) }),
     ...(isTooFar && params.base && { base: fromPlace(baseTitle(params.base)) }),
+    ...(params.ratio && { ratio: number(params.ratio) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
     ...(params.ship && { ship: anyTypeName(params.ship) }),

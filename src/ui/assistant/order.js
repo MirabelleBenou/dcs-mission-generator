@@ -3,12 +3,13 @@
  * left to the draw. The order is that of the form, so the next draw starts from it, whoever asks for it. No DOM.
  */
 import { batchOf } from '../panels/batch.js';
-import { chosenObjective, freshOrder, lastForm, orderFor, periodOfDate, settingOf } from '../panels/asked.js';
+import { ANY_SIZE, chosenObjective, freshOrder, lastForm, orderFor, periodOfDate, settingOf } from '../panels/asked.js';
 import { withUsual } from '../panels/usual.js';
 import { hasGround } from '../../core/ground.js';
 import { Refusal } from '../../core/refusal.js';
 import { briefing, clock, groupById } from '../../core/views.js';
 import { fields } from '../../core/ops/define.js';
+import { FORCE_SIZES } from '../../engine/force_size.js';
 import { GENRES } from '../../engine/genres.js';
 import { SESSION_MIN } from '../../engine/order.js';
 import { isColumn, withColumn, withoutColumn } from './column.js';
@@ -43,6 +44,9 @@ crew: players (the usual) or ai. role: strike, support, sead, cap, escort, and t
 from a deck. serves: the place in this list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves \
 another flight. An empty list: no flight, then give expected_players. In a \
 transport with flights, expected_players is how many of their aircraft have a crew: the others go back for the men who are left.
+- enemy_size, our_size: for support, how many armoured vehicles each of the two forces has: small (3 to 4), medium (5 to 7), large \
+(8 to 11), or any, for the draw to choose: ours are then a little weaker than the enemy, by the difficulty. The enemy is the objective; \
+one that was there already keeps its size. The answer warns when one crushes the other.
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
 - life: how lived in the bases of the players look, for the eye alone: none, light, normal, rich.
@@ -51,6 +55,7 @@ another difficulty.`;
 
 const KINDS = [...new Set(Object.values(GENRES).flatMap(({ kinds }) => kinds))];
 const YES_NO = { type: 'boolean' };
+const SIZE = { enum: [ANY_SIZE, ...Object.keys(FORCE_SIZES)] };
 
 /** What the order may say, in the words of `draw_mission`. */
 export const orderSchema = (tables) => fields({
@@ -68,6 +73,8 @@ export const orderSchema = (tables) => fields({
   'patrols?': YES_NO,
   'fighters?': YES_NO,
   'friendly?': YES_NO,
+  'enemy_size?': SIZE,
+  'our_size?': SIZE,
   'awacs?': YES_NO,
   'tanker?': YES_NO,
   'forward_pad?': YES_NO,
@@ -76,7 +83,8 @@ export const orderSchema = (tables) => fields({
 });
 
 const PLAIN = { genre: 'genre', side: 'side', session_min: 'sessionMin', difficulty: 'difficulty', expected_players: 'expected',
-  patrols: 'patrols', fighters: 'fighters', friendly: 'friendly', awacs: 'awacs', tanker: 'tanker', forward_pad: 'farp' };
+  patrols: 'patrols', fighters: 'fighters', friendly: 'friendly', enemy_size: 'theirSize', our_size: 'ourSize',
+  awacs: 'awacs', tanker: 'tanker', forward_pad: 'farp' };
 /** With one of these, a column that stays on its road is made again. */
 const REMAKE = ['difficulty', 'period', 'date'];
 

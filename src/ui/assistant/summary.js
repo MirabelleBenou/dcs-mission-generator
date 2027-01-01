@@ -104,13 +104,14 @@ export function roleInDraw(state, { meta: { slot }, task }, asked = null) {
 function lastOrder(state, terrain, airports = {}) {
   const form = lastForm(state);
   if (!form) return undefined;
-  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly, crews } = form;
+  const { genre, side, sessionMin, difficulty, near, column, flights, patrols, fighters, friendly, crews, theirSize, ourSize } = form;
   const kind = sortOf(state) ?? form.objective;
   return { genre, side, session_min: sessionMin, difficulty, objective: { kind, ...(near && { near: whereabouts(terrain, near) }),
     ...(column && { from: column.from, to: column.to }) },
     patrols, fighters, friendly, flights: flights.map(({ type, count, role, crew, airfieldId, for: serves }) => ({ aircraft: type, count,
       ...(role && { role }), ...(crew && { crew }), ...(airfieldId && { from: airports[airfieldId] }),
-      ...(serves !== undefined && { serves }) })), ...(genre === 'transport' && liftSaid(state, crews)) };
+      ...(serves !== undefined && { serves }) })), ...(genre === 'transport' && liftSaid(state, crews)),
+    ...(genre === 'support' && theirSize && { enemy_size: theirSize, our_size: ourSize }) };
 }
 
 /** What a transport asks of those who fly it: by when the men are down, how many groups are enough, and how often each flight goes. */
