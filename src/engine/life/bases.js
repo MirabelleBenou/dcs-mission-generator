@@ -1,6 +1,7 @@
 /** The bases that are given life: whose they are, in what country, and where the players stand there. */
+import { lifeDeckOf } from '../../core/deck-room.js';
 import { distance } from '../../core/geo.js';
-import { countryInfo } from '../../core/tables.js';
+import { countryHas, countryInfo } from '../../core/tables.js';
 import { airbaseSides, clock, countriesOfSides, groups } from '../../core/views.js';
 import { isPad } from '../pads.js';
 
@@ -18,7 +19,7 @@ const SAME_BASE_M = 600;
  * @property {object[]} flights views of the flights of its side that start there
  * @property {number} players how many seats are taken there
  * @property {object} [field] the airfield of the terrain @property {object} [group] the pad or the ship, as a view
- * @property {object[]} [pads] the units of all the pads of that base
+ * @property {object[]} [pads] the units of all the pads of that base @property {string} [type] that of a ship
  */
 
 const isFlight = ({ category }) => category === 'plane' || category === 'helicopter';
@@ -43,7 +44,7 @@ export function basesFor(asked, { state, terrain, tables, level }) {
       const same = kind === 'pad' && [...known.values()].find(isSame);
       if (same) known.set(keyOf(kind, unit.id), same).get(keyOf(kind, unit.id)).pads.push(unit);
       else add(kind, unit.id, { name: kind === 'ship' ? unit.name : group.name, x: unit.x, y: unit.y, side: group.side, group,
-        ...(kind === 'pad' && { pads: [unit] }) });
+        ...(kind === 'pad' ? { pads: [unit] } : { type: unit.type }) });
     }
   }
   const pads = [...new Set(known.values())].filter(({ kind }) => kind === 'pad');
@@ -62,7 +63,7 @@ export function basesFor(asked, { state, terrain, tables, level }) {
     base.players += group.players;
     base.side ??= group.side;
   }
-  const taken = chosenOf(asked, [...new Set(known.values())], known, level), context = { members, tables, theatre: state.theatre, year };
+  const taken = chosenOf(asked, [...new Set(known.values())], known, level, tables), context = { members, tables, theatre: state.theatre, year };
   const bases = taken.map((base) => ({ ...base, side: base.side ?? asked.side ?? null }))
     .filter(({ side }) => side === 'blue' || side === 'red').map((base) => ({ ...base, country: countryOf(base, context) }));
   if (bases.length) return { bases, told: [] };
@@ -70,8 +71,11 @@ export function basesFor(asked, { state, terrain, tables, level }) {
   return { bases, told: [{ code, params: {} }] };
 }
 
-/** Those that were shown, all of them; else as many as the level takes, a ship being counted apart. */
-function chosenOf({ where, chosen = [], side }, all, known, level) {
+/**
+ * Those that were shown, all of them; else as many as the level takes, and as many ships besides: those that flights use, then those whose
+ * deck we know.
+ */
+function chosenOf({ where, chosen = [], side, kinds }, all, known, level, tables) {
   if (where === 'chosen') {
     return [...new Set(chosen.map(({ airbaseId, padId, shipId }) => known.get(airbaseId ? keyOf('airfield', airbaseId)
       : padId ? keyOf('pad', padId) : keyOf('ship', shipId))))].filter(Boolean);
@@ -83,14 +87,17 @@ function chosenOf({ where, chosen = [], side }, all, known, level) {
   const others = where === 'side' && own ? all.filter((base) => base.side === own && !base.players && base.kind !== 'ship')
     .sort((a, b) => b.flights.length - a.flights.length || (first ? distance(a, first) - distance(b, first) : a.id - b.id)) : [];
   const ashore = [...ours, ...others].filter(({ kind }) => kind !== 'ship').slice(0, level.bases);
-  return [...ashore, ...ours.filter(({ kind }) => kind === 'ship')];
+  if (!kinds.includes('decks')) return ashore;
+  const ships = all.filter((base) => base.kind === 'ship' && (!own || base.side === own) && (base.flights.length > 0
+    || lifeDeckOf(tables, base.type))).sort((a, b) => b.players - a.players || b.flights.length - a.flights.length || a.id - b.id);
+  return [...ashore, ...ships.slice(0, level.bases)];
 }
 
 /**
  * The country of a base: that of those who fly from it, as long as it is a real one; else the first of those that the table gives the side
  * on this map that the mission has on that side. A joint task force flies everything: nobody would recognise whose base it is.
  */
-function countryOf({ flights, side, group }, { members, tables, theatre, year }) {
+function countryOf({ flights, side, group, type }, { members, tables, theatre, year }) {
   const isReal = (name) => !tables.life.joint.includes(name);
   const own = [...flights].sort((a, b) => b.players - a.players).map(({ country }) => country).concat(group ? [group.country] : []);
   const real = own.find(isReal);
@@ -98,5 +105,7 @@ function countryOf({ flights, side, group }, { members, tables, theatre, year })
   const isMember = (name) => members[side].includes(countryInfo(tables, name)?.id);
   const hosts = [...(tables.life.hosts[theatre]?.[side] ?? []), ...tables.life.hosts.any[side]];
   const host = hosts.find(({ country, from = 0, until = Infinity }) => year >= from && year <= until && isMember(country));
+  // a ship says itself whose it is: a country that never had one does not take it over
+  if (type && !(host && countryHas(tables, host.country, 'ship', type))) return group.country;
   return host?.country ?? own[0] ?? tables.life.joint.find(isMember) ?? tables.life.hosts.any[side][0].country;
 }

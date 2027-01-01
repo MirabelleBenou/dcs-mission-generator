@@ -3,10 +3,10 @@
   "What gives life to the deck of a ship. Kept by hand. The places are those of decks.json, by their name there.",
   "marginM: what is kept around the middle of a place where an aircraft leaves or comes back; more for a big one: half of its length and besideM.",
   "levels: the share of the places of a deck that are taken, then how many pieces of gear and how many men.",
-  "decks: by type of ship. places: the order in which they are taken, each with the heading of what stands there, from that of the ship, when decks.json has none; `none`: no flight uses the ship; `helicopter`: helicopters alone do; `plane`: a plane does. open: false as long as DCS has not shown that nobody is hindered: nothing is put on such a deck while flights use it. returns: where DCS puts the planes that come back, in order; helicopters take the third place and those after it.",
+  "decks: by type of ship. places: the order in which they are taken, as a name, or [name, heading from that of the ship, type that DCS parks there: for it alone the island and the lifts, drawn by us, are not asked]; `none`: no flight uses the ship; `helicopter`: helicopters alone do; `plane`: a plane does. open: false as long as DCS has not shown that nobody is hindered: nothing is put on such a deck while flights use it. returns: where DCS puts the planes that come back, in order; helicopters take the third place and those after it.",
   "Where the places come from. Tarawa, Invincible: along the starboard side, away from the seven places to port where helicopters leave and come back (seen in DCS). Nimitz class: the last of the orders of departure and of return; not A15, which is half on a lift, and A17 and A18, beside the landing area, only without planes. Kuznetsov, both: along the island, for planes leave and come back aft. Forrestal: the only place that no flight takes is on a lift. Those of a ship that nobody uses: off its lifts, its catapults and its landing area, half of what it has at most.",
   "crew: whose men it has. None on the Nimitz class: the Supercarrier module has its own, and they move. gear, men: where they stand, [ahead, to starboard, heading from that of the ship].",
-  "aircraft: type, first and last year aboard, from public histories; a type stands for its family.",
+  "aircraft: type, first and last year aboard, from public histories; a type stands for its family; `few`: one at most.",
   "kit: what a piece of gear is, by whose ship it is, with its first year. Those of the United States were read in a mission made with the DCS editor."
  ],
  "marginM": 12,
@@ -33,7 +33,7 @@
    "returns": ["A8", "A5", "A6"],
    "gear": [[33.5, 14, 270], [-52, 13.5, 270], [-51.5, 8.5, 0]],
    "men": [[34.5, 8.5, 250], [36, 7.5, 200], [-50.5, 11, 300], [-53.5, 9.5, 120], [33, 9.5, 90], [-54, 15, 30], [34.5, 11.5, 180]],
-   "aircraft": [["UH-1H", 1976, 2014], ["AH-1W", 1986, 2015], ["CH-53E", 1981, 2015], ["AV8BNA", 1985, 2015]]},
+   "aircraft": [["UH-1H", 1976, 2014], ["AH-1W", 1986, 2015], ["AV8BNA", 1985, 2015], ["CH-53E", 1981, 2015, "few"]]},
   {"types": ["hms_invincible"], "kit": "any",
    "places": {
     "none": {"at": ["A1", "A2", "A4"]},
@@ -50,7 +50,7 @@
    },
    "returns": ["A10", "A11", "A12", "A13", "A14", "A15", "A16"],
    "gear": [[-33, 28, 270], [46, 27, 270]],
-   "aircraft": [["FA-18C_hornet", 1987, 2019], ["F-14A-135-GR", 1974, 2004], ["F-14B", 1988, 2006], ["S-3B", 1975, 2009], ["SH-60B", 1984, 2015]]},
+   "aircraft": [["FA-18C_hornet", 1987, 2019], ["F-14A-135-GR", 1974, 2004], ["F-14B", 1988, 2006], ["S-3B", 1975, 2009, "few"], ["SH-60B", 1984, 2015, "few"]]},
   {"types": ["Forrestal"], "kit": "usa", "crew": "usa",
    "places": {
     "none": {"at": ["A10", "A9", "A4"]},
@@ -59,10 +59,10 @@
    },
    "gear": [[-10, 27, 270], [34.5, 24, 0]],
    "men": [[-8, 21, 270], [-9.5, 23, 200], [33, 20, 250]],
-   "aircraft": [["F-14A-135-GR", 1974, 1993], ["S-3B", 1975, 1993], ["SH-60B", 1984, 1993]]},
+   "aircraft": [["F-14A-135-GR", 1974, 1993], ["S-3B", 1975, 1993, "few"], ["SH-60B", 1984, 1993, "few"]]},
   {"types": ["CV_1143_5"], "kit": "any",
    "places": {
-    "none": {"at": [["A9", 330], ["A2", 330], ["A4", 0], ["A8", 0]]},
+    "none": {"at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A9", 330], ["A2", 330]]},
     "helicopter": {"open": false, "at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A11", 330, "Su-33"]]},
     "plane": {"open": false, "at": [["A12", 330, "Su-33"], ["A4", 330, "Su-33"], ["A11", 330, "Su-33"]]}
    },

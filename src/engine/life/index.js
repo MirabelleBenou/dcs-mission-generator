@@ -7,6 +7,7 @@ import { runOperation } from '../../core/ops/registry.js';
 import { clock } from '../../core/views.js';
 import { createRandom } from '../random.js';
 import { basesFor } from './bases.js';
+import { decksLife } from './decks.js';
 import { padsLife } from './pads.js';
 import { standsLife } from './stands.js';
 
@@ -15,7 +16,7 @@ import { standsLife } from './stands.js';
  *   keepFree?: number, radioLang?: 'en'|'fr', seed: string }} Asked  LIFE_ASKED of src/core/life.js
  * @typedef {{ operations: { op: string, input: object }[], told: { code: string, params: object }[],
  *   count: { statics: number, flights: number, bases: number, ships: number } }} Life
- *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, those that were given life
+ *   told: what could not be done, and why; the screen has the words. The whole also has `bases`, with how many `pieces` each was given
  *
  * @typedef {object} LifeWorld what a kind works with
  * @property {object} state the mission, without the life that goes away @property {object|null} terrain @property {object} tables
@@ -31,7 +32,7 @@ import { standsLife } from './stands.js';
  * One function for each kind: `(asked, world, random) => Life`. In its operations, `$0` is its own first one. `count` says what it put, and
  * of `bases` and `ships` those that no other kind had given anything.
  */
-const MAKERS = { stands: standsLife, pads: padsLife };
+const MAKERS = { stands: standsLife, decks: decksLife, pads: padsLife };
 
 /** The kinds that the page can offer. */
 export const KINDS_READY = LIFE_KINDS.filter((kind) => Object.hasOwn(MAKERS, kind));
@@ -59,7 +60,7 @@ export function lifeFor(asked, { state, terrain, tables }) {
   }
   const first = { op: 'set_life', input: { asked, count: life.count, told: life.told } };
   return { ...life, operations: [first, ...shifted(life.operations, 1)],
-    bases: bases.map(({ kind, id, name, side }) => ({ kind, id, name, side })) };
+    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: world.put.of(base) })) };
 }
 
 const EARLIER = /^\$(\d+)\./;
@@ -78,7 +79,7 @@ function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
   const old = new Set([...held, ...touched].map(siteOfLife)), sites = new Map(), last = new Map();
   for (let n = 1; sites.size < bases.length; n++) if (!old.has(lifeSite(n))) sites.set(bases[sites.size], lifeSite(n));
-  return (base, role, { meta, ...input }) => {
+  const put = (base, role, { meta, ...input }) => {
     const site = sites.get(base);
     let n = last.get(site) ?? 0, name;
     do name = lifeName(site, ++n); while (names.has(name));
@@ -86,4 +87,5 @@ function putter(state, bases) {
     return { op: 'add_static', input: { side: base.side, country: base.country, ...input, name, hidden: true,
       meta: { source: 'life', role, site, ...meta } } };
   };
+  return Object.assign(put, { of: (base) => last.get(sites.get(base)) ?? 0 });
 }
