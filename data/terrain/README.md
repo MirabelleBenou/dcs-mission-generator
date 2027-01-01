@@ -6,10 +6,10 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 
 | section | what | from |
 |---|---|---|
-| `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
-| `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10; on Nevada and on Normandy, the contour lines of the F10 map |
+| `ground` | one class per 100 m cell, 25 m on the Marianas: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
+| `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10; on Nevada and on Normandy, the contour lines of the F10 map; on the Marianas, the shade of a basemap of the world |
 | `altitude` | the altitude every 500 m, to the nearest 10 m | the same |
-| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, on Nevada and on Normandy, the F10 map: no track, no one-way road |
+| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, on Nevada, on Normandy and on the Marianas, the F10 map: no track, no one-way road |
 | `railways` | the railways | the road file of the game |
 | `bridges` | the viaducts, from end to end; the crossings of roads and railways with rivers; some decks measured one by one | the road file of the game; map layers; F10 map tiles, zooms 14 to 16 |
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
@@ -22,9 +22,9 @@ Not known: the relief of two corners, south-west and south-east (the slope is 90
 
 - **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the road files (`.rn4`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
 - The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
-- **Caucasus**, **PersianGulf**, **Nevada** and **Normandy** are read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
-- The names of the places of **PersianGulf**, of **Nevada** and of **Normandy** are © OpenStreetMap contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); so is the section `towns` of those files, which can be taken out and used on its own under that licence. Their airfields, stands and names of runways come from pydcs 1.0.0 (LGPL-3.0-or-later).
-- The relief of **Nevada** and that of **Normandy** are those of the contour lines of their F10 maps, set on those of the world. Relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+- **Caucasus**, **PersianGulf**, **Nevada**, **Normandy**, **MarianaIslands** and **MarianaIslandsWWII** are read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
+- The names of the places of **PersianGulf**, of **Nevada**, of **Normandy** and of the two Marianas are © OpenStreetMap contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); so is the section `towns` of those files, which can be taken out and used on its own under that licence. Their airfields, stands and names of runways come from pydcs 1.0.0 (LGPL-3.0-or-later).
+- The relief of **Nevada** and that of **Normandy** are those of the contour lines of their F10 maps, set on those of the world; that of the two Marianas is that of the world. Relief produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
 The roads were checked against ten ways that DCS found by itself for a column (`tests/fixtures/terrain/ways_of_dcs.json`): eight are the same to 1 % and 10 m. The rest has not been checked by driving on it in DCS.
@@ -201,6 +201,25 @@ python3 fill_tiles.py       --theatre Normandy --tiles <tiles of zoom 14> --sea 
 python3 drawn_relief.py     --theatre Normandy --contours .work/contours.npz --cover .work/cover.npz --airfields .work/airfields.json --sea .work/sea.npz --basemap <region.pmtiles> --out .work/elevation.npy --steepness .work/steepness.npy
 python3 ground.py           --theatre Normandy --layers <names> --airfields .work/airfields.json --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --sea .work/sea.npz --out .work/sections
 ```
+
+### The Marianas, today and in 1944
+
+Two maps of the same islands, from Guam to Pagan, in two drawings of their own (`ISLE` and `OLD_ISLE` in `flat_map.py`). All is read at zoom 16, 2.3 m a pixel, 4,672 and 5,484 tiles; the sea at zoom 11. The tiles of today are older than the rework that the map had in February 2026.
+
+- **The ground has cells of 25 m** (`finer` in `theatres.py`), and a cell is free when all of it is. Most of the islands is a jungle, whose clearings are 50 to 300 m wide: cells of 100 m, as elsewhere, leave 60 km² of bare ground out of 270. Of 12,600 points drawn by chance on the land of the two maps, and looked at with other colours than those of the tools, none was said free and was not. The sparse trees of the savanna are drawn one by one, and are seen.
+- **The relief** is that of the real world, and not that of the game: these maps draw one colour for each sort of ground, and no contour line. `shaded_relief.py` adds up the steps that the shade of a basemap (Copernicus) tells along the light, from a shore to the other. On Qeshm, an island of the Persian Gulf whose relief is known, it is 8 m off in the middle and 35 m for one place in ten, and 4 % of the ground that it says under 10° is steeper. Six airfields that stand on plateaus above the cliffs are given their height.
+- **The roads** are orange lines today, and cream in 1944, thinner than the shore and than the fields. In 1944 the map draws the rivers over the roads: where it shows no bridge, the two roads are not joined: 187 places, for which one way in twenty is lost under 8 km, and one in eight from 8 to 20 km. Bridges are a deck, purple today and brown in 1944.
+- **The runways**: North West Field and Pagan have none that the tiles show. The airfields of 1944 come from dcs-retribution/pydcs.
+- **The sugar railways** of 1944 are of a darker gold than the roads, and cut in short pieces by the trees: one kilometre is kept.
+
+```sh
+python3 extract_cover.py    --theatre MarianaIslands --tiles <tiles of zoom 16> --zoom 16 --source "<their name>" --out .work/cover.npz
+python3 extract_roads.py    --theatre MarianaIslands --tiles <tiles of zoom 16> --zoom 16 --source "<their name>" --tolerance 2 --side 16 --pieces 4 --out .work/roads.npz
+python3 shaded_relief.py    --theatre MarianaIslands --shade <relief.pmtiles> --basemap <region.pmtiles> --sea .work/sea.npz --out .work/elevation.npy
+python3 slope.py            --theatre MarianaIslands --elevation .work/elevation.npy --source "<shade>" "<Copernicus>" --cover .work/cover.npz .work/around.npz --sea .work/sea.npz --airfields .work/airfields.json --out .work/sections
+```
+
+The rest is made as for Normandy, with `--zoom 16`; `--theatre MarianaIslandsWWII` for 1944.
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 

@@ -60,6 +60,16 @@ T-72 by T-55 and make it rain », « further from the town ».
   is something to destroy: a bridge, a building, aircraft or units, and not a bare runway. An airfield of a side that has nothing is left
   bare, and before 1961 nothing born later is put on one.
 
+**The Marianas have their ground, today and in 1944**: jungle and clearings, slopes, houses, roads and bridges, read on the DCS map tiles that
+the DCS Olympus team shares. The two maps leave the list of those without their ground. Each file is downloaded once (less than 1 MB), and has
+its offline page.
+
+- The generator draws strikes and air defence there, from any airfield but Pagan for a helicopter, and ships at sea for the flights that are to
+  leave from one. It does not offer a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An
+  interdiction of today finds its road most often when you ask for a place.
+- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
+- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
+
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
 once (4 and 5 MB), and each has its offline page.
