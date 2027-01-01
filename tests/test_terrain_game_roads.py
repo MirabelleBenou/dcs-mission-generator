@@ -8,6 +8,7 @@ import pytest
 from common import ROOT
 from test_terrain_tools import (  # noqa: F401
     GRID, SOUTH, WEST, assemble, at, bridges, graph, inputs, lines, make, np, railways, roads, run, small, theatres)
+from game_roads import is_road, is_track
 
 
 def game_roads(path, complete=True):
@@ -217,3 +218,11 @@ def test_the_turns_of_another_network_are_refused(monkeypatch, tmp_path):
     for turns in ([(0, 0, 99)], [(5, 0, 1)]):
         with pytest.raises(ValueError, match='another network'):
             run(monkeypatch, roads, '--game', game, '--turns', turns_of(tmp_path / 'virages.zip', turns), '--out', tmp_path)
+
+
+@pytest.mark.parametrize('kind, road, track', [
+    ('asphalt_6l_m', True, False), ('viaduc_primary', True, False), ('transparent_2_sidewalk', True, False), ('sidewalks', True, False),
+    ('cart', True, True), ('cart_ground', True, True), ('ground', True, True), ('dirt_2l', True, True), ('track', True, True),
+    ('metro', False, False), ('rail_main', False, False), ('pre_stopline', False, False), ('taxiway', False, False)])
+def test_the_name_of_a_kind_says_whether_a_column_takes_it(kind, road, track):
+    assert (is_road(kind), is_road(kind) and is_track(kind)) == (road, track), kind

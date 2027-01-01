@@ -31,19 +31,19 @@ APART_M = 1000              # ends of one node that lie further than this from t
 MOST_CUT = 0.2              # the share of a line that the game leaves out at one end, at most
 ROUNDS = 12
 TOWARDS_ENDS = 0.1          # what the ends of the lines weigh against their directions when a node is placed
-NOT_DRIVEN = {'taxiway', 'taxiway_border', 'stopline', 'stand_border'}
+NOT_DRIVEN = {'taxiway', 'taxiway_border', 'stopline', 'pre_stopline', 'stand_border'}
 
 
-VIADUCT = 'viaduct_'
+VIADUCT = 'viaduc'          # the Persian Gulf has a `viaduc_primary`
 NO_TURN = np.zeros((0, 2), np.int64)
 
 
 def is_rail(kind):
-    return kind == 'rw' or 'rail' in kind or 'tramway' in kind
+    return kind == 'rw' or any(word in kind for word in ('rail', 'tramway', 'metro'))
 
 
 def is_track(kind):
-    return kind.startswith('track')
+    return kind.startswith(('track', 'dirt', 'cart', 'ground'))
 
 
 def is_road(kind):
