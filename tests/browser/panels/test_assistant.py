@@ -92,6 +92,7 @@ def test_what_is_proposed_shows_on_the_map_and_changes_nothing_until_it_is_appli
     look('proposal')
     assert page.evaluate('[missionGenerator.store, !!missionGenerator.draft]') == [None, True], 'no mission is open yet'
     assert page.locator('.mg-mark.mg-proposed').count() > 0, 'the map shows it, marked'
+    assert 'Fuel and ammunition dump' in mission.service.asked[1]['body'], 'the model reads English, whatever the page speaks'
     assert page.locator('.mg-draft-band').is_visible() and not page.locator('#tapmode').is_visible()
     said = card.locator('.mg-a-say')
     assert said.inner_text() == HOSTILE and said.locator('*').count() == 0, 'what the model says is text'

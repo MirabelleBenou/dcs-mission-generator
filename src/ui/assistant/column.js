@@ -61,10 +61,13 @@ export function withColumn(draft, { from, to, kind = 'convoy', side, level }, en
   throw new Refusal('NO_ROOM_ON_ROAD');
 }
 
+const isOurs = ({ meta }) => meta?.source === 'placed' && !meta.touched
+  && Object.values(DRIVEN).some((bySide) => Object.values(bySide).includes(meta.template));
+
 /** The column of an earlier order, as long as nobody touched it: another objective takes its place. */
 export function withoutColumn(draft, groupId, env) {
   const group = groupId && groupById(draft.state, groupId);
-  if (!group || group.meta?.touched || group.meta?.source !== 'placed') return draft;
+  if (!group || !isOurs(group)) return draft;
   const done = attempt(() => withBatch(draft, env, [{ op: 'set_objective', input: {} },
     { op: 'delete_objects', input: { refs: [{ kind: 'group', id: groupId }], evenIfReferenced: true } }], AIM));
   return done.ok ? done.draft : draft;

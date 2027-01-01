@@ -103,6 +103,9 @@ test('a flight that has no place is named', () => {
   const missing = { ...draft, state: { ...draft.state, meta } };
   assert.match(proposalOf(missing, env).notDone.join('\n'), /Vol 2, 4 × .+\s: non posé/);
   assert.equal(proposalOf(draft, env).notDone.some((text) => /non posé/.test(text)), false);
+  const bombers = { aircraft: 'B-52H', crew: 'ai', role: 'strike' };
+  const { answer } = run(blankDraft(), 'draw_mission', { flights: [bombers, {}] });
+  assert.match(answer.notPlaced.join(), /^Flight 1, 2 × B-52H: not placed/);
 });
 
 test('what another draw moves is said to the model and to the person, and not what stays', () => {

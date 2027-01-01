@@ -28,7 +28,7 @@ function drawnSaid(before, draft, env) {
   const drawn = groups(state).filter(({ meta }) => meta?.source === 'generated'), isFlight = ({ meta }) => meta.role === 'flight';
   return { drawn: true, map: state.theatre, title: briefing(state).title, ...dayOf(state), genre: summary.genre,
     objective: aboutObjective(where, summary), flights: drawn.filter(isFlight).map((group) => flightLine(where, summary, group)),
-    ...filled('notPlaced', notPlaced(order.form).map(notPlacedText)),
+    ...filled('notPlaced', notPlaced(state, order.form).map(notPlacedText)),
     ...filled('otherwise', draw.told.map(({ key, params }) => t(key, params))),
     ...filled('sinceLastDraw', sinceLast(before.state, state, env)),
     others: drawn.filter((group) => !isFlight(group) && group.category !== 'static').map((group) => groupLine(where, group)),

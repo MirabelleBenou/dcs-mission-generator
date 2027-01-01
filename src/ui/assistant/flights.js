@@ -5,7 +5,7 @@ import { Refusal } from '../../core/refusal.js';
 import { fields } from '../../core/ops/define.js';
 import { t } from '../i18n.js';
 import { readName } from '../names.js';
-import { settingOf } from '../panels/asked.js';
+import { flightsThere, settingOf } from '../panels/asked.js';
 import { SUPPORTS } from '../panels/cards.js';
 import { castOfSort, isOfSide } from '../panels/cast.js';
 import { rank } from '../search.js';
@@ -62,9 +62,9 @@ export function ofTheirTime(cards, was, now, tables) {
 /** « 2 × F-15C ». */
 export const cardText = ({ count, type }) => (type ? `${count} × ${anyTypeName(type)}` : String(count));
 
-/** The flights of an order that are not in the mission: each with its place in the list, from 0. */
-export const notPlaced = (form) => (form.flights.some(({ placed }) => placed !== undefined)
-  ? form.flights.flatMap((card, index) => (card.placed === undefined ? [{ index, card }] : [])) : []);
+/** The flights of an order that are not in the mission: each with its place in the list, from 0. Flights of the user need no order. */
+export const notPlaced = (state, { side, flights }) => (flightsThere(state, side).length ? []
+  : flights.flatMap((card, index) => (card.placed === undefined ? [{ index, card }] : [])));
 export const notPlacedText = ({ index, card }) => t('assistant.notPlaced', { n: index + 1, flight: cardText(card) });
 
 /** « Mi-24 », « F-16C_50 », « helicopter », or nothing: left to the draw. Refused: TYPE_NOT_FOUND, with those that look like it. */

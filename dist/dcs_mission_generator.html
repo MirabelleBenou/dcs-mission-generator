@@ -70365,7 +70365,7 @@ const { Refusal } = $src_core_refusal;
 const { fields } = $src_core_ops_define;
 const { t } = $src_ui_i18n;
 const { readName } = $src_ui_names;
-const { settingOf } = $src_ui_panels_asked;
+const { flightsThere, settingOf } = $src_ui_panels_asked;
 const { SUPPORTS } = $src_ui_panels_cards;
 const { castOfSort, isOfSide } = $src_ui_panels_cast;
 const { rank } = $src_ui_search;
@@ -70434,9 +70434,9 @@ function ofTheirTime(cards, was, now, tables) {
 /** « 2 × F-15C ». */
 const cardText = ({ count, type }) => (type ? `${count} × ${anyTypeName(type)}` : String(count));
 
-/** The flights of an order that are not in the mission: each with its place in the list, from 0. */
-const notPlaced = (form) => (form.flights.some(({ placed }) => placed !== undefined)
-  ? form.flights.flatMap((card, index) => (card.placed === undefined ? [{ index, card }] : [])) : []);
+/** The flights of an order that are not in the mission: each with its place in the list, from 0. Flights of the user need no order. */
+const notPlaced = (state, { side, flights }) => (flightsThere(state, side).length ? []
+  : flights.flatMap((card, index) => (card.placed === undefined ? [{ index, card }] : [])));
 const notPlacedText = ({ index, card }) => t('assistant.notPlaced', { n: index + 1, flight: cardText(card) });
 
 /** « Mi-24 », « F-16C_50 », « helicopter », or nothing: left to the draw. Refused: TYPE_NOT_FOUND, with those that look like it. */
@@ -76554,10 +76554,13 @@ function withColumn(draft, { from, to, kind = 'convoy', side, level }, env) {
   throw new Refusal('NO_ROOM_ON_ROAD');
 }
 
+const isOurs = ({ meta }) => meta?.source === 'placed' && !meta.touched
+  && Object.values(DRIVEN).some((bySide) => Object.values(bySide).includes(meta.template));
+
 /** The column of an earlier order, as long as nobody touched it: another objective takes its place. */
 function withoutColumn(draft, groupId, env) {
   const group = groupId && groupById(draft.state, groupId);
-  if (!group || group.meta?.touched || group.meta?.source !== 'placed') return draft;
+  if (!group || !isOurs(group)) return draft;
   const done = attempt(() => withBatch(draft, env, [{ op: 'set_objective', input: {} },
     { op: 'delete_objects', input: { refs: [{ kind: 'group', id: groupId }], evenIfReferenced: true } }], AIM));
   return done.ok ? done.draft : draft;
@@ -77219,7 +77222,7 @@ const said = (label, detail) => ({ label, detail });
 function drawNotes({ draw: { refused, told } }, state) {
   const objective = objectiveOf(state), { order, summary } = state.meta.generator, drawnAt = summary?.start ?? summary?.objective;
   const hasMoved = !objective || (drawnAt && distance(drawnAt, objective) > ASIDE_FROM_M);
-  return [...told.map(({ key, params }) => t(key, params)), ...notPlaced(order.form).map(notPlacedText),
+  return [...told.map(({ key, params }) => t(key, params)), ...notPlaced(state, order.form).map(notPlacedText),
     ...refused.filter(({ code }) => !(hasMoved && code === 'FAR_FROM_ASKED')).map((one) => drawnText(one))];
 }
 
@@ -77770,7 +77773,7 @@ function drawnSaid(before, draft, env) {
   const drawn = groups(state).filter(({ meta }) => meta?.source === 'generated'), isFlight = ({ meta }) => meta.role === 'flight';
   return { drawn: true, map: state.theatre, title: briefing(state).title, ...dayOf(state), genre: summary.genre,
     objective: aboutObjective(where, summary), flights: drawn.filter(isFlight).map((group) => flightLine(where, summary, group)),
-    ...filled('notPlaced', notPlaced(order.form).map(notPlacedText)),
+    ...filled('notPlaced', notPlaced(state, order.form).map(notPlacedText)),
     ...filled('otherwise', draw.told.map(({ key, params }) => t(key, params))),
     ...filled('sinceLastDraw', sinceLast(before.state, state, env)),
     others: drawn.filter((group) => !isFlight(group) && group.category !== 'static').map((group) => groupLine(where, group)),

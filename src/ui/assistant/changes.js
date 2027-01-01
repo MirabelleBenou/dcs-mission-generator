@@ -105,7 +105,7 @@ const said = (label, detail) => ({ label, detail });
 function drawNotes({ draw: { refused, told } }, state) {
   const objective = objectiveOf(state), { order, summary } = state.meta.generator, drawnAt = summary?.start ?? summary?.objective;
   const hasMoved = !objective || (drawnAt && distance(drawnAt, objective) > ASIDE_FROM_M);
-  return [...told.map(({ key, params }) => t(key, params)), ...notPlaced(order.form).map(notPlacedText),
+  return [...told.map(({ key, params }) => t(key, params)), ...notPlaced(state, order.form).map(notPlacedText),
     ...refused.filter(({ code }) => !(hasMoved && code === 'FAR_FROM_ASKED')).map((one) => drawnText(one))];
 }
 
