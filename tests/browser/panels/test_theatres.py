@@ -63,6 +63,20 @@ def test_a_relief_read_on_contour_lines_is_said_under_the_name_of_the_map_and_at
     assert 'MAY_NOT_SEE' in mission.page.evaluate('missionGenerator.store.state.meta.generator.refused.map(one => one.code)')
 
 
+def test_a_map_without_a_sea_offers_no_ship_of_the_draw_and_a_runway_unknown_is_said(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    mission.start('generate', flown=None)
+    mission.choose('order.type.0', 'FA-18C_hornet')
+    lines = mission.field('order.base.0').locator('option')
+    values = lambda: lines.evaluate_all('all => all.map(one => one.value)')
+    assert any(value.startswith('fleet') for value in values()), 'Syria has its sea'
+    go_to(mission, 'Nevada')
+    mission.page.wait_for_function('document.querySelector(\'.mg-panel [name="order.base.0"]\')')
+    assert not any(value.startswith('fleet') for value in values())
+    said = lines.all_text_contents()
+    assert mission.text('base.noRunway', base='Lincoln County') in said
+
+
 def test_an_airfield_that_the_map_does_not_show_is_greyed_and_says_why(online):
     mission = online(terrain=any_terrain).with_terrain()
     go_to(mission, 'Normandy')

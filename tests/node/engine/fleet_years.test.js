@@ -54,7 +54,8 @@ for (const side of ['blue', 'red']) {
       const fleet = groups(after).find(({ category }) => category === 'ship');
       const said = result.refused.filter(({ role }) => role === 'flight');
       if (!fleet) {
-        assert.ok(said.some(({ code }) => code === 'NO_SEA_NEAR'), `${template.id}: ${JSON.stringify(said)}`);
+        const none = terrain.isLandlocked ? 'NO_SEA' : 'NO_SEA_NEAR';
+        assert.ok(said.some(({ code }) => code === none), `${template.id}: ${JSON.stringify(said)}`);
         continue;
       }
       assert.deepEqual([fleet.side, fleet.units[0].type], [side, lead], template.id);

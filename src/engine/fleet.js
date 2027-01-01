@@ -165,6 +165,11 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const from = (unitId, reach) => withFlights(order, asked.map((one) => (aboard.has(one)
     ? { ...withoutShip(one), airfieldId: deckId(unitId) } : withoutShip(one))), reach && { fleet: { unitId, reachM: reach } });
   if (!aboard.size) return yield { ...plain, refused };
+  // without a sea there is nothing to look for, however far
+  if (terrain.isLandlocked) {
+    aboard.forEach((one) => say(flightOf(one), 'NO_SEA'));
+    return yield { ...plain, refused };
+  }
   strangeness(chosen, { side: order.side, year }, tables).forEach(([code, params]) => refused.push({ role: 'flight', code, params }));
   if (kept) return yield { ...plain, order: from(kept.unitId), refused };
   const sort = taken.helicopter ? 'helicopter' : 'plane', reachM = REACH_M[sort];

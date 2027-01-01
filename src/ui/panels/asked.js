@@ -12,9 +12,8 @@ import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
 import { roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
-/** The first year in which both sides have an aircraft in our tables: an order takes no date before. The engine has its own, later. */
-export const OLDEST_YEAR = 1944;
-export const isTooEarly = date => Number(date.slice(0, 4)) < OLDEST_YEAR;
+/** The first year in which both sides have an aircraft in our tables: before it, the aircraft of the cards are cast among those of it. */
+export const CAST_FROM = 1944;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const SESSIONS = [60, 90, 120];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
@@ -183,19 +182,20 @@ export const periodOfDate = date => (Number(date.slice(0, 4)) >= MODERN_FROM ? '
 const periodOf = state => periodOfDate(clock(state).date);
 
 /**
- * The day of the mission, unless another period is asked for or the order cannot start that early: the year chooses the equipment. Before
- * there is a mission, `wanted` is the day that the order gives.
+ * The day of the mission, unless another period is asked for: the year chooses the equipment. Before there is a mission, `wanted` is the
+ * day that the order gives.
  */
 export const dateFor = (state, period, wanted) => {
   const own = state ? clock(state).date : wanted;
-  return own && periodOfDate(own) === period && !isTooEarly(own) ? own : USUAL_DATES[period];
+  return own && periodOfDate(own) === period ? own : USUAL_DATES[period];
 };
 
 /** The year of the mission to come: it chooses the equipment, and what a flight can be asked for. @param {Object} [state] */
 export const yearFor = (state, period, wanted) => Number(dateFor(state, period, wanted).slice(0, 4));
 
 /** What the aircraft are cast for. @returns {import('./presets.js').Setting} */
-export const settingOf = (state, { genre, side, period, seed, date }) => ({ genre, side, year: yearFor(state, period, date), seed });
+export const settingOf = (state, { genre, side, period, seed, date }) =>
+  ({ genre, side, year: Math.max(CAST_FROM, yearFor(state, period, date)), seed });
 
 export const isDrawn = ({ meta }) => meta?.source === 'generated';
 

@@ -65,3 +65,14 @@ test('a base that the user chose stays, whatever its runway, and the check says 
   assert.deepEqual([state, severity, found], ['toSee', 'warning', [{ base: base.name, lengthM: Math.round(longestRunwayM(base)),
     type: 'F-4E-45MC' }]]);
 });
+
+test('a plane on an airfield of which no runway is known is said so, by the check, and a helicopter is not', () => {
+  const none = withAirfields((a) => ({ ...a, runways: [] }));
+  const stands = (a, category, type) => standsFor({ state: blank(), terrain: map, tables }, a.id, category, type).length;
+  const base = map.airfields.find((a) => a.runways.length && stands(a, 'plane', 'F-4E-45MC') >= 2
+    && stands(a, 'helicopter', 'Mi-24P') >= 2);
+  const flights = [{ type: 'F-4E-45MC', count: 2, airfieldId: base.id }, { type: 'Mi-24P', count: 2, airfieldId: base.id }];
+  const { after } = play(orderWith({ seed: 'unknown', sessionMin: 180, players: { flights } }), map);
+  const { state, params: { found } } = check(after, { terrain: none, tables }).find(({ code }) => code === 'RUNWAY_SHORT');
+  assert.deepEqual([state, found], ['toSee', [{ base: base.name, type: 'F-4E-45MC', why: 'unknown' }]]);
+});
