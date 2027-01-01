@@ -36,7 +36,6 @@ export const EQUIPMENT_WORKS = {
   set_radio: { unitIds: [111, 112], radio: 2, channels: [{ channel: 1, mhz: 131.5, modulation: 'AM', name: 'Flight' }] },
   set_aircraft_options: { unitIds: [111], options: { HelmetMountedDevice: 2, LAU3ROF: 1 } },
   set_start: { groupId: 11, start: 'parkingHot', stands: ['12', '15'] },
-  set_landing_stands: { groupId: 11, stands: ['12', '15'] },
   add_farp: { ...farp, kind: 'farp', callsign: 'Berlin', frequencyMhz: 131, name: 'Forward' },
   // the pad of the small mission has no trucks yet
   set_pad_trucks: { groupId: 8, trucks: { fuel: 'ATZ-10', command: 'UAZ-469' } },
@@ -168,16 +167,6 @@ export const EQUIPMENT_REFUSED = [
   ['set_flight_type', 'WRONG_PAD', { groupId: 15, type: 'F-15C' }, hornet],
   ['set_start', 'WRONG_PAD', { groupId: 11, start: 'parkingCold', padId: 81 }],
   ['set_start', 'NO_ROOM_ON_PAD', { groupId: 15, start: 'parkingCold', padId: 81 }, [['add_flight', hind]]],
-
-  ['set_landing_stands', 'NOT_FOUND', { groupId: 999, stands: ['12'] }],
-  ['set_landing_stands', 'NOT_FOR_CATEGORY', { groupId: 3, stands: ['12'] }],
-  ['set_landing_stands', 'WRONG_STAND', { groupId: 11, stands: ['12', '14'] }],
-  ['set_landing_stands', 'NEED_AIRBASE', { groupId: 13, stands: ['12'] }],
-  ['set_landing_stands', 'NO_TERRAIN_DATA', { groupId: 11, stands: ['12', '15'] }],
-  ['set_landing_stands', 'BAD_VALUE', { groupId: 11, stands: ['12'] }],
-  ['set_landing_stands', 'STAND_TAKEN', { groupId: 13, stands: ['12'] },
-    [['set_landing_stands', { groupId: 11, stands: ['12', '15'] }],
-      ['set_route', { groupId: 13, points: [{ pos: at(0, 0), type: 'land', airbaseId: 16 }] }]]],
 
   ['set_radio', 'NOT_FOUND', { ...channel(1, 300), unitIds: [999] }],
   ['set_radio', 'NOT_FOR_CATEGORY', { ...channel(1, 300), unitIds: [31] }],

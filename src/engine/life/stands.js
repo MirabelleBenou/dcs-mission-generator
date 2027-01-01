@@ -1,7 +1,6 @@
 /** The stands of an airfield: aircraft in clusters, with gaps, and what stands around them; then a camp on open ground beside. */
 import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
-import { keptForLanding } from '../../core/landing-stands.js';
 import { get } from '../../core/lua.js';
 import { LANDS } from '../../core/route.js';
 import { hasRunwayFor } from '../../core/runways.js';
@@ -95,8 +94,7 @@ function eyeOf({ flights }) {
 function parkOn(asked, world, random, base, room, left) {
   const { tables, state, terrain, level, year } = world, { field } = base;
   const holders = holdersOf({ state, terrain }, field.id), nobody = { aircraft: [], objects: { left: 0, scenes: 0 }, spare: [] };
-  const isKept = ((kept) => ({ id }) => kept.has(String(id)))(keptForLanding(state, field.id));
-  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && !isKept(stand) && room.isClear(stand, 0)
+  const free = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && room.isClear(stand, 0)
     && room.isOutOfTheWay(stand, 0));
   const landing = landingOn(state, field.id);
   const params = { base: base.name };

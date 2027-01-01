@@ -5,7 +5,7 @@
 import { get, list } from '../../core/lua.js';
 import { distance } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
-import { endsAt } from '../../core/landing-stands.js';
+import { endsAt } from '../../core/route.js';
 import { hotStartMinOf, startUpMinOf, timesOf } from '../../core/session.js';
 import { leftFrom } from '../../core/starts.js';
 import { rulesOf } from '../../core/triggers/lists.js';

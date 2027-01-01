@@ -130,13 +130,19 @@ test(`${EMPTY} empty maps of ${THEATRE} with players alone: it flies, and it fig
   }
 });
 
+/** The first airfield whose traffic has what a test starts from. */
+function firstBase(hasIt) {
+  for (const at of largeBases) {
+    const plain = emptyMap(at), lived = give(plain, { level: 'rich' });
+    if (hasIt(lived)) return { at, plain, lived };
+  }
+  throw new Error('no airfield has what the test starts from');
+}
+
 test('the judge sees what must not be', () => {
-  const isWhole = (state) => ((sky) => sky.some(({ category }) => category === 'plane')
-    && sky.some(({ route }) => route.at(-1).type === 'land')
-    && sky.some(({ route }) => route[0].type === 'parkingHot'))(skyOfMission(state).filter(({ meta }) => meta.role === 'traffic'));
-  const [plain, lived, at] = largeBases.map((one) => [emptyMap(one), one]).map(([state, one]) => [state, give(state, { level: 'rich' }),
-    one])
-    .find(([, state]) => isWhole(state)), ctx = { terrain, tables };
+  const ctx = { terrain, tables }, trafficOf = (state) => skyOfMission(state).filter(({ meta }) => meta.role === 'traffic');
+  const { at, plain, lived } = firstBase((state) => trafficOf(state).some(({ category }) => category === 'plane')
+    && trafficOf(state).filter(({ route }) => route[0].type === 'parkingHot').length > 1);
   const judged = (state) => judgeSky({ plain, lived: state, terrain, asked: { level: 'rich' }, endS: 5400,
     players: hoursOfPlayers(plain) }).join();
   const sky = skyOfMission(lived).filter(({ meta }) => meta.role === 'traffic'),
@@ -152,8 +158,9 @@ test('the judge sees what must not be', () => {
     player: false, start: 'air', pos: beside(flight, metres), route: [{ pos: beside(flight, metres + 2000) }] } }], terrain);
   const near = enemy(plain, armed, 50000);
   assert.match(judgeSky({ plain: near, lived, terrain, asked: { level: 'rich' }, endS: 5400, players: [] }).join(), /comes at \d+ km/);
-  const landing = sky.find(({ route }) => route.at(-1).type === 'land');
-  assert.match(judged(run('set_landing_stands', { groupId: landing.id, stands: null })), /has no stand/);
+  const [leaves, other] = sky.filter(({ route }) => route[0].type === 'parkingHot'), { x, y } = other.units[0];
+  assert.match(judged(run('add_static', { side: 'red', country: 'USSR', type: leaves.units[0].type,
+    pos: { x, y }, meta: { source: 'life', role: 'stands' } })), /starts beside/);
 });
 
 test('what moves is not ticked at first, and the one who asks for nothing has what he had', () => {
@@ -182,21 +189,20 @@ test('a trigger that looks at the whole side keeps the traffic out of its zone',
   assert.ok(kept.length > 0 && kept.every((one) => !crosses(one, zone)));
 });
 
-test('a mission with it is written and read again, its stands at landing too', async () => {
+test('a mission with it is written and read again', async () => {
   const lived = give(emptyMap(FIRST), { level: 'rich' }), again = await openMiz(await saveMiz(lived));
-  const standsOf = (state) => skyOfMission(state).flatMap(({ name, units }) => units.map(({ landingStand, landingStandId }) => [name,
-    landingStand,
-    landingStandId]));
-  assert.ok(standsOf(lived).some(([, name]) => name));
-  assert.deepEqual(standsOf(again), standsOf(lived));
+  const waysOf = (state) => skyOfMission(state).map(({ name, route, units, frequencyMhz }) => [name, units.length, frequencyMhz, route]);
+  assert.ok(waysOf(lived).length > 5);
+  assert.deepEqual(waysOf(again), waysOf(lived));
   assert.deepEqual(airbaseSides(again), airbaseSides(lived));
 });
 
-test('a flight that comes to the stand where one of these would land takes it, and that one goes', () => {
-  const lived = give(emptyMap(FIRST, { neighbours: 4 }), { level: 'rich' });
-  const one = skyOfMission(lived).find(({ units }) => units[0].landingStandId), { airbaseId } = one.route.at(-1);
+test('a flight that comes to the stand where one of these starts takes it, and that one goes', () => {
+  const starts = ({ route }) => route[0].type === 'parkingHot', { lived } = firstBase((state) => skyOfMission(state).some(starts));
+  const one = skyOfMission(lived).find(starts);
   const { state, warnings } = runOperation({ state: lived, terrain, tables }, 'add_flight', { side: 'red', country: one.country,
-    type: one.units[0].type, count: 1, start: 'parkingCold', airbaseId, stands: [`#${one.units[0].landingStandId}`], player: false });
+    type: one.units[0].type, count: 1, start: 'parkingCold', airbaseId: one.route[0].airbaseId, stands: [`#${one.units[0].standId}`],
+    player: false });
   assert.ok(!groups(state).some(({ id }) => id === one.id));
   assert.ok(warnings.some(({ code }) => code === 'LIFE_MADE_WAY'));
 });

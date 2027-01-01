@@ -26,7 +26,7 @@ import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.j
 import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
 import { addEscort, addSupport, setSupport } from './support.js';
 import { setRefuelling } from './refuel.js';
-import { setLandingStands, setStart } from './start.js';
+import { setStart } from './start.js';
 import { addFarp, setPadTrucks } from './farp.js';
 import { placeEnsemble } from './ensembles.js';
 import { setAirbase } from './airbases.js';
@@ -202,7 +202,6 @@ const registry = new Map(
     addEscort,
     setRefuelling,
     setStart,
-    setLandingStands,
     setRoute,
     addWaypoint,
     moveWaypoint,

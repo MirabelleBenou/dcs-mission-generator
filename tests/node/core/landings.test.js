@@ -134,33 +134,6 @@ test('an hour that cannot be kept is refused, a player is told that he will wait
   );
 });
 
-const standsOf = (state, id) => groupById(state, id).units.map(({ landingStand, landingStandId }) => [landingStandId, landingStand]);
-
-test('a stand at the end of the route: in the form of the DCS editor, kept, and gone with the airfield or the type', async () => {
-  const { store, does, refuses } = await smallStore({ terrain });
-  does('set_landing_stands', { groupId: 11, stands: ['12', '15'] });
-  const first = toJS(get(table(store.state, 11), 'units', 1));
-  assert.deepEqual([first.parking_landing, first.parking_landing_id], ['9', '12'], 'the number of the stand, and its name');
-  assert.deepEqual(standsOf(store.state, 11), [['9', '12'], ['12', '15']]);
-  // what does not touch the end leaves them
-  does('move_waypoint', { groupId: 11, index: 1, to: at(15000, 30000) });
-  does('set_start', { groupId: 11, start: 'parkingHot' });
-  assert.deepEqual(standsOf(store.state, 11), [['9', '12'], ['12', '15']]);
-  const { changed } = does('duplicate_objects', { refs: [{ kind: 'group', id: 11 }], to: at(0, 0) });
-  const copy = changed.find(({ kind, id }) => kind === 'group' && id !== 11).id;
-  assert.deepEqual(standsOf(store.state, copy), [[null, null], [null, null]], 'two flights do not park on one stand');
-  store.undo();
-  refuses('set_landing_stands', { groupId: 11, stands: ['12', '12'] }, 'STAND_TAKEN');
-  const kept = store.state;
-  does('set_flight_type', { groupId: 11, type: 'F-15C' });
-  assert.deepEqual(standsOf(store.state, 11), [[null, null], [null, null]], 'another type may not fit there');
-  store.undo();
-  assert.equal(store.state, kept);
-  const last = groupById(store.state, 11).route.length - 1;
-  does('delete_waypoint', { groupId: 11, index: last });
-  assert.deepEqual(standsOf(store.state, 11), [[null, null], [null, null]], 'it no longer lands there');
-});
-
 test('a peaceful flight has no weapon and no task, fires at nobody, looks for nobody and does not swerve', async () => {
   const { store, does, refuses } = await smallStore({ terrain }), route = [{ pos: at(30000, 0), altM: 3000 }];
   const { groupId } = does('add_flight', { ...VIPER, count: 1, peaceful: true, route });

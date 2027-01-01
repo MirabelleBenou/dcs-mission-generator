@@ -32,6 +32,9 @@ const POINT_TYPES = {
 export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
 /** The points where a flight comes down. */
 export const LANDS = ['land', 'landRefuelRearm'];
+/** The airfield where a flight comes down for good, or null. @param {import('./views.js').GroupView} group */
+export const endsAt = ({ category, route }) => (isAircraft(category)
+  ? route.findLast(({ type }, i) => i > 0 && LANDS.includes(type))?.airbaseId ?? null : null);
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
 /** A route that passes this close to its start comes back to it. */
 const LOOP_M = 300;
@@ -118,15 +121,6 @@ export function pointFields(ctx, group, input, old = null) {
     ...typeAndBase(ctx, group, { type, airbaseId, padId }, old),
   };
 }
-
-/** What an aircraft has that parks where DCS sends it once it has landed, and not on a stand of its own. */
-export const LANDS_ANYWHERE = { parking_landing: undefined, parking_landing_id: undefined };
-/** The table of a flight without the stands where it was to park, if it had some. */
-export const withoutLandingStands = (table) => (list(get(table, 'units')).some((unit) => get(unit, 'parking_landing') !== undefined)
-  ? mapUnits(table, () => LANDS_ANYWHERE) : table);
-const LANDINGS = LANDS.map((type) => POINT_TYPES[type].action);
-/** The airfield where a route comes down for the last time, or undefined. */
-const landsAt = (points) => get(points.findLast((point, i) => i > 0 && LANDINGS.includes(get(point, 'action'))), 'airdromeId');
 
 /** What ties a point to nothing. */
 export const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined };
@@ -321,7 +315,6 @@ export function putRoute(ctx, { table, category }, points) {
   const [moved, turned] = [0, 1].map((i) => !timed[i] !== !before[i] || (timed[i] && !sameLook(timed[i], before[i], ['x', 'y'])));
   if (moved) next = assign(next, placeOf(timed[0]));
   if (get(timed[0], 'ETA') !== get(before[0], 'ETA')) next = assign(next, { start_time: get(timed[0], 'ETA') });
-  if (isAircraft(category) && landsAt(before) !== landsAt(timed)) next = withoutLandingStands(next); // those of another airfield
   return { table: moved || turned ? aimed(next, category) : next, legs };
 }
 

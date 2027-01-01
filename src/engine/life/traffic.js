@@ -6,9 +6,10 @@
 import { distance, headingTo, offset, pathLength } from '../../core/geo.js';
 import { hotStartMinOf } from '../../core/session.js';
 import { hasGround } from '../../core/ground.js';
+import { isAircraft } from '../../core/kinds.js';
 import { hasRunwayFor } from '../../core/runways.js';
 import { fits, holdersOf, standRef } from '../../core/stands.js';
-import { endsAt, keptForLanding } from '../../core/landing-stands.js';
+import { endsAt } from '../../core/route.js';
 import { typeInfo } from '../../core/tables.js';
 import { airbaseSides, groups } from '../../core/views.js';
 import { samplesOf } from '../geometry.js';
@@ -57,6 +58,7 @@ const GO_EARLY = { most: 1, mostRich: 2 };
 const FLIES_AS = { base: ['transport', 'transport', 'helicopter'], round: ['helicopter', 'helicopter', 'trainer', 'fighter'],
   in: ['transport', 'fighter', 'attack', 'trainer'], out: ['fighter', 'transport', 'attack'],
   past: ['transport', 'transport', 'helicopter', 'fighter'] };
+const AROUND_FIELD_M = 6000, USUAL_SIZE_M = [20, 20];
 const IN_PAIRS = ['fighter', 'attack'];
 /** So many types of each sort, but for those that carry: an air force flies a few. */
 const SORTS = 2;
@@ -95,7 +97,7 @@ function sceneOf(asked, world, played, side) {
     const base = nearest(field), isHome = base.kind === 'airfield' && base.id === field.id, isOpen = airbaseIsOpen(world.state, field.id);
     return { id: field.id, field, base, isHome, x: field.x, y: field.y, metres: distance(base, field), landings: 0, hours: [],
       known: new Map(),
-      held: new Set(), isQuiet: isQuietAt(field, played.moves, isOpen), isFar: played.isFarFromEnemy([field]), isOpen,
+      held: new Set(), parked: 0, isQuiet: isQuietAt(field, played.moves, isOpen), isFar: played.isFarFromEnemy([field]), isOpen,
       kept: isHome && base.players || isOpen ? keepFree : 0 };
   });
   const sides = airbaseSides(world.state), known = (world.terrain.airfields ?? []).filter(({ id }) => ['blue', 'red'].includes(sides[id]));
@@ -252,42 +254,45 @@ function mostBetween({ up }, fromS, toS) {
 
 /** Notes what a flight takes: its hours on the runways, its stands, its place in the air. */
 function keep(scene, flight) {
-  const { from, to, leavesS, downS, startS, goneS, count, starts, lands } = flight;
+  const { from, to, leavesS, downS, startS, goneS, count, starts } = flight;
   if (from) from.hours.push(leavesS);
+  starts?.forEach(({ id }) => from.held.add(id));
   if (to) {
     to.hours.push(downS);
     to.landings++;
+    // one that comes back has left a stand free
+    to.parked += from === to && starts ? 0 : count;
   }
-  for (const [base, some] of [[from, starts], [to, lands]]) some?.forEach(({ id }) => base.held.add(id));
   scene.up.push({ fromS: startS, toS: goneS + 2 * MINUTE_S, count });
   return flight;
 }
 
-/** The stands that it leaves and those where it parks for good, which nobody else gets. One that comes back takes its own again. */
+/** The stands that it leaves; null when there is none, or when whoever lands would find none: DCS chooses that one, and nobody else. */
 function standsFor(scene, crew, from, to) {
-  const starts = from && freeStands(scene, from, crew), lands = to && (to === from ? starts : freeStands(scene, to, crew));
-  return (from && !starts) || (to && !lands) ? null : { starts, lands };
+  const starts = from && freeStands(scene, from, crew);
+  return (from && !starts) || (to && to !== from && !freeStands(scene, to, crew)) ? null : { starts };
 }
 
+/** What of an airfield is free for these flights, and how many stands they may have of it at most. */
+function roomAt({ state, terrain, tables }, { field, isHome, kept }) {
+  const all = groups(state).filter(({ category }) => isAircraft(category)), holders = holdersOf({ state, terrain }, field.id);
+  const parked = all.filter(({ route }) => route[0]?.type !== 'turningPoint').flatMap(({ units }) => units)
+    .filter((unit) => distance(unit, field) < AROUND_FIELD_M);
+  const halfOf = ({ type }) => Math.hypot(...(tables.aircraft.types[type]?.sizeM ?? USUAL_SIZE_M).slice(0, 2)) / 2;
+  const isBeside = (stand) => parked.some((unit) => distance(unit, stand) < FROM_DEPARTURE_M + halfOf(unit));
+  const open = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length);
+  const coming = all.filter((group) => endsAt(group) === field.id).reduce((sum, { units }) => sum + units.length, 0);
+  // the parked aircraft of the players' bases have their share
+  return { open: open.filter((stand) => !isBeside(stand)), most: Math.floor((open.length - coming - kept) / (isHome ? 2 : 1)) };
+}
+
+/** Free stands that take so many of this type, side by side, or null. */
 function freeStands({ world }, place, { category, sizeM, count }) {
-  const { state, terrain, tables } = world, { field, base, isHome } = place;
-  place.free ??= (() => {
-    const holders = holdersOf({ state, terrain }, field.id), kept = keptForLanding(state, field.id);
-    const parked = groups(state).filter((group) => ['plane', 'helicopter'].includes(group.category)
-      && group.route[0]?.type !== 'turningPoint')
-      .flatMap(({ units }) => units).filter((unit) => distance(unit, field) < 6000);
-    const halfOf = ({ type }) => Math.hypot(...(tables.aircraft.types[type]?.sizeM ?? [20, 20]).slice(0, 2)) / 2;
-    const isBeside = (stand) => parked.some((unit) => distance(unit, stand) < FROM_DEPARTURE_M + halfOf(unit));
-    const open = underTheSky(terrain, field).filter((stand) => !holders.get(stand.id).length && !kept.has(String(stand.id)));
-    // whoever lands there without a stand of his own takes any of them
-    const coming = groups(state).filter((group) => endsAt(group) === field.id && !group.units[0].landingStandId)
-      .reduce((sum, { units }) => sum + units.length, 0);
-    // the parked aircraft of the players' bases have their share
-    return { open: open.filter((stand) => !isBeside(stand)), most: Math.floor((open.length - coming - place.kept) / (isHome ? 2 : 1)) };
-  })();
-  const { open, most } = place.free, usable = open.filter((stand) => !place.held.has(stand.id) && fits(stand, category, sizeM));
-  if (place.held.size + count > most || usable.length < count) return null;
-  // the smallest that will do: the large ones are few; near the players, who watch it come
+  place.room ??= roomAt(world, place);
+  const { field, base, isHome, held, parked, room: { open, most } } = place;
+  const usable = open.filter((stand) => !held.has(stand.id) && fits(stand, category, sizeM));
+  if (held.size + parked + count > most || usable.length < parked + count) return null;
+  // the smallest that will do: the large ones are few; near the players, who watch it go
   const near = isHome && base.flights.find(({ players }) => players > 0) || field;
   const roomOf = ({ lengthM, widthM }) => Math.round((lengthM || 60) * (widthM || 60) / 400);
   const [first] = usable.toSorted((a, b) => roomOf(a) - roomOf(b) || distance(a, near) - distance(b, near));
@@ -431,8 +436,6 @@ function written(world, { side }, flights, random) {
     { op: 'set_payload', input: { groupId, fuelShare: isLong ? FUEL.long : FUEL.short, touch: false } },
     { op: 'set_group', input: { groupId, ...(mhz && { frequencyMhz: mhz, modulation: 'AM' }), hiddenOnMap: true, hiddenOnMfd: true,
       hiddenOnPlanner: true, touch: false } });
-    if (to) operations.push({ op: 'set_landing_stands', input: { groupId, touch: false,
-      stands: flight.lands.map((stand) => standRef(to.field, stand)) } });
   }
   return operations;
 }

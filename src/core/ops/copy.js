@@ -8,7 +8,7 @@ import { withNamesInFull } from '../dictionary.js';
 import { deedOf, entriesOf, withEntries, withParams } from '../entries.js';
 import { BEACON_IDS, freeBeacons, tacanMhz } from '../ships.js';
 import { channelsTaken } from './add.js';
-import { isParked, pointsOf, putRoute, shiftGroup, withoutLandingStands } from '../route.js';
+import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
 import { hasDeck } from '../hulls.js';
 import { rescueOf } from '../rescue.js';
@@ -58,15 +58,14 @@ function besideParked(ctx, state, { table, category }, copied) {
 
 /** One copy of a group. `unitIds`: the ids of its units, the old and the new, so that the copies cite each other and not the originals. */
 function copyGroup(ctx, state, id, by, nearbyM, copied) {
-  const original = findGroup(state, id),
-    { side, country, category } = original,
+  const placement = findGroup(state, id),
+    { side, country, category } = placement,
     view = groupById(state, id);
   if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
     throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
-  const [cramped] = withoutRoom(ctx.tables, original);
+  const [cramped] = withoutRoom(ctx.tables, placement);
   if (cramped) throw new Refusal('NO_CABIN', { type: cramped.type, task: cramped.task });
-  const placement = { ...original, table: withoutLandingStands(original.table) }, // two do not park on one stand
-    parked = isParked(placement.table),
+  const parked = isParked(placement.table),
     next = nextIds(state, view.units.length),
     used = usedNames(state),
     name = category === 'ship' ? numbered(view.name, used.group) : freeName(view.name, used.group);

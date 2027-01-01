@@ -6,7 +6,6 @@ import { problemWith } from './schema.js';
 import { heldGroups, siteKey } from './locks.js';
 import { referencesTo } from './references.js';
 import { isAircraft } from './kinds.js';
-import { endsAt } from './landing-stands.js';
 import { groupById, groups } from './views.js';
 import { distance } from './geo.js';
 
@@ -132,13 +131,8 @@ export function inTheWayOf(state, changed) {
   if (!coming.length) return [];
   const units = coming.flatMap((group) => group.units), notes = state.meta.groups;
   const pieces = groups(state).filter((group) => isLife(group) && makesWay(state, group.id));
-  // the stand of somebody who comes later is his too
-  const taken = new Set(coming.flatMap((group) => [...group.units.map(({ standId }) => [group.route[0].airbaseId, standId]),
-    ...group.units.map(({ landingStandId }) => [endsAt(group), landingStandId])]).filter(([base, id]) => base && id).map(String));
-  const isKept = (piece) => piece.units.some(({ landingStandId }) => landingStandId && taken.has(String([endsAt(piece), landingStandId])));
   const isUp = ({ category, route }) => isAircraft(category) && route[0].type === 'turningPoint';
-  const isHit = (piece) => isKept(piece) || (!isUp(piece) && units.some((unit) => piece.units
-    .some((one) => distance(unit, one) < IN_THE_WAY_M)));
+  const isHit = (piece) => !isUp(piece) && units.some((unit) => piece.units.some((one) => distance(unit, one) < IN_THE_WAY_M));
   const hit = new Set(pieces.filter(isHit).map(({ id }) => siteKey(notes, id)));
   return pieces.filter(({ id }) => hit.has(siteKey(notes, id))).map(({ id }) => id);
 }

@@ -14,6 +14,8 @@ export const LIMITS = { enemyM: 80000, besideM: 5000, aboveM: 1500, terminalM: 1
 const UP = { light: 2, normal: 4, rich: 7 }, LANDINGS = { light: 2, normal: 4, rich: 6 };
 /** How far each of these fires, in metres, from public books. */
 const REACH_M = { 'M-109': 18000, L118_Unit: 17200, 'SAU Gvozdika': 15300, 'SAU Akatsia': 17300, 'Grad-URAL': 20400 };
+/** What DCS was seen to have aboard, for each of them, on 1 January 2027; nobody has more. */
+const SHELLS = { 'T-72B': 12, 'M-1 Abrams': 42, 'M-109': 39 }, MOST_SHELLS = 42;
 const flies = ({ category }) => category === 'plane' || category === 'helicopter';
 const OTHER = { blue: 'red', red: 'blue' };
 
@@ -113,26 +115,29 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
     return bad;
   }
 
-  /** A stand of its own where it leaves and where it parks, that takes it, where nobody of the mission is, nor any piece of life. */
+  /** A stand of its own where it leaves; and where it lands, enough of them that nobody has, for DCS alone chooses which. */
   function onStands(flights) {
-    const bad = [], given = new Map(), parked = [...all, ...groups(lived).filter(({ meta }) => meta?.source === 'life')]
-      .filter((group) => (flies(group) ? group.route[0].type.startsWith('parking') : group.category === 'static'
-        && ['Planes', 'Helicopters'].includes(group.units[0].kind))).flatMap((group) => group.units.map((unit) => ({ ...unit, group })));
-    for (const flight of flights) {
-      const ends = landsOn(flight), { stands = [], name } = fieldOf(ends) ?? {}, back = ends !== null && ends === flight.route[0].airbaseId;
-      for (const unit of ends === null ? [] : flight.units) {
-        const stand = stands.find(({ id }) => String(id) === unit.landingStandId), key = `${ends} ${unit.landingStandId}`;
-        if (!stand) { bad.push(`${unit.name} has no stand at ${name}`); continue; }
-        if (stand.name !== unit.landingStand) bad.push(`${unit.name}: ${stand.name} is not ${unit.landingStand}`);
-        if (given.has(key)) bad.push(`${unit.name} and ${given.get(key)} land on ${stand.name} of ${name}`);
-        given.set(key, unit.name);
-        if (stand.sheltered || !stand[flight.category]) bad.push(`${unit.name} does not fit on ${stand.name}`);
-        const on = parked.find((one) => distance(one, stand) < 10 && !(back && one.group.id === flight.id));
-        if (on) bad.push(`${unit.name} lands where ${on.name} is`);
-      }
-      for (const unit of flight.route[0].type.startsWith('parking') ? flight.units : []) {
-        const near = parked.find((one) => one.group.id !== flight.id && distance(one, unit) < (one.group.players ? 25 : 10));
-        if (near) bad.push(`${unit.name} starts beside ${near.name}`);
+    const bad = [], life = groups(lived).filter(({ meta }) => meta?.source === 'life');
+    const parked = [...all, ...life].filter((group) => (flies(group) ? group.route[0].type.startsWith('parking')
+      : group.category === 'static' && ['Planes', 'Helicopters'].includes(group.units[0].kind)))
+      .flatMap((group) => group.units.map((unit) => ({ ...unit, group })));
+    for (const flight of flights) for (const unit of flight.route[0].type.startsWith('parking') ? flight.units : []) {
+      const near = parked.find((one) => one.group.id !== flight.id && distance(one, unit) < (one.group.players ? 25 : 10));
+      if (near) bad.push(`${unit.name} starts beside ${near.name}`);
+    }
+    for (const id of new Set(flights.map(landsOn).filter((one) => one !== null))) {
+      const { name, stands } = fieldOf(id), takes = ({ category }) => (stand) => !stand.sheltered && stand[category]
+        && !parked.some((one) => distance(one, stand) < 10);
+      const landing = [...all.filter(flies), ...flights].filter((flight) => landsOn(flight) === id);
+      const seats = all.some((group) => group.players > 0 && group.route[0].airbaseId === id) ? 4 : 0;
+      for (const category of ['plane', 'helicopter']) {
+        const some = landing.filter((one) => one.category === category), n = some.reduce((sum, { units }) => sum + units.length, 0);
+        // one that comes back leaves a stand first: it is counted with those that are held
+        const own = some.filter((one) => one.route[0].airbaseId === id && one.route[0].type.startsWith('parking'))
+          .reduce((sum, { units }) => sum + units.length, 0), free = stands.filter(takes({ category })).length + own;
+        if (flights.some((one) => landsOn(one) === id && one.category === category) && free < n + seats) {
+          bad.push(`${n} ${category}s land at ${name}, for ${free} stands`);
+        }
       }
     }
     const perBase = Map.groupBy(flights.filter((flight) => landsOn(flight) !== null), landsOn);
@@ -170,9 +175,11 @@ export function judgeSky({ plain, lived, terrain, asked, endS, players }) {
     const told = tasksAt(lived, one.id, 0), fires = told.filter(({ task }) => task === 'fireAtPoint'),
       waits = told.filter(({ task }) => task === 'hold');
     if (!fires.length || waits.length !== fires.length) say(one, 'does not fire by the hour');
-    const hours = waits.map(({ until }) => until?.atS), lastS = hours.at(-1);
+    const hours = waits.map(({ until }) => until?.atS), lastS = hours.at(-1), everyS = (hours[1] ?? endS) - hours[0];
+    const shells = fires.reduce((sum, { params: { rounds } }) => sum + rounds, 0), has = SHELLS[one.units[0].type] ?? MOST_SHELLS;
+    if (shells > has) say(one, `is told to fire ${shells} times, and has ${has}`);
     if (hours.some((s, i) => !(s > (hours[i - 1] ?? 0)))) say(one, 'has no hour of its own for each salvo');
-    if (!(lastS > endS - 12 * MINUTE_S)) say(one, `is silent from minute ${Math.round(lastS / MINUTE_S)} on`);
+    if (!(lastS > endS - Math.max(12 * MINUTE_S, everyS))) say(one, `is silent from minute ${Math.round(lastS / MINUTE_S)} on`);
     for (const { params: { pos } } of fires) {
       const shotM = distance(one, pos), hit = [...all, ...sky.filter(flies)].flatMap(({ units }) => units).find((unit) => distance(unit,
         pos) < 3000);

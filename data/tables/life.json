@@ -6,7 +6,7 @@
   "hosts: by map, then by side, the countries whose base it is when nobody of a real country flies from there, the first that the mission has on that side; from, until: in which years. joint: the task forces, that fly everything.",
   "families: what a country was equipped with; the others, in the west.",
   "aircraft: by country, then `west` and `east` for the others: type, sort, first and last year in which it was common there (null: still in 2020). From public histories of the air forces; a type stands for its family.",
-  "fromEnemyKm: how far a flight that is there for the eye stays from everybody of the enemy that the mission has. kmh: how fast each flies there, by type, else by sort. arms: what fights far away, by family: type, first and last year.",
+  "fromEnemyKm: how far a flight that is there for the eye stays from everybody of the enemy that the mission has. kmh: how fast each flies there, by type, else by sort. arms: what fights far away, by family: type, first and last year, shells. Counted in DCS: M-109, M-1 Abrams, and T-72B, which stopped at 12 each; the others are assumed.",
   "gear: what stands beside an aircraft, by sort: types, of which side (`west`, `east`, or any), first year, how far it goes around its middle in metres. trucks and men: the same, by what they are for.",
   "camps in the open, `yards` that hold on a stand, and around a pad `posts`: pieces as [sort, ahead, right, heading], in metres from the middle; the heading in degrees, from that of the camp."
  ],
@@ -24,8 +24,8 @@
   "types": {"C-47": 260, "C-130": 500, "An-26B": 410, "IL-76MD": 680, "C-17A": 700, "P-51D": 420, "P-47D-30": 420, "SpitfireLFMkIX": 400, "MosquitoFBMkVI": 400, "La-7": 400, "A-10A": 480, "A-10C": 480, "Mi-26": 220}
  },
  "arms": {
-  "guns": {"west": [["L118_Unit", 1976, null], ["M-109", 1963, null]], "east": [["Grad-URAL", 1963, null], ["SAU Akatsia", 1971, null], ["SAU Gvozdika", 1972, null]], "axis": []},
-  "tanks": {"west": [["M4_Sherman", 1942, 1956], ["M-60", 1961, 1997], ["Leopard1A3", 1973, 2003], ["Chieftain_mk3", 1967, 1996], ["M-1 Abrams", 1985, null], ["Challenger2", 1998, null]], "east": [["T-34-85", 1944, 1962], ["T-55", 1958, null], ["T-72B", 1985, null]], "axis": [["Pz_IV_H", 1942, 1945]]}
+  "guns": {"west": [["L118_Unit", 1976, null, 30], ["M-109", 1963, null, 39]], "east": [["Grad-URAL", 1963, null, 40], ["SAU Akatsia", 1971, null, 36], ["SAU Gvozdika", 1972, null, 36]], "axis": []},
+  "tanks": {"west": [["M4_Sherman", 1942, 1956, 12], ["M-60", 1961, 1997, 12], ["Leopard1A3", 1973, 2003, 12], ["Chieftain_mk3", 1967, 1996, 12], ["M-1 Abrams", 1985, null, 42], ["Challenger2", 1998, null, 12]], "east": [["T-34-85", 1944, 1962, 12], ["T-55", 1958, null, 12], ["T-72B", 1985, null, 12]], "axis": [["Pz_IV_H", 1942, 1945, 12]]}
  },
  "joint": ["CJTF Blue", "CJTF Red"],
  "hosts": {

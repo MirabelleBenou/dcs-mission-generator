@@ -2,7 +2,7 @@
  * The war that goes on without the players: smoke on the horizon, guns that fire at a field, two platoons that shell each other, two
  * fighters that turn high up. Nobody of it can be met, nor meets anybody: it is further than its own weapons and than any flight of the
  * players goes, nobody else sees it, and nobody dies, so that it lasts. Everything fires by the hour, at a place, and not at somebody: in
- * DCS, two forces that were left face to face did not fire at all, or were gone in two minutes.
+ * DCS, two forces that were left face to face did not fire at all, were gone in two minutes, or had no shell left after two.
  */
 import { countryHas, countryInfo } from '../../core/tables.js';
 import { distance, headingTo, offset } from '../../core/geo.js';
@@ -28,8 +28,14 @@ const ROOM = { slopeDeg: 6, roadM: 35, houseM: 80, apartM: 60, share: 0.85 };
 const SMOKES_M = [700, 3200], SMOKE_APART_M = 500, LEAST_SMOKES = 2;
 /** What DCS calls its smokes: huge, with fire and without, and large with fire. */
 const SMOKES = [4, 8, 3];
-/** One salvo of each battery in so long, then the other; the shells that a gun has are shared among them. */
-const SALVO_S = 8 * 60, BURST_S = 6 * 60, FIRST_S = 60, SHELLS = { guns: 36, tanks: 30 }, WIDE_M = { guns: 200, tanks: 60 };
+/**
+ * One salvo of each side in so long, then the other; further apart when the shells would not last. In DCS, left to themselves, four M-109
+ * had fired their 156 after fifteen minutes, four Abrams their 168 after twelve, and four T-72B the 48 that they fire at tanks after one
+ * and
+ * a half: by the hour, they last as long as one plays. `arms` of life.json has the shells of each.
+ */
+const EVERY_S = { guns: 8 * 60, tanks: 6 * 60 }, FIRST_S = 60, LAST_S = 30, WIDE_M = { guns: 200, tanks: 60 };
+const LEAST_SHELLS = 2, MOST_SHELLS = 6;
 /** Fighters are higher, and further: they are there for the last part, for as long as the fuel of the smallest lasts. */
 const DUEL = { fromM: [60000, 130000], lastsS: 45 * 60, altM: [7000, 8500], apartM: 9000, kmh: 700, marginM: 20000 };
 export const fightersUp = ({ level }, asked, endS) => (asked.kinds.includes('battles') && level.fight.fighters
@@ -181,7 +187,7 @@ function armOf({ world, year }, team, arm) {
   for (const country of mates(world, team)) {
     const known = tables.life.arms[arm][familyOf(tables, country)]
       .filter(([type, from, until]) => from <= year && year <= (until ?? Infinity) && countryHas(tables, country, 'vehicle', type));
-    if (known.length) return { country, type: known.at(-1)[0] };
+    if (known.length) return { country, type: known.at(-1)[0], shells: known.at(-1)[3] };
   }
   return null;
 }
@@ -189,8 +195,10 @@ function armOf({ world, year }, team, arm) {
 /** A group of each side, that waits for its hour, fires a little at a place where nobody is, and waits again, until the end. */
 function addArms(operations, scene, spot, teams, arm) {
   const { world, played: { endS } } = scene, armed = teams.map((team) => armOf(scene, team, arm));
-  const everyS = arm === 'guns' ? SALVO_S : BURST_S, salvos = Math.max(1, Math.ceil((endS - FIRST_S - everyS / 2) / everyS));
-  const rounds = Math.max(2, Math.floor(SHELLS[arm] / salvos));
+  // both sides fire as often as the one that has the fewest shells can, and the last salvo is half a minute before the end
+  const shells = Math.min(...armed.filter(Boolean).map((one) => one.shells)), playsS = endS - FIRST_S - LAST_S;
+  const salvos = Math.max(1, Math.min(Math.ceil(playsS / EVERY_S[arm]), Math.floor(shells / LEAST_SHELLS)));
+  const everyS = Math.floor(playsS / (salvos - 0.5)), rounds = Math.min(MOST_SHELLS, Math.floor(shells / salvos));
   teams.forEach((team, i) => {
     if (!armed[i]) return;
     const at = spot[arm][i], pos = at.row[0], facing = (spot.axisDeg + (team.way < 0 ? 0 : 180)) % 360, first = operations.length;

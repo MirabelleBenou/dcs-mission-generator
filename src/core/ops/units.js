@@ -4,7 +4,7 @@ import { checkName, findGroup, findUnit, freeName, mapUnits, nextIds, originOf, 
 import { aircraftUnit, hasStock, usualRadio, vehicleUnit } from '../build.js';
 import { nextCallsign, withCallsign } from '../callsigns.js';
 import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
-import { LANDS_ANYWHERE, isParked, pointsOf } from '../route.js';
+import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
 import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
@@ -243,7 +243,6 @@ export const setFlightType = defineOp({
     const next = mapUnits(table, (unit) => ({
       type,
       livery_id: usualLivery(ctx, placement, unit, type),
-      ...LANDS_ANYWHERE, // it may not fit on the stand of the other type
       ...fieldsOfType(ctx, placement, unit, given(unit)),
     }));
     const { table: made, warnings } = likeItsType(ctx, placement, next, places, { from, to: type }),
@@ -349,7 +348,6 @@ function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, nam
     onboard_num: String(id).padStart(3, '0').slice(-3),
     callsign: nextCallsign(ctx.state, units),
     datalinks: undefined,
-    ...LANDS_ANYWHERE,
   });
 }
 
