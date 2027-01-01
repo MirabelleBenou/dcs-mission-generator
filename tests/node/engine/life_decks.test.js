@@ -5,7 +5,11 @@ import { deckOrder } from '../../../src/core/deck-order.js';
 import { offset } from '../../../src/core/geo.js';
 import { groups } from '../../../src/core/views.js';
 import { lifeFor } from '../../../src/engine/life/index.js';
+import { check } from '../../../src/core/checks.js';
 import { handMadeTerrain, smallStore, tables, textsOf } from '../core/helpers.js';
+import { draw } from '../../../src/engine/draw.js';
+import { apply, blank, orderWith } from './mission_kit.js';
+import { seaTest, terrain as coast } from './theatre.js';
 
 const SEA = { x: -340000, y: 0 }, terrain = handMadeTerrain(), LEVELS = ['light', 'normal', 'rich'];
 const ALL = { side: 'blue', country: 'CJTF Blue' };
@@ -184,4 +188,20 @@ test('the bases of the players come with the ships of their side, as many as the
   assert.equal(count.ships, 2);
   const none = lifeFor({ level: 'rich', kinds: [], where: 'players', seed: 'A' }, { state: store.state, terrain, tables });
   assert.ok(none.bases.every(({ kind }) => kind !== 'ship'));
+});
+
+seaTest('a draw with a ship is the same with life and without, and nothing on its deck hinders its helicopters', () => {
+  const flight = { type: 'Mi-24P', count: 4, ship: { template: 'nato-amphibious-group', rescue: true } };
+  for (let i = 0; i < 4; i++) {
+    const order = orderWith({ seed: `deck${i}`, period: 'modern', date: '2004-05-12', players: { flights: [flight] } });
+    const play = (asked) => apply(blank(), draw(asked, { terrain: coast, state: blank(), tables }).operations, coast);
+    const plain = play(order), lively = play({ ...order, life: { level: LEVELS[i % 3] } });
+    const drawn = (state) => groups(state).filter((one) => one.meta?.source !== 'life').map(({ id, name, x, y }) => [id, name, x, y]);
+    assert.deepEqual(drawn(lively), drawn(plain));
+    const ships = new Set(groups(lively).filter(({ category }) => category === 'ship').flatMap(({ units }) => units.map(({ id }) => id)));
+    const aboard = lifeOfMission(lively).filter(({ units: [{ linkedTo }] }) => ships.has(linkedTo));
+    assert.ok(aboard.length > 4, String(aboard.length));
+    const found = check(lively, { terrain: coast, tables }).find(({ code }) => code === 'DECK_IN_THE_WAY');
+    assert.ok(found?.ok !== false && found?.state !== 'wrong' && !found?.params.found.length, JSON.stringify(found));
+  }
 });
