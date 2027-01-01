@@ -23,16 +23,20 @@ def rail_edges(square):
     return touching(edges, dead_ends(edges))
 
 
-def extract(theatre, tiles, zoom, side, tolerance, pieces=None):
-    """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
+def extract(theatre, tiles, zoom, side, tolerance, pieces=None, island=ISLAND_M):
+    """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover. `island`: the least length, in
+    metres, of what touches no other railway."""
     tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
-    edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, ISLAND_M)
+    edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, island)
     return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces)
 
 
 def main():
-    a = tile_parser(__doc__).parse_args()
-    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces), a.source)
+    p = tile_parser(__doc__)
+    p.add_argument('--island', type=float, default=ISLAND_M, metavar='METRES',
+                   help='the least length of a railway that touches no other: short where no name of the map is black')
+    a = p.parse_args()
+    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces, a.island), a.source)
 
 
 if __name__ == '__main__':

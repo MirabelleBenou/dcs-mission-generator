@@ -46,6 +46,7 @@ once (4 and 5 MB), and each has its offline page.
 
 - Their relief is read on the contour lines of the F10 map, often to twenty metres, sometimes to sixty and more: a slope or a line of
   sight may be wrong. The page says it once under the name of the map; a close support says that the two forces may not see each other at the start.
+- Where the map of Normandy shows no bridge between two roads that stop at a river, there is none: a column goes round.
 - Their roads are those of the F10 map, without tracks nor one-way roads; their names are those of OpenStreetMap. No runway is known at Echo
   Bay, Lincoln County and Mina, nor the second one of Tonopah, nor at 22 airfields of grass of Normandy. Nothing was seen in DCS yet.
 - Eight airfields came to Normandy after the map tiles that were read, the Channel Islands among them: the generator sends nobody from

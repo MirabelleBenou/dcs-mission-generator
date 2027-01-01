@@ -10,14 +10,14 @@
     "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
   },
   "Nevada": {
-    "bytes": 3587084,
-    "file": "Nevada-378511093427.mgt",
-    "sha256": "3785110934273c8ce176552d7549a6be9570a38007463ec5555d89ebf9a8762a"
+    "bytes": 3629142,
+    "file": "Nevada-9fe9b64d73c4.mgt",
+    "sha256": "9fe9b64d73c4cdaf898ce340c23d6d17b8b29620815be80d967a613531f678bf"
   },
   "Normandy": {
-    "bytes": 4646555,
-    "file": "Normandy-0520b00688dd.mgt",
-    "sha256": "0520b00688dd471e62ca21cf08898247c2b33ccc9a811168ad05efb31c6c2b44"
+    "bytes": 4653690,
+    "file": "Normandy-e0057cd5351c.mgt",
+    "sha256": "e0057cd5351c42c0730666ac7e03126251c81190576863d9afa4973128b090e7"
   },
   "PersianGulf": {
     "bytes": 6064294,
