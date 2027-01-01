@@ -1675,6 +1675,7 @@
  "genre.interdiction.draw": "Une colonne et son escorte roulent vers le front. Les vols la rencontrent à une heure dite, avant qu’elle n’y soit.",
  "genre.airDefence.draw": "Un site, ses canons et sa garde. Les vols armés contre les radars passent d’abord, les autres suivent.",
  "genre.transport.draw": "Des groupes attendent, des hélicoptères les prennent et les déposent chez les nôtres, avant une heure dite. L’adversaire tire à côté de la route, jamais sur la prise ni sur la dépose.",
+ "genre.transport.untried.lines": "Joué dans DCS par l’IA, pas encore par des joueurs. Personne n’est posé à moins de 150 m d’une ligne à haute tension, mais la pente exacte du sol et les petites lignes ne se voient pas ici : regardez la prise et la dépose avant tout vol.",
  "genre.transport.untried": "Joué dans DCS par l’IA, pas encore par des joueurs. La pente exacte du sol et les lignes électriques ne se voient pas ici : regardez la prise et la dépose avant tout vol.",
  "order.session.trips": "La séance compte la mise en route, trois minutes à chaque posé et les voyages de chaque appareil.",
  "order.session.hours": "Dans ce genre, chaque vol a son heure sur l’objectif. Dix minutes au moins restent pour la mise en route.",
@@ -2476,6 +2477,7 @@
  "view3d.grown": "Unités grossies ×{times}",
  "view3d.supposed": "supposés : {what}",
  "view3d.supposed.heights": "hauteur des bâtiments",
+ "view3d.supposed.lines": "aspect des lignes électriques",
  "view3d.supposed.trees": "arbres",
 
  "equipment.for": "Pour",

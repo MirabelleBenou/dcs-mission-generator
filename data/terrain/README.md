@@ -15,6 +15,7 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
+| `lines` | the power lines, with the pylons where the map file has one by one; missing where that file has no such layer | the map file of the game (`.sup5`), layer `ELT` |
 
 Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m. On Syria the woods, the villages and the buildings of the F10 map were read on 150 × 180 km around Homs only.
 
@@ -83,6 +84,28 @@ On Germany, with `--theatre GermanyCW`, the main roads are `motorway motorway_st
 | Syria | 115,600 km | 280,400 km | 11,600 km | 21 % |
 | Germany | 267,300 km | 147,600 km | 28,000 km | 98 % |
 | Caucasus | 21,100 km | none | 600 km | 89 % |
+
+### The power lines
+
+The map file of the game has them in its layer `ELT`. `map_file.py` reads it, after the format worked out by DCS Airfield Charts.
+
+```sh
+python3 power_lines.py --map <Syria.sup5> --height 56 --out .work/lines
+python3 assemble.py --sections .work/lines --onto <the file of before> --edition syria-20270101 --out ../../data/terrain
+```
+
+| | in the map file | on our grid | |
+|---|---|---|---|
+| Syria | 11,388 km | 11,388 km | the pylons one by one on 2,041 km |
+| Caucasus | 6,863 km | 6,863 km | |
+| Persian Gulf | 27,616 km | 16,145 km | |
+| Nevada | | 3,268 km | 157 pylons |
+| Afghanistan | 2,926 km | | no terrain file here |
+| Germany, Normandy, the Marianas | no such layer | | DCS has wires in Germany all the same: nobody knows, which is not to say none |
+
+- **They are where DCS has them.** Two Mi-24P of the AI died in a line 39 m and 1 m from where the file has it. Of 10,931 places of the lines of Syria, 98 % have a pylon of the game within 40 m. On the F10 tiles of the Persian Gulf a dark line passes within two pixels of 98.6 % of 3,000 points, and of 10 % of the same points 13 pixels aside; on Nevada, 29 % and 10 %: its tiles only draw a part of them.
+- **The pylons** of Syria are 56 m high, all of one kind, measured in the game to 4 m. On another map that height is supposed, and the page says so.
+- `--pylons` takes those that a survey of the game found, as `x;y;height`.
 
 ### A theatre whose tiles cover everything
 

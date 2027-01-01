@@ -105,7 +105,8 @@ export class Preview {
     this.sea = sea;
     const { picture, country } = sea ? seaGround() : plainGround(), { renderer } = this.stage, theme = themeOf(this.box);
     renderer.setPlace({ ground: this.ground, country });
-    for (const [key, grid] of this.ground.pieces) renderer.addPiece({ key, x: grid.x, z: grid.z, grid, picture, buildings: [], trees: [] });
+    const bare = { picture, buildings: [], trees: [], lines: { wires: [], pylons: [] } };
+    for (const [key, grid] of this.ground.pieces) renderer.addPiece({ key, x: grid.x, z: grid.z, grid, ...bare });
     renderer.setBoard(paintBoard(theme.css, NO_LETTERS), theme);
   }
 

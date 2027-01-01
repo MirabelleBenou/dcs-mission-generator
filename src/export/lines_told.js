@@ -1,12 +1,12 @@
 /**
  * The power lines that a briefing tells of: those beside the places where men climb aboard or get off, and those that a low leg passes.
  *
- * @typedef {{ stops: { stop: 'pick' | 'drop', distanceM: number, towardsDeg: number }[],
+ * @typedef {{ heightM: number, isMeasured: boolean, stops: { stop: 'pick' | 'drop', distanceM: number, towardsDeg: number }[],
  *   legs: { from: string, to: string, n: number, distanceM: number }[] }} LinesTold  `towardsDeg`: where the line is, seen from the place;
  *   `distanceM` of a leg: from its first point to the first line
  */
 import { headingTo } from '../core/geo.js';
-import { crossingsOf, linesOf } from '../core/power-lines.js';
+import { crossingsOf, linesOf, pylonsOf } from '../core/power-lines.js';
 
 /** Further than this from the place where one lands, a line is no matter of the approach. */
 const AROUND_M = 3000;
@@ -24,7 +24,7 @@ export function linesToldOf(terrain, flights, transports) {
     return near ? [{ stop, distanceM: near.distanceM, towardsDeg: headingTo(place, near) }] : [];
   });
   const legs = flights.flatMap(({ route }) => legsUnder(terrain, route));
-  return { stops: onlyOnce(stops, ({ stop, distanceM }) => `${stop} ${Math.round(distanceM / 100)}`),
+  return { ...pylonsOf(lines), stops: onlyOnce(stops, ({ stop, distanceM }) => `${stop} ${Math.round(distanceM / 100)}`),
     legs: onlyOnce(legs, ({ from, to }) => `${from} ${to}`).slice(0, MOST_LEGS) };
 }
 

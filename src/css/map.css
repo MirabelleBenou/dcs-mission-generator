@@ -151,7 +151,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 /* ---------- the power lines ---------- */
 .mg-pylon { border: 1px solid var(--mg-paper); background: #4a3b6b; pointer-events: none; }
-.mg-prof-wire { fill: none; stroke: #4a3b6b; stroke-width: 2; pointer-events: none; }
+.mg-prof-wire { fill: none; stroke: #8f7bd0; stroke-width: 2; pointer-events: none; }
 .mg-prof-wire.mg-low { stroke: var(--mg-red); stroke-width: 3; }
 
 .mg-hint {

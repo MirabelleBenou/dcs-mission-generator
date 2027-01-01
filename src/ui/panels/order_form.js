@@ -3,6 +3,7 @@ import { GENRES } from '../../engine/genres.js';
 import { FIRST_YEAR } from '../../engine/order.js';
 import { LIFE_LEVELS } from '../../core/life.js';
 import { clock, groups } from '../../core/views.js';
+import { untriedNote } from './untried.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
@@ -64,7 +65,7 @@ function genreChoice(app, { genre, objective }, set, { asked, ask }) {
   const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
     options: values.map(value => ({ value, label: label(value) })) });
   return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)),
-    !asked && genre === 'transport' && note(t('genre.transport.untried')));
+    !asked && genre === 'transport' && untriedNote(app.terrain));
 }
 
 /** The kind of mission is still there, to come back to another one. */

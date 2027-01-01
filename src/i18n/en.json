@@ -1675,6 +1675,7 @@
  "genre.interdiction.draw": "A column and its escort drive to the front. The flights meet it at a set hour, before it gets there.",
  "genre.airDefence.draw": "A site, its guns and its guard. The flights armed against radars go first, the others follow.",
  "genre.transport.draw": "Groups are waiting, helicopters take them and put them down on our side, before a given hour. The enemy fires beside the way, never on the pick-up nor on the drop-off.",
+ "genre.transport.untried.lines": "Played in DCS by the AI, not by players yet. Nobody lands within 150 m of a high-voltage line, but the exact slope of the ground and the small lines cannot be seen here: look at the pick-up and at the drop-off before anybody flies.",
  "genre.transport.untried": "Played in DCS by the AI, not by players yet. The exact slope of the ground and the power lines cannot be seen here: look at the pick-up and at the drop-off before anybody flies.",
  "order.session.trips": "The session counts the engines, three minutes at each landing and the trips of each aircraft.",
  "order.session.hours": "In this kind of mission, each flight has its hour over the objective. At least ten minutes are left to start the engines.",
@@ -2476,6 +2477,7 @@
  "view3d.grown": "Units grown ×{times}",
  "view3d.supposed": "supposed: {what}",
  "view3d.supposed.heights": "height of the buildings",
+ "view3d.supposed.lines": "look of the power lines",
  "view3d.supposed.trees": "trees",
 
  "equipment.for": "For",

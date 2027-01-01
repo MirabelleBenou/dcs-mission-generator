@@ -4,13 +4,17 @@
  */
 
 /**
- * The height of the pylons: 32 to 56 m, measured on eleven of them in DCS, in Syria, on 1 January 2027, to 4 m. Nobody has measured one on
- * another map. So a line is crossed `crossM` above the ground, and nothing lands, waits or is set down within `clearM` of one.
+ * The pylons are 56 m high: measured on those of Syria in DCS, to 4 m, on 1 January 2027, where every one is of the same kind. On another
+ * map it is supposed, unless its file says it (`heightM` of the lines). So a line is crossed `crossM` above the ground, and nothing lands,
+ * waits or is set down within `clearM` of one.
  */
-export const LINE_M = { clearM: 150, crossM: 60, pylons: [32, 56] };
+export const LINE_M = { clearM: 150, crossM: 60, pylonM: 56 };
 
 /** The lines of a map, or null where nobody knows them. @param {object | null} terrain */
 export const linesOf = (terrain) => terrain?.powerLines ?? null;
+
+/** How high the lines of a map are: `isMeasured` is false where it is only supposed, from those of Syria. */
+export const pylonsOf = (lines) => ({ heightM: lines?.heightM ?? LINE_M.pylonM, isMeasured: Boolean(lines?.heightM) });
 
 /** Is a line that we know so close to this point? @param {object | null} terrain @param {{ x: number, y: number }} point */
 export const isNearLine = (terrain, point, withinM = LINE_M.clearM) => Boolean(linesOf(terrain)?.nearest(point, withinM));
@@ -26,7 +30,7 @@ const isDown = ({ type = IN_THE_AIR[0], airbaseId = null, baseId = airbaseId, pa
 /** How high above the ground of a place a point of a route asks to be; null when nobody knows. */
 function heightOver(terrain, { altM, altRef }, place) {
   if (altRef === 'AGL') return altM;
-  const groundM = terrain.altitudeM(place);
+  const groundM = terrain.altitudeM?.(place) ?? null;
   return groundM === null ? null : altM - groundM;
 }
 

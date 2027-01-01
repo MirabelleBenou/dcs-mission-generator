@@ -11,6 +11,7 @@ import { t } from '../i18n.js';
 import { baseTitle } from '../names.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section, showField } from '../kit.js';
+import { untriedNote } from './untried.js';
 import { letterOf, lettersIn } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, keepOpen, mode, setMode, showOnMap } from '../rp.js';
@@ -163,12 +164,12 @@ function strangeThings(store) {
 }
 
 /** What the mission is won with, and the hour that matters, the same as in the briefing. */
-function outcome({ store: { state }, work: { intel } }, story) {
+function outcome({ store: { state }, work: { intel }, terrain }, story) {
   const { genre, stance, atS, end, stops, waves, startUpMin } = story, { startS } = clock(state), { summary } = state.meta.generator;
   const hour = seconds => hourText(startS + seconds), told = seconds => hour(toldHour(story, seconds, { startS, intel }));
   const flown = startUpMin ? (summary.flights ?? []).flatMap(({ overS }) => overS ?? []) : [];
   const over = flown.length ? hour(summary.package?.atS ?? Math.min(...flown)) : '';
-  if (genre === 'transport') return carriedOutcome(summary, { story, hour, over });
+  if (genre === 'transport') return carriedOutcome(summary, { story, hour, over, terrain });
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
@@ -180,13 +181,13 @@ function outcome({ store: { state }, work: { intel } }, story) {
 }
 
 /** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
-function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
+function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over, terrain }) {
   const { loads = [] } = lift ?? {}, sum = field => loads.reduce((total, load) => total + load[field], 0), all = sum('groups');
   const enough = sum('enough'), trips = Math.max(1, ...loads.map(load => load.trips));
   const key = all === 1 ? '.single' : enough === all ? '.all' : '';
   const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
     trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];
-  return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
+  return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), untriedNote(terrain));
 }
 
 /** What the draw says of the mission and that is nothing missing: a note, not a warning. */

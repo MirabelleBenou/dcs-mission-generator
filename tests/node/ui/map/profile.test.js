@@ -61,6 +61,16 @@ test('a start on the ground and a landing are as high as the ground there, whate
     [...Array(5).fill('0 AGL'), '700 MSL', '0 MSL', '0 AGL', '0 AGL']);
 });
 
+test('the lines under a route say on which leg they are, and where the flight is too low for the pylons', () => {
+  const place = (x, altM) => ({ x, y: 0, name: '', type: 'turningPoint', altM, altRef: 'AGL' });
+  const route = [place(0, 100), place(1000, 100), place(3000, 30)], toSpot = ({ x, y }) => ({ lat: x, lon: y });
+  const crossings = (from, to) => [{ x: to.x > 1000 ? 1500 : 250, y: 0, alongM: to.x > 1000 ? 500 : 250 }];
+  const terrain = { powerLines: { crossings } };
+  const shown = (category, land = terrain) => routeOf({ id: 1, category, name: 'A', units: [], route }, land, toSpot).lines;
+  assert.deepEqual(shown('helicopter'), [{ leg: 1, share: 0.25, isLow: false }, { leg: 2, share: 0.25, isLow: true }]);
+  assert.deepEqual(shown('helicopter', null), []);
+});
+
 test('only what fires from the other side, and reaches the route, counts', () => {
   const { store, vehicles, flight } = mission(), id = flight(at(0, 0), at(40000, 0));
   const near = vehicles('red', 'Osa 9A33 ln', at(20000, SEEN_BY_SA8 - 500));

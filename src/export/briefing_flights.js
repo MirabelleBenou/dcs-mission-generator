@@ -89,8 +89,8 @@ function wiresText({ flights, powerLines }, words) {
   const legs = powerLines.legs.map(({ from, to, n, distanceM }) => (
     words.say(`execution.wires.${n > 1 ? 'many' : 'one'}`, { n, from, to, ofFrom: words.of(from), distance: far(distanceM) })));
   if (!stops.length && !legs.length) return null;
-  const [leastM, mostM] = LINE_M.pylons;
-  return [words.say('execution.wires.known', { places: [...stops, ...legs].join(words.say('execution.wires.and')), leastM, mostM }),
+  const { heightM, isMeasured } = powerLines, places = [...stops, ...legs].join(words.say('execution.wires.and'));
+  return [words.say(`execution.wires.${isMeasured ? 'known' : 'supposed'}`, { places, height: words.metres(heightM) }),
     legs.length && words.say('execution.wires.above', { height: words.metres(LINE_M.crossM) })].filter(Boolean).join(' ');
 }
 

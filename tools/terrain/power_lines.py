@@ -104,6 +104,7 @@ def main():
     p = section_parser(__doc__)
     p.add_argument('--map', required=True, help='the map file of the game, .sup5')
     p.add_argument('--pylons', help='the pylons that a survey found in the game: x;y;height')
+    p.add_argument('--height', type=float, metavar='METRES', help='that of every pylon of this map, where it was measured in the game')
     a = p.parse_args()
     found, pylons = read_map(a.map)
     heights = np.zeros(len(pylons))
@@ -116,7 +117,8 @@ def main():
     places = [place for line in lines for place in line]
     print(f'{sum(length(np.array([p[:2] for p in line], float)) for line in lines) / 1000:.0f} km in {len(lines)} lines, '
           f'{sum(len(p) == 3 for p in places)} pylons of {len(places)} places; {lost} pylons of no line')
-    write_json_section(a.out, 'lines', lines, [f'DCS World map file {os.path.basename(a.map)}, layer {LAYER}'])
+    write_json_section(a.out, 'lines', lines, [f'DCS World map file {os.path.basename(a.map)}, layer {LAYER}'],
+                       {'heightM': a.height} if a.height else None)
 
 
 if __name__ == '__main__':

@@ -50,7 +50,8 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Date, hour, weather** (simple, DCS preset or dynamic, with the wind on the base) and the side of each country.
 - **Briefing** written from the mission: correct a line, add one, take one away.
 - **Draw** lines, zones and texts for the F10 map of DCS, for the side you choose.
-- **Checks** on what you touched: ground, slope, stands, threat to the players. They warn; the mission stays yours.
+- **Power lines** of Syria and of the Caucasus, on the map, in 3D and in the ground profile: nobody is landed beside one, and the briefing says where they are.
+- **Checks** on what you touched: ground, slope, stands, power lines, threat to the players. They warn; the mission stays yours.
 - **A front line in Germany**, the inner border of 1985: the generator keeps the enemy on their side of it.
 - **Training mission**: the same flights, day and weather, against another enemy, in a file of its own.
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.

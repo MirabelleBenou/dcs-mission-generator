@@ -36,8 +36,11 @@ function* partsOf(file) {
     yield* byPieces(all.length, (from, to) => all.slice(from, to).forEach(freeze));
     parts[name] = Object.freeze(all);
   }
-  const lines = file.has('lines') && file.section('lines');
-  parts.powerLines = lines && (yield* PowerLines.of(JSON.parse(new TextDecoder().decode(lines.data)), bounds, lines.meta.zones)) || null;
+  parts.powerLines = null;
+  if (file.has('lines')) {
+    const { data, meta } = file.section('lines');
+    parts.powerLines = yield* PowerLines.of(JSON.parse(new TextDecoder().decode(data)), bounds, meta.heightM);
+  }
   return parts;
 }
 

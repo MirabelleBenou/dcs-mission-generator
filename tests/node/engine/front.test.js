@@ -15,6 +15,10 @@
  * looks for a building, and none of the Caucasus.
  * The Persian Gulf, Nevada and Normandy have their prints since they have their ground. One close support of Syria changed that day (7):
  * the road that was between the places of the two forces was not between their vehicles. None of the Caucasus did.
+ * And on 1 January 2027, with the turns that DCS does not take and the power lines. On Syria 45 of the 144 changed: 33 by the turns, where
+ * a column, a patrol or a fight was on a way that is longer now, 9 by the lines and 3 by both. On the Caucasus, that has no such turn, 16
+ * by the lines. All that the lines change there is how high a helicopter passes them, in an air defence. The same code on the files of
+ * before changes none.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

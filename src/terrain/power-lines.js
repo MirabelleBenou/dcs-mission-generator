@@ -9,15 +9,13 @@ import { CellIndex } from './cells.js';
 export class PowerLines {
   #segments;
   #index;
-  #zones;
 
   /**
    * In steps (steps.js).
-   * @param {[number, number, number?][][]} lines @param {object} bounds @param {[number, number][][]} [zones]  outside of them, nobody
-   *   looked for lines; without any, the whole map was
-   * @returns {Generator<void, PowerLines>}
+   * @param {[number, number, number?][][]} lines @param {object} bounds @param {number} [heightM]  that of every pylon of the map,
+   *   where it was measured @returns {Generator<void, PowerLines>}
    */
-  static *of(lines, bounds, zones) {
+  static *of(lines, bounds, heightM = null) {
     const all = lines.map((line) => Object.freeze(line.map(([x, y, heightM]) => (
       Object.freeze({ x, y, ...(heightM !== undefined && { heightM: heightM || null }) })))));
     yield;
@@ -30,20 +28,16 @@ export class PowerLines {
       box[3] = Math.max(a.y, b.y);
       return true;
     });
-    return new PowerLines(Object.freeze(all), segments, index, zones);
+    return new PowerLines(Object.freeze(all), segments, index, heightM);
   }
 
-  constructor(all, segments, index, zones) {
+  constructor(all, segments, index, heightM) {
     /** @type {ReadonlyArray<ReadonlyArray<LinePlace>>} */
     this.all = all;
+    /** How high its pylons are, or null where nobody measured one. */
+    this.heightM = heightM;
     this.#segments = segments;
     this.#index = index;
-    this.#zones = zones;
-  }
-
-  /** Were the lines looked for around this point? @param {{ x: number, y: number }} point */
-  isKnown(point) {
-    return !this.#zones || this.#zones.some((ring) => isInside(ring, point));
   }
 
   /**
@@ -94,13 +88,4 @@ function shareAt(from, to, [a, b]) {
   if (!det) return null;
   const [s, t] = [(w[0] * v[1] - w[1] * v[0]) / det, (w[0] * u[1] - w[1] * u[0]) / det];
   return s >= 0 && s <= 1 && t >= 0 && t <= 1 ? s : null;
-}
-
-function isInside(ring, { x, y }) {
-  let odd = false;
-  ring.forEach(([bx, by], i) => {
-    const [ax, ay] = ring.at(i - 1);
-    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
-  });
-  return odd;
 }

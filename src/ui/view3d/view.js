@@ -22,7 +22,7 @@ import { PIECE_M, TABLE_M, toDcs, toView, touches } from './ground.js';
 import { createLabels, namedGroups } from './labels.js';
 import { landmarkOf } from './landmark.js';
 import { createNotes } from './notes.js';
-import { Place } from './place.js';
+import { Place, supposedIn } from './place.js';
 import { hiddenBy } from './sight.js';
 import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
@@ -569,8 +569,7 @@ export class View {
   /** What of the table is only supposed. */
   supposed() {
     const { place: { pieces, ground: { table } } } = this;
-    const all = [...pieces.values()].filter(one => touches(one, table, (TABLE_M + PIECE_M) / 2));
-    return [['heights', 'buildings'], ['trees', 'trees']].filter(([, what]) => all.some(piece => piece[what].length)).map(([id]) => id);
+    return supposedIn([...pieces.values()].filter(one => touches(one, table, (TABLE_M + PIECE_M) / 2)));
   }
 
   paintBoard() {

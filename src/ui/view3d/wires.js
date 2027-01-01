@@ -1,10 +1,9 @@
-/** The power lines of the map of DCS in the view: where they pass is known, how they look and how high they are is supposed. No DOM. */
-import { LINE_M, linesOf } from '../../core/power-lines.js';
+/** The power lines of the map of DCS in the view: where they pass is known, how they look is supposed. No DOM. */
+import { linesOf, pylonsOf } from '../../core/power-lines.js';
 import { toDcs, toView } from './ground.js';
 
 /** The wires follow the ground in steps of this length, for nobody knows how far they hang. */
 const STEP_M = 50;
-const USUAL_M = (LINE_M.pylons[0] + LINE_M.pylons[1]) / 2;
 
 /**
  * @typedef {{ x: number, y: number, z: number, turn: number, lengthM: number, heightM: number }} Wire  a piece of a line: its middle, in
@@ -23,11 +22,11 @@ export function linesAround(terrain, centre, heightAt, spot, reachM) {
     const at = toView(centre, { x, y });
     return { ...at, y: heightAt(at.x, at.z), ...rest };
   };
-  const wires = [], pylons = [];
-  for (const line of linesOf(terrain)?.all ?? []) {
+  const wires = [], pylons = [], lines = linesOf(terrain), { heightM: usualM } = pylonsOf(lines);
+  for (const line of lines?.all ?? []) {
     line.slice(1).forEach((to, i) => {
       const from = line[i], lengthM = Math.hypot(to.x - from.x, to.y - from.y), turn = Math.atan2(to.y - from.y, to.x - from.x);
-      const heightM = Math.min(from.heightM ?? USUAL_M, to.heightM ?? USUAL_M);
+      const heightM = Math.min(from.heightM ?? usualM, to.heightM ?? usualM);
       if (distanceTo(point, from, to, lengthM) > 2 * reachM) return;
       const count = Math.ceil(lengthM / STEP_M);
       const at = (share) => ({ x: from.x + share * (to.x - from.x), y: from.y + share * (to.y - from.y) });
@@ -39,7 +38,7 @@ export function linesAround(terrain, centre, heightAt, spot, reachM) {
     line.forEach((place, i) => {
       if (place.heightM === undefined || !isClose(place)) return;
       const [from, to] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
-      pylons.push(placed(place, { turn: Math.atan2(to.y - from.y, to.x - from.x), heightM: place.heightM ?? USUAL_M }));
+      pylons.push(placed(place, { turn: Math.atan2(to.y - from.y, to.x - from.x), heightM: place.heightM ?? usualM }));
     });
   }
   return { wires, pylons };

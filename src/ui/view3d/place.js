@@ -248,3 +248,7 @@ function missingBuildings(terrain, middle) {
   }
   return null;
 }
+
+/** What of some pieces is only supposed: 'heights', 'trees', 'lines'. @param {PieceOfPlace[]} pieces */
+export const supposedIn = pieces => Object.entries({ heights: ({ buildings }) => buildings, trees: ({ trees }) => trees,
+  lines: ({ lines }) => lines.wires }).filter(([, of]) => pieces.some(piece => of(piece).length)).map(([id]) => id);

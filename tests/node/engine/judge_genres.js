@@ -2,6 +2,7 @@
  * What each genre asks of a mission, on top of the rules of `judge.js` that every mission keeps. Like it, this file borrows nothing from
  * the generator: hours are worked out from the routes, and what stands between two forces is looked at on the map.
  */
+import { LINE_M, isUnderLine } from '../../../src/core/power-lines.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
 import { WAY, isSentThere, startMinAt, unchanged } from './judge.js';
@@ -447,8 +448,12 @@ function checkAirDefence(context) {
   }
   flightsOf(drawn).filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {
     const over = g.route.findIndex((p) => p.name === 'OBJ');
-    const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || (p.altRef !== 'AGL' && terrain.ground(p) !== 'water'));
+    // where it passes a power line that the map knows, it goes just above: no lower, and no higher
+    const passes = (i) => [i - 1, i].some((k) => g.route[k] && g.route[k + 1] && isUnderLine(terrain, g.route[k], g.route[k + 1]));
+    const isHigh = g.route.slice(over - 1, over + 2).some((p, i) => p.altM > (passes(over - 1 + i) ? LINE_M.crossM : 50)
+      || (p.altRef !== 'AGL' && terrain.ground(p) !== 'water'));
     if (isHigh) say('D6 seen from afar', g);
+    if (g.route.slice(over - 1, over + 2).some((p, i) => p.altM < LINE_M.crossM && passes(over - 1 + i))) say('D7 into a power line', g);
   });
 }
 

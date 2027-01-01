@@ -6,8 +6,8 @@
  * @typedef {{ key: string, name: string, rolls: boolean, points: { lat: number, lon: number, name: string, alt: number,
  *   altRef: 'MSL' | 'AGL' }[], wayOf: (from: Object, to: Object) => Object[] | undefined,
  *   groundTile: ((tile: { z: number, x: number, y: number }) => Float32Array) | null,
- *   lines: { leg: number, share: number }[], threats: { key: string, name: string, system: string, grid: Object }[] }} Profile  see
- *   profile_data.js; `groundTile`: our terrain, for
+ *   lines: { leg: number, share: number, isLow: boolean }[],
+ *   threats: { key: string, name: string, system: string, grid: Object }[] }} Profile  see profile_data.js; `groundTile`: our terrain, for
  *   when the relief of DCS does not answer
  */
 import { LINE_M } from '../../core/power-lines.js';
@@ -158,19 +158,19 @@ export function lendRoute(its, now = () => performance.now()) {
     line.setAttribute('points', places.map(place => place.map(one => one.toFixed(2)).join()).join(' '));
   }
 
-  /** A pylon where the route passes a power line, as high as the highest that was measured; another colour where the flight is too low. */
+  /** A pylon where the route passes a power line, as high as those of Syria; another colour where the flight is too low. */
   function drawPowerLines() {
     kept.el.querySelectorAll('.mg-prof-wire').forEach(one => one.remove());
     const line = kept.el.querySelector('.prof-line'), { view, data } = kept;
     if (!line || !data?.flat) return;
-    const { d, g, leg, N } = data.flat, heightAt = heightAlong(data, shown.points);
-    for (const { leg: on, share } of shown.lines) {
+    const { d, g, leg, N } = data.flat;
+    for (const { leg: on, share, isLow } of shown.lines) {
       const { cum, m } = data.legs[on] ?? {}, far = cum + share * m;
       const k = Array.from({ length: N }, (_, i) => i).filter(i => leg[i] === on)
         .reduce((best, i) => (best < 0 || Math.abs(d[i] - far) < Math.abs(d[best] - far) ? i : best), -1);
       if (k < 0 || !Number.isFinite(g[k])) continue;
-      const x = view.X(far), [foot, top] = [view.Y(g[k]), view.Y(g[k] + LINE_M.pylons[1])];
-      const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path'), isLow = heightAt(k) - g[k] < LINE_M.crossM;
+      const x = view.X(far), [foot, top] = [view.Y(g[k]), view.Y(g[k] + LINE_M.pylonM)];
+      const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       shape.setAttribute('class', `mg-prof-wire${isLow ? ' mg-low' : ''}`);
       shape.setAttribute('d', `M${x.toFixed(2)} ${foot.toFixed(2)}V${top.toFixed(2)}m-4 0h8`);
       line.before(shape);

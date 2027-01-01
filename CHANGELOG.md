@@ -13,6 +13,25 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+**The power lines of DCS are on the map.** Two helicopters of the AI died in one, and nobody fired. The page now has those of Syria (11,388 km)
+and of the Caucasus (6,863 km), as the game draws them.
+
+- **Display › Power lines** shows them on the map, with the pylons where they are known. They are in the 3D view, and in the ground profile, in
+  red where the flight is too low for them.
+- **Nobody is landed within 150 m of a line** by a draw, nor is a forward pad set there; a pad of an ensemble goes aside, or is said to be under
+  one. A helicopter that flies under the radars passes them at 60 m instead of 30.
+- A check, « Power lines », names the flight that crosses one too low, the pad or the landing place that is too near, and the flight of the AI
+  that crosses one near its objective, where it comes down lower than its route.
+- **The briefing says where they are**, seen from the pick-up and from the drop-off, and how many a low leg crosses. On a map whose lines nobody
+  knows, it still says that DCS has some.
+- The pylons of Syria are 56 m high, measured in the game; on the other maps that height is supposed, and said to be.
+
+**Columns take the way of DCS.** On Syria and on Germany, some turns that the map seems to have are refused by DCS: a column went another way,
+longer, and came late.
+
+- DCS was asked for 253 ways on these two maps: ours are now as long to 1 % on 247 of them, against 177 before.
+- When the nearest roads of two points are not linked, the page says so: DCS may find no way, and the column would not start.
+
 **In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a
 half after the first shot, before the pilots came.
 
