@@ -28,10 +28,12 @@ for (const { name } of operations.filter((op) => op.kind !== 'read')) {
   });
 }
 
-for (const [op, code, input, first = []] of REFUSED) {
+// `asOpened`: what a file may hold and no operation writes
+for (const [op, code, input, first = [], asOpened = null] of REFUSED) {
   test(`${op} refuses: ${code}`, async () => {
-    const { does, refuses } = await smallStore({ terrain: code === 'NO_TERRAIN_DATA' ? null : handMadeTerrain() });
+    const { store, does, refuses } = await smallStore({ terrain: code === 'NO_TERRAIN_DATA' ? null : handMadeTerrain() });
     for (const [name, before] of first) does(name, before);
+    if (asOpened) store.replace(asOpened(store.state), 'opened');
     refuses(op, input, code);
   });
 }

@@ -1,11 +1,13 @@
 /**
  * What a flight can be parked on, as the window of the plan takes it: an airfield, or the deck of a ship that has a plan.
  * @typedef {{ title: string, input: Object, words: string, map: Object, isStill: (flight: Object) => boolean,
- *   seen: (ctx: Object, flight: Object, index: number) => import('./model.js').Seen[], take: Function, beside: Function,
- *   nameOf: (stand: string) => string, plan: () => Promise<Object | null>, credit: (plan: Object | null) => string,
+ *   seen: (ctx: Object, flight: Object, index: number) => import('./model.js').Seen[], take?: Function, beside?: Function,
+ *   standsOf: (ctx: Object, flight: Object) => (string | null)[], plan: () => Promise<Object | null>,
+ *   credit: (plan: Object | null) => string,
  *   more?: (ctx: Object, flight: Object) => string }} Place
  *   `input`: what `set_start` is told of it; `words`: `airfield` or `deck`, for the sentences; `map`: options of the picture; `isStill`: is
- *   the flight still there; `take`, `beside`: the stands to ask for, or null; `more`: what else to say of who is there
+ *   the flight still there; `take`, `beside`: the stands to ask for, or null, left out where nothing is chosen; `standsOf`: the name of
+ *   the stand of each aircraft; `more`: what else to say of who is there
  */
 import { planOfDeck } from '../../core/deck-places.js';
 import { t } from '../i18n.js';
@@ -14,7 +16,7 @@ import { plansAddress } from '../rp.js';
 import { loadTables } from '../../core/tables.js';
 import { groupTitle } from '../titles.js';
 import { planOf } from './chart.js';
-import { numbersBeside, numbersToTake, placesSeen, shipUnder, withoutNumber } from './deck.js';
+import { deckNotes, expectedOf, placesSeen, shipUnder } from './deck.js';
 import { drawnDeck } from './deck_chart.js';
 import { standsBeside, standsSeen, standsToTake } from './model.js';
 
@@ -35,26 +37,32 @@ export const placeOf = (store, flight) => (flight.route[0].airbaseId === null ? 
 function fieldPlace(store, { route: [{ airbaseId }] }) {
   return { title: planName(airbaseName(store.state, airbaseId)), words: 'airfield', input: { airbaseId }, map: {},
     isStill: ({ route: [start] }) => start.airbaseId === airbaseId, seen: standsSeen, take: standsToTake, beside: standsBeside,
-    nameOf: stand => stand, plan: () => planOf(plansAddress(), store.state.theatre, airbaseId),
+    standsOf: (_, { units }) => units.map(({ stand }) => stand), plan: () => planOf(plansAddress(), store.state.theatre, airbaseId),
     credit: plan => t(plan ? 'standPlan.credit' : 'standPlan.none') };
 }
 
-const nameOf = number => t('deckPlan.number', { n: number });
-/** The two sorts have numbers of their own: that of the other one says whose it is. */
-const nameOnDeck = ({ name, number, sort }, category) => (number === null ? name : sort === category ? nameOf(number)
-  : t(`deckPlan.number.${sort}`, { n: number }));
+/** What the sheet of a flight and the plan say beside the places: the numbers that the file holds for nothing, what was never tried. */
+export function deckCautions(notes) {
+  const unused = notes.unused.map(({ n, number }) => t('deckPlan.unused.one', { n, number })).join(', ');
+  const never = notes.unseen.map(one => t(`deckPlan.unseen.${one}`)).join(', ');
+  const unverified = notes.unverified.join(', ');
+  return [unverified && t('deckPlan.unverified', { list: unverified }), unused && t('deckPlan.unused', { list: unused }),
+    never && t('deckPlan.unseen', { list: never })].filter(Boolean);
+}
 
 function deckPlace(store, flight) {
-  const { category } = flight, { id: padId, name, type } = shipUnder(store.state, flight);
+  const { id: padId, name, type } = shipUnder(store.state, flight);
   const drawn = drawnDeck(planOfDeck(loadTables(), type));
   return { title: planName(name), words: 'deck', input: { padId },
     map: { top: t('deckPlan.bow'), nearM: AROUND_M, namesK: 0, opens: 'all', quiet: ['next'] },
-    isStill: ({ route: [start] }) => start.padUnitId === padId, take: numbersToTake, beside: numbersBeside, nameOf,
-    seen: (...asked) => placesSeen(...asked).map(({ stand, ...seen }) => ({ ...seen, stand: { ...stand,
-      name: nameOnDeck(stand, category) } })),
-    plan: async () => drawn, credit: () => t('standPlan.credit'),
+    isStill: ({ route: [start] }) => start.padUnitId === padId,
+    standsOf: (ctx, now) => expectedOf(ctx, now)
+      .map(({ place }) => place?.spot ?? null),
+    seen: placesSeen, plan: async () => drawn, credit: () => t('standPlan.credit'),
     more: (ctx, now) => {
-      const without = withoutNumber(ctx, now).map(({ group, count }) => `${groupTitle(group)} (${count})`);
-      return without.length ? t('deckPlan.without', { list: without.join(', ') }) : '';
+      const notes = deckNotes(ctx, now);
+      const spotsOf = spots => [...new Set(spots.map(spot => spot ?? t('deckPlan.unverified.short')))].join(', ');
+      const others = notes.others.map(({ group, spots }) => `${groupTitle(group)} (${spotsOf(spots)})`).join(', ');
+      return [others && t('deckPlan.others', { list: others }), ...deckCautions(notes)].filter(Boolean).join(' ');
     } };
 }

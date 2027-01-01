@@ -1,7 +1,7 @@
 /**
- * The window where the stand of an aircraft is chosen on the plan of its airfield, or its place on the deck of its ship. A tap on a free
- * stand that is big enough gives it to the aircraft, by `set_start`: one gesture, one « Undo », and the others of the flight keep theirs.
- * What the two have of their own is in places.js.
+ * The window where the stand of an aircraft is chosen on the plan of its airfield: a tap on a free stand that is big enough gives it to the
+ * aircraft, by `set_start`: one gesture, one « Undo », and the others of the flight keep theirs. That of the deck of a ship is only read:
+ * it shows where the aircraft are expected. What the two have of their own is in places.js.
  */
 import { loadTables } from '../../core/tables.js';
 import { groupById } from '../../core/views.js';
@@ -24,19 +24,19 @@ function holderText(store, id) {
   return hour > 0 ? t('standPlan.holder.at', { name, hour: hourOf(store, hour) }) : name;
 }
 
-/** A stand in words: its name, what it is, who has it. */
-function standText(store, category, { stand, kind, n, holders }) {
+/** A stand in words: its name, what it is, who has it. On a deck, whoever is there is only expected. */
+function standText(store, category, isDeck, { stand, kind, n, holders }) {
   const why = kind === 'small' && t(stand[category] ? 'standPlan.small' : `standPlan.not.${category}`);
-  return [t('standPlan.stand', { stand: stand.name }),
+  return [t(isDeck && kind !== 'next' ? 'deckPlan.spot' : 'standPlan.stand', { stand: stand.name }),
     stand.sheltered && t('standPlan.sheltered'),
     (kind === 'own' || kind === 'flight') && t('standPlan.ofAircraft', { n }),
-    kind === 'free' && t('standPlan.free'), kind === 'next' && t(`deckPlan.next.${category}`), why,
-    holders.length > 0 && t('standPlan.taken', { names: holders.map(id => holderText(store, id)).join(', ') })]
+    kind === 'free' && t('standPlan.free'), kind === 'next' && t('deckPlan.empty'), why,
+    holders.length > 0 && t(isDeck ? 'deckPlan.of' : 'standPlan.taken', { names: holders.map(id => holderText(store, id)).join(', ') })]
     .filter(Boolean).join(' · ');
 }
 
 /** The key of the marks, with those that are on this field. */
-function legend(category, seen) {
+function legend(category, isDeck, seen) {
   const item = (one, text) => {
     const picture = document.createElementNS(SVG, 'svg');
     picture.setAttribute('viewBox', '-18 -18 36 36');
@@ -50,9 +50,10 @@ function legend(category, seen) {
   };
   const of = (kind, n = null, sheltered = false) => ({ stand: { sheltered }, kind, n });
   const has = kind => seen.some(one => one.kind === kind);
-  return [item(of('own'), t('standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
-    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t('standPlan.key.taken')),
-    has('next') && item(of('next'), t(`deckPlan.next.${category}`)),
+  const word = name => t(isDeck ? `deckPlan.key.${name}` : `standPlan.key.${name}`);
+  return [has('own') && item(of('own'), word('own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
+    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), word('taken')),
+    has('next') && item(of('next'), t('deckPlan.empty')),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
 }
@@ -65,12 +66,13 @@ function legend(category, seen) {
  */
 export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   const { store } = app, flight = () => groupById(store.state, groupId), { category } = flight(), place = placeOf(store, flight());
+  const isDeck = place.words === 'deck';
   let index = first, seen = [], viewed = 'all';
   const status = el('p', { class: 'mg-standsaid', role: 'status' });
   const say = text => { status.textContent = text; };
-  const says = one => standText(store, category, one);
-  const hint = () => say(seen.some(({ kind }) => kind === 'free') ? t('standPlan.hint', { n: index + 1 })
-    : t(`standPlan.noneFree.${place.words}`));
+  const says = one => standText(store, category, isDeck, one);
+  const hint = () => say(isDeck ? t('deckPlan.hint') : seen.some(({ kind }) => kind === 'free') ? t('standPlan.hint', { n: index + 1 })
+    : t('standPlan.noneFree'));
 
   const map = standMap({
     ...place.map, label: t(`standPlan.map.${place.words}`),
@@ -82,10 +84,10 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
     },
     onChoose: choose,
   });
-  const aircraft = el('div', { class: 'mg-standwho', role: 'group', 'aria-label': t('standPlan.aircraft') });
+  const aircraft = el('div', { class: 'mg-standwho', role: 'group', 'aria-label': t(isDeck ? 'deckPlan.aircraft' : 'standPlan.aircraft') });
   const tools = el('div', { class: 'mg-standtools' }), key = el('ul', { class: 'mg-standkey' });
   const credit = el('p', { class: 'mg-note mg-standcredit', hidden: true }), more = el('p', { class: 'mg-note' });
-  const beside = button({ label: t('standPlan.beside'), name: 'standPlan.beside', onClick: () => {
+  const beside = place.beside && button({ label: t('standPlan.beside'), name: 'standPlan.beside', onClick: () => {
     const stands = place.beside(context(), flight(), index);
     if (!stands) return say(t('standPlan.noRoom'));
     if (ask(stands)) say(t('standPlan.placed'));
@@ -105,7 +107,7 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
       pick(one.n - 1);
       return say(says(one));
     }
-    if (one.kind !== 'free') return say(says(one));
+    if (one.kind !== 'free' || !place.take) return say(says(one));
     const stands = place.take(context(), flight(), index, one.stand);
     if (!stands) return say(t('standPlan.noRoom'));
     if (ask(stands)) say(t('standPlan.took', { stand: one.stand.name, n: index + 1 }));
@@ -134,14 +136,16 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
     index = Math.min(index, now.units.length - 1);
     seen = place.seen(context(), now, index);
     map.update(seen, says);
-    const stands = now.units.map(({ stand }) => (stand === null ? '—' : place.nameOf(stand)));
+    const stands = place.standsOf(context(), now).map(name => name ?? '—');
     rewrite(aircraft, now.units.length > 1 ? [el('span', { 'aria-hidden': 'true' }, t('standPlan.who')),
       ...now.units.map((unit, i) => el('button', { type: 'button', class: 'mg-button', name: `standPlan.unit.${i}`,
         'aria-pressed': String(i === index), 'aria-label': t('standPlan.unit', { n: i + 1, stand: stands[i] }),
         onclick: () => pick(i) }, `${i + 1} · ${stands[i]}`))] : []);
-    beside.hidden = now.units.length < 2;
-    beside.disabled = !seen.some(({ kind }) => kind === 'own');
-    key.replaceChildren(...legend(category, seen).filter(Boolean));
+    if (beside) {
+      beside.hidden = now.units.length < 2;
+      beside.disabled = !seen.some(({ kind }) => kind === 'own');
+    }
+    key.replaceChildren(...legend(category, isDeck, seen).filter(Boolean));
     more.textContent = place.more?.(context(), now) ?? '';
     more.hidden = !more.textContent;
     drawTools();
@@ -150,8 +154,10 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   let unsubscribe = () => {}, shut = () => {};
   const { element, close } = openWindow({ title: place.title, wide: true,
     body: [el('div', { class: 'mg-standsheet' }, el('div', { class: 'mg-standbar' }, aircraft, tools), map.element,
-      el('div', { class: 'mg-standbelow' }, status, key, more, credit, el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))))],
-    actions: [beside, button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
+      el('div', { class: 'mg-standbelow' }, status, key, more, credit,
+        el('p', { class: 'mg-note mg-standkeys' }, t(isDeck ? 'deckPlan.keys' : 'standPlan.keys'))))],
+    actions: [...(beside ? [beside] : []),
+      button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
       unsubscribe();
       onClose();

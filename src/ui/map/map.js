@@ -41,6 +41,7 @@ import { thingsOf } from './things.js';
 import { createTouch, foldedUnder } from './touch.js';
 import { holdEnsemble, nudgeEnsemble } from './tools/ensemble.js';
 import { closeEnough, unitLayer } from './units.js';
+import { deckSpots } from '../../core/deck-order.js';
 import { movedOnScreen, where } from './where.js';
 
 const touch = matchMedia('(pointer: coarse)');
@@ -210,11 +211,12 @@ function sceneOf(app) {
   const selected = things.find(thing => thing.key === key) ?? null;
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
-  return { state, terrain, tables, letters: lettersIn(app), company, things, tool, selection, selected, held, editing,
+  const spots = deckSpots(groups(state), tables);
+  return { state, terrain, tables, spots, letters: lettersIn(app), company, things, tool, selection, selected, held, editing,
     reading, proposed: isDraft ? changesOnMap({ base: app.draft.base, state }) : null,
     offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
     objective: things.find(thing => thing.objective) ?? null,
-    close: closeEnough(things), leads: leadsOf(things, selected), 
+    close: closeEnough(things, spots), leads: leadsOf(things, selected), 
     contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,
     middle: many.size ? middleOfHand(session) : null, lockedInHand: Boolean(held) && isSiteLocked(state, held.group.id),
     groupOfUnit: grip => `group ${groupOfUnit(state, Number(grip.split(' ')[1]))?.id}`,

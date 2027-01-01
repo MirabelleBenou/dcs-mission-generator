@@ -8,7 +8,7 @@ import { closestLanding } from '../../core/landing.js';
 import { runOperation } from '../../core/ops/registry.js';
 import { Refusal } from '../../core/refusal.js';
 import { loadTables } from '../../core/tables.js';
-import { hasCabin, isInfantry, squadSizes } from '../../core/transport.js';
+import { hasCabin, isInfantry, menFor, menRoom, squadSizes, wasSeenToCarry } from '../../core/transport.js';
 import { ownerOf } from '../../core/triggers/ours.js';
 import { startValues } from '../../core/triggers/recipes.js';
 import { tooRecent } from '../../core/roles.js';
@@ -30,12 +30,17 @@ import { fullName, nameOf } from './triggers/words.js';
 
 const NEW = { players: 'new players', ai: 'new ai' };
 const SQUAD = 8, MOST_AIRCRAFT = 4, WHOLE = 99;
-/** What was chosen the last time stays for the next group. `who`: the id of a flight, or one of `NEW`. */
-const chosen = { work: null, who: null, type: null, count: 1, menEach: SQUAD, manKg: null };
+/**
+ * What was chosen the last time stays for the next group. `who`: the id of a flight, or one of `NEW`; `menEach`: null as long as nobody
+ * said it: a squad, or what the cabin takes.
+ */
+const chosen = { work: null, who: null, type: null, count: 1, menEach: null, manKg: null };
 
 const isHelicopter = ({ category }) => category === 'helicopter';
 const countText = ({ units: [{ type }, ...others] }) => `${others.length + 1}\u00a0×\u00a0${anyTypeName(type)}`;
-const whoText = flight => t(flight.players ? 'carry.flight.players' : 'carry.flight.ai',
+/** The AI climbs aboard what has a cabin; the triggers do it for any helicopter. */
+const isShut = flight => !flight.players && flight.units.some(({ type }) => hasCabin(loadTables(), type) === false);
+const whoText = flight => t(`carry.flight.${flight.players ? 'players' : isShut(flight) ? 'noCabin' : 'ai'}`,
   { name: fullName(flight), what: countText(flight) });
 
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group  one on the ground */
@@ -53,31 +58,33 @@ export function carrySection(app, group) {
 function asking(app, group) {
   const { state } = app.store, flights = groups(state).filter(one => isHelicopter(one) && one.side === group.side);
   if (chosen.work !== app.work.id) Object.assign(chosen, { work: app.work.id, who: null });
-  const isKnown = Object.values(NEW).includes(chosen.who) || flights.some(({ id }) => id === chosen.who);
-  if (!isKnown) chosen.who = (flights.find(({ players }) => players) ?? flights[0])?.id ?? NEW.players;
+  const able = flights.filter(flight => !isShut(flight));
+  const isKnown = Object.values(NEW).includes(chosen.who) || able.some(({ id }) => id === chosen.who);
+  if (!isKnown) chosen.who = (able.find(({ players }) => players) ?? able[0])?.id ?? NEW.players;
   const isNew = typeof chosen.who === 'string', again = changes => {
     Object.assign(chosen, changes);
     app.show(app.panel);
   };
-  const there = flights.map(flight => ({ value: String(flight.id), label: whoText(flight) })),
+  const there = flights.map(flight => ({ value: String(flight.id), label: whoText(flight), disabled: isShut(flight) })),
     fresh = Object.entries(NEW).map(([who, value]) => ({ value, label: t(`carry.new.${who}`) }));
   const who = select({ label: t('carry.who'), name: 'carry.who', value: String(chosen.who),
     options: [...(there.length ? [{ group: t('carry.there'), options: there }] : []), { group: t('carry.new'), options: fresh }],
     onChange: value => again({ who: Object.values(NEW).includes(value) ? value : Number(value) }) });
-  const count = group.units.length, squads = squadSizes(count, chosen.menEach);
+  const type = isNew ? typeOf(app, group) : groupById(state, chosen.who).units[0].type;
+  const isAi = isNew ? chosen.who === NEW.ai : !groupById(state, chosen.who).players;
+  const menEach = eachOf(type, isAi), count = group.units.length, squads = squadSizes(count, menEach);
   // a flight that takes others already has a weight for each man, and a place to go
   const [others] = isNew ? [] : carriedBy(state, loadTables(), chosen.who).filter(({ to }) => to), manKg = manKgOf(app, others);
   return [
     who,
     isNew && newFlight(app, group, again),
     el('div', { class: 'mg-two' },
-      numberField({ label: t('carry.menEach'), name: 'carry.menEach', value: chosen.menEach, min: 1, max: WHOLE,
-        onChange: menEach => again({ menEach }) }),
+      numberField({ label: t('carry.menEach'), name: 'carry.menEach', value: menEach, min: 1, max: isAi ? roomOf(type) : WHOLE,
+        onChange: men => again({ menEach: men }) }),
       numberField({ label: t('carry.manKg'), name: 'carry.manKg', unit: 'kg', value: manKg, min: 50, max: 200, step: 5,
         onChange: value => again({ manKg: value }) })),
     note(t(squads.length > 1 ? 'carry.squads' : 'carry.oneSquad', { men: count, squads: squads.length, kg: number(squads[0] * manKg) })),
-    unknownCabin(isNew ? typeOf(app, group) : groupById(state, chosen.who).units[0].type, isNew ? chosen.who === NEW.ai
-      : !groupById(state, chosen.who).players),
+    cabinNote(type, isAi),
     others && el('p', {}, saidOf(state, others)),
     others && button({ label: t('carry.withOthers'), icon: 'target', primary: true, name: 'carry.withOthers',
       onClick: () => sayRefused(take(app, group)) }),
@@ -91,27 +98,46 @@ const manKgOf = (app, others) => chosen.manKg ?? sentenceOf(app, others)?.values
 const sentenceOf = (app, carriage) => (carriage?.how === 'sentence'
   ? listed(app).sentences.find(({ id }) => id === carriage.sentenceId) : undefined);
 const sayRefused = why => why && message(why, { kind: 'error' });
-/** The AI climbs aboard what has a cabin; the triggers do it for any helicopter. */
-const unknownCabin = (type, isAi) => isAi && !hasCabin(loadTables(), type) && note(t('task.cabin.unknown'));
+const roomOf = type => menRoom(loadTables(), type) || WHOLE;
+/** How many men go in each aircraft: what was said, and for the AI no more than its cabin takes. */
+const eachOf = (type, isAi) => (isAi || chosen.menEach === null ? menFor(loadTables(), type, chosen.menEach ?? SQUAD) : chosen.menEach);
+
+/** What DCS says of the cabin of this type, as far as it counts for who flies it. */
+function cabinNote(type, isAi) {
+  const tables = loadTables(), cabin = hasCabin(tables, type), n = menRoom(tables, type), name = anyTypeName(type);
+  if (cabin) return n !== null && note(t('carry.room', { type: name, n }));
+  if (isAi) return note(t('task.cabin.unknown'));
+  return cabin === false && note(t('carry.noCabin.players', { type: name }));
+}
 
 const isFlown = type => loadTables().aircraft.types[type]?.helicopter;
 /** The type that was chosen, or the first transport that the country of the men has. */
 function typeOf({ store: { state } }, group) {
-  const { types } = loadTables().aircraft, all = chosen.who === NEW.ai, isOffered = type => isFlown(type) && (all || types[type].task);
+  const { types } = loadTables().aircraft, all = chosen.who === NEW.ai, isOffered = type => isFlown(type)
+    && (all ? hasCabin(loadTables(), type) !== false : types[type].task);
   if (chosen.type && isOffered(chosen.type)) return chosen.type;
   const year = Number(clock(state).date.slice(0, 4)), tables = loadTables(), isLate = type => Boolean(tooRecent(type, year, tables));
-  // of that year first, and among them those that DCS was seen to let men climb aboard
+  // of that year first, and among them those that were seen to do it
   const wanted = Object.keys(types).filter(type => isOffered(type) && types[type].task === 'Transport')
-    .sort((a, b) => isLate(a) - isLate(b) || Boolean(hasCabin(tables, b)) - Boolean(hasCabin(tables, a)));
+    .sort((a, b) => isLate(a) - isLate(b) || wasSeenToCarry(tables, b) - wasSeenToCarry(tables, a));
   return wanted.find(type => countryOfType(state, group, type) === group.country) ?? wanted.find(type => countryOfType(state, group, type))
     ?? wanted[0];
 }
 
 const countryOfType = (state, { side }, type) => countryFor(state, loadTables(), { side, category: 'helicopter', types: [type] });
 
+/** The helicopters that a new flight can have; for the AI, those without a cabin are greyed, under the reason. */
+function typesFor(isAi) {
+  const isShutType = type => isAi && hasCabin(loadTables(), type) === false;
+  const shut = Object.keys(loadTables().aircraft.types).filter(type => isFlown(type) && isShutType(type))
+    .map(type => ({ value: type, label: anyTypeName(type), disabled: true })).sort((a, b) => a.label.localeCompare(b.label));
+  return [...typeChoices(type => isFlown(type) && !isShutType(type), { all: isAi }),
+    ...(shut.length ? [{ group: t('carry.type.noCabin'), options: shut }] : [])];
+}
+
 const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
   select({ label: t('flight.type'), name: 'carry.type', search: true, value: typeOf(app, group),
-    options: typeChoices(isFlown, { all: chosen.who === NEW.ai }), onChange: type => again({ type }) }),
+    options: typesFor(chosen.who === NEW.ai), onChange: type => again({ type }) }),
   numberField({ label: t('flight.count'), name: 'carry.count', value: chosen.count, min: 1, max: MOST_AIRCRAFT,
     onChange: count => again({ count }) }));
 
@@ -144,7 +170,7 @@ function inputFor(app, group, to) {
   const country = isNew && countryOfType(state, group, type);
   if (isNew && !country) return null;
   const flight = isNew ? { flight: { type, count: chosen.count, player: chosen.who === NEW.players, country } } : { flightId: chosen.who };
-  return { groupIds: [group.id], ...flight, ...(to && { to }), menEach: chosen.menEach,
+  return { groupIds: [group.id], ...flight, ...(to && { to }), ...(chosen.menEach !== null && { menEach: chosen.menEach }),
     ...(chosen.manKg !== null && { manKg: chosen.manKg }) };
 }
 
@@ -181,7 +207,7 @@ function carried(app, group, carriage) {
   return [
     el('p', {}, saidOf(state, carriage)),
     trips > 1 && note(t(sentence ? 'carry.trips' : 'carry.trips.ai', { squads: troops.length, n: flight.units.length })),
-    sentence ? note(t('carry.unseen')) : unknownCabin(flight.units[0].type, true) || note(t('carry.byAi')),
+    sentence ? note(t('carry.unseen')) : note(byAiText(flight.units[0].type)),
     sentence && problems(app, sentence),
     el('div', { class: 'mg-row' },
       routeButton(app, flight),
@@ -192,6 +218,13 @@ function carried(app, group, carriage) {
       button({ label: t('carry.leave'), icon: 'trash', name: 'carry.leave',
         onClick: () => act(app, 'leave_troops', { groupIds: [group.id] }, 'op.leave') })),
   ].filter(Boolean);
+}
+
+/** What a flight of the AI does, and whether somebody saw it do so. */
+function byAiText(type) {
+  const tables = loadTables(), cabin = hasCabin(tables, type);
+  if (!cabin) return cabin === null ? t('task.cabin.unknown') : t('refusal.NO_CABIN', { type: anyTypeName(type) });
+  return t(wasSeenToCarry(tables, type) ? 'carry.byAi' : 'carry.byAi.untried');
 }
 
 /** For players whose flight has no route: the two points that it needs, in one step. */

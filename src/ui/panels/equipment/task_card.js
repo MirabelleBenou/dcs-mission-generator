@@ -1,5 +1,5 @@
 /** One thing that a group is told: its sentence, and, once touched, all that can be set of it. */
-import { COMMANDS, JOBS } from '../../../core/jobs.js';
+import { COMMANDS, JOBS, strangeTo } from '../../../core/jobs.js';
 import { loadTables } from '../../../core/tables.js';
 import { hasCabin } from '../../../core/transport.js';
 import { tasksAt } from '../../../core/views.js';
@@ -7,6 +7,7 @@ import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, note, section, select, textField, tick } from '../../kit.js';
 import { grip } from '../../sortable.js';
+import { anyTypeName } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { hourField } from './hours.js';
 import { optionalNumber, paramFields } from './task_fields.js';
@@ -55,9 +56,16 @@ function settings(app, group, place) {
     // only a file has tasks that are switched off: one that is not to be done is otherwise taken away
     !entry.enabled && tick({ label: t('task.enabled'), name: 'task.enabled', value: false, onChange: on => { again({ enabled: on }); } }),
     !isSeen(task) && note(t(task === 'bombRunway' ? 'task.unseen.runway.text' : 'task.unseen.text')),
-    task === 'pickUp' && !group.units.every(({ type }) => hasCabin(loadTables(), type)) && note(t('task.cabin.unknown')),
+    JOBS[task].cabin && cabinNote(group.units.map(({ type }) => type), task),
     order, remove,
   ];
+}
+
+/** What nobody can do in this aircraft, or what nobody knows of it. */
+function cabinNote(types, task) {
+  const tables = loadTables(), type = strangeTo(tables, task, types);
+  if (type !== undefined) return note(t('refusal.NO_CABIN', { type: anyTypeName(type) }));
+  return types.some(one => hasCabin(tables, one) === null) && note(t('task.cabin.unknown'));
 }
 
 const MINUTE_S = 60;

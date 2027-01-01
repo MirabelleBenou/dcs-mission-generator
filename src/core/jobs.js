@@ -3,12 +3,12 @@
  * DCS takes away, without a word, what is out of place for the task of a flight; so do we refuse it. The forms are in job-forms.js.
  */
 import { get, isTable, list } from './lua.js';
-import { deedOf } from './entries.js';
+import { deedOf, entriesOf } from './entries.js';
 import { optionOf } from './options.js';
 import { kindsOf } from './contacts.js';
 import { degrees, normalDeg } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
-import { neverAboard } from './transport.js';
+import { neverAboard, withoutCabin } from './transport.js';
 import { weaponKindOf } from './weapons.js';
 
 const PLANE = ['plane'],
@@ -24,7 +24,7 @@ const HUNTERS = ['CAS', 'SEAD', 'Antiship Strike', 'AFAC', 'Intercept'],
 /**
  * By name: `id` and `key` of DCS; `for`, the categories; `tasks`, those of DCS that a flight must have, any if it is not said. `takesTime`:
  * the next thing waits until it is done; `endless`: it never is, unless it is told when to stop. `once`: a point has one at most. `onFoot`:
- * the DCS editor takes it from a group that has anything else than infantry.
+ * the DCS editor takes it from a group that has anything else than infantry; `cabin`: from a helicopter that has none for men.
  */
 export const JOBS = {
   attackGroup: { id: 'AttackGroup', for: AIR, tasks: HUNTERS, takesTime: true },
@@ -37,8 +37,8 @@ export const JOBS = {
   follow: { id: 'Follow', for: AIR, takesTime: true },
   land: { id: 'Land', for: ['helicopter'], takesTime: true },
   refuel: { id: 'Refueling', for: PLANE, takesTime: true },
-  pickUp: { id: 'Embarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true },
-  dropOff: { id: 'Disembarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true },
+  pickUp: { id: 'Embarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true, cabin: true },
+  dropOff: { id: 'Disembarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true, cabin: true },
   waitForTransport: { id: 'EmbarkToTransport', for: VEHICLE, takesTime: true, endless: true, onFoot: true },
   fireAtPoint: { id: 'FireAtPoint', for: GROUND, takesTime: true },
   hold: { id: { vehicle: 'Hold', ship: 'ShipHoldPoint' }, for: GROUND, takesTime: true, endless: true },
@@ -86,7 +86,26 @@ export function mayDo(job, category, task) {
 }
 
 /** The first type of a group that may not be told this, whatever its category, or undefined. */
-export const strangeTo = (tables, job, types) => (JOBS[job].onFoot ? neverAboard(tables, types) : undefined);
+export function strangeTo(tables, job, types) {
+  if (JOBS[job].cabin) return withoutCabin(tables, types);
+  return JOBS[job].onFoot ? neverAboard(tables, types) : undefined;
+}
+
+/**
+ * The tasks of a flight that need a cabin and that its aircraft, or those of the type given, have none for.
+ * @param {object} table  that of the group
+ * @returns {{ index: number, taskIndex: number, task: string, type: string }[]}  `index`: of the point; `taskIndex`: its place in the list
+ */
+export function withoutRoom(tables, { category, table }, types = list(get(table, 'units')).map((unit) => get(unit, 'type'))) {
+  const type = category === 'helicopter' ? withoutCabin(tables, types) : undefined;
+  if (type === undefined) return [];
+  return list(get(table, 'route', 'points')).flatMap((point, index) =>
+    entriesOf(point).flatMap((entry, taskIndex) => {
+      const task = jobOf(entry, category);
+      return task && JOBS[task].cabin ? [{ index, taskIndex, task, type }] : [];
+    }),
+  );
+}
 
 /** Everything that such a group can be told to do, for a screen: the names, in the order of this file. */
 export const jobsFor = (category, task) => JOB_NAMES.filter((job) => mayDo(job, category, task));
@@ -150,11 +169,7 @@ const READ = {
   Escort: (p) => ({ ...group(p), engageWithinKm: get(p, 'engagementDistMax') / 1000, ...kinds(p), ...offset(p), ...asFarAs(p) }),
   Follow: (p) => ({ ...group(p), ...offset(p), ...asFarAs(p) }),
   Land: (p) => ({ ...pos(p), durationS: get(p, 'durationFlag') === true ? get(p, 'duration') : undefined }),
-  Embarking: (p) => ({
-    groupIds: list(get(p, 'groupsForEmbarking')),
-    ...pos(p),
-    durationS: get(p, 'durationFlag') === true ? get(p, 'duration') : undefined,
-  }),
+  Embarking: (p) => ({ groupIds: list(get(p, 'groupsForEmbarking')), ...pos(p) }),
   Disembarking: (p) => ({ groupIds: list(get(p, 'groupsForEmbarking')), ...pos(p) }),
   EmbarkToTransport: (p) => ({ ...pos(p), radiusM: get(p, 'zoneRadius'), carrier: get(p, 'selectedType') }),
   FireAtPoint: (p) => ({

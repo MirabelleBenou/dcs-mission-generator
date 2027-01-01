@@ -290,10 +290,11 @@ export const FORMS = {
   },
   refuel: { params: fields({}), make: () => ({}) },
   pickUp: {
-    params: fields({ groupIds: { type: 'array', minItems: 1, items: ID }, 'pos?': POINT, 'durationS?': SECONDS }),
-    make: (who, { groupIds, pos = placeOf(who.point), durationS }) => ({
+    params: fields({ groupIds: { type: 'array', minItems: 1, items: ID }, 'pos?': POINT }),
+    make: (who, { groupIds, pos = placeOf(who.point) }) => ({
       ...whereToLand(who, pos),
-      ...pause(durationS),
+      // DCS does not heed it: a flight that was told to wait for three minutes left as soon as its men were aboard
+      ...pause(),
       groupsForEmbarking: troops(who, groupIds),
       distributionFlag: false,
       distribution: shares(who, groupIds),

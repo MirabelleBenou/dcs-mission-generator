@@ -1,7 +1,7 @@
 /** The triggers: the sentences of the assistant, the scripts of the user, and the list of all there is. */
 import { Refusal } from '../refusal.js';
 import { describeTrigger, missingIn } from '../triggers/describe.js';
-import { problemsOf } from '../triggers/check.js';
+import { problemsOf, requireNotDoneYet } from '../triggers/check.js';
 import { rulesOf } from '../triggers/lists.js';
 import { notesOf } from '../triggers/notes.js';
 import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from '../triggers/ours.js';
@@ -25,6 +25,11 @@ const ofValues = [
   { code: 'NOT_A_LOAD', when: 'the static is no crate: nobody can sling it' },
   { code: 'BAD_GROUND', when: 'an aircraft could not land where the men get off, or they could not stand around' },
   REFUSALS.outside,
+  { code: 'LOAD_ALREADY_THERE', when: 'the crate stands where it is to be delivered: DCS would count it as delivered at once' },
+  {
+    code: 'CARRIED_COUNTS_AS_DEAD',
+    when: 'one sentence takes a group aboard, another waits for its end: DCS counts it as destroyed as soon as it climbs aboard',
+  },
   { code: 'NOTHING_TO_DO', when: 'the sentence has no text and no points left: DCS takes such a trigger away' },
 ];
 const NOT_OURS = {
@@ -53,6 +58,7 @@ function requireSomethingToDo({ recipe, values }) {
 
 function write(ctx, draft, old, how) {
   requireSomethingToDo(draft);
+  requireNotDoneYet(ctx, draft, old);
   const { state, sentence } = writeSentence(ctx, ctx.state, draft, old, how),
     { id, values, made } = sentence;
   const touched = [
