@@ -29,7 +29,7 @@ def test_a_transport_is_asked_drawn_and_told(online, size):
     mission.start('generate', HIPS)
     button = mission.field('order.genre=transport')
     button.click()
-    assert page.get_by_text(text('genre.transport.untried')).is_visible()
+    assert page.get_by_text(text('genre.transport.untried.lines')).is_visible()
     in_sight(button)
     shot(mission, size, '1_formulaire')
     mission.unfold()
@@ -49,7 +49,7 @@ def test_a_transport_is_asked_drawn_and_told(online, size):
     mission.unfold()
     panel = page.locator('.mg-panel').inner_text()
     assert re.search(r'2 groupes sont à terre à la dépose avant \d\d:\d\d', panel)
-    assert 'Dépose, tenue par' in panel and text('list.toDrop') in panel and text('genre.transport.untried') in panel
+    assert 'Dépose, tenue par' in panel and text('list.toDrop') in panel and text('genre.transport.untried.lines') in panel
     # those who get off are listed with those who climb aboard, and not with what the user put himself
     assert text('list.role.placed') not in panel
     in_sight(page.locator('[data-fold="mission.draw"]'))
