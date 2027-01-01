@@ -34,6 +34,7 @@ ISLAND_M = 1500
 TOLERANCE_M = 7
 DECK_LONGEST = 420          # 2.5 km
 DECK_REACH = 6              # between the end of the road and the deck
+BESIDE_END = 8              # between the end of the road, that fades, and that of its bridge, drawn alone
 UNDER = 7                   # a road that passes under a bridge is drawn over it, and cuts it
 MAIN_SHARE = 0.6
 SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
@@ -60,10 +61,11 @@ def dead_ends(edges):
     return out
 
 
-def close_gaps(edges, flat=False):
+def close_gaps(edges, flat=False, ford=None):
     """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over.
 
     On a flat map nothing hides a road, and two ends that are close need only be one ahead of the other: its tiles do not meet exactly.
+    `ford`: says of two places that nothing is drawn between them but water.
     """
     ends = dead_ends(edges)
     places = np.array([e[1] for e in ends])
@@ -75,7 +77,8 @@ def close_gaps(edges, flat=False):
             continue
         facing = min(ends[i][2] @ way, -(ends[j][2] @ way)) / (gap or 1)
         if gap < 5 or facing > FACING or flat and gap <= CLOSE and facing > AHEAD:
-            pairs.append((gap, i, j))
+            if not (ford and ford(places[i], places[j])):
+                pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(pairs):
         if i not in taken and j not in taken:
@@ -282,8 +285,31 @@ def in_metres(edges, frame, theatre, tolerance=TOLERANCE_M):
     return out
 
 
-def road_edges(square, wide):
-    """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
+class Fords:
+    """Where a map draws only the two ends of some bridges: what it has between two places, water alone or a bridge."""
+
+    def __init__(self, square):
+        flat = square.tiles.flat
+        self.water, self.ends = np.zeros(square.frame.shape, bool), np.zeros(square.frame.shape, np.uint8)
+        for y, x, image in square.images():
+            self.water[y:y + TILE, x:x + TILE] = flat.wet(image)
+            self.ends[y:y + TILE, x:x + TILE] = flat.abutments(image)
+        self.ends = cv2.dilate(self.ends, np.ones((2 * BESIDE_END + 1,) * 2, np.uint8)) > 0
+
+    def is_wet(self, start, end):
+        column, row = np.linspace(start, end, int(np.abs(np.subtract(end, start)).max()) + 1).round().astype(int).T
+        return self.water[row, column].any()
+
+    def is_span(self, start, end):
+        return self.is_wet(start, end) and all(self.ends[int(round(row)), int(round(column))] for column, row in (start, end))
+
+    def __call__(self, start, end):
+        return self.is_wet(start, end) and not self.is_span(start, end)
+
+
+def road_edges(square, wide, spans):
+    """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`, and to `spans` the two
+    ends of the bridges of which the map draws nothing else."""
     flat = square.tiles.flat
     marks, light = read_roads(square.frame, square.images(), flat.roads if flat else road_colours)
     thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square), flat.coast) if flat else road_mask(marks))
@@ -295,7 +321,12 @@ def road_edges(square, wide):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square) if flat else deck_mask(square), flat)
+    ford = Fords(square) if flat and flat.abutments else None
+    joined = close_gaps(edges, flat, ford)[0]
+    if ford:
+        spans += [line + square.offset for _, _, line, _ in joined[len(edges):]
+                  if ford.is_span(*line) and square.owns(line.mean(0)[None])[0]]
+    edges = across_decks(joined, flat_map.deck_mask(square) if flat else deck_mask(square), flat)
     if flat:                    # there a road is drawn over the trees
         return touching(edges, dead_ends(edges))
     return dark_paths(touching(edges, dead_ends(edges)), light)
@@ -326,17 +357,27 @@ def metres_per_pixel(frame, theatre):
 
 def extract(theatre, tiles, zoom, side=SIDE, tolerance=TOLERANCE_M):
     """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    lines, zones, _ = extract_with_main(theatre, tiles, zoom, side, tolerance)
+    lines, zones, *_ = extract_with_main(theatre, tiles, zoom, side, tolerance)
     return lines, zones[0]
 
 
+def still_there(spans, edges):
+    """The bridges of which the road was kept: a short road that leads nowhere goes, and its bridge with it."""
+    spans = np.array(spans, float).reshape(-1, 2, 2)
+    if not len(spans):
+        return spans
+    away = cKDTree(np.concatenate([line for _, _, line, _ in edges])).query(spans.reshape(-1, 2))[0]
+    return spans[(away <= SAME_NODE).reshape(-1, 2).all(1)]
+
+
 def extract_with_main(theatre, tiles, zoom, side, tolerance, pieces=None):
-    """The same, and on a flat map which lines are main roads."""
+    """The same, and on a flat map which lines are main roads, and the ends of the bridges that it draws by these alone, in metres."""
     tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
-    wide = []
-    edges = prune(read_lines(tiles, side, lambda square: road_edges(square, wide)), metres_per_pixel(tiles.frame, theatre))
+    wide, spans = [], []
+    edges = prune(read_lines(tiles, side, lambda square: road_edges(square, wide, spans)), metres_per_pixel(tiles.frame, theatre))
     main = main_roads(edges, wide) if tiles.flat else None
-    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces), main
+    ends = tiles.frame.to_metres(theatre, still_there(spans, edges).reshape(-1, 2)).reshape(-1, 2, 2).round(1)
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces), main, ends
 
 
 def tile_parser(description):
@@ -354,18 +395,18 @@ def tile_parser(description):
     return p
 
 
-def write_lines(path, lines, zones, source, main=None):
+def write_lines(path, lines, zones, source, main=None, spans=()):
     """The lines, and the zones they were read in, one after the other."""
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
     np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines],
                         zone=np.concatenate(zones), zone_counts=[len(zone) for zone in zones], source=source,
-                        **({} if main is None else {'main': main}))
+                        **({} if main is None else {'main': main}), **({'spans': spans} if len(spans) else {}))
 
 
 def main():
     a = tile_parser(__doc__).parse_args()
-    lines, zones, main = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces)
-    write_lines(a.out, lines, zones, a.source, main)
+    lines, zones, main, spans = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces)
+    write_lines(a.out, lines, zones, a.source, main, spans)
 
 
 if __name__ == '__main__':
