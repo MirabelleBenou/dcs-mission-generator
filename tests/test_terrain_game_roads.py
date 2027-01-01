@@ -130,3 +130,90 @@ def test_edges_that_only_follow_each_other_are_one():
     assert chains == [[(0, False), (1, True), (2, False)], [(3, False)], [(4, False)], [(5, False)]], 'nor two ends of one-way roads'
     ring = graph.chains(np.array([0, 1, 2]), np.array([1, 2, 0]), np.zeros(3), np.zeros(3, bool))
     assert ring == [[(0, False), (1, False), (2, False)]]
+
+
+def turns_of(path, turns):
+    """The turns that the game does not take, as the extraction gives them: at a node, from an edge to another."""
+    columns = dict(zip(('noeud', 'de', 'vers'), np.array(turns, '<u4').T))
+    meta = {'format': 'mg-virages-v1', 'theatre': 'Square', 'colonnes': {name: ['<u4', len(turns)] for name in columns}}
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('meta.json', json.dumps(meta))
+        for name, column in columns.items():
+            z.writestr(name + '.bin', column.tobytes())
+    return path
+
+
+def crossing(path):
+    """Two roads that cross at node 0, in four edges, the first two west and east; a ramp goes from the east end to the north end, one-way.
+
+    And a road of two edges, south of it all, whose second edge is one that nobody enters from the first.
+    """
+    ends = [(1, 0), (0, 2), (3, 0), (0, 4), (2, 4), (5, 6), (6, 7)]
+    places = {0: at(1600, 1600), 1: at(1600, 100), 2: at(1600, 3000), 3: at(700, 1600), 4: at(3000, 1600),
+              5: at(300, 100), 6: at(300, 1500), 7: at(300, 3000)}
+    points = [[places[a], places[b]] for a, b in ends]
+    long = np.array([np.hypot(*np.subtract(*pair)) for pair in points]).round().astype('<u4')
+    columns = {'arete_voie': np.zeros(7, 'u1'), 'arete_points': np.full(7, 2, '<u4'), 'cout_ab': long, 'cout_ba': long.copy()}
+    columns['cout_ba'][4] = 0
+    columns |= {name: np.array([pair[k] for pair in ends], '<u4') for k, name in enumerate(('arete_a', 'arete_b'))}
+    return write_game_roads(path, points, columns, format='mg-reseau-v1', pas_m=1.0, types_de_voie=['highway'], complet=True)
+
+
+WAYS = '''
+import { readFileSync } from 'node:fs';
+import { openTerrain } from './src/terrain/terrain.js';
+const t = await openTerrain(new Uint8Array(readFileSync(process.argv[1])));
+const at = (x, y) => ({ x: t.bounds.minX + x, y: t.bounds.minY + y });
+const places = { west: at(1600, 300), east: at(1600, 2800), south: at(900, 1600), north: at(2800, 1600), left: at(300, 300),
+  right: at(300, 2800) };
+const length = (a, b) => { const way = t.roads.path(places[a], places[b]); return way && Math.round(way.lengthM / 10) * 10; };
+console.log(JSON.stringify(Object.fromEntries(process.argv.slice(2).map((pair) => [pair, length(...pair.split('-'))]))));
+'''
+
+
+def ways(path, *pairs):
+    command = ['node', '--input-type=module', '-e', WAYS, str(path), *pairs]
+    said = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+    return json.loads(said.stdout)
+
+
+def with_roads(monkeypatch, tmp_path, old, turns):
+    game, out, new = crossing(tmp_path / 'reseau.zip'), tmp_path / 'roads', tmp_path / 'new.mgt'
+    run(monkeypatch, roads, '--game', game, *(['--turns', turns_of(tmp_path / 'virages.zip', turns)] if turns else []), '--out', out)
+    run(monkeypatch, assemble, '--sections', out, '--onto', old, '--edition', 'made-up', '--file', new)
+    return new
+
+
+def test_nobody_takes_a_turn_that_the_game_refuses(monkeypatch, inputs, tmp_path):
+    old = make(monkeypatch, inputs, inputs / 'one')
+    asked = ('west-north', 'north-west', 'west-east', 'south-north', 'left-right', 'right-left')
+    free = with_roads(monkeypatch, tmp_path, old, [])
+    assert ways(free, *asked) == {'west-north': 2500, 'north-west': 2500, 'west-east': 2500, 'south-north': 1900, 'left-right': 2500,
+                                  'right-left': 2500}
+    # from the west to the north, there only; from the left to the right, there only
+    some = with_roads(monkeypatch, tmp_path, old, [(0, 0, 3), (6, 5, 6)])
+    data, meta = assemble.read_section(some, 'roads')
+    assert meta['turns'] == 2 and len(roads.decode(data, meta)[1]) == 7
+    assert meta['edges'] == 7, 'two edges do not make one where a turn is refused'
+    round_by_the_ramp = round(1300 + 1400 + np.hypot(1400, 1400) + 200, -1)
+    assert ways(some, *asked) == {'west-north': round_by_the_ramp, 'north-west': 2500, 'west-east': 2500, 'south-north': 1900,
+                                  'left-right': None, 'right-left': 2500}
+
+
+def test_roads_that_cross_without_a_turn_are_not_at_one_node(monkeypatch, inputs, tmp_path):
+    old = make(monkeypatch, inputs, inputs / 'one')
+    over = [(0, i, j) for i in (0, 1) for j in (2, 3)]
+    apart = with_roads(monkeypatch, tmp_path, old, over + [(node, j, i) for node, i, j in over] + [(6, 5, 6), (6, 6, 5)])
+    data, meta = assemble.read_section(apart, 'roads')
+    assert 'turns' not in meta, 'what is taken apart needs no word'
+    assert meta['edges'] == 2 + 1 + 2, 'each road goes on over the other in one piece; the one of two edges is cut'
+    found = ways(apart, 'west-east', 'south-north', 'west-south', 'left-right', 'south-west')
+    assert found == {'west-east': 2500, 'south-north': 1900, 'west-south': round(2700 + np.hypot(1400, 1400) + 2100, -1),
+                     'left-right': None, 'south-west': None}
+
+
+def test_the_turns_of_another_network_are_refused(monkeypatch, tmp_path):
+    game = crossing(tmp_path / 'reseau.zip')
+    for turns in ([(0, 0, 99)], [(5, 0, 1)]):
+        with pytest.raises(ValueError, match='another network'):
+            run(monkeypatch, roads, '--game', game, '--turns', turns_of(tmp_path / 'virages.zip', turns), '--out', tmp_path)

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Roads } from '../../../src/terrain/roads.js';
+import { turnOf } from '../../../src/terrain/network.js';
 import { drawPoint, nearestByHand, openTestTerrain, randomFrom, shortestByHand } from './helpers.js';
 
 const terrain = await openTestTerrain();
@@ -111,4 +113,40 @@ test('the coverage says where every road is known', () => {
 test('a way crosses the edge of a fine zone', () => {
   const path = roads.path({ x: terrain.bounds.minX + 500, y: 5000 }, terrain.airfields[0]);
   assert.deepEqual(new Set(path.points.map((point) => roads.coverage(point))), new Set(['fine', 'main']));
+});
+
+test('nobody takes a turn that is refused, and the way is still the shortest', async () => {
+  const random = randomFrom(21), { network } = await openTestTerrain().then((other) => other.roads);
+  const { first, touching, nodes } = network;
+  for (let node = 0; node < nodes; node++) {
+    for (let from = first[node]; from < first[node + 1]; from++) {
+      for (let to = first[node]; to < first[node + 1]; to++) {
+        if (touching[from] === touching[to] || random() > 0.15) continue;
+        network.refused.add(turnOf(network, from, to));
+        network.hasRefusals[node] = 1;
+      }
+    }
+  }
+  const strict = new Roads(network, roads.segments, roads.fineZones);
+  let [longer, none] = [0, 0];
+  for (let i = 0; i < 300; i++) {
+    const [a, b] = [drawPoint(terrain, random), drawPoint(terrain, random)].map((point) => nearestByHand(network, point));
+    // a place at a junction is on several roads at once, and where it may go hangs on which
+    if ([a, b].some(({ edge, alongM }) => alongM < 1 || alongM > network.length[edge] - 1)) continue;
+    const [free, way] = [roads.path(a, b), strict.path(a, b)], expected = shortestByHand(network, a, b);
+    if (way?.isElsewhere) continue;
+    assert.ok(way ? Math.abs(way.lengthM - expected) < 1e-6 : expected === Infinity, `${way?.lengthM} ${expected}`);
+    if (!way) none += free !== null;
+    else if (way.lengthM > free.lengthM + 1) longer++;
+  }
+  assert.ok(longer > 60 && none < 30, `${longer} longer, ${none} without a way`);
+});
+
+test('a way says when the nearest roads of its two ends are not linked', () => {
+  const { network } = roads;
+  const alone = Array.from({ length: network.edges }, (_, e) => e).find((e) => network.part[network.from[e]] !== network.part[0]);
+  const k = network.start[alone], from = { x: network.x[k], y: network.y[k] }, away = { x: network.nodeX[0], y: network.nodeY[0] };
+  assert.equal(roads.path(away, { x: network.nodeX[1], y: network.nodeY[1] }).isElsewhere, undefined);
+  const way = roads.path(from, away, { maxOffRoadM: 30000 });
+  assert.ok(way === null || (way.isElsewhere === true && way.offRoadM[0] > 1));
 });

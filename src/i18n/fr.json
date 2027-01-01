@@ -1229,6 +1229,7 @@
  "check.WATER_ON_ROUTE.wrong": "Du point {from} au point {to}, un groupe traverse l’eau.",
  "check.NO_ROAD_PATH": "Chemins par la route",
  "check.FORCES_IN_SIGHT": "Deux forces en vue l’une de l’autre",
+ "check.NO_ROAD_PATH.notLinked": "Du point {from} au point {to} : la route la plus proche de l’un ne mène pas à celle de l’autre. DCS risque de ne trouver aucun chemin.",
  "check.NO_ROAD_PATH.wrong": "Du point {from} au point {to} : pas de route, ou un grand détour.",
  "check.NEAR_AIRFIELD": "Abords des aérodromes",
  "check.NEAR_AIRFIELD.wrong": "{name} est à moins de 4 km d’un groupe : l’aérodrome peut changer de camp.",

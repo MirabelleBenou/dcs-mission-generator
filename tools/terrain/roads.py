@@ -12,7 +12,7 @@ Where the tiles cover the whole map, --everywhere: the layers only say which roa
 
 When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
 
-    python3 roads.py --game <reseau.zip> --turns <virages.zip> --main <kind of road>… --track-tolerance 10 --zones-within 10000 --out <sections>
+    python3 roads.py --game <reseau.zip> --turns <virages.zip> --main <kind of road>… --zones-within 10000 --out <sections>
 
 A file made before can say which roads are main ones, where the game has one kind only, and how far the map is more than bare ground:
 
@@ -184,7 +184,8 @@ def encode(nodes, edges, grid, turns=()):
     steps = np.concatenate([r[4] for r in rows])
     columns = [deltas(units[:, 0]), deltas(units[:, 1]), deltas([r[0] for r in rows]), [r[1] - r[0] for r in rows],
                [r[2] for r in rows], [r[3] for r in rows], steps[:, 0], steps[:, 1]]
-    meta = {'originX': grid.south, 'originY': grid.west, 'unitM': UNIT_M, 'nodes': len(nodes), 'edges': len(rows), 'innerPoints': len(steps)}
+    meta = {'originX': grid.south, 'originY': grid.west, 'unitM': UNIT_M, 'nodes': len(nodes), 'edges': len(rows),
+            'innerPoints': len(steps)}
     if len(turns):
         columns += turn_columns(rows, turns)
         meta['turns'] = len(turns)
@@ -287,7 +288,7 @@ def ranks_of(net, args):
 
 
 def from_game(args, grid):
-    """The network of the game's own file: its nodes, its edges, those that only follow each other in one piece, and the turns nobody takes."""
+    """The network of the game's own file: nodes, edges, those that only follow each other in one piece, and the turns nobody takes."""
     net = read_game_roads(args.game)
     net = with_lone_ends((read_turns(args.turns, net) if args.turns else net).of(is_road))
     rank, places, lines = ranks_of(net, args), *cut_lines(net)

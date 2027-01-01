@@ -12,8 +12,8 @@ export const BACKWARDS = 2;
  * The road network as flat arrays. Edge `e` joins `from[e]` and `to[e]`; its line is made of the points `start[e]` to
  * `start[e + 1] - 1` of `x` and `y`, both ends included. The edges that touch node `n` are `touching[first[n]]` to
  * `touching[first[n + 1] - 1]`. `part[n]` numbers the connected part a node belongs to. `main[e]` and `track[e]` are 1 or 0; `way[e]` is 0
- * when the edge goes both ways, else FORWARDS or BACKWARDS. `refused` holds the turns that nobody takes (see `turnOf`), and `hasRefusals[n]`
- * is 1 where there are some; a file made before they were read has none.
+ * when the edge goes both ways, else FORWARDS or BACKWARDS. `refused` holds the turns that nobody takes (see `turnOf`), and
+ * `hasRefusals[n]` is 1 where there are some; a file made before they were read has none.
  * Read in steps (steps.js).
  * @param {{ meta: object, data: Uint8Array }} section
  */

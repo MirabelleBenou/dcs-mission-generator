@@ -42,9 +42,9 @@ export class RouteFinder {
   }
 
   /**
-   * A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. Nobody turns back on the
-   * road. Where every turn is allowed, the first to come to a node opens all its edges but its own, and the second opens that one: nobody
-   * after them finds anything left.
+   * A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. Nobody turns back on
+   * the road. Where every turn is allowed, the first to come to a node opens all its edges but its own, and the second opens that one:
+   * nobody after them finds anything left.
    */
   #explore(a, b, direct, longestM) {
     const { network, cost, before, stamp, met, metBy, heap } = this;

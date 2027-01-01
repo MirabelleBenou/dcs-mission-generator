@@ -93,13 +93,14 @@ export class Roads {
 
   /**
    * The shortest way by road between two points, as the game drives it: whatever the rank of the roads, and never against a one-way
-   * road. Each point joins its nearest road; when these two roads are not connected, both
+   * road, nor by a turn that it does not take. Each point joins its nearest road; when these two roads are not connected, both
    * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
    * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b
    * @param {{ maxOffRoadM?: number, longestM?: number }} [most] `longestM`: a longer way is none. Whoever wants none longer says so: where
    *   one-way roads leave no way at all, the whole country would be searched for it
-   * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number, offRoadM: [number, number] } | null} `points` and
-   *   `lengthM` cover the road only; `trackM` is how much of it is on tracks; `offRoadM` is the straight distance from each point to it
+   * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number, offRoadM: [number, number], isElsewhere?: true }
+   *   | null} `points` and `lengthM` cover the road only; `trackM` is how much of it is on tracks; `offRoadM` is the straight distance from
+   *   each point to it; `isElsewhere`: no road goes from the one nearest to `a` to the one nearest to `b`, and this way takes another
    */
   path(a, b, { maxOffRoadM = REACH_M, longestM = Infinity } = {}) {
     const fromA = this.#accesses(a, maxOffRoadM);
@@ -111,7 +112,9 @@ export class Roads {
     }
     if (!best) return null;
     const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k), longestM);
-    return way && { ...way, offRoadM: [best.start.distanceM, best.end.distanceM] };
+    const isNearest = (accesses, { distanceM }) => [...accesses.values()].every((other) => other.distanceM >= distanceM);
+    const isElsewhere = !isNearest(fromA, best.start) || !isNearest(fromB, best.end);
+    return way && { ...way, offRoadM: [best.start.distanceM, best.end.distanceM], ...(isElsewhere && { isElsewhere }) };
   }
 
   /** The nearest segment of each connected part, for the parts that are hardly further than the nearest road. */

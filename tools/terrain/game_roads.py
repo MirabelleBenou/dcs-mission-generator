@@ -70,8 +70,9 @@ class GameRoads:
         keep = np.isin(self.kind, [i for i, name in enumerate(self.kinds) if wanted(name)])
         counts = np.diff(self.start)
         turns = self.turns[keep[self.turns // 2].all(1)]
-        return replace(self, turns=2 * (np.cumsum(keep) - 1)[turns // 2] + turns % 2, kind=self.kind[keep], a=self.a[keep], b=self.b[keep], one_way=self.one_way[keep], driven=self.driven[keep],
-                       points=self.points[np.repeat(keep, counts)], start=np.concatenate([[0], np.cumsum(counts[keep])]))
+        return replace(self, kind=self.kind[keep], a=self.a[keep], b=self.b[keep], one_way=self.one_way[keep], driven=self.driven[keep],
+                       turns=2 * (np.cumsum(keep) - 1)[turns // 2] + turns % 2, points=self.points[np.repeat(keep, counts)],
+                       start=np.concatenate([[0], np.cumsum(counts[keep])]))
 
     def names(self):
         return [self.kinds[k] for k in self.kind]
@@ -108,7 +109,8 @@ def read_turns(path, net):
         meta = json.loads(z.read('meta.json'))
         if meta.get('format') != TURNS:
             raise ValueError(f'{path}: not the turns of a road network of the game ({TURNS})')
-        node, *edges = (np.frombuffer(z.read(name + '.bin'), meta['colonnes'][name][0]).astype(np.int64) for name in ('noeud', 'de', 'vers'))
+        node, *edges = (np.frombuffer(z.read(name + '.bin'), meta['colonnes'][name][0]).astype(np.int64)
+                        for name in ('noeud', 'de', 'vers'))
     if max(edges[0].max(initial=0), edges[1].max(initial=0)) >= len(net.a):
         raise ValueError(f'{path}: these are the turns of another network')
     starts, stops = (np.stack([ends[e] == node for e in edges], 1) for ends in (net.a, net.b))

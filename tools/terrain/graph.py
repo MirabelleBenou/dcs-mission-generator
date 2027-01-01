@@ -75,8 +75,8 @@ def join_chains(edges):
 def chains(a, b, kind, one_way, apart=None):
     """The edges that follow each other with nothing to choose between them, as lists of (edge, taken backwards).
 
-    Two edges go on when they are alone at a node, of one kind, and lead the same way when they are one-way. `apart`: for each end, the start
-    of edge e at 2e and where it stops at 2e + 1, whether something has to be said of the turns there.
+    Two edges go on when they are alone at a node, of one kind, and lead the same way when they are one-way. `apart`: for each end, the
+    start of edge e at 2e and where it stops at 2e + 1, whether something has to be said of the turns there.
     """
     a, b = np.asarray(a), np.asarray(b)
     apart = np.zeros(2 * len(a), bool) if apart is None else apart

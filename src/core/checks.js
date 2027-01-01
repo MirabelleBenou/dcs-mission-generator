@@ -248,8 +248,9 @@ function waterOnRoute({ terrain, ours }) {
 function noRoadPath({ terrain, ours }) {
   return legsOf(ours, terrain).flatMap(({ group, leg, from, to }) => {
     const detour = leg.kind === 'road' ? leg.lengthM / Math.max(1, distance(from, to)) : 0;
-    if (leg.kind !== 'unknown' && detour <= DETOUR) return [];
-    return [{ params: { from: leg.from, to: leg.to, detour: detour ? Math.round(detour * 10) / 10 : null }, refs: [groupRef(group)] }];
+    if (leg.kind !== 'unknown' && detour <= DETOUR && !leg.isElsewhere) return [];
+    const params = { from: leg.from, to: leg.to, detour: detour ? Math.round(detour * 10) / 10 : null };
+    return [{ ...(leg.isElsewhere && { why: 'notLinked' }), params, refs: [groupRef(group)] }];
   });
 }
 

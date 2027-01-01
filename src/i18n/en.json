@@ -1229,6 +1229,7 @@
  "check.WATER_ON_ROUTE.wrong": "From point {from} to point {to}, a group crosses water.",
  "check.NO_ROAD_PATH": "Ways by road",
  "check.FORCES_IN_SIGHT": "Two forces in sight of each other",
+ "check.NO_ROAD_PATH.notLinked": "From point {from} to point {to}: the road nearest to one does not lead to that of the other. DCS may well find no way.",
  "check.NO_ROAD_PATH.wrong": "From point {from} to point {to}: no road, or a long way round.",
  "check.NEAR_AIRFIELD": "Around the airfields",
  "check.NEAR_AIRFIELD.wrong": "{name} is less than 4 km from a group: the airfield may change sides.",

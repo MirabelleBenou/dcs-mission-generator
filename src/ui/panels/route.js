@@ -50,6 +50,8 @@ function addButton(app, moves) {
 function roadNotes(legs, terrain) {
   const lost = legs.find(({ kind }) => kind === 'unknown');
   if (lost) return [note(`⚠ ${t(hasGround(terrain) ? 'route.noRoad' : 'route.noTerrain', { from: lost.from, to: lost.to })}`)];
+  const apart = legs.find(({ isElsewhere }) => isElsewhere);
+  if (apart) return [note(`⚠ ${t('check.NO_ROAD_PATH.notLinked', { from: apart.from, to: apart.to })}`)];
   const straight = ({ points }) => Math.hypot(points.at(-1).x - points[0].x, points.at(-1).y - points[0].y);
   const round = legs.find(leg => leg.kind === 'road' && leg.points.length > 1 && leg.lengthM > DETOUR * Math.max(500, straight(leg)));
   const far = legs.filter(({ kind, offRoadM }) => kind === 'road' && offRoadM[1] >= NEAR_ROAD_M);

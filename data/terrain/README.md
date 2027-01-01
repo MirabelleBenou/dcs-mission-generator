@@ -9,14 +9,14 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
 | `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10; on Nevada and on Normandy, the contour lines of the F10 map |
 | `altitude` | the altitude every 500 m, to the nearest 10 m | the same |
-| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, on Nevada and on Normandy, the F10 map: no track, no one-way road |
+| `roads` | every road and track that DCS drives on, with their rank, the one-way ones, and the turns that nobody takes at some junctions | the road file of the game (`.rn4`); on the Persian Gulf, on Nevada and on Normandy, the F10 map: no track, no one-way road |
 | `railways` | the railways | the road file of the game |
 | `bridges` | the viaducts, from end to end; the crossings of roads and railways with rivers; some decks measured one by one | the road file of the game; map layers; F10 map tiles, zooms 14 to 16 |
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
 
-Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, and the turns that DCS forbids at some junctions. On Syria the woods, the villages and the buildings of the F10 map were read on 150 × 180 km around Homs only.
+Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m. On Syria the woods, the villages and the buildings of the F10 map were read on 150 × 180 km around Homs only.
 
 ## Sources and licences
 
@@ -61,10 +61,10 @@ python3 assemble.py  --sections .work/sections --edition syria-20261228 --out ..
 
 ### The roads of the game
 
-The sections above give a first file. Its roads, its railways and its bridges are then made again from the road file of the game, `roads/<theatre>.rn4`, and the other sections are taken from the first file, byte for byte. The road file is 0.2 to 3 GB: a script reads it on the machine where DCS is installed and hands over a zip of columns of numbers (`game_roads.py` says which). It is not in this repository, nor is any file of the game.
+The sections above give a first file. Its roads, its railways and its bridges are then made again from the road file of the game, `roads/<theatre>.rn4`, and the other sections are taken from the first file, byte for byte. The road file is 0.2 to 3 GB: a script reads it on the machine where DCS is installed and hands over a zip of columns of numbers (`game_roads.py` says which), and another zip with the turns that DCS does not take. They are not in this repository, nor is any file of the game.
 
 ```sh
-python3 roads.py    --game <Syria.zip> --main motorway motorway_slope viaduct_motorway motorway30 motorway30_tunnel motorway35 motorway50 --tolerance 5 --zones-within 10000 --out .work/game
+python3 roads.py    --game <Syria.zip> --turns <turns of Syria.zip> --main motorway motorway_slope viaduct_motorway motorway30 motorway30_tunnel motorway35 motorway50 --tolerance 5 --zones-within 10000 --out .work/game
 python3 railways.py --game <Syria.zip> --out .work/game
 python3 bridges.py  --game <Syria.zip> --onto <the first file> --out .work/game
 python3 assemble.py --sections .work/game --onto <the first file> --edition syria-20261231-roads --out ../../data/terrain
@@ -74,6 +74,7 @@ On Germany, with `--theatre GermanyCW`, the main roads are `motorway motorway_st
 
 - **What it costs to drive** is written on each edge: it is a length in metres, whatever the kind of road. DCS takes the shortest way.
 - **The lines run past their nodes**, by 40 m or so: they are cut where they meet, or every way would be a tenth too long.
+- **The turns**: at some junctions DCS does not go from one road to another. Where none of them leads to the others, they are not at the same node: 902 places of Syria and 4,653 of Germany where a ramp stops beside its motorway. The other turns are said one by one (14,321 and 1,636). Of 30 ways that DCS found by itself on each map, the lengths that were the same to 1 % go from 26 to 30 of 30 on Syria, and from 21 to 29 of 29 on Germany; where DCS finds no way, the page says that the two roads are not linked. The Caucasus has no such turn.
 - **Not taken**: taxiways, the borders of aprons, and what the file calls `vpp_…`.
 - **Bridges**: one of the first file that no road or railway goes by within 90 m is left out (5 of a road and 1 of a railway on the Caucasus, 281 and 2 on Germany, 2 of a road on Syria). They had been read where the F10 map draws a road that DCS has not.
 

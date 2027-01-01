@@ -180,7 +180,7 @@ function pathBetween(terrain, a, b) {
  * @returns {{ from: number, to: number, kind: 'road' | 'unknown' | 'offRoad', lengthM: number, points: { x: number, y: number }[] | null
  *   }[]}
  *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, `offRoadM` the way across country from
- *   each end to it, and `lengthM` counts them
+ *   each end to it, and `lengthM` counts them; `isElsewhere`: the nearest road of one end does not lead to that of the other
  */
 export function roadLegs(points, terrain) {
   return points.slice(1).map((to, i) => {
@@ -189,8 +189,9 @@ export function roadLegs(points, terrain) {
     if (from.formation !== ON_ROAD || to.formation !== ON_ROAD) return straight;
     const path = pathBetween(terrain, { x: from.x, y: from.y }, { x: to.x, y: to.y });
     if (!path) return { ...straight, kind: 'unknown' };
-    const { lengthM, offRoadM, points: way } = path;
-    return { ...straight, kind: 'road', lengthM: lengthM + offRoadM[0] + offRoadM[1], points: way, offRoadM };
+    const { lengthM, offRoadM, points: way, isElsewhere } = path;
+    return { ...straight, kind: 'road', lengthM: lengthM + offRoadM[0] + offRoadM[1], points: way, offRoadM,
+      ...(isElsewhere && { isElsewhere }) };
   });
 }
 
