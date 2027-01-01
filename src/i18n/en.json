@@ -772,7 +772,7 @@
  "terrain.bare.title": "Ground not known: {name}.",
  "terrain.bare.text": "The airfields and their parking stands are there. The slope, the woods, the villages and the roads are not checked; the water is, but only at sea, more than 2 km from the coast.",
  "terrain.drawnHeights": "Relief read on the F10 map of DCS, often to twenty metres, sometimes sixty and more: a slope or a line of sight may be wrong.",
- "terrain.worldHeights": "Relief of the real world, and not that of DCS: often to fifteen metres, sometimes seventy and more. The ground of the game may be steeper: look before you fly.",
+ "terrain.worldHeights": "Relief of the real world, and not that of DCS: often to fifteen metres, sometimes seventy and more. The ground of the game may be steeper: look at it before the flight.",
  "terrain.notKept.noRoom": "Terrain ready, but not kept: no room left on this device.",
  "terrain.notKept.noStorage": "Terrain ready, but not kept: this browser keeps nothing.",
 
