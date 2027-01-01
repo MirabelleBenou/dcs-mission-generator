@@ -5,6 +5,7 @@ import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { firstShotAtM, opensAtM } from '../../../src/engine/strength.js';
+import { withWake } from '../../../src/engine/waiting.js';
 import { flatland } from './flatland.js';
 import { apply, blank, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 
@@ -137,4 +138,28 @@ test('nobody is sent to a place from where neither of the two would ever fire', 
     const [a, b] = [comes, stands].map(atTheEnd), rangeM = opensAtM(b.units, a.units, tables);
     assert.ok(nearest(a, b) <= rangeM, `N${n}: ${Math.round(nearest(a, b))} m for ${rangeM}`);
   });
+});
+
+/** A flight goes straight to the objective, `turnedDeg` from where ours stand `apartM` in front of it: { leadS, passesM, distanceM }. */
+function straightTo({ apartM, turnedDeg, kmh, drivesS = 0 }) {
+  const along = (metres, deg) => ({ x: metres * Math.cos(deg * Math.PI / 180), y: metres * Math.sin(deg * Math.PI / 180) });
+  const FAR_M = 80000, overS = 3600, ours = along(apartM, turnedDeg);
+  const flight = { slot: 'flight1', kmh, overS, route: { key: 1, points: [along(FAR_M, 0), { x: 0, y: 0, name: 'OBJ' }] } };
+  const scene = { base: along(FAR_M, 0), objective: { x: 0, y: 0, advance: {} },
+    story: { contact: { ...ours, stance: 'holds', atS: 0, waits: { drivesS } } } };
+  const world = { order: { side: 'blue' }, players: { kmh }, mission: { groups: [] } };
+  const { distanceM } = withWake(world, scene, [flight]).story.contact.waits;
+  const passesM = turnedDeg < 90 ? Math.abs(ours.y) : apartM;
+  const entersM = ours.x + Math.sqrt(distanceM ** 2 - ours.y ** 2);
+  return { leadS: entersM / (kmh / 3.6) - drivesS, passesM, distanceM };
+}
+
+test('whatever the side by which he comes, nobody wakes tanks more than a minute and a half before he is there, nor misses them', () => {
+  for (const kmh of [160, 180, 250, 780]) for (const drivesS of [0, 40]) for (let apartM = 1500; apartM <= 2900; apartM += 100) {
+    for (let turnedDeg = 0; turnedDeg <= 180; turnedDeg += 5) {
+      const flown = { kmh, drivesS, apartM, turnedDeg }, { leadS, passesM, distanceM } = straightTo(flown), what = JSON.stringify(flown);
+      assert.ok(leadS <= 90, `${what}: ${Math.round(leadS)} s before`);
+      assert.ok(distanceM >= passesM + 250, `${what}: ${distanceM} m, and he passes at ${Math.round(passesM)}`);
+    }
+  }
 });

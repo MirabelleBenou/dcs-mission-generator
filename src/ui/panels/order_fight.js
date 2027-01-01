@@ -28,5 +28,5 @@ export function fightPart(app, order, set) {
       fightStart === 'before' && slider({ label: t('order.fightMinutes'), name: 'order.fightMinutes', value: fightMinutes,
         min: MINUTES_BEFORE.least, max: MINUTES_BEFORE.most, says: minutes => t('order.fightMinutes.value', { minutes }),
         onChange: minutes => set({ fightMinutes: minutes }) }),
-      note(t(`order.fightStart.${fightStart}.text`))].filter(Boolean) });
+      note(t(`order.fightStart.${fightStart}.text`, { minutes: fightMinutes }))].filter(Boolean) });
 }
