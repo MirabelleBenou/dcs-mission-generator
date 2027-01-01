@@ -78,9 +78,11 @@ aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, te
 on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been seen in DCS
 yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
 
-- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or under
-  a shelter. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the rest is
-  taken. Everything is a static: nothing shoots, nothing sees, nothing moves, and the draw, the threat and the briefing stay the same.
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway, under
+  a shelter or in a building that the map knows. Where the map knows no building beside the stands, those for planes alone, which may be
+  in a hangar, are left alone. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
+  rest is taken; half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
+  nothing moves, and the draw, the threat and the briefing stay the same.
 - **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
   clusters with gaps, and the trucks of its side.
 - **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases

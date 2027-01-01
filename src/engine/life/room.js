@@ -2,6 +2,7 @@
 import { distance, offset } from '../../core/geo.js';
 import { hasGround } from '../../core/ground.js';
 import { isAircraft } from '../../core/kinds.js';
+import { LANDS } from '../../core/route.js';
 import { typeInfo } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { distanceToPath } from '../geometry.js';
@@ -37,7 +38,7 @@ export function roomAround({ state, terrain, tables }, base) {
     : units.filter((unit) => isNear(unit)).map((unit) => ({ x: unit.x, y: unit.y, radiusM: radiusOf(tables, category, unit.type),
       leaves: isAircraft(category) }))));
   // where somebody lands outside of an airfield or comes to take men, and the ways of the columns
-  const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (point.type === 'landing' || point.tasks > 0);
+  const isOutside = (point) => point.airbaseId === null && point.padUnitId === null && (LANDS.includes(point.type) || point.tasks > 0);
   const landings = all.filter(({ category }) => isAircraft(category))
     .flatMap(({ route }) => route.slice(1).filter((point) => isNear(point) && isOutside(point)));
   const ways = all.filter(({ category, route }) => category === 'vehicle' && route.length > 1 && route.some(isNear))
@@ -48,8 +49,8 @@ export function roomAround({ state, terrain, tables }, base) {
   const isClear = (p, radiusM) => standing.every((one) => distance(p, one) >= (one.leaves ? FROM_DEPARTURE_M + radiusM
     : one.radiusM + radiusM + FROM_OTHERS_M)) && taken.every((one) => distance(p, one) >= one.radiusM + radiusM + FROM_OTHERS_M);
   return {
-    /** Neither beside an aircraft that leaves, nor on a runway that runs by. */
-    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM)
+    /** Neither beside an aircraft that leaves, nor on a runway that runs by, nor in a building that the map knows. */
+    isOutOfTheWay: (p, radiusM) => isOffRunways(p, radiusM) && !terrain?.buildings.near(p, radiusM).length
       && standing.every((one) => !one.leaves || distance(p, one) >= FROM_DEPARTURE_M + radiusM),
     /** Nothing leaves from near there, and nothing stands there. */
     isClear,
