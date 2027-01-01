@@ -106,9 +106,10 @@ export function followEvent(app, { room, keeper, generator }) {
     store.run('apply_batch', { label: 'op.event', operations: [
       { op: 'set_briefing', input: { title: context.titre } }, attach(context, mission)] }, 'op.event');
     generator.prepare({ ...(sessionMin && { sessionMin }), ...(seats.present && { flights: seats.flights, expected: seats.present }) });
+    // the map is told as coming from the event only when it does
+    const key = `ready.filled${sessionMin ? '' : '.noLength'}${its === context.theatre ? '' : '.noMap'}`;
     say([
-      sessionMin ? t('ready.filled', { map: theatreName(its), minutes: sessionMin })
-        : t('ready.filled.noLength', { map: theatreName(its) }),
+      t(key, { map: theatreName(its), minutes: sessionMin }),
       ...peopleLines(context, seats), seats.left > 0 && t('ready.left', { n: seats.left }), mapLine(context, its),
       t('ready.nothingDrawn'),
     ].filter(Boolean));

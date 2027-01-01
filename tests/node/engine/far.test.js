@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { modelYear } from '../../../src/core/roles.js';
+import { check } from '../../../src/core/checks.js';
 import { distance } from '../../../src/core/geo.js';
 import { groups } from '../../../src/core/views.js';
 import { NEAREST_BASE_M, asBase, neighboursOf } from '../../../src/engine/bases.js';
@@ -24,6 +25,32 @@ test('flights from land do not take the objective away from the ship of the othe
     const metres = distance(ship.units[0], result.summary.objective);
     assert.ok(metres <= MOST_M + SLACK_M, `${order.seed}: ${Math.round(metres / 1000)} km`);
   }
+});
+
+test('the ship comes within reach when an objective of the front allows it, and what is said of it is where it stands', () => {
+  for (let i = 0; i < 4; i++) {
+    const flights = [{ type: 'Mi-24P', count: 4 }, ON_CARRIER];
+    const order = orderWith({ genre: 'support', seed: `AP${i}`, sessionMin: 120, players: { flights } });
+    const { after, result } = play(order, terrain);
+    const ship = result.summary && shipOf(after);
+    if (!ship) continue;
+    const metres = distance(ship.units[0], result.summary.objective), far = said(result, 'SHIP_FAR');
+    assert.equal(Boolean(far), metres > MOST_M, `${order.seed}: ${Math.round(metres / 1000)} km`);
+    if (far) assert.ok(Math.abs(far.params.distanceM - metres) < 1000, `${order.seed}: ${far.params.distanceM} ${Math.round(metres)}`);
+  }
+});
+
+test('a way that no session holds is told by the draw as by the checks, whoever flies it', {
+  skip: THEATRE !== 'Syria' && 'the place is that of one map',
+}, () => {
+  const inland = terrain.airfields.find(({ name }) => name === 'Diyarbakir');
+  const order = orderWith({ genre: 'interdiction', seed: 'NL14', sessionMin: 180, objective: { near: { name: inland.name, x: inland.x,
+    y: inland.y } }, players: { flights: [ON_CARRIER, { type: 'F-4E-45MC', count: 2, crew: 'ai', role: 'sead' }] } });
+  const { after, result } = play(order, terrain);
+  const long = check(after, { terrain, tables }).find(({ code }) => code === 'TOO_FAR');
+  const never = long?.params.found.some(({ why }) => why === 'distance');
+  assert.ok(never, 'the checks find a way that no session holds');
+  assert.equal(said(result, 'TOO_FAR_FOR_SESSION').params.neededMin, null);
 });
 
 test('when the objective is far inland, the ship is as near as the sea goes, the true distance is said, and no session is advised', {

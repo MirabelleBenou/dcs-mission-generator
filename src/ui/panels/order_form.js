@@ -9,7 +9,9 @@ import { tryTo } from './run.js';
 import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { sideName, spoken } from '../words.js';
-import { DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn } from './asked.js';
+import {
+  DIFFICULTIES, SESSIONS, FIRST_YEAR, USUAL_DATES, isTooEarly, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn,
+} from './asked.js';
 import { withCast } from './cover.js';
 import { othersPart } from './order_flights.js';
 import { foesNote, playersPart } from './order_players.js';
@@ -75,6 +77,7 @@ function dateChoice(app, order, change) {
   control.value = dateFor(app.store?.state, order.period, order.date);
   const cell = field({ label: t('order.date'), control });
   const give = date => {
+    if (isTooEarly(date)) return t('order.date.early', { year: String(FIRST_YEAR) });
     const refused = app.store ? tryTo(app, 'set_date_time', { date }, 'op.date') : '';
     if (!refused) change(withCast(app.store?.state, order, { date, period: periodOfDate(date) }));
     return refused;
@@ -96,7 +99,8 @@ function missionPart(app, order, change, training) {
     genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
-    state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
+    state && dateFor(state, period) !== clock(state).date && note(t(isTooEarly(clock(state).date) ? 'order.firstYear' : 'order.newDate',
+      { year: String(FIRST_YEAR), date: spoken().date(USUAL_DATES[period]) })),
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
       change({ sessionMin: Number(value) }),
       options: sessionsWith(sessionMin).map(value => ({ value: String(value), label: `${value} min` })) }),

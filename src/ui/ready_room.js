@@ -42,7 +42,7 @@ export const oneLine = text => (typeof text === 'string'
 const occurrenceUrl = ({ event_id: event, occ_date: date }) =>
   `/api/events/${encodeURIComponent(event)}/occurrences/${encodeURIComponent(date)}`;
 
-const WHY = { 401: 'auth', 403: 'denied', 404: 'gone', 409: 'full', 413: 'size' };
+const WHY = { 401: 'auth', 403: 'denied', 404: 'gone', 409: 'full', 413: 'size', 422: 'refused' };
 /** Why a request did not do: `status` is told when the answer says no more than that. */
 const failed = response => {
   const error = WHY[response?.status] ?? 'net';

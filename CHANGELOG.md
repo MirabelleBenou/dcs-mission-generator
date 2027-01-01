@@ -14,7 +14,8 @@ Between two releases, the page shows its build number at the foot of the panel �
 ## Unreleased
 
 **Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
-name, the map and the length, and gives one flight of players for each aircraft type that those present have ticked. Nothing is drawn by
+name, the map and the length, and gives the players their flights, by aircraft type, four places to a flight and six flights at most, from what those
+present have ticked. Nothing is drawn by
 itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
 the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
 asked of the network for it.
@@ -25,9 +26,10 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
 - **One year for each aircraft**, that of the very model, in the lists, on the cards and in the checks, which now name every aircraft that
   is not of the year. In every list of an order, players and AI alike, the aircraft of the year come first, then the other ones by year, each
   with one reason.
-- The date of the mission is at the top of the order, and changes the one of the settings.
+- The date of the mission is at the top of the order, and changes the one of the settings. An order starts in 1944: the field refuses an
+  earlier date, and when the mission already has one, the order says so and dates the mission of the usual day of its period.
 - **A carrier that the draw puts stays near the objective**: 250 km at most. When no objective can be that near, it takes the nearest sea,
-  and the true distance is said. A way that no session holds is now told the same by the draw and by the checks.
+  and the true distance is said. When no session holds the way of a flight, the draw says so as the checks do, whoever flies it.
 - The flight of a full base no longer goes to one next door to the objective.
 - A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
 - The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
