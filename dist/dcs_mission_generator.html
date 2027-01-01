@@ -55358,8 +55358,10 @@ const $src_engine_ground = (() => {
 const { distance, offset } = $src_core_geo;
 const { roundDeg, roundM, samplesOf } = $src_engine_geometry;
 const { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } = $src_core_limits;
+const { isNearLine } = $src_core_power_lines;
 const { RAIL_CLEARANCE_M, isNearRail } = $src_core_rails;
 /** Where a unit may stand: the terrain, what is already there, and the airfields and helicopter bases to keep away from. */
+
 
 
 
@@ -55399,11 +55401,13 @@ function createGround(terrain, { airfields, helicopterBases, standing, keptSites
 
   const gapOf = (unit) => GAP_M + (unit.category === 'static' ? STATIC_EXTRA_M : 0);
   const roadGapOf = ({ category, type }) => Math.max(ROAD_CLEARANCE_M, category === 'static' ? halfSize(type, tables) + KERB_M : 0);
+  const isPad = ({ category, type }) => category === 'static' && tables.statics.types[type]?.category === 'Heliports';
   const isFree = (unit) => terrain.ground(unit) === 'free' && terrain.slopeDeg(unit) <= MAX_SLOPE_DEG[unit.part]
-    && !points.anyWithin(unit, gapOf(unit)) && !isNearRail(terrain, unit, Math.max(RAIL_CLEARANCE_M, roadGapOf(unit)));
+    && !points.anyWithin(unit, gapOf(unit)) && !(isPad(unit) && isNearLine(terrain, unit))
+    && !isNearRail(terrain, unit, Math.max(RAIL_CLEARANCE_M, roadGapOf(unit)));
 
   return {
-    /** May these units stand here: this ground, these neighbours, no railway, no road? The roads come last: they take longer. */
+    /** May these units stand here: this ground, its neighbours, no railway, no road, no line by a pad? The roads come last, they are slow */
     holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
@@ -55642,14 +55646,12 @@ return { siteAt, findSite, viewScore, nearestPlace };
 /* src/engine/farp.js */
 const $src_engine_farp = (() => {
 const { distance, headingTo } = $src_core_geo;
-const { LINE_M, isNearLine } = $src_core_power_lines;
 const { circleOf, covers } = $src_core_threats;
 const { ourGround } = $src_engine_line;
 const { createNamer } = $src_engine_names;
 const { findSite } = $src_engine_place;
 const { createRandom } = $src_engine_random;
 /** A forward pad, for helicopters whose airfields are all too far: behind our lines, with the trucks that refuel and arm them. */
-
 
 
 
@@ -55676,8 +55678,6 @@ const PIECES = [
   ...TRUCKS.acrossM.map((y) => ({ type: 'Ural-375', category: 'vehicle', part: 'support', x: TRUCKS.behindM, y, headingDeg: 0 })),
 ];
 const RADIUS_M = 130;
-/** From its middle to its furthest pad. */
-const PADS_REACH_M = Math.max(...PADS_M.map(([x, y]) => Math.hypot(x, y)));
 /** The places that a pad has for a flight: `add_flight` puts it there with `padId`. */
 const PAD_PLACES = 4;
 
@@ -55696,7 +55696,7 @@ function forwardPad(world, target, home) {
   const foes = mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle' && !g.dead);
   const isOurs = ourGround(world);
   const accept = (p) => isOurs(p) && !foes.some((g) => distance(g, p) < ENEMY_M)
-    && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M)) && !isNearLine(world.terrain, p, LINE_M.clearM + PADS_REACH_M);
+    && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
   const area = {
     centre: target, minM: Math.min(nearest, maxM * 0.8), maxM, ...(home && { headingDeg: headingTo(target, home), spreadDeg: SPREAD_DEG }),
   };
@@ -104358,7 +104358,10 @@ class RouteFinder {
     /** The end reached before this one; -1 on the edge where the search starts. */
     this.before = new Int32Array(2 * network.edges);
     this.stamp = new Int32Array(2 * network.edges);
+    /** Is there a node with refusals on the way to this end? */
+    this.behind = new Uint8Array(2 * network.edges);
     this.met = new Int32Array(network.nodes);
+    /** The end by which each node was first reached. */
     this.metBy = new Int32Array(network.nodes);
     this.search = 0;
     this.heap = new Heap(2 * network.edges + 4);
@@ -104384,22 +104387,25 @@ class RouteFinder {
   /**
    * A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. Nobody turns back on
    * the road. Where every turn is allowed, the first to come to a node opens all its edges but its own, and the second opens that one:
-   * nobody after them finds anything left.
+   * nobody after them finds anything left. That way back only leads to where the first one came from: nobody takes it unless a turn is
+   * refused there.
    */
   #explore(a, b, direct, longestM) {
-    const { network, cost, before, stamp, met, metBy, heap } = this;
+    const { network, cost, before, stamp, behind, met, metBy, heap } = this;
     const { from, to, length, way, first, touching, nodeX, nodeY, hasRefusals, refused } = network;
     const seen = (this.search += 2);
     const done = seen + 1;
     let best = direct;
     let last = -1;
     let byFirst = false;
+    const nodeOf = (end) => (end & 1 ? to[end >> 1] : from[end >> 1]);
     const reach = (end, metres, previous) => {
       if (stamp[end] === done || (stamp[end] === seen && cost[end] <= metres)) return;
       stamp[end] = seen;
       cost[end] = metres;
       before[end] = previous;
-      const node = end & 1 ? to[end >> 1] : from[end >> 1];
+      behind[end] = previous >= 0 && (behind[previous] || hasRefusals[nodeOf(previous)]) ? 1 : 0;
+      const node = nodeOf(end);
       heap.push(metres + Math.hypot(nodeX[node] - b.x, nodeY[node] - b.y), end);
     };
     heap.clear();
@@ -104414,10 +104420,15 @@ class RouteFinder {
       const slot = hasRefusals[node] ? slotOf(network, node, end) : -1;
       let only = -1;
       if (slot < 0) {
-        if (met[node] === done || (met[node] === seen && metBy[node] === edge)) continue;
-        if (met[node] === seen) only = metBy[node];
-        met[node] = only < 0 ? seen : done;
-        metBy[node] = edge;
+        if (met[node] === done || (met[node] === seen && metBy[node] >> 1 === edge)) continue;
+        if (met[node] === seen) {
+          met[node] = done;
+          if (!behind[metBy[node]]) continue;
+          only = metBy[node] >> 1;
+        } else {
+          met[node] = seen;
+          metBy[node] = end;
+        }
       }
       for (let k = first[node]; k < first[node + 1]; k++) {
         const e = touching[k];

@@ -3,6 +3,7 @@
 import { distance, offset } from '../core/geo.js';
 import { roundDeg, roundM, samplesOf } from './geometry.js';
 import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
+import { isNearLine } from '../core/power-lines.js';
 import { RAIL_CLEARANCE_M, isNearRail } from '../core/rails.js';
 
 /** For whoever keeps off every airfield, his own ones too. */
@@ -38,11 +39,13 @@ export function createGround(terrain, { airfields, helicopterBases, standing, ke
 
   const gapOf = (unit) => GAP_M + (unit.category === 'static' ? STATIC_EXTRA_M : 0);
   const roadGapOf = ({ category, type }) => Math.max(ROAD_CLEARANCE_M, category === 'static' ? halfSize(type, tables) + KERB_M : 0);
+  const isPad = ({ category, type }) => category === 'static' && tables.statics.types[type]?.category === 'Heliports';
   const isFree = (unit) => terrain.ground(unit) === 'free' && terrain.slopeDeg(unit) <= MAX_SLOPE_DEG[unit.part]
-    && !points.anyWithin(unit, gapOf(unit)) && !isNearRail(terrain, unit, Math.max(RAIL_CLEARANCE_M, roadGapOf(unit)));
+    && !points.anyWithin(unit, gapOf(unit)) && !(isPad(unit) && isNearLine(terrain, unit))
+    && !isNearRail(terrain, unit, Math.max(RAIL_CLEARANCE_M, roadGapOf(unit)));
 
   return {
-    /** May these units stand here: this ground, these neighbours, no railway, no road? The roads come last: they take longer. */
+    /** May these units stand here: this ground, its neighbours, no railway, no road, no line by a pad? The roads come last, they are slow */
     holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
