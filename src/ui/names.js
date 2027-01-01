@@ -27,7 +27,10 @@ export function targetName({ kind, airfieldId }, { theatres }, theatre) {
 }
 
 /** A place after « partir », in French: « d’Al Qusayr », « du Caire »; the name alone in English, whose sentence says « from ». */
-export const fromPlace = name => (language() === 'fr' ? wordsOf('fr').of(name) : name);
+export const fromPlace = name => {
+  if (language() !== 'fr') return name;
+  return /^H[éô]/.test(name) ? `d’${name}` : wordsOf('fr').of(name);          // a mute h: « d’Hélistation », « d’Hôpital »
+};
 
 /** The airfields that DCS names by a code: hospitals, helipads and radar sites, some with the country that holds them. */
 const CODED = [

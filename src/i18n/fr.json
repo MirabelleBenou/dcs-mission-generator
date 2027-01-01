@@ -1687,7 +1687,7 @@
  "order.stayed.other": "Gardés : {names}, que vous avez retouchés ou verrouillés.",
  "order.stayedRoute.one": "{names} garde la route que vous avez retouchée.",
  "order.stayedRoute.other": "{names} gardent la route que vous avez retouchée.",
- "order.keptBase": "{name} part toujours de {base}, la base que vous avez choisie.",
+ "order.keptBase": "{name} part toujours {from}, la base que vous avez choisie.",
  "order.farDrawings.one": "{n} dessin reste à plus de 20 km de l’objectif et ira dans le .miz : {names}.",
  "order.farDrawings.other": "{n} dessins restent à plus de 20 km de l’objectif et iront dans le .miz : {names}.",
  "order.farDrawings.show": "Voir les dessins",
