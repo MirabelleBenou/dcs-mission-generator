@@ -28,6 +28,7 @@ import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
+import { hasNothing, nothingIn, onlyWhy } from './nothing.js';
 import { noteDraw, writeOperations } from './operations.js';
 import { placePosts } from './posts.js';
 import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
@@ -82,6 +83,9 @@ function compose(order, context, isAdvising) {
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
   // the world without the last draw, with the ship that the flights are to leave from, if they are to leave from one
   const { bare, empty, chosen, begun } = firstThatHolds(read.order, { state, terrain, tables, random });
+  // a year that the catalogue has nothing for: that is the one reason, whatever found no place because of it
+  const isVoid = hasNothing(bare.means.family, bare.means);
+  if (chosen.code === 'NOT_IN_SERVICE' && isVoid) return nothing('order', nothingIn(bare), [...begun.refused, ...bare.players.refused]);
   if (chosen.code) return nothing('objective', chosen, [...begun.refused, ...bare.players.refused]);
   const settled = settleFlights(empty, chosen);
   const placed = { ...chosen, flights: settled.flights, others: withSomebodyToLead(settled) };
@@ -156,15 +160,21 @@ function compose(order, context, isAdvising) {
     ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
   const notes = kept.noted(written.notes);
+  const said = isVoid ? onlyWhy(refused, bare) : refused;
   const slots = placesOf(kept.moved(asRefs(written.slots)));
   const isThere = ({ groupId }) => groupId !== undefined;
   const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter(isThere),
     tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
-  const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
+  if (isVoid) {
+    // nothing stands there: nobody is promised that it will be destroyed, and no point is said to be left
+    if (!forces.airfield?.units.length) summary.success = { ...summary.success, nobody: true };
+    summary.unspent = { ...summary.unspent, points: 0 };
+  }
+  const batch = [...kept.operations, noteDraw({ order, tries, refused: said, summary }, { operations: kept.operations, slots })];
   return {
     operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,
     name: missionName(random('name'), read.order.startS),
-    refused,
+    refused: said,
     summary: { ...summary, slots },
   };
 }

@@ -36,9 +36,18 @@ T-72 by T-55 and make it rain », « further from the town ».
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
   api.anthropic.com. Erasing it erases it in every window of the page. You choose the model and the limit of a request, which is not passed;
   each answer says what it cost at most. Each limit says what it is enough for with that model, and one that is too low is refused before
-  anything goes out. **Without a key**, the page
-  prepares a text for the assistant that you have already, and reads its answer.
+  anything goes out. A key of a whole organization needs a workspace: the page says so. **Without a key**, the page prepares a text for the
+  assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
+
+- **The cross of what goes away is touched** like the rest: it says its name and what it is made of. A pile of symbols in a proposal
+  asks which one to read. With the sheet open on a narrow screen, the map frames the proposal in what is left of it.
+- A decoy column is called one on the card, for who makes the mission only. A change of language writes the whole card again.
+- Without a key, the page says why nothing can be sent, and that a key of the API is paid as it is used, apart from a Claude subscription.
+  The text to copy is announced as long and in English; after a request that was cut short, the amount is said to be a ceiling. Holding
+  the button of the assistant says its name.
+- **A year that the catalogue has nothing for** (1944 for instance) says that once, in the place of reasons of budget or of ranges, and
+  nobody is promised the destruction of an objective where nothing stands.
 
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
@@ -57,6 +66,8 @@ once (4 and 5 MB), and each has its offline page.
 - A mission dated before 1961 says once that the generator is made for that year and later (before, the enemy is scarce or from another
   time), and offers it, the day and the month kept. The form no longer
   moves an early mission to 1986 by itself. Placing by hand does not change.
+
+**A base without room is named.** « Not enough free stands at the chosen airfield » gives its name: it showed a key of the program.
 
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.

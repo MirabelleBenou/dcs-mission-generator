@@ -6,6 +6,7 @@ import { becomes, changesOf, proposalOf } from '../../../../src/ui/assistant/cha
 import { draftOn } from '../../../../src/ui/assistant/draft.js';
 import { typeName } from '../../../../src/ui/names.js';
 import { groupTitle } from '../../../../src/ui/titles.js';
+import { drawnText } from '../../../../src/ui/why.js';
 import { blankDraft, change, env, run, tables } from './kit.js';
 
 const STRIKE = { genre: 'strike', start: '22:00', difficulty: 'easy', flights: [{ aircraft: 'OH58D', count: 4, from: 'Minakh' }],
@@ -75,6 +76,54 @@ test('a group of the draw that somebody touched, and that goes away before anoth
   assert.match(changes.join('\n'), /\nSupprimer\s: HAWK, 4 × OH-58D(\n|$)/);
 });
 
+test('a flight does what the draw made it do, and not what was asked, and the answer to the model says the same', () => {
+  const ROLES = { strike: 'attaque', support: 'appui', sead: 'SEAD', cap: 'CAP', escort: 'escorte' };
+  const orders = [{ genre: 'strike', flights: [{ aircraft: 'F-15C', count: 2, role: 'escort' }] },
+    { genre: 'strike', flights: [{ aircraft: 'F-4E', count: 2 }, { aircraft: 'F-4E', count: 2, role: 'sead', crew: 'ai' },
+      { aircraft: 'F-15C', count: 2, role: 'escort', crew: 'ai' }] },
+    { genre: 'airDefence', flights: [{ aircraft: 'plane', count: 2 }, { aircraft: 'plane', role: 'cap', serves: 0 }] }];
+  for (const order of orders) {
+    const { draft, answer } = run(blankDraft(), 'draw_mission', order), { summary } = draft.state.meta.generator;
+    const line = proposalOf(draft, env).changes.find((one) => one.startsWith('Vols'));
+    const drawn = groups(draft.state).filter(({ meta }) => meta.role === 'flight');
+    assert.equal(answer.flights.length, drawn.length);
+    for (const { id, units, task, meta } of drawn) {
+      const { role } = answer.flights.find((one) => one.id === id), noted = summary.package?.flights.find(({ slot }) => slot === meta.slot);
+      if (noted) assert.equal(role, noted.role);
+      assert.ok(line.includes(`${units.length} × `) && line.includes(`, ${ROLES[role]}, `), `${role} (${task}): ${line}`);
+    }
+  }
+  const flightOf = ({ state }) => groups(state).find(({ meta }) => meta.role === 'flight'), alone = draws(orders[0]);
+  assert.equal(flightOf(alone).task, 'CAP');
+  assert.match(proposalOf(alone, env).changes.join('\n'), /Vols\s: 2 × F-15C, CAP, /);
+  // somebody gives it another task afterwards: it does that one
+  const attack = draws({ genre: 'strike', flights: [{ aircraft: 'F-4E', count: 2 }] });
+  const turned = change(attack, ['set_task', { groupId: flightOf(attack).id, task: 'CAP' }]).draft;
+  assert.match(proposalOf(attack, env).changes.join('\n'), /Vols\s: 2 × F-4E, attaque, /);
+  assert.match(proposalOf(turned, env).changes.join('\n'), /Vols\s: 2 × F-4E, CAP, /);
+});
+
+test('a base without enough room is named, and never by the key of a role', () => {
+  const told = drawnText({ role: 'flight', code: 'BASE_FULL', params: { type: 'F-15C', count: 3, wanted: 'HS16', base: 'Al-Dumayr' } });
+  assert.match(told, /à la base choisie \(Hélistation 16 \(HS16\)\)/);
+  assert.match(told, /départ d’Al-Dumayr\.$/);
+  assert.doesNotMatch(told, /order\.role/);
+  const role = drawnText({ role: 'flight', code: 'ROLE_NOT_POSSIBLE', params: { type: 'F-15C', wanted: 'sead', why: 'NO_TASK' } });
+  assert.match(role, /«\sSEAD\s», pas pour cet appareil/);
+});
+
+test('without its objective, what stood around it is still there, and is said', () => {
+  const first = draws(STRIKE), goal = groups(first.state).find(({ meta }) => meta.slot === 'objective');
+  const bare = change(first, ['delete_objects', { refs: [{ kind: 'group', id: goal.id }], evenIfReferenced: true }]).draft;
+  const { changes } = proposalOf(bare, env);
+  const enemy = changes.filter((line) => line.startsWith('Adversaire')).join('\n'), red = groups(first.state)
+    .filter(({ id, side, category }) => id !== goal.id && side === 'red' && category === 'vehicle').flatMap(({ units }) => units);
+  const arms = red.filter(({ type }) => ['sam', 'aaa'].includes(tables.vehicles.types[type]?.family)
+    && tables.threatWeights.units[type]?.rangeM);
+  assert.ok(arms.length > 0);
+  for (const { type } of arms) assert.ok(enemy.includes(typeName(tables, 'vehicle', type)), `${type}: ${enemy}`);
+});
+
 // ---- what changes into what
 
 test('a type says what it was and what it is, and an hour that changes alone is no date', () => {
@@ -136,4 +185,14 @@ test('a check of the proposal names a site by what it is', () => {
   const { checks } = proposalOf(change(draft, ['move_objects', { refs: [{ kind: 'group', id: site.id }], to: halfWay }]).draft, env);
   assert.ok(checks.some((line) => /à portée de tir/.test(line) && line.includes(groupTitle(site))), checks.join('\n'));
   assert.doesNotMatch(checks.join('\n'), CODE);
+});
+
+test('a decoy is told to who makes the mission, and a group named by its type is named once', () => {
+  const draft = draws({ genre: 'interdiction', difficulty: 'hard', flights: [{ aircraft: 'plane', count: 2 }],
+    objective: { kind: 'convoy' } });
+  const enemy = proposalOf(draft, env).changes.find((line) => line.startsWith('Adversaire'));
+  assert.match(enemy, /Colonne logistique, leurre/);
+  const put = changed(blankDraft(), ['add_group', { side: 'red', pos: { place: 'Homs', towards: 'E', km: 15 },
+    units: [{ type: 'ZSU-23-4 Shilka', count: 2 }] }]);
+  assert.match(proposalOf(put, env).changes.join('\n'), /Poser un groupe\s: 2 × ZSU-23-4 Shilka$/m);
 });

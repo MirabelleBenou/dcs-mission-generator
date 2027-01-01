@@ -5,6 +5,7 @@
 import { JOB_NAMES, dcsNameOf } from '../../core/jobs.js';
 import { get, isTable, keys, list, toJS } from '../../core/lua.js';
 import { Refusal } from '../../core/refusal.js';
+import { isScript, textOfScript } from '../../core/scripts.js';
 import { CATEGORIES } from '../../core/state.js';
 import { loadTables } from '../../core/tables.js';
 import { NOTES_FILE } from '../../core/triggers/notes.js';
@@ -29,6 +30,48 @@ const MAY = new Set([...WRAPS, ...OF_THE_EDITOR, ...JOB_NAMES.filter((job) => jo
 /** A Lua text that DCS runs to know whether a task begins or ends. */
 const CONDITION = 'condition';
 
+
+/** Does a task of this name run nothing but what DCS gives it to do? */
+export const isKnownTask = (id) => MAY.has(id) || SCRIPTED.includes(id);
+
+// ---- the texts of the scripts, wherever they are
+
+/** Where DCS runs a text: under these names, and under those of a message when the predicate says so. */
+const LUA_KEYS = [CONDITION, 'command', 'initScript'], RUNS_LUA = /^(a_do_script|c_lua_predicate)$/, TEXT_KEYS = ['text', 'KeyDict_text'];
+export const isLua = (name, { predicate }) => LUA_KEYS.includes(name) || (RUNS_LUA.test(predicate) && TEXT_KEYS.includes(name));
+/** A shorter one says nothing, and would be found in any word. */
+const LEAST = 5;
+
+const inTable = new WeakMap();
+function luaIn(table, isAll = false) {
+  if (!isTable(table)) return [];
+  if (!inTable.has(table)) {
+    const predicate = get(table, 'predicate');
+    inTable.set(table, keys(table).flatMap((key) => {
+      const value = get(table, key);
+      return typeof value === 'string' ? (isAll || isLua(key, { predicate }) ? [value] : []) : luaIn(value, isAll);
+    }));
+  }
+  return inTable.get(table);
+}
+
+/**
+ * Every Lua text of a mission, the longest first: in the tasks and their conditions, the triggers, what DCS made of them (`trig`, where
+ * all is Lua), the goals, the script of the start and the files. None of them goes out to a model.
+ * @param {object} state @returns {string[]}
+ */
+export function scriptsIn(state) {
+  const { docs: { mission: { root } }, files } = state, start = get(root, 'initScript');
+  const tables = [...indexOf(root).all.map(({ table }) => table), get(root, 'trigrules'), get(root, 'goals')];
+  const written = [...tables.flatMap((table) => luaIn(table)), ...luaIn(get(root, 'trig'), true),
+    ...(typeof start === 'string' ? [start] : [])];
+  const inFiles = files.filter(isScript).map((file) => textOfScript(file) ?? '');
+  const all = [...written, ...written.map((text) => translated(state, text)), ...inFiles];
+  return [...new Set(all.map((text) => text.trim()))].filter((text) => text.length >= LEAST && !text.startsWith('DictKey_'))
+    .sort((a, b) => b.length - a.length);
+}
+
+// ---- what a batch may do to them
 
 /** All that a group holds and that the list does not know, each as a text: `{ said, isScript }`. */
 function strangeIn(table, found = []) {

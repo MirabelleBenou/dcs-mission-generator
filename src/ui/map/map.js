@@ -4,7 +4,7 @@
  */
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
-import { heldBy, heldName } from '../held.js';
+import { heldBy, heldName, wholeRef } from '../held.js';
 import { t } from '../i18n.js';
 import { message } from '../kit.js';
 import { isSiteLocked, setOf } from '../sets.js';
@@ -16,14 +16,14 @@ import { createCard } from './card.js';
 import { circleLayer, holdCircle, nudgeCircle } from './circle.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { deckLayer } from './decks.js';
-import { changesOnMap, draftLayer } from './draft.js';
+import { changesOnMap, draftLayer, goneTitle } from './draft.js';
 import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
 import { createGestures } from './gestures.js';
 import { ghostLayer } from './ghost.js';
 import { groupLayer, leadsOf } from './groups.js';
-import { handleLayer } from './handles.js';
+import { COVERED_PX, handleLayer } from './handles.js';
 import { listenToHands } from './hands.js';
 import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
@@ -68,7 +68,7 @@ export function drawMission(app, tapGround) {
     document.body.classList.toggle('mg-placing', Boolean(scene?.editing && (scene.tool.name !== 'choose' || scene.tool.options.addPoints)));
     document.body.classList.toggle('mg-choosing-several', Boolean(scene?.editing && scene.tool.options.several));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
-    card.draw(scene ?? NOTHING);
+    card.draw(cardScene() ?? NOTHING);
     if (chosenAnew && !scene?.gesturing) {                    // under a hand that moves something, the map stays
       chosenAnew = false;
       if (scene?.editing) liftAboveBar(scene);
@@ -109,8 +109,45 @@ export function drawMission(app, tapGround) {
 
   const touchMission = createTouch(app, () => scene, foldedList, tapGround);
   // in a proposal a touch only says what a thing is: it is chosen there, and nothing of the mission is
-  const touchDraft = createTouch({ get session() { return app.draft.session; }, show() {} }, () => scene, foldedList, () => {});
-  const touchThing = (grip, shift) => (app.draft ? touchDraft : touchMission)(grip, shift);
+  const touchDraft = createTouch({ isDraft: true, get session() { return app.draft.session; }, show() {} }, () => scene, foldedList,
+    () => {});
+  // what a proposal takes away is in no state that the session knows: which one is being read is kept here
+  let gone = null;
+  const readGone = (id) => {
+    app.draft.session.selection.set(null);
+    gone = { base: app.draft.base, id };
+    redraw();
+  };
+  const closeGone = () => {
+    gone = null;
+    redraw();
+  };
+  const goneThing = (view) => ({ kind: 'group', id: view.id, key: `group ${view.id}`, view, isGone: true, close: closeGone });
+  function cardScene() {
+    if (gone && (app.draft?.base !== gone.base || app.draft.session.selection.get())) gone = null;
+    const view = gone && scene?.proposed?.left.find(({ id }) => id === gone.id);
+    return view ? { ...scene, selected: goneThing(view) } : scene;
+  }
+  /** A cross says what goes away; with other things under the finger, they are all offered. */
+  function touchCross(id) {
+    const { left, moved } = scene.proposed, view = left.find((one) => one.id === id);
+    // the cross of what moved stands where it was: the group itself says where it goes
+    if (!view) return void (moved.some(({ to }) => to.id === id) && app.draft.session.selection.set(wholeRef(scene.state, id)));
+    const spot = (one) => map().latLngToContainerPoint(where(one).at), near = (one) => spot(one).distanceTo(spot(view)) < COVERED_PX;
+    const live = scene.leads.filter(({ thing }) => near(thing.view)).flatMap(({ thing, under }) => [thing, ...under]);
+    const things = [goneThing(view), ...left.filter((one) => one !== view && near(one)).map(goneThing), ...live];
+    if (things.length === 1) return void readGone(id);
+    foldedList.open(things, { tables: scene.tables, onCloser: () => showOnMap(things.map((one) => one.view), 17),
+      nameOf: (thing) => (thing.isGone ? goneTitle(thing.view) : scene.nameOf(thing)),
+      onChoose: ({ isGone, kind, id: chosen }) => (isGone ? readGone(chosen)
+        : app.draft.session.selection.set(kind === 'group' ? wholeRef(scene.state, chosen) : { kind, id: chosen })) });
+  }
+  const touchThing = (grip, shift) => {
+    if (!app.draft) return touchMission(grip, shift);
+    if (grip.startsWith('gone ')) return touchCross(Number(grip.slice(5)));
+    closeGone();
+    return touchDraft(grip, shift);
+  };
   const drawFrame = createFrame(corners => groupsInFrame(scene, corners));
   const choosing = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
   const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);

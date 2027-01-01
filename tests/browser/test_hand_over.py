@@ -77,6 +77,12 @@ def hand_over(mission):
     return opened.value
 
 
+def holds_the_clock(mission):
+    """From here on the time of the page only goes by when the test says so, and not with the machine: what the page counts is what it is
+    told, to the millisecond, however long it takes to draw its maps."""
+    mission.page.clock.pause_at(mission.page.evaluate('Date.now()') + 1000)
+
+
 def says(mission, state):
     mission.page.wait_for_function('([at, text]) => document.querySelector(at)?.textContent === text',
                                    arg=[STATE, mission.text(f'handOver.{state}')])
@@ -129,11 +135,12 @@ def test_mission_plan_opens_is_given_the_work_and_says_so(side_by_side, width, h
 
 def test_without_an_answer_the_file_is_given_and_a_late_one_is_still_taken(side_by_side):
     mission = side_by_side(STAND_IN % ('{ ok: true }', 'false'))
+    holds_the_clock(mission)
     theirs = hand_over(mission)
     says(mission, 'opening')
-    mission.page.clock.run_for(19000)
+    mission.page.clock.run_for(19900)
     says(mission, 'opening')
-    mission.page.clock.run_for(1500)
+    mission.page.clock.run_for(200)
     says(mission, 'silent')
     assert mission.text('handOver.byFile') in mission.page.locator('.mg-window').inner_text()
     given = save(mission)
