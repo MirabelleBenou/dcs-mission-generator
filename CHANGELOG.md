@@ -21,7 +21,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - A set shows on the map, or in 3D, **before it is placed**: each unit, the line around it, and what is wrong. Drag it, turn it by its handle
   or by a number, choose its side and its country. Each thing keeps its place beside the others; the other side stays the other side.
 - What would fall in the water, in a wood, in a village, on a building, on a steep slope or on what is there already goes a little aside, 150 m
-  at most, with its whole site. What finds no room is marked, and you choose: the closest place where it all fits, or as it is.
+  at most (1 km for ships), with its whole site. What finds no room is marked, and you choose: the closest place where it all fits, or as it is.
 - It is one step of undo. Names that are taken get a number. A route that does not go through there is left out, and that is said.
 - **Six sets for each side are ready to place**, beside the templates: a defended helicopter base, a fire base, a supply depot, a field
   headquarters, a checkpoint on a road, a camp. They are made of our templates, so that the year, the country and the level change them too.
