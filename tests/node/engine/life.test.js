@@ -194,8 +194,10 @@ test('on a map without its ground the stands are filled, and nothing is put wher
 });
 
 test('a training has the life of the mission that it is drawn from, around its own draw, and names none of it', () => {
-  const order = orderWith({ seed: 'T1', players: { flights: [{ type: 'Mi-24P', count: 2 }] }, life: { level: 'light' } });
-  const mission = apply(blank(), draw(order, { terrain, state: blank(), tables }).operations, terrain);
+  const orderOf = (i) => orderWith({ seed: `T${i}`, players: { flights: [{ type: 'Mi-24P', count: 2 }] }, life: { level: 'light' } });
+  // one whose base had room for some
+  const mission = Array.from({ length: 10 }, (_, i) => orderOf(i)).map((order) => apply(blank(),
+    draw(order, { terrain, state: blank(), tables }).operations, terrain)).find((state) => lifeOfMission(state).length > 0);
   const made = trainingFrom(mission, { terrain, tables, random: createRandom('training'), around: 'twin' });
   assert.ok(made.state, JSON.stringify(made.problem));
   assert.ok(lifeOfMission(made.state).length > 0 && lifeOf(made.state).asked.level === 'light');
