@@ -7,7 +7,7 @@ import { hasRadar } from '../core/job-roles.js';
 import { LOOP } from '../core/limits.js';
 import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
-import { isBackToShip, needOf } from './flights.js';
+import { isBackToShip, keptOff, needOf } from './flights.js';
 import { COME_AFTER, beforeMin, flyingS, wayWith } from './hours.js';
 import { elsewhere, isKept, toldTarget, withOwnWay } from './kept.js';
 import { longestWayM } from '../core/session.js';
@@ -144,7 +144,7 @@ function aside(flight, rank, { circles, terrain }, taken) {
       const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60 + waitedS(some.slice(0, -1)) / 60, { x, y } = moved[key - 1];
       const measured = { lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)) };
       return { right, route: { ...route, points: moved, ip: { x, y }, arrivalDeg: headingTo(moved[key], moved[key - 1]), ...measured,
-        ...safetyOf({ points: moved, key }, circles) } };
+        ...safetyOf({ points: moved, key }, flight.lift ? keptOff(circles) : circles) } };
     });
   const isTaken = ({ right }) => Number(taken.has(right));
   const isFar = ({ right }) => Number(Math.abs(right) > Math.abs(metres));
@@ -234,15 +234,19 @@ const ROUTES = {
     const taken = done.map((f) => f.target?.slot);
     const free = targets.opening.filter(({ slot }) => !taken.includes(slot))
       .slice(0, scene.objective.pickup ? ON_THE_WAY_TO_TRY : TARGETS_TO_TRY);
-    // where our men get off, nobody strikes: two flights on the same guns, then, or nobody to strike
-    const last = scene.objective.pickup ? targets.opening.slice(0, 1) : [targets.objective];
-    if (!free.length && !last.length) {
+    // where our men get off, nobody strikes: two flights on the same guns, then, but no plane where a helicopter is; or nobody to strike
+    const isOthers = ({ slot }) => done.some((f) => f.part === 'attack' && f.category !== category && f.target?.slot === slot);
+    const last = scene.objective.pickup ? targets.opening.filter((one) => !isOthers(one)).slice(0, 1) : [targets.objective];
+    // it waits with what it has, as those who keep the sky do
+    const waits = () => {
       const waiting = { ...flight, part: 'cap', teamRole: 'cap', role: 'cap', rank: done.filter((f) => f.part === 'cap').length };
       return { ...ROUTES.cap(random, waiting, context), code: 'NOTHING_TO_OPEN', params: {} };
-    }
+    };
+    if (!free.length && !last.length) return waits();
     // a helicopter flies beside the others as it likes; a plane keeps away from those too that open the way for men
     const rotors = scene.objective.pickup ? (category === 'helicopter' ? [] : [...main, ...done]) : main;
-    const tracks = rotors.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor, rotor.part === 'attack' ? -beforeMin(rotor, sessionMin) * 60 : 0)
+    const hourOf = (rotor) => (rotor.part === 'attack' ? -beforeMin(rotor, sessionMin) * 60 : 0);
+    const tracks = rotors.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor, hourOf(rotor))
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60;
     const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS }, tracks);
@@ -261,13 +265,13 @@ const ROUTES = {
           const route = overPlace(planRoute(random, { ...need, arrivalDeg: axes[i] }));
           const isApart = angleBetween(route.arrivalDeg, context.axisDeg) >= APART_DEG.least;
           const { points, key } = route;
-          const score = closeTo(points.slice(0, key + 1), points.slice(key)) + (isApart ? 0 : 1);
-          if (!best || score < best.score) best = { target, route, score };
+          const passes = closeTo(points.slice(0, key + 1), points.slice(key)), score = passes + (isApart ? 0 : 1);
+          if (!best || score < best.score) best = { target, route, score, passes };
           if (!score) return attackOn(flight, best);
         }
       }
     }
-    return attackOn(flight, best);
+    return scene.objective.pickup && best.passes ? waits() : attackOn(flight, best);
   },
 
   sead(random, flight, context) {

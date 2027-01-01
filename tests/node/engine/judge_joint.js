@@ -96,9 +96,11 @@ export function wayOf({ route, units, category }, { role, lateS = 0 }, kmh, terr
   }
   const places = route.slice(1).flatMap((p, i) => {
     const from = route[i];
-    const count = Math.max(1, Math.ceil(distance(p, from) / 1000));
+    const count = Math.max(1, Math.ceil(distance(p, from) / 1000)), took = at[i + 1] - at[i];
+    // who takes men somewhere stays on the ground with them, then flies at his pace
+    const stays = role === 'transport' ? Math.max(0, took - distance(p, from) / metresPerS(i + 1)) : 0;
     return Array.from({ length: count }, (_, k) => ({ x: from.x + (p.x - from.x) * k / count, y: from.y + (p.y - from.y) * k / count,
-      heightM: heightAt(p, from, k / count), s: at[i] + (at[i + 1] - at[i]) * k / count }));
+      heightM: heightAt(p, from, k / count), s: at[i] + stays + (took - stays) * k / count }));
   });
   return { at, places, count: units.length };
 }

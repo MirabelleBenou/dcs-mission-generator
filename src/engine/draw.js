@@ -219,7 +219,10 @@ const nothing = (role, { code, params }, more = []) => ({
 });
 
 /** Every range that a way should keep out of, once the enemy is placed. */
-const everyCircle = (world, goal, forces) => [...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))];
+const everyCircle = (world, goal, forces) => {
+  const isAll = Boolean(goal.objective.pickup);
+  return [...knownCircles(world.mission, goal.objective, isAll), ...circlesOf(sitesOf(goal, forces), isAll)];
+};
 
 /** The flights over the objective first; the others of a team go around them. In the order of the order. */
 function routeAll(random, world, goal, forces) {
@@ -359,10 +362,10 @@ function placeForces(world, scene, random, { tries, leftOut }) {
 }
 
 /** What reaches far and was there. A column that is the objective is met there with its escort, and not where it starts. */
-function knownCircles(mission, { group, x, y }) {
+function knownCircles(mission, { group, x, y }, isAll = false) {
   const isMetElsewhere = Boolean(group) && distance(group, { x, y }) > 1;
   const comesWithIt = (g) => g.id === group.id || (Boolean(g.meta?.site) && g.meta.site === group.meta?.site);
-  return mission.threats.filter((t) => isLongArm(t.rangeM))
+  return mission.threats.filter((t) => isLongArm(t.rangeM) || (isAll && t.rangeM > 0))
     .map((t) => circleOf(isMetElsewhere && comesWithIt(mission.group(t.id)) ? { ...t, x, y } : t));
 }
 
@@ -439,8 +442,9 @@ function sitesOf({ objective }, { airfield, groups }) {
   return [objective, ...guard, ...enemies, ...(airfield ? [{ ...objective, ...airfield, template: airfield }] : [])];
 }
 
-/** The circles that a route should keep out of. */
-const circlesOf = (sites) => sites.filter((s) => s.template && isLongArm(s.template.rangeM))
+/** The circles that a route should keep out of; `isAll`: those of the smallest guns too, for who has men aboard. */
+const circlesOf = (sites, isAll = false) => sites
+  .filter((s) => s.template && (isLongArm(s.template.rangeM) || (isAll && s.template.rangeM > 0)))
   .map(({ x, y, radiusM, template }) => circleOf({ x, y, radiusM, rangeM: template.rangeM }));
 
 const isTooShort = ({ code }) => code === 'TOO_FAR_FOR_SESSION' || code === 'TOO_SHORT_TOGETHER';

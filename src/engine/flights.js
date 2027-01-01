@@ -253,14 +253,14 @@ export const needOf = (world, objective, circles, flight) => {
   const { base, category, kmh, longestM, lift } = flight, { x, y } = base.airfield || base;
   // who carries goes by where the men wait: his way to the place begins there
   const from = lift && objective.pickup, home = isBackToShip(flight) ? shipAt(flight, objective) : from ? { x, y } : null;
-  const wide = from ? circles.map((circle) => ({ ...circle, reachM: circle.reachM + OFF_THEIR_REACH_M })) : circles;
-  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: wide, category, kmh, terrain: world.terrain,
+  return { base: from ? { x: from.x, y: from.y } : { x, y }, objective, circles: from ? keptOff(circles) : circles, category, kmh, terrain: world.terrain,
     longestM: from ? longestM - distance(base, from) - againM(flight, objective) : longestM,
     ...(home && { home }), ...(isBackToShip(flight) && { isFromShip: true }),
     dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
 };
 
-/** With men aboard, one does not brush past what fires. */
+/** With men aboard, one does not brush past what fires: the circles as such a flight sees them. */
+export const keptOff = (circles) => circles.map((circle) => ({ ...circle, reachM: circle.reachM + OFF_THEIR_REACH_M }));
 const OFF_THEIR_REACH_M = 600;
 
 /** What a flight that goes several times flies besides the first one, straight there and back. */
