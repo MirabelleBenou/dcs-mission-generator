@@ -27,12 +27,12 @@ const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
  * The sizes that were asked for two forces, and what came of them: there may have been no room for one, or not the points; one that was
  * already there keeps its own. Nobody refuses a force that the other crushes: it is said, before anybody flies for nothing.
  */
-function ofTheForces({ order: { forces = {} }, tables }, objective, contact) {
+function ofTheForces({ order: { forces = {} }, tables }, { objective, isTooDear }, contact) {
   const friends = objective.friends ?? {}, [theirs, ours] = [objective, friends].map((one) => (one.group ?? one).units ?? []);
   const isOther = (size, n) => Boolean(size) && !(FORCE_SIZES[size][0] <= n && n <= FORCE_SIZES[size][1]);
   const other = (who, units, isThere) => {
     const n = fightersIn(units, tables);
-    const params = { what: `${who}${isThere ? 'There' : ''}`, count: n };
+    const params = { what: `${who}${isThere ? 'There' : isTooDear && who === 'enemy' ? 'Cost' : ''}`, count: n };
     return isOther(forces[who], n) ? [{ role: 'objective', code: 'FORCE_OF_OTHER_SIZE', params }] : [];
   };
   const crushed = (forces.enemy || forces.friends) && crushedBy(contact.ratio);
@@ -50,7 +50,7 @@ function ofTheHour({ order: { fight } }, { waits }, flights) {
 }
 
 /** What the players should know: said once per cause, whatever the number of flights. */
-export function warnings(world, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
+export function warnings(world, { bases, objective, isAnywhere, isTooDear, story: { contact, meeting } }, flights) {
   const { mission, order, means, tables } = world;
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
@@ -73,7 +73,7 @@ export function warnings(world, { bases, objective, isAnywhere, story: { contact
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
-    ...(contact ? [...ofTheForces(world, objective, contact), ...ofTheHour(world, contact, flights)] : []),
+    ...(contact ? [...ofTheForces(world, { objective, isTooDear }, contact), ...ofTheHour(world, contact, flights)] : []),
     ...said(contact && world.terrain.heightsWithinM, 'objective', 'MAY_NOT_SEE', { withinM: world.terrain.heightsWithinM }),
     ...said(contact && !contact.waits && lateMin >= GONE_MIN, 'flight', 'FRIENDS_GONE', { minutes: lateMin }),
     ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),

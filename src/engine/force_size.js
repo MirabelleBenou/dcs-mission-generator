@@ -8,23 +8,22 @@ import { reachesFar, rolling } from './strength.js';
 
 /** From how many vehicles to how many: as many as our templates have, 10 tanks or 11 vehicles of a mechanised company at most. */
 export const FORCE_SIZES = { small: [3, 4], medium: [5, 7], large: [8, 11] };
-/** The levels of a template are nested: the size of a force of the enemy is that of a level, and its crews stay those of the mission. */
+/** The levels of a template are nested: a force of the enemy has the size of one, and the crews of the mission, or lower. */
 const LEVEL_OF = { small: 'easy', medium: 'normal', large: 'hard' };
 const SIZES = Object.keys(FORCE_SIZES);
 
+/** The sizes that were asked for; null where nothing was. @param {{ enemy?: string, friends?: string }} [asked] */
+export const sizesAsked = ({ enemy = null, friends = null } = {}) => ({ enemy, friends });
+
 /**
- * The sizes to try, from those that were asked: where there is no room, or when the enemy costs more than the flights can meet, the larger
- * of the two gives way to the one below. Null where nothing was asked: once, then.
- * @param {{ enemy?: string, friends?: string }} [asked] @returns {{ enemy: string|null, friends: string|null }[]}
+ * The next sizes to try, one step down; null when there are none. An enemy that costs more than the flights can meet gives way alone, as
+ * long as it can: ours cost nothing. Where there is no room, the larger of the two does.
+ * @param {{ enemy: string|null, friends: string|null }} sizes @param {string} code why nothing came of them
  */
-export function sizesToTry(asked = {}) {
-  let [theirs, ours] = [asked.enemy, asked.friends].map((size) => SIZES.indexOf(size));
-  const all = [], note = () => all.push({ enemy: SIZES[theirs] ?? null, friends: SIZES[ours] ?? null });
-  for (note(); theirs > 0 || ours > 0; note()) {
-    if (theirs >= ours) theirs--;
-    else ours--;
-  }
-  return all;
+export function smallerSizes({ enemy, friends }, code) {
+  const [theirs, ours] = [enemy, friends].map((size) => SIZES.indexOf(size));
+  if (theirs > 0 && (code === 'BUDGET_SPENT' || theirs >= ours)) return { enemy: SIZES[theirs - 1], friends };
+  return ours > 0 ? { enemy, friends: SIZES[ours - 1] } : null;
 }
 
 /** What a force may have of vehicles, held inside the bounds of a size. @param {string|null} [size] */

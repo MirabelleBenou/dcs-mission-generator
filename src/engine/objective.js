@@ -3,7 +3,7 @@
 import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
 import { meetFriends, seesAcross, withReach } from './contact.js';
-import { sizesToTry, withSize } from './force_size.js';
+import { sizesAsked, smallerSizes, withSize } from './force_size.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { isInSession, teamAtHand } from './bases.js';
 import { GENRES } from './genres.js';
@@ -87,13 +87,19 @@ export function chooseScene(world, random, bases) {
   return nearer.code ? further : { ...nearer, isAnywhere: true };
 }
 
-/** The sizes that were asked for the two forces of a close support go before the kind of these, and before the base. */
+/**
+ * The sizes that were asked for the two forces of a close support go before the kind of these, and before the base. `isTooDear`: the enemy
+ * is smaller than that, because the flights could not meet it.
+ */
 function tryKinds(world, random, kinds, bases) {
-  let failure = null;
-  for (const sizes of sizesToTry(world.order.forces)) {
+  let failure = null, isTooDear = false;
+  for (let sizes = sizesAsked(world.order.forces); sizes;) {
     const scene = tryEach({ ...world, sizes }, random, kinds, bases);
-    if (scene && !scene.code) return scene;
+    if (scene && !scene.code) return { ...scene, ...(isTooDear && { isTooDear }) };
     failure = failure || scene;
+    const less = smallerSizes(sizes, scene?.code);
+    isTooDear ||= scene?.code === 'BUDGET_SPENT' && less?.enemy !== sizes.enemy;
+    sizes = less;
   }
   return failure;
 }

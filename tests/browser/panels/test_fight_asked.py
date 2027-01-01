@@ -78,3 +78,16 @@ def test_a_fight_that_waits_for_nobody_warns_that_the_flights_may_be_late(online
     assert mission.field('fight.set').count() == 0
     mission.tab('briefing')
     assert 'sans attendre les vols' in plain(mission.page.locator('.mg-briefing').inner_text())
+
+
+def test_a_warning_about_the_two_forces_goes_once_somebody_put_it_right(online):
+    mission = support(online(language='fr').with_terrain())
+    mission.choose('order.theirSize', 'large')
+    mission.choose('order.ourSize', 'small')
+    assert 'fois nos troupes' in drawn(mission)
+    ours = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.success.friendsId')
+    for _ in range(7):
+        mission.run('add_unit', {'groupId': ours})
+    mission.unfold()
+    said = plain(mission.page.locator('[data-fold="mission.draw"]').inner_text())
+    assert 'nos troupes 11' in said and 'fois nos troupes' not in said, said

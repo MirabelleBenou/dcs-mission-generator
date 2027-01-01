@@ -9,8 +9,9 @@
  *     tanks: 'ours' | 'theirs' | 'both' | null, later?: { names: string[], fromS: number, wakesS: number, isFirst: boolean } },
  *   atOnce?: true, byS?: number | null, lateS?: number | null, stops: boolean,
  *   waves: { ids: number[], afterS: number }[],
- *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
- *   the hour of the column at that place, in seconds from the start of the mission; `waits`: the two forces wait for a flight, and `atS` is
+ *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `isUrgent`: our troops
+ *   are the weaker ones; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the mission;
+ *   `waits`: the two forces wait for a flight, and `atS` is
  *   only the hour if it is on time: `afterS`, how long after it the first shots come, `overS`, its hour over the objective as it is now,
  *   `tanks`, who has some: they fire from afar, `later`, the flights that are enough from `fromS` on, `isFirst` when they come before it;
  *   `atOnce`: somebody chose that they fight from the start; `waves`: the flights that do not go over the objective
@@ -106,7 +107,7 @@ const TOLD = {
       place: { x: objective.x, y: objective.y },
       friends,
       stance: contact.stance === 'advances' ? 'advances' : 'holds',
-      isUrgent: true,
+      isUrgent: areWeaker(contact, friends, group),
       signal: signalOf(summary),
       ...hourOfContact(contact, { state, all, side, ours: friends, theirs: group }),
     };
@@ -118,6 +119,12 @@ const TOLD = {
     return { place: { x: meeting.x, y: meeting.y }, atS: meeting.atS, end: { x: end.x, y: end.y, atS: end.atS } };
   },
 };
+
+/** Are ours the weaker ones, whom nobody finds again when he comes late? Once somebody touched either force, they have to be fewer too. */
+function areWeaker({ ratio }, ours, theirs) {
+  const isTouched = [ours, theirs].some(({ meta }) => meta?.touched);
+  return !(ratio <= 1) && !(isTouched && ours.units.length >= theirs.units.length);
+}
 
 /**
  * When two forces fight: at the hour of the draw; or, when they wait for a flight, so long after this one, whose hour may have changed, or

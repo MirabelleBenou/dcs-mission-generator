@@ -181,13 +181,15 @@ function formFrom(state) {
     return { id, forId, card: { type: units[0].type, count: units.length, airfieldId: null, ...(role && { role,
       ...(!players && { crew: 'ai' }) }) } };
   });
-  const { genre, side, sessionMin, difficulty } = order, all = [...cards.filter(({ card }) => isPiloted(card)),
+  const { genre, side, sessionMin, difficulty, forces, fight } = order, all = [...cards.filter(({ card }) => isPiloted(card)),
     ...cards.filter(({ card }) => !isPiloted(card))];
   const flights = all.map(({ forId, card }) => {
     const served = all.findIndex(({ id }) => id === forId);
     return served >= 0 && SUPPORTS.includes(card.role) ? { ...card, for: served } : card;
   });
-  return { genre, side, sessionMin, difficulty, ...(flights.length && { flights }) };
+  return { genre, side, sessionMin, difficulty, ...(flights.length && { flights }),
+    ...(forces && { theirSize: forces.enemy ?? ANY_SIZE, ourSize: forces.friends ?? ANY_SIZE }),
+    ...(fight && { fightStart: fight.starts, ...(fight.minutes && { fightMinutes: fight.minutes }) }) };
 }
 
 export const periodOfDate = date => (Number(date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');

@@ -33,7 +33,7 @@ import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp, fuelTold } from './fuel.js';
-import { drawnText, reasonsNow, whyList } from '../why.js';
+import { areForcesTouched, drawnText, isPast, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
@@ -215,7 +215,7 @@ function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
 function forcesText(state, { friends }, isSaid) {
   const foe = groupById(state, state.meta.objective.group), both = [foe, friends], { contact } = state.meta.generator.summary;
   const [theirs, ours] = both.map(({ units }) => number(fightersIn(units, loadTables())));
-  const times = isSaid || both.some(({ meta }) => meta?.touched) || !contact?.ratio ? 0 : timesAsStrong(contact.ratio);
+  const times = isSaid || areForcesTouched(state) || !contact?.ratio ? 0 : timesAsStrong(contact.ratio);
   const who = times === 1 ? 'even' : contact.ratio > 1 ? 'theirs' : 'ours';
   return [t('list.forces', { theirs, ours }), times && t(`list.forces.${who}`, { ratio: number(times) })].filter(Boolean).join(' ');
 }
@@ -226,7 +226,7 @@ const NOTED = ['NOBODY_REFUELS'];
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
 function drawSection(app, { story, way, far }, generator) {
   const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
-  const [refused, noted] = [false, true].map(isNote => all.filter(item => item !== far && !isPad(item)
+  const [refused, noted] = [false, true].map(isNote => all.filter(item => item !== far && !isPad(item) && !isPast(state, item)
     && NOTED.includes(item.code) === isNote));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,

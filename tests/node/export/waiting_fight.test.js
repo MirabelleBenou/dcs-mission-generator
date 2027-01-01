@@ -77,3 +77,15 @@ test('the reasons say who is stronger than whom', () => {
   assert.match(fr, /L’adversaire.*nos troupes/);
   assert.match(en, /enemy.*our troops/);
 });
+
+test('only troops that are weaker than the enemy are said not to hold for long', () => {
+  const HOLDS = /elles ne tiendront pas longtemps/, sized = (enemy, friends) => supportOf({ ...CARRIERS, forces: { enemy, friends } });
+  const [weaker, stronger] = [sized('medium', 'small'), sized('small', 'large')];
+  assert.deepEqual([weaker, stronger].map((state) => state.meta.generator.summary.contact.ratio > 1), [true, false]);
+  assert.match(briefing(weaker, 'fr'), HOLDS);
+  assert.doesNotMatch(briefing(stronger, 'fr'), HOLDS);
+  // somebody gave them more vehicles since
+  const ours = named(weaker, 'FRD-01');
+  const more = apply(weaker, Array.from({ length: 6 }, () => ({ op: 'add_unit', input: { groupId: ours.id } })), flatland);
+  assert.doesNotMatch(briefing(more, 'fr'), HOLDS);
+});

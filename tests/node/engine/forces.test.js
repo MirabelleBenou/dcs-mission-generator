@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
-import { FORCE_SIZES, fightersIn, sizesToTry } from '../../../src/engine/force_size.js';
+import { FORCE_SIZES, fightersIn, sizesAsked, smallerSizes } from '../../../src/engine/force_size.js';
 import { createRandom } from '../../../src/engine/random.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { flatland } from './flatland.js';
@@ -66,7 +66,7 @@ test('an enemy that costs more than the flights can meet is the nearest one belo
   const mission = await written(supportOf({ enemy: 'large' }, { difficulty: 'easy', seed: 'D1',
     players: { flights: [{ type: 'Mi-24P', count: 2 }] } }));
   assert.ok(isOf('medium', mission.theirs), `${mission.theirs.count}`);
-  assert.deepEqual(codes(mission), [['FORCE_OF_OTHER_SIZE', 'enemy']]);
+  assert.deepEqual(codes(mission), [['FORCE_OF_OTHER_SIZE', 'enemyCost']]);
 });
 
 test('an enemy that is there already keeps its size, and ours have the one that was chosen, unless they were there too', () => {
@@ -97,11 +97,26 @@ test('a training has forces of the sizes that were chosen for the real mission, 
   }
 });
 
-test('the sizes to try go down from those that were asked, the larger first, and an order that says none tries once', () => {
-  const said = (asked) => sizesToTry(asked).map(({ enemy, friends }) => `${enemy} ${friends}`);
-  assert.deepEqual(said(undefined), ['null null']);
-  assert.deepEqual(said({ enemy: 'medium' }), ['medium null', 'small null']);
-  assert.deepEqual(said({ enemy: 'large', friends: 'medium' }), ['large medium', 'medium medium', 'small medium', 'small small']);
+test('an enemy that is too dear gives way alone: ours have the size that was asked', async () => {
+  for (const seed of ['L1', 'L2', 'L3']) {
+    const mission = await written(supportOf({ enemy: 'medium', friends: 'large' }, { seed, objective: { kind: 'mechanised' },
+      difficulty: 'easy', players: { flights: [{ type: 'Mi-24P', count: 2 }] } }));
+    assert.ok(isOf('small', mission.theirs) && isOf('large', mission.ours), `${mission.theirs.count} ${mission.ours.count}`);
+    assert.deepEqual(codes(mission), [['FORCE_OF_OTHER_SIZE', 'enemyCost'], ['FORCE_CRUSHED', 'theirs']]);
+  }
+});
+
+test('the sizes go down one step at a time: the larger for want of room, the enemy alone for want of points', () => {
+  const from = (asked, code) => {
+    const all = [];
+    for (let sizes = sizesAsked(asked); sizes; sizes = smallerSizes(sizes, code)) all.push(`${sizes.enemy} ${sizes.friends}`);
+    return all;
+  };
+  assert.deepEqual([from(undefined, 'NO_PLACE'), from({}, 'BUDGET_SPENT')], [['null null'], ['null null']]);
+  assert.deepEqual(from({ enemy: 'medium' }, 'NO_PLACE'), ['medium null', 'small null']);
+  const down = from({ enemy: 'large', friends: 'medium' }, 'NO_PLACE');
+  assert.deepEqual(down, ['large medium', 'medium medium', 'small medium', 'small small']);
+  assert.deepEqual(from({ enemy: 'medium', friends: 'large' }, 'BUDGET_SPENT').slice(0, 2), ['medium large', 'small large']);
 });
 
 test('a size that does not exist is named', () => {

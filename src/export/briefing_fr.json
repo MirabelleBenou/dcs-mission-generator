@@ -216,7 +216,7 @@
     "situation.support.shots.before": " Les premiers tirs viennent environ {minutes} min avant que ce vol soit sur place.",
     "situation.support.shots.before.onTime": " Les premiers tirs viennent environ {minutes} min avant que ce vol soit sur place, vers {time} si les vols sont à l’heure.",
     "situation.support.shots.others": " Mais un autre vol passe avant, et le combat commence sans attendre : {flights}. Les premiers tirs viennent vers {time} si les vols sont à l’heure.",
-    "situation.support.others": " À partir de {time}, le combat commence même sans lui si un autre vol est passé : {flights}.",
+    "situation.support.others": " À partir de {time}, le combat commence dès qu’un autre vol est passé : {flights}.",
     "situation.support.shots.inRange.onTime": " Ce sera vers {time} si les vols sont à l’heure.",
     "situation.column": "Une colonne adverse roule vers le front. Elle passe{where} vers {time}.",
     "situation.column.stops": "Une colonne adverse roule vers le front. Elle s’arrête{where} vers {time}.",

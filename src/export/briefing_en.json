@@ -196,7 +196,7 @@
     "situation.support.shots.before": " The first shots come about {minutes} min before that flight is there.",
     "situation.support.shots.before.onTime": " The first shots come about {minutes} min before that flight is there, at about {time} if the flights are on time.",
     "situation.support.shots.others": " But another flight is there before it, and the fight begins without waiting: {flights}. The first shots come at about {time} if the flights are on time.",
-    "situation.support.others": " From {time} on, the fight begins even without it if another flight has been there: {flights}.",
+    "situation.support.others": " From {time} on, the fight begins as soon as another flight has been there: {flights}.",
     "situation.support.shots.inRange.onTime": " That is at about {time} if the flights are on time.",
     "situation.column": "An enemy column is driving to the front. It passes{where} at about {time}.",
     "situation.column.stops": "An enemy column is driving to the front. It halts{where} at about {time}.",

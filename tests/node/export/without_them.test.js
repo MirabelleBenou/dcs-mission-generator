@@ -57,11 +57,11 @@ test('on time, or hardly late, nobody is missed; and the briefing says from when
   for (const kind of OF_BOTH) {
     const drawn = supportOf(kind), { values, problems } = fightIn(drawn), { startS } = clock(drawn);
     assert.deepEqual([problems, told(drawn).waits.later.isFirst], [[], false]);
-    const fromThen = `À partir de ${frenchHour(startS + values.othersAfterS)}, le combat commence même sans lui`;
-    assert.ok(briefing(drawn, 'fr').includes(`${fromThen} si un autre vol est passé : FLT-02`), fromThen);
-    assert.match(briefing(drawn, 'en'), /the fight begins even without it if another flight has been there: FLT-02/);
+    const fromThen = `À partir de ${frenchHour(startS + values.othersAfterS)}, le combat commence dès qu’un autre vol est passé`;
+    assert.ok(briefing(drawn, 'fr').includes(`${fromThen} : FLT-02`), fromThen);
+    assert.match(briefing(drawn, 'en'), /the fight begins as soon as another flight has been there: FLT-02/);
   }
-  assert.doesNotMatch(briefing(supportOf({ players: { flights: [HINDS] } }), 'fr'), /même sans lui/);
+  assert.doesNotMatch(briefing(supportOf({ players: { flights: [HINDS] } }), 'fr'), /un autre vol est passé/);
 });
 
 test('the briefing says whose the tanks are, and nothing of those of the enemy to who knows nothing of him', () => {

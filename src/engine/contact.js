@@ -11,7 +11,7 @@ import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { heldIn, sizesToTry } from './force_size.js';
+import { heldIn, sizesAsked, smallerSizes } from './force_size.js';
 import { FOREIGN_AIRFIELD_M } from '../core/limits.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
@@ -92,8 +92,9 @@ const isOutranged = ({ means: { tables } }, ours, theirs) => reachM(theirs, tabl
  * @returns {{ friends: object, advance: object|null, strength: object }|null}
  */
 export function friendsFacing(world, random, foe, base) {
-  for (const { friends } of sizesToTry({ friends: world.order.forces?.friends })) {
-    const found = facedBy(world, random, { foe, base }, friendsAgainst(world, foe.units, foe.level, friends));
+  let sizes = sizesAsked({ friends: world.order.forces?.friends });
+  for (; sizes; sizes = smallerSizes(sizes, 'NO_PLACE')) {
+    const found = facedBy(world, random, { foe, base }, friendsAgainst(world, foe.units, foe.level, sizes.friends));
     if (found) return found;
   }
   return null;

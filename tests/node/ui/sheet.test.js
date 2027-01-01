@@ -10,6 +10,9 @@ import { missionToGive } from '../../../src/ui/finish.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { sheetOf, sheetText } from '../../../src/ui/panels/briefing/sheet.js';
 import { outputsOf } from '../export/checks.js';
+import { draw } from '../../../src/engine/draw.js';
+import { flatland } from '../engine/flatland.js';
+import { apply, blank, orderWith } from '../engine/mission_kit.js';
 import { GOAL, PLACES, strike } from '../export/missions.js';
 
 const tables = loadTables();
@@ -60,4 +63,19 @@ test('nothing of it is in what is given', () => {
   // and no file is written with it
   for (const name of [...fs.readdirSync('src/export').map(file => `src/export/${file}`), 'src/ui/finish.js', 'src/ui/files.js'])
     assert.ok(!/sheet/i.test(fs.readFileSync(name, 'utf8')), name);
+});
+
+test('of a close support, it says who will not hold, and that two forces wait for nobody', () => {
+  const unsure = (changes) => {
+    const order = orderWith({ genre: 'support', ...changes }), app = createApp();
+    const state = apply(blank(), draw(order, { terrain: flatland, state: blank(), tables }).operations, flatland);
+    app.openMission(createStore(state, { terrain: flatland, tables }));
+    return linesOf(app, UNSURE).join('\n').replaceAll('\u202f', ' ');
+  };
+  const [weaker, stronger] = [['large', 'small'], ['small', 'large']].map(([enemy, friends]) => unsure({ forces: { enemy, friends } }));
+  assert.match(weaker, /nos troupes tiennent peu[^]*fois nos troupes : elles peuvent être perdues/);
+  assert.doesNotMatch(stronger, /nos troupes tiennent peu/);
+  assert.match(stronger, /Nos troupes pèsent [\d,]+ fois l’adversaire/);
+  assert.match(unsure({ fight: { starts: 'atOnce' } }), /dès le début, sans attendre les vols/);
+  assert.doesNotMatch(weaker, /dès le début/);
 });

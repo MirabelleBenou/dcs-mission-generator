@@ -175,7 +175,7 @@ export function reasonsNow({ state, terrain }, group, all) {
     return reasons.flatMap(({ code, params = {} }) => {
       const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg)
         : code === 'ROUTE' && group?.route.length > 1 ? { ...asFlown(group.route), ...(isCarrying && { isCarrying }) } : params;
-      return said ? [{ code, params: said, old: false }] : [];
+      return said ? [{ code, params: said, old: code === 'STRONGER' && areForcesTouched(state) }] : [];
     });
   }
   const now = { here, goal, base: summary?.base, terrain, rangeM: reasons.find(({ code }) => code === 'WEAPON_RANGE')?.params.rangeM };
@@ -185,6 +185,15 @@ export function reasonsNow({ state, terrain }, group, all) {
     return [{ code, params: measured || params, old: !measured && (code in MEASURED || OF_THE_DRAW.includes(code)) }];
   });
 }
+
+/** Did somebody touch one of the two forces of a close support, or take it away? How strong they were is then no news. */
+export function areForcesTouched(state) {
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  return friendsId !== undefined && [groupId, friendsId].map(id => groupById(state, id)).some(group => !group || group.meta?.touched);
+}
+
+/** What the draw said of two forces, and that is past since somebody touched them. @param {{ code: string }} refused */
+export const isPast = (state, { code }) => code.startsWith('FORCE_') && areForcesTouched(state);
 
 /** A draw takes away what nobody touched or locked: what is held may be older than the last one, unless its site has a place in it. */
 function isOfLastDraw(state, group) {

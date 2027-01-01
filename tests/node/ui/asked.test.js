@@ -12,7 +12,7 @@ import { castFor, chosenRole, castForGenre, firstYear, lacksAttack, recast, role
   } from '../../../src/ui/panels/cast.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
 import { groups } from '../../../src/core/views.js';
-import { apply, blank, tables } from '../engine/mission_kit.js';
+import { apply, blank, orderWith, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
 
 const HIND = { type: 'Mi-24P', count: 4 };
@@ -45,6 +45,14 @@ test('the sizes that were chosen are those of the next draw', () => {
   const { operations } = drawn({ ...started(), genre: 'support', seed: 'SIZE', theirSize: 'large', ourSize: 'small' });
   const { theirSize, ourSize } = lastForm(apply(blank(), operations, flatland));
   assert.deepEqual([theirSize, ourSize], ['large', 'small']);
+});
+
+test('what a training was asked of its two forces is what « Generate… » starts from', () => {
+  const order = orderWith({ genre: 'support', forces: { enemy: 'large' }, fight: { starts: 'before', minutes: 5 } });
+  const state = apply(blank(), draw(order, { terrain: flatland, state: blank(), tables }).operations, flatland);
+  assert.equal(lastForm(state), null, 'as a training, it keeps no form');
+  const { theirSize, ourSize, fightStart, fightMinutes } = orderFor(state, started());
+  assert.deepEqual([theirSize, ourSize, fightStart, fightMinutes], ['large', 'any', 'before', 5]);
 });
 
 test('a mission of the first version, whose order has no genre, is a strike', () => {
