@@ -59,8 +59,12 @@ tied to the ship: they move and turn with it. Never seen in DCS yet.
 - One squad for each aircraft, and never more men than it takes: eight at most, fewer when the flights are many or the aircraft is heavy. One
   aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in a SH-60B. Say how many aircraft will have a crew, and
   the others go back for the rest: the session and the hour count it, with the time that the AI was seen to stay on the ground.
-- The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. Two groups: both have to be
-  there in time; from three on, three in four are enough.
+- The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. The flights of players are one
+  success: three groups in four of all of them, so that an aircraft lost is no failure; of one or two groups, all. Each message says which
+  drop-off it is about.
+- Put the hour H back, and the time limit and the late patrol go with it. A check says when the routes bring the men down after the limit,
+  when the way of a flight no longer goes by the men or the drop-off, and when the AI would come where nobody waits. A flight that you moved
+  or locked keeps its men and its drop-off in the next draw.
 - The result and the briefing say who waits, where, how many, by what hour, and what may come after it. A training, a new draw of one group,
   the notes of whoever runs the mission and the assistant know this kind of mission.
 - Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.

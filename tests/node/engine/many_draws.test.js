@@ -169,6 +169,18 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes no longer 
   assert.ok(cost < TOO_MUCH * USUAL_COST[genre], `${said}, for ${USUAL_COST[genre]} usually`);
 });
 
+test('planes that open the way beside ten helicopters are found theirs without anybody waiting for it', () => {
+  const flights = [{ type: 'Mi-8MT', count: 4 }, { type: 'Ka-50', count: 4 }, { type: 'Su-25T', count: 2, crew: 'ai', role: 'support' }];
+  const costs = [0, 2, 3].map((n) => {
+    const order = orderWith({ genre: 'transport', seed: `d${n}`, side: 'red', period: 'modern', date: '2008-05-12', sessionMin: 90,
+      difficulty: n % 2 ? 'hard' : 'normal', players: { flights } });
+    const costOf = (work) => { const from = process.cpuUsage(); work(); return process.cpuUsage(from).user; };
+    return costOf(() => draw(order, { terrain, state: blank(), tables })) / Math.min(...[0, 1, 2].map(() => costOf(reference)));
+  });
+  // it took 180 to 240 times the reference on Syria, and takes 25 to 45
+  assert.ok(Math.max(...costs) < 110, costs.map(Math.round).join());
+});
+
 test('a mission drawn in Syria goes through the .miz and back', async () => {
   for (const kind of ['samSite', 'bridge', 'runway']) {
     const { after } = play(orderWith({ objective: { kind }, extras: { patrols: true, friendly: true, fighters: true } }), terrain);

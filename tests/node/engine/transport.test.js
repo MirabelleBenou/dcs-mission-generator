@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { carriages } from '../../../src/core/carriage.js';
+import { distance } from '../../../src/core/geo.js';
+import { problemsOf } from '../../../src/core/triggers/check.js';
 import { sentencesOf } from '../../../src/core/triggers/ours.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
@@ -147,4 +149,83 @@ test('a flight of the AI that somebody holds keeps its men and its drop-off: nob
   assert.deepEqual(menOf(again), menOf(after));
   const counted = sentencesOf(again, tables).filter(({ recipe }) => recipe === 'troopsArrived');
   assert.deepEqual(counted.map(({ values }) => values.troops), [menOf(after)]);
+});
+
+/** A mission with two flights of players, and how it stands once something was done to it. */
+const PAIR = [{ type: 'Mi-8MT', count: 2 }, { type: 'UH-1H', count: 2 }];
+const done = (state, op, input) => apply(state, [{ op, input }], flatland);
+const counters = (state) => sentencesOf(state, tables).filter(({ values }) => values.beforeS);
+const problemsIn = (state) => sentencesOf(state, tables).flatMap((one) => problemsOf(state, one, null, tables)).map(({ code }) => code);
+
+test('two flights of players are one success: three groups in four, whoever brings them; one flight alone counts its own', () => {
+  const { after } = play(liftOf(PAIR, { seed: 'pair', side: 'red', difficulty: 'hard' }), flatland), { lift } = noted({ after });
+  const team = sentencesOf(after, tables).find(({ recipe }) => recipe === 'troopsTogether'), its = ofPlayers(after);
+  assert.deepEqual([team.values.groups, team.values.enough, lift.team.groups, lift.team.enough], [4, 3, 4, 3]);
+  its.forEach(({ values }) => {
+    assert.deepEqual([values.teamId, values.points, values.beforeS, values.failed], [team.id, 0, undefined, undefined]);
+    for (const name of ['text', 'lost', 'nobodyLeft', 'fallen']) assert.ok(values[name].startsWith(values.toMark), name);
+  });
+  const fewer = done(after, 'delete_trigger', { sentenceId: its[1].id });
+  const { values } = sentencesOf(fewer, tables).find(({ id }) => id === team.id);
+  assert.deepEqual([values.groups, values.enough], [2, 2], 'a transport that goes takes its groups with it');
+  assert.ok(!sentencesOf(play(liftOf([HIPS]), flatland).after, tables).some(({ recipe }) => recipe === 'troopsTogether'));
+});
+
+test('when H moves, the time limit, the patrol that comes after it and what is told of both move too; an hour of his own stays', () => {
+  const { after } = play(liftOf([HIPS, { ...HIPS, crew: 'ai' }], { seed: 'hl', side: 'red', difficulty: 'hard' }), flatland);
+  const { id } = named(after, 'FLT-01'), { byS } = noted({ after }), [late] = inSlot(after, 'late');
+  assert.deepEqual(problemsIn(after), []);
+  const delayed = done(after, 'set_start', { groupId: id, start: 'parkingCold', startS: 2700 });
+  assert.deepEqual(problemsIn(delayed), ['DOWN_TOO_LATE']);
+  const moved = done(delayed, 'set_team_hour', { groupId: id }), isS = noted({ after: moved }).byS;
+  assert.ok(isS > byS + 600);
+  assert.deepEqual(counters(moved).map(({ values }) => values.beforeS), [isS, isS]);
+  assert.deepEqual([noted({ after: moved }).lift.byS, problemsIn(moved)], [isS, []]);
+  const why = noted({ after: moved }).objective.why.find(({ code }) => code === 'MEN_IN_TIME');
+  assert.equal(why.params.atS, 28800 + isS);
+  if (late) assert.equal(named(moved, late.name).route[0].etaS, late.route[0].etaS + isS - byS, 'the patrol sets off later');
+  const [his, other] = counters(delayed), chosen = done(delayed, 'set_trigger', { sentenceId: his.id, values: { beforeS: 9000 } });
+  const then = counters(done(chosen, 'set_team_hour', { groupId: id }));
+  assert.deepEqual(then.map(({ id: one, values }) => [one, values.beforeS]), [[his.id, 9000], [other.id, isS]]);
+});
+
+test('a point that somebody moved, or a padlock: the flight of players finds its men and its drop-off where its route goes', () => {
+  const order = liftOf([HIPS], { seed: 'moved', side: 'red' }), { after } = play(order, flatland), { id, route } = named(after, 'FLT-01');
+  const moved = { groupId: id, index: 2, to: { x: route[2].x + 1200, y: route[2].y } };
+  const changes = [['move_waypoint', moved], ['set_group', { groupId: id, locked: true }]];
+  for (const [op, input] of changes) for (const seed of ['a', 'b', 'c']) {
+    const players = { flights: [{ groupId: id }] }, held = done(after, op, input);
+    const { after: again } = play({ ...order, seed, players }, flatland, held);
+    const [{ flightId, from, to, troops }] = carriages(again, tables), its = groups(again).find((g) => g.id === flightId).route;
+    [from, to].forEach((place) => assert.ok(Math.min(...its.slice(1, -1).map((p) => distance(p, place))) < 5, `${op} ${seed}`));
+    assert.deepEqual(troops, inSlot(after, 'pickup').map((g) => g.id), 'the same men');
+    assert.deepEqual(problemsIn(again), []);
+  }
+});
+
+test('men whom somebody holds have one order to wait, where the next flight of the AI comes for them', () => {
+  const order = liftOf([HIPS, { type: 'Mi-8MT', count: 3, crew: 'ai' }], { seed: 'kept', side: 'red' }), { after } = play(order, flatland);
+  const held = inSlot(after, 'pickup').reduce((state, { id }) => done(state, 'set_group', { groupId: id, locked: true }), after);
+  const { after: again, result } = play({ ...order, seed: 'other' }, flatland, held);
+  assert.ok(!result.refused.some(({ code }) => /AI_CANNOT|NOT_ALLOWED|NEVER/.test(code)), JSON.stringify(result.refused));
+  const { troops, from } = carriages(again, tables).find(({ how }) => how === 'ai');
+  for (const men of troops) {
+    const waits = tasksAt(again, men, 0).filter(({ task }) => task === 'waitForTransport');
+    assert.equal(waits.length, 1);
+    assert.ok(distance(waits[0].params.pos, from) < 1);
+  }
+});
+
+test('a place or men that somebody moves by hand is said, for the players and for the AI; whoever goes is counted no more', () => {
+  const { after } = play(liftOf([HIPS, { type: 'Mi-8MT', count: 4, crew: 'ai' }], { seed: 'hand', side: 'red' }), flatland);
+  const [its] = ofPlayers(after), { to } = its.values;
+  const arrived = sentencesOf(after, tables).find(({ recipe }) => recipe === 'troopsArrived');
+  assert.equal(arrived.values.distanceM, 400, 'four aircraft do not land on one point');
+  const away = done(after, 'set_trigger', { sentenceId: its.id, values: { to: { x: to.x + 5000, y: to.y } } });
+  assert.deepEqual(problemsIn(away), ['ROUTE_MISSES_DROP']);
+  const [first, ...rest] = arrived.values.troops, refs = [{ kind: 'group', id: first }];
+  assert.ok(problemsIn(done(after, 'move_objects', { refs, byBearingDeg: 0, byDistanceM: 3000 })).includes('NOT_WHERE_IT_COMES'));
+  const without = done(after, 'delete_objects', { refs, evenIfReferenced: true });
+  const { values } = sentencesOf(without, tables).find(({ id }) => id === arrived.id);
+  assert.deepEqual([values.troops, values.enough], [rest, undefined], 'the first one as any other');
 });

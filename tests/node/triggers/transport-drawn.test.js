@@ -135,3 +135,48 @@ test('the route of the AI leaves it the time that DCS was seen to take, man by m
     }
   }
 });
+
+// ---- two flights of players are one success
+
+/** Both flights, and how it goes: `down`, how many aircraft of each put their men down; the others are lost on the way. */
+function liftedByTwo(more = {}) {
+  const order = orderWith({ genre: 'transport', seed: 'pair', side: 'red', difficulty: 'normal', sessionMin: 120, ...more,
+    players: { flights: [{ type: 'Mi-8MT', count: 2 }, { type: 'Mi-8MT', count: 2 }] } });
+  const { after } = play(order, flatland), all = sentencesOf(after, tables), its = all.filter(({ recipe }) => recipe === 'troopsCarried');
+  const team = all.find(({ recipe }) => recipe === 'troopsTogether'), { byS } = after.meta.generator.summary;
+  const fly = (down, { lateS = 0 } = {}) => {
+    const seats = {}, events = [];
+    its.forEach(({ values: { flightId }, made: { zoneId, fromZoneId, unitIds } }, f) => {
+      const at = (way) => Math.round(groupById(after, flightId).route.find(({ name }) => name.startsWith(way)).etaS);
+      unitIds.forEach((unit, i) => {
+        const isLost = i >= down[f], lands = i === down[f] - 1 && f === its.length - 1 && lateS ? lateS : at('DÉPOSE');
+        const way = [away(0), onGround(at('PRISE'), fromZoneId), away(at('PRISE') + STOP_S)];
+        seats[unit] = isLost ? way : [...way, onGround(lands, zoneId)];
+        if (isLost) events.push({ at: at('DÉPOSE') - 60, dead: [`unit ${unit}`] });
+      });
+    });
+    return playTold({ store: { state: after } }, { until: byS + 120, events, seats });
+  };
+  const endsOf = (log) => ['text', 'failed', 'late'].filter((name) => saidAt(log, team.values[name]).length === 1);
+  return { its, team, byS, fly, endsOf };
+}
+
+test('an aircraft that is lost in one of two flights is no failure: three squads in four are enough, whoever brings them', { skip }, () => {
+  const two = liftedByTwo();
+  for (const down of [[2, 2], [1, 2], [2, 1]]) {
+    const log = two.fly(down);
+    assert.deepEqual(two.endsOf(log), ['text'], String(down));
+    assert.equal(log.filter(([, name, flag]) => name === 'inc_flag' && flag === 'MG_POINTS').length, 1, 'the points are counted once');
+    two.its.forEach(({ values }, f) => assert.equal(saidAt(log, values.text).length, Number(down[f] === 2), 'and each says its own'));
+  }
+  for (const down of [[1, 1], [0, 2]]) assert.deepEqual(two.endsOf(two.fly(down)), ['failed'], String(down));
+});
+
+test('a squad that gets off around the very second of the time limit ends the mission one way or the other, and only one', { skip }, () => {
+  const two = liftedByTwo(), { leaveS } = two.its[0].values;
+  for (let more = -3; more <= 3; more++) {
+    // three are there in time but for the last one
+    const ends = two.endsOf(two.fly([1, 2], { lateS: two.byS - leaveS + more }));
+    assert.equal(ends.length, 1, `${more} s: ${ends}`);
+  }
+});
