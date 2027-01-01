@@ -1,0 +1,7 @@
+- OK, manifest: MG-V0.13.0, at 365c80a6e28bf4062cd601d8776dc4a843b3572f
+- OK, commit: only .release/ is added to the commit, which is the head of main
+- OK, version: SUITE_VERSION = 0.13.0, DEV_BUILD = 0
+- OK, changelog: CHANGELOG.md has "## MG-V0.13.0 — 2027-01-01"
+- OK, notes: notes.md says what is new and how versions are numbered
+- OK, tag: MG-V0.13.0 is free
+- **FAILED, tests**: the last run of the action Tests on the commit is not green: https://github.com/MirabelleBenou/dcs-mission-generator/actions/runs/53195844694
