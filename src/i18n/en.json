@@ -1769,7 +1769,7 @@
  "draw.SHIP_REFUSES": "{count} × {type}: {ship} does not take this aircraft, start from another base.",
  "draw.SHIP_FULL": "{count} × {type}: no more room on the deck ({ship}), start from another base.",
  "draw.NO_SEA_NEAR": "{count} × {type}: no open sea between {least} and {most} from a possible objective, 15 km off the coast and out of reach of the defences. No ship, start from an airfield.",
- "draw.SHIP_FAR": "{count} × {type}: the nearest sea puts the ship {distance} from the objective, instead of {most} at most. A long way: plan for a tanker and a long enough session.",
+ "draw.SHIP_FAR": "{count} × {type}: the nearest sea puts the ship {distance} from the objective, instead of {most} at most. A long way: it takes more fuel, a tanker maybe, and more time.",
  "draw.SHIP_OF_OTHER_YEARS": "{ship}: a ship of another time ({years}), the mission is in {year}. It is there because you chose it.",
  "draw.SHIP_OF_OTHER_SIDE": "{ship}: no country of this side has one. It sails under the flag of the joint force, because you chose it.",
  "draw.SHIP_OF_OTHER_SIDE.nobody": "{ship}: the DCS editor gives it to no country. It sails under the flag of the joint force, because you chose it.",

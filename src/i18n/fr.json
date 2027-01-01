@@ -1769,7 +1769,7 @@
  "draw.SHIP_REFUSES": "{count} × {type} : {ship} ne prend pas cet appareil, départ d’une autre base.",
  "draw.SHIP_FULL": "{count} × {type} : plus de place sur le pont ({ship}), départ d’une autre base.",
  "draw.NO_SEA_NEAR": "{count} × {type} : aucune mer ouverte entre {least} et {most} d’un objectif possible, à 15 km des côtes et hors de portée des défenses. Pas de navire, départ d’un aérodrome.",
- "draw.SHIP_FAR": "{count} × {type} : la mer la plus proche met le navire à {distance} de l’objectif, au lieu de {most} au plus. Trajet long : prévoyez un ravitaillement et une séance assez longue.",
+ "draw.SHIP_FAR": "{count} × {type} : la mer la plus proche met le navire à {distance} de l’objectif, au lieu de {most} au plus. Le vol est long : il demande plus de carburant, ravitaillement compris, et plus de temps.",
  "draw.SHIP_OF_OTHER_YEARS": "{ship} : navire d’une autre époque ({years}), la mission est en {year}. Il est posé parce que vous l’avez choisi.",
  "draw.SHIP_OF_OTHER_SIDE": "{ship} : aucun pays de ce camp n’en a. Il est posé sous le pavillon de la force interarmées, parce que vous l’avez choisi.",
  "draw.SHIP_OF_OTHER_SIDE.nobody": "{ship} : l’éditeur de DCS ne le donne à aucun pays. Il navigue sous le drapeau de la force interarmées, parce que vous l’avez choisi.",
