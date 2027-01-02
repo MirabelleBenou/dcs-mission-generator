@@ -21,6 +21,7 @@ PARTS = ['''
     panels/test_life_decks.py
     panels/test_looks.py
     panels/test_mission_tabs.py
+    panels/test_parking_stands.py
     panels/test_search.py
     panels/test_shared_frequency.py
     panels/test_stand_plan.py
