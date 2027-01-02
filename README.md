@@ -73,6 +73,12 @@ The same mission from the same point of view, in the page and then in DCS World 
 | <img src="docs/screenshots/life_tarawa_page.jpg" alt="The 3D view of the page: two tractors, two men, three helicopters and a jet on the deck of the Tarawa"> | <img src="docs/screenshots/life_tarawa_dcs.jpg" alt="The same tractors, men, helicopters and jet on the deck of the Tarawa in DCS World"> |
 | <img src="docs/screenshots/life_carrier_page.jpg" alt="The 3D view of the page: a row of jets parked forward of the island of a carrier"> | <img src="docs/screenshots/life_carrier_dcs.jpg" alt="The same jets forward of the island of the Theodore Roosevelt in DCS World, with the deck crew of the game"> |
 
+### Radar aircraft and tankers
+
+No circuit to build point by point: one touch puts a radar aircraft or a tanker of the year and the side on its racetrack, a second one sets the other end, and a draw brings them with a tick in a box. The card of a tanker says which flights can refuel from it, boom or basket, and once you tick "Go by the tanker" in a route, the hours follow. Seen in DCS with the AI: the radar aircraft holds its circuit and sees far, and a tanker was at the meeting point within seconds and gave the fuel.
+
+<img src="docs/screenshots/support.jpg" alt="The card of a tanker open on its circuit, with its axis, length, altitude, speed and frequency and the flights that it serves, beside a map of Syria with a tanker and a radar aircraft on their circuits behind the front" width="85%">
+
 ### Rescue helicopter
 
 No route to draw for it: tick a box on the ship and the helicopter follows at the speed of the ship, turns included. It stays beside the carrier or astern, and the sheet of the ship says how far from the hull.
