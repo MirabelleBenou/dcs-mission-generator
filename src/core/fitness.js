@@ -67,16 +67,16 @@ export function requireAircraft({ tables }, { category, type, country, skill, st
  * A vehicle, where it stands. `said` goes with the refusal of the ground: which unit it is.
  * @param {{ x: number, y: number } | null} place  null: it does not move
  */
-export function requireVehicle({ tables, terrain }, { type, country, skill }, place, { road = false, ...said } = {}) {
+export function requireVehicle({ tables, terrain, anyGround }, { type, country, skill }, place, { road = false, ...said } = {}) {
   requireType(tables, 'vehicle', type, country);
   requireCrew(tables, 'vehicle', type, skill);
-  if (place) requireGround(terrain, 'vehicle', place, { road }, { ...said, type });
+  if (place) requireGround(terrain, 'vehicle', place, { road, anyGround }, { ...said, type });
 }
 
 /** A static, where it stands. Refused too: UNKNOWN_SHAPE. @returns {object} what DCS must know to draw it */
-export function requireStatic({ tables, terrain }, { type, look }, place) {
+export function requireStatic({ tables, terrain, anyGround }, { type, look }, place) {
   const drawn = staticLook(tables, type, look);
-  if (place) requireGround(terrain, 'static', place, staysLike(drawn.category), { type });
+  if (place) requireGround(terrain, 'static', place, { ...staysLike(drawn.category), anyGround }, { type });
   return drawn;
 }
 

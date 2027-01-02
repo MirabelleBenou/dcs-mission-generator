@@ -6,7 +6,7 @@ import { assign, fromJS, get, list, relist, setIn } from '../lua.js';
 import { vehicleGroup, vehicleUnit } from '../build.js';
 import { findGroup, freeName, insertGroup, nextIds, saveGroup, takeOutGroup, usedNames } from '../edit.js';
 import { distance, headingTo, offset } from '../geo.js';
-import { groundProblem, requireGround } from '../ground.js';
+import { forSearch, groundProblem, requireGround } from '../ground.js';
 import { onTheGround } from '../landing.js';
 import { placeOf } from '../kinds.js';
 import { isNearRail } from '../rails.js';
@@ -42,7 +42,8 @@ const rowsFrom = (first, headingDeg, count) =>
  * that it should have had: BAD_GROUND, OUTSIDE_THEATRE.
  * @param {{ x: number, y: number }[]} taken  where others stand
  */
-function roomFor({ terrain }, to, { headingDeg, count }, taken) {
+function roomFor(ctx, to, { headingDeg, count }, taken) {
+  const { terrain } = forSearch(ctx);
   const turns = Array.from({ length: 360 / STEP_DEG }, (_, i) => Math.ceil(i / 2) * STEP_DEG * (i % 2 ? 1 : -1));
   const isOnRails = (place) => Boolean(terrain) && isNearRail(terrain, place);
   const isFree = (place) =>
@@ -83,7 +84,7 @@ function putOne(ctx, state, source, old, { to, from, stays }, taken, fan) {
     now = old && groupById(state, old.id);
   const by = old && !stays ? { x: to.x - old.to.x, y: to.y - old.to.y } : { x: 0, y: 0 };
   const kept = now && sameMen(now, source) ? now.units.map(({ x, y }) => ({ x: x + by.x, y: y + by.y })) : null;
-  if (kept?.every((place) => (!by.x && !by.y) || !groundProblem(ctx.terrain, 'vehicle', place))) {
+  if (kept?.every((place) => (!by.x && !by.y) || !groundProblem(forSearch(ctx).terrain, 'vehicle', place))) {
     const placement = findGroup(state, now.id),
       units = list(get(placement.table, 'units')).map((unit, i) => assign(unit, kept[i])),
       isSame = now.lateActivation && !by.x && !by.y;

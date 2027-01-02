@@ -222,7 +222,8 @@ function badGround({ terrain, ours }) {
         .filter((unit) => unit.linkedTo === null)
         .flatMap((unit) => {
           const why = groundProblem(terrain, group.category, unit, { road, ...staysLike(unit.kind) });
-          return why ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
+          // an airfield is a place like another: DCS takes a unit there
+          return why && why !== 'airfield' ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
         });
     });
 }

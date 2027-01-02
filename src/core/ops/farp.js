@@ -4,6 +4,7 @@ import { withRoot } from '../state.js';
 import { findGroup } from '../edit.js';
 import { PAD_SERVICES, trucksOfPad, usualTruck } from '../pad-trucks.js';
 import { requireVehicle } from '../fitness.js';
+import { forSearch } from '../ground.js';
 import { distance, headingTo, offset } from '../geo.js';
 import { clock, groupById, groups } from '../views.js';
 import { Refusal } from '../refusal.js';
@@ -40,22 +41,26 @@ function trucksOf({ state, tables }, country, asked = {}) {
 const TRUCKS_INPUT = fields(Object.fromEntries(Object.keys(PAD_SERVICES)
   .map((role) => [`${role}?`, { type: ['string', 'null'] }])));
 
-/** Where the trucks stand: in a row beside the pad, on the first side where the ground takes them all. Refused: BAD_GROUND. */
+/**
+ * Where the trucks stand: in a row beside the pad, on the first side where the ground takes them all; by hand, on a side without fault
+ * first. Refused: BAD_GROUND.
+ */
 function besidePad(ctx, { pos, headingDeg, country }, types) {
   const row = (bearing) =>
     types.map((_, i) => offset(offset(pos, bearing, FROM_PAD_M), bearing + 90, (i - (types.length - 1) / 2) * BETWEEN_M));
   const tries = Array.from({ length: 8 }, (_, i) => row(headingDeg + 180 + i * 45));
-  const stands = (places) => places.forEach((place, i) => requireVehicle(ctx, { type: types[i], country }, place));
-  const free = tries.find((places) => {
+  const stands = (by, places) => places.forEach((place, i) => requireVehicle(by, { type: types[i], country }, place));
+  const takes = (by) => (places) => {
     try {
-      stands(places);
+      stands(by, places);
       return true;
     } catch (error) {
       if (error instanceof Refusal) return false;
       throw error;
     }
-  });
-  if (!free) stands(tries[0]);
+  };
+  const free = tries.find(takes(forSearch(ctx))) ?? tries.find(takes(ctx));
+  if (!free) stands(ctx, tries[0]);
   return free;
 }
 
@@ -213,7 +218,7 @@ function besideLast(ctx, { units }, type, country) {
   const last = units.at(-1),
     pos = offset(last, last.headingDeg + 90, BETWEEN_M);
   try {
-    requireVehicle(ctx, { type, country }, pos);
+    requireVehicle(forSearch(ctx), { type, country }, pos);
     return { pos };
   } catch (error) {
     if (error instanceof Refusal) return {};

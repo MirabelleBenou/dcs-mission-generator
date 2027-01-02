@@ -188,7 +188,7 @@ export function placesOf(ctx, flight) {
   const places = Array.from({ length: count }, (_, i) => offset(pos, headingDeg, air ? -i * AIR_GAP_M : 0, i * beside));
   for (const place of places) {
     if (air) requireInside(ctx.terrain, place);
-    else requireGround(ctx.terrain, 'static', place, { aircraft: true }, { type });
+    else requireGround(ctx.terrain, 'static', place, { aircraft: true, anyGround: ctx.anyGround }, { type });
   }
   return places;
 }

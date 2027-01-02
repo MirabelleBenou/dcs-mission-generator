@@ -283,14 +283,14 @@ function wasBarred(terrain, barred, before, point) {
 /**
  * Refuses a leg across the water, or across the land for a ship, and a point where the group cannot stand. Only what is new is looked at.
  */
-function requireRoute({ terrain }, category, before, points) {
+function requireRoute({ terrain, anyGround, anyLeg = anyGround }, category, before, points) {
   points.forEach((point, i) => {
     const place = placeOf(point),
       road = get(point, 'action') === ON_ROAD,
       isNew = !before.some((old) => sameSpot(old, point));
     if (isNew && isAircraft(category)) requireInside(terrain, place);
-    if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
-    if (!i || !(category in ACROSS) || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
+    if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, { anyGround }, { index: i });
+    if (anyLeg || !i || !(category in ACROSS) || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
     const { barred, why } = ACROSS[category],
       at = barred(terrain, placeOf(points[i - 1]), place);
     if (at && !wasBarred(terrain, barred, before, point)) throw new Refusal('BAD_GROUND', { why, index: i, ...at });

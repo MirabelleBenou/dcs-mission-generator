@@ -4,7 +4,7 @@ import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { staysLike } from '../fitness.js';
-import { requireGround, requireInside } from '../ground.js';
+import { forSearch, requireGround, requireInside } from '../ground.js';
 import { hullOf, requireApart, requireHull } from '../hulls.js';
 import { requireHeld, siteKey } from '../locks.js';
 import { withGroupMeta, withMeta } from '../state.js';
@@ -34,20 +34,25 @@ const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
 
 /**
  * Puts a group at a place, or at the closest place around that takes it: among many groups there is always one that falls in a wood.
- * Refused with the reason of the place that was asked for.
+ * By hand, the place that was asked for is taken whenever it may be; around it, one without fault comes first. Refused with the reason of
+ * the place that was asked for.
  * @template T
+ * @param {object} ctx  of the operation
  * @param {{ x: number, y: number }} by  the shift that was asked for
  * @param {number} nearbyM  how far from it the group may go; 0: there or nowhere
- * @param {(by: { x: number, y: number }) => T} put  refuses a place that does not do
+ * @param {(by: { x: number, y: number }, how: object) => T} put  refuses a place that does not do; `how`: the context to do it in
  * @returns {{ put: T, asideM: number }}
  */
-export function withRoom(by, nearbyM, put) {
+export function withRoom(ctx, by, nearbyM, put) {
   const ring = (asideM) => WAYS_DEG.map((way) => ({ shift: offset(by, way, asideM), asideM })),
     around = RINGS_M.filter((far) => far <= nearbyM).flatMap(ring);
   let refusal = null;
-  for (const { shift, asideM } of [{ shift: by, asideM: 0 }, ...around]) {
+  const asked = { shift: by, asideM: 0, how: ctx },
+    search = forSearch(ctx),
+    sound = search === ctx ? [] : around.map((place) => ({ ...place, how: search }));
+  for (const { shift, asideM, how = ctx } of [asked, ...sound, ...around]) {
     try {
-      return { put: put(shift), asideM };
+      return { put: put(shift, how), asideM };
     } catch (error) {
       if (!(error instanceof Refusal) || !NO_ROOM.includes(error.code)) throw error;
       refusal ??= error;
@@ -135,7 +140,7 @@ export function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
-    const how = { road, ...staysLike(kind) };
+    const how = { road, ...staysLike(kind), anyGround: ctx.anyGround };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
   }
 }
@@ -201,7 +206,10 @@ function moveUnit(ctx, state, ref, by) {
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   const next = mapUnits(table, (u) => (u === unit ? placeOf(moved) : null));
   if (category === 'ship') requireAfloat(ctx, next);
-  else requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
+  else {
+    const how = { road, anyGround: ctx.anyGround };
+    requireGround(ctx.terrain, category, placeOf(moved), how, { unitId: ref.id, type: get(unit, 'type') });
+  }
   const loose = outOfFormation(state, get(table, 'groupId'));
   if (get(table, 'units', 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
   const [start, ...rest] = pointsOf(table);
@@ -274,11 +282,11 @@ export const moveObjects = defineOp({
       by = shiftOf(ctx.state, found[0], where);
     const roadLegs = {},
       aside = [];
-    const moves = { group: (state, ref, shift) => moveGroup(ctx, state, ref, shift, route) };
-    for (const [kind, move] of Object.entries({ unit: moveUnit, zone: moveZone, target: moveTarget }))
-      moves[kind] = (state, ref, shift) => move(ctx, state, ref, shift);
+    const moves = { group: (how, state, ref, shift) => moveGroup(how, state, ref, shift, route) };
+    Object.assign(moves, { unit: moveUnit, zone: moveZone, target: moveTarget });
     const { state, done, left } = eachOf(ctx.state, found, { allOrNothing }, (now, ref) => {
-      const { put, asideM } = withRoom(by, ref.kind === 'group' ? nearbyM : 0, (shift) => moves[ref.kind](now, ref, shift));
+      const near = ref.kind === 'group' ? nearbyM : 0;
+      const { put, asideM } = withRoom(ctx, by, near, (shift, how) => moves[ref.kind](how, now, ref, shift));
       return { ...put, asideM };
     });
     for (const { ref, step } of done) {

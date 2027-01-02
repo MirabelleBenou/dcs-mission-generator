@@ -41,7 +41,8 @@ export const setLifeWith = (runAll) => defineOp({
       bare = refs.length ? runChecked(deleteObjects, ctx, { refs, evenIfReferenced: true }).state : ctx.state;
     // nothing follows a static: what each operation looks at afterwards is spared
     const put = (now, op, input) => (op === addStatic.name ? runChecked(addStatic, now, input) : null),
-      done = runAll({ ...ctx, state: bare }, operations, put);
+      // the generator has worked these places out: the ground refuses them as it always did, whoever asks
+      done = runAll({ ...ctx, state: bare, anyGround: false }, operations, put);
     return {
       state: withLife(done.state, asked && { asked, count, ...(told.length && { told }), ...(sites && { sites }) }),
       changed: [...refs, ...done.changed, { kind: 'mission', id: 'life' }],

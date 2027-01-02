@@ -26,10 +26,10 @@ export function deckTakes(tables, shipType, category, type) {
 }
 
 /** Refuses a hull that does not fit in the water, one end after the other: BAD_GROUND, OUTSIDE_THEATRE. */
-export function requireHull({ terrain, tables }, { type, x, y, headingDeg }, said = {}) {
-  requireGround(terrain, 'ship', { x, y }, {}, { ...said, type });
+export function requireHull({ terrain, tables, anyGround }, { type, x, y, headingDeg }, said = {}) {
   const lengthM = shipInfo(tables, type)?.sizeM[0] ?? 0;
-  for (const end of HULL_ENDS) requireGround(terrain, 'ship', offset({ x, y }, headingDeg, end * lengthM), {}, { ...said, type });
+  for (const place of [{ x, y }, ...HULL_ENDS.map((end) => offset({ x, y }, headingDeg, end * lengthM))])
+    requireGround(terrain, 'ship', place, { anyGround }, { ...said, type });
 }
 
 /** A ship of this type, for this country. Refused: UNKNOWN_TYPE, TYPE_NOT_IN_COUNTRY, and what requireHull() refuses. */

@@ -5,7 +5,7 @@ import { aircraftUnit, hasStock, usualRadio, vehicleUnit } from '../build.js';
 import { nextCallsign, withCallsign } from '../callsigns.js';
 import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
 import { isParked, pointsOf } from '../route.js';
-import { groundProblem, requireGround } from '../ground.js';
+import { forSearch, groundProblem, isRefused, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
 import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
@@ -298,7 +298,11 @@ function nextPlace(ctx, { units, meta, headingDeg }, road) {
     ? placesOf(meta.formation, units.length + 1, units[0], headingDeg, spacingM).at(-1)
     : offset(last, last.headingDeg, -spacingM);
   const around = RINGS_M.flatMap((radius) => Array.from({ length: 8 }, (_, i) => offset(next, headingDeg + i * 45, radius)));
-  return [next, ...around].find((place) => !groundProblem(ctx.terrain, 'vehicle', place, { road })) ?? next;
+  const places = [next, ...around],
+    { terrain } = forSearch(ctx),
+    why = (on, place) => groundProblem(on, 'vehicle', place, { road });
+  // a place without fault first; by hand, else the first that takes it all the same
+  return places.find((place) => !why(terrain, place)) ?? places.find((place) => !isRefused(why(ctx.terrain, place), ctx.anyGround)) ?? next;
 }
 
 function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
@@ -309,7 +313,7 @@ function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
   if (type !== last.type) requireVehicle(ctx, { type, country, skill }, place, { road });
   else {
     if (skill !== undefined) requireCrew(ctx.tables, 'vehicle', type, skill);
-    requireGround(ctx.terrain, 'vehicle', place, { road }, { type });
+    requireGround(ctx.terrain, 'vehicle', place, { road, anyGround: ctx.anyGround }, { type });
   }
   return vehicleUnit({ ...own, type, ...place, headingDeg: last.headingDeg, skill: skill ?? last.skill ?? 'Average' });
 }

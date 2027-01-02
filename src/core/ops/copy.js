@@ -71,9 +71,9 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
     name = category === 'ship' ? numbered(view.name, used.group) : freeName(view.name, used.group);
   const { put: moved, asideM } = parked
     ? { put: besideParked(ctx, state, placement, copied), asideM: 0 }
-    : withRoom(by, nearbyM, (shift) => {
-        const { table } = shiftGroup(ctx, placement, shift);
-        requireStands(ctx, table, category);
+    : withRoom(ctx, by, nearbyM, (shift, how) => {
+        const { table } = shiftGroup(how, placement, shift);
+        requireStands(how, table, category);
         return table;
       });
   const unitIds = view.units.map((unit, i) => [unit.id, next.unit + i]);

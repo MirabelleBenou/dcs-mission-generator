@@ -1,6 +1,9 @@
 /**
  * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
  * On a map that has none (src/terrain/bare.js), only the open sea is known, and what is surely land.
+ *
+ * `ctx.anyGround`: a person puts things there by hand. As in the editor of DCS, the ground then refuses only a vehicle or an object in the
+ * water and a ship on the land; the screen warns of a wood, houses or a slope. Searches for a place still read all of it (`forSearch`).
  */
 import { along, distance } from './geo.js';
 import { Refusal } from './refusal.js';
@@ -9,6 +12,7 @@ const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
 const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
 const WATER_STEP_M = 50;
 const NOT_LAND = ['water', 'outside', 'unknown'];
+const NEVER = ['outside', 'water', 'land']; // what the editor of DCS refuses too
 const LAND_STEP_M = 200; // a ship goes far, and no island that DCS shows is smaller
 
 /** Is the ground known: its slopes, its woods, its houses, its roads? @param {object | null} terrain */
@@ -53,14 +57,25 @@ function bareProblem(ground, category, ship) {
   return category in MAX_SLOPE_DEG && ground === 'water' && !ship ? ground : null;
 }
 
+/** Is a place refused for what is wrong with it? @param {string | null} why  of groundProblem() */
+export const isRefused = (why, anyGround) => Boolean(why) && (!anyGround || NEVER.includes(why));
+
 /**
  * Refuses a place that is outside of the map (OUTSIDE_THEATRE) or where the unit cannot stand (BAD_GROUND). `who` goes into the refusal.
+ * `anyGround`: put there by hand.
  */
-export function requireGround(terrain, category, point, how, who = {}) {
+export function requireGround(terrain, category, point, { anyGround = false, ...how } = {}, who = {}) {
   const why = groundProblem(terrain, category, point, how),
     { x, y } = point;
+  if (!isRefused(why, anyGround)) return;
   if (why === 'outside') throw new Refusal('OUTSIDE_THEATRE', { ...who, x, y });
-  if (why) throw new Refusal('BAD_GROUND', { ...who, why, x, y });
+  throw new Refusal('BAD_GROUND', { ...who, why, x, y });
+}
+
+/** The same ground, but for what `own` says of it. */
+function seenAs(terrain, own) {
+  const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
+  return terrain && new Proxy(terrain, { get: read });
 }
 
 /**
@@ -68,11 +83,21 @@ export function requireGround(terrain, category, point, how, who = {}) {
  * map.
  */
 export function takesAnything(terrain, category) {
-  if (!terrain) return terrain;
-  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free'),
-    own = { isBare: false, ground, slopeDeg: () => 0 };
-  const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
-  return new Proxy(terrain, { get: read });
+  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free');
+  return seenAs(terrain, { isBare: false, ground, slopeDeg: () => 0 });
+}
+
+/**
+ * What a search for a place reads. By hand too, the ground is looked at as it is, but that nothing is wrong with an airfield: the search
+ * takes a place without fault when there is one.
+ */
+export function forSearch(ctx) {
+  if (!ctx.anyGround) return ctx;
+  const ground = (point) => {
+    const found = ctx.terrain.ground(point);
+    return found === 'airfield' ? 'free' : found;
+  };
+  return { ...ctx, anyGround: false, terrain: seenAs(ctx.terrain, { ground }) };
 }
 
 /** Refuses a place outside of the map, for what is not on the ground. */

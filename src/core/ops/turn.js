@@ -130,8 +130,9 @@ export const rotateObjects = defineOp({
     const angleOf = (ref, from) => byDeg ?? (headingDeg ?? headingTo(from, faceTo)) - headingOf(ctx.state, ref);
     const aside = [];
     const turns = {
-      group: (state, ref, ...how) => {
-        const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) => turnGroup(ctx, state, ref, ...how, { route, shift }));
+      group: (state, ref, ...turn) => {
+        const still = { x: 0, y: 0 };
+        const { put, asideM } = withRoom(ctx, still, nearbyM, (shift, how) => turnGroup(how, state, ref, ...turn, { route, shift }));
         return { state: put, asideM };
       },
       unit: (state, ...how) => ({ state: turnUnit(ctx, state, ...how) }),

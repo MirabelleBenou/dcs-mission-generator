@@ -1,8 +1,30 @@
 /**
  * The mission on the screen: the state, what came before it, and what was undone. Nothing here knows the screen.
  */
+import { forSearch } from './ground.js';
 import { runOperation } from './ops/registry.js';
 import { Refusal } from './refusal.js';
+import { groupById } from './views.js';
+
+/** What goes where it is put by hand, and is warned of all the same. An airfield is a place like another. */
+const WARNED = ['forest', 'town', 'slope'];
+
+/**
+ * The first such thing that a search for a place would have refused, or null: what the screen warns of.
+ * @returns {{ why: string, type: string } | null}
+ */
+function unusualGround(tried, after, input) {
+  const refusals = tried.ok ? [tried, ...(tried.results ?? [])].flatMap(({ left = [] }) => left) : [tried.error];
+  const found = refusals.map((one) => (one.code === 'OPERATION_FAILED' ? one.params : one)).find(({ code }) => code === 'BAD_GROUND');
+  if (!found || !WARNED.includes(found.params.why)) return null;
+  const { why, type } = found.params;
+  if (type !== undefined) return { why, type };
+  // what is said of a point of a route names no type: that of its group
+  const groupId = found.id ?? input.groupId ?? input.operations?.[0].input.groupId
+    ?? after.changed.find(({ kind }) => kind === 'group')?.id;
+  const [first] = groupById(after.state, groupId)?.units ?? [];
+  return first ? { why, type: first.type } : null;
+}
 
 /**
  * @param {import('./state.js').State} first
@@ -11,7 +33,8 @@ import { Refusal } from './refusal.js';
 export function createStore(first, { terrain = null, tables }) {
   let state = first,
     land = terrain,
-    open = null;
+    open = null,
+    isByHand = false;
   const past = [],
     future = [],
     listeners = new Set();
@@ -32,14 +55,31 @@ export function createStore(first, { terrain = null, tables }) {
     future.length = 0;
   }
 
-  /** Runs an operation on a state. A refusal is an answer; anything else that is thrown is a fault of ours, and goes on. */
-  function attempt(from, op, input) {
+  const context = (from, strict = false) => ({ state: from, terrain: land, tables, ...(isByHand && !strict && { anyGround: true }) });
+
+  /** Runs an operation. A refusal is an answer; anything else that is thrown is a fault of ours, and goes on. */
+  function attempt(ctx, op, input) {
     try {
-      return { ok: true, ...runOperation({ state: from, terrain: land, tables }, op, input) };
+      return { ok: true, ...runOperation(ctx, op, input) };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return { ok: false, error: { code: error.code, params: error.params } };
     }
+  }
+
+  /** Tries an operation as a search for a place does: by hand too, the ground says what is wrong. */
+  const search = (from, op, input, more = {}) => attempt({ ...forSearch(context(from)), ...more }, op, input);
+
+  /** The operation that is asked for. Done by hand, it says in `unusual` what its ground is, looked at only by who reads it. */
+  function ask(from, op, input, strict) {
+    const result = attempt(context(from, strict), op, input);
+    if (result.ok && isByHand && !strict) {
+      // a group that the search would set aside is not set aside by hand: it is where the search would not have it
+      const { nearbyM, ...there } = input;
+      // a leg across the water is let through without a word: the checks of the routes say it
+      Object.defineProperty(result, 'unusual', { get: () => unusualGround(search(from, op, there, { anyLeg: true }), result, there) });
+    }
+    return result;
   }
 
   function travel(from, to) {
@@ -80,19 +120,51 @@ export function createStore(first, { terrain = null, tables }) {
       state = next;
     },
 
+    /** The terrain as a search for a place reads it. */
+    get lookedAt() {
+      return forSearch(context(state)).terrain;
+    },
+
+    /** From now on these are the gestures of a person: the ground refuses them less, and `unusual` says what to warn of. */
+    byHand() {
+      isByHand = true;
+    },
+
+    /** Tries an operation as a search for a place does, and changes nothing. */
+    dry: (op, input) => search(state, op, input),
+
     /** The terrain comes after the page: until then, what needs the ground says so. */
     setTerrain(next) {
       land = next;
     },
 
-    /** Runs an operation: one step of undo, or none if it changes nothing. A question, or a refusal, leaves an open gesture as it is. */
-    run(op, input, label = op) {
-      const result = attempt(state, op, input),
+    /**
+     * Runs an operation: one step of undo, or none if it changes nothing. A question, or a refusal, leaves an open gesture as it is.
+     * `strict`: not a gesture of the person, the ground refuses it.
+     */
+    run(op, input, label = op, { strict = false } = {}) {
+      const result = ask(state, op, input, strict),
         before = state;
       if (result.ok && result.state !== before) {
         open?.commit();
         step(before, label, result.changed);
         show(result.state, result.changed);
+      }
+      return result;
+    },
+
+    /**
+     * Does the last step again another way, on what was there before it: one undo takes all of it away. A refusal changes nothing, and
+     * the screen never shows the mission without either.
+     */
+    amend(op, input, label = op) {
+      open?.commit();
+      const last = past.at(-1),
+        result = ask(last.state, op, input);
+      if (result.ok) {
+        past.pop();
+        step(last.state, label, result.changed);
+        show(result.state, null);
       }
       return result;
     },
@@ -128,7 +200,7 @@ export function createStore(first, { terrain = null, tables }) {
       const gesture = {
         update(op, input) {
           if (open !== gesture) throw new Error('this gesture is over');
-          const result = attempt(before, op, input);
+          const result = ask(before, op, input);
           if (result.ok) {
             changed = result.changed;
             show(result.state, changed);
