@@ -1,13 +1,16 @@
 /**
  * By hand, the ground refuses only what the editor of DCS refuses: a vehicle or an object in the water, a ship on the land. A wood, houses,
- * a slope and an airfield take what is put there; without the hand, each operation refuses as it did.
+ * a slope and an airfield take what is put there; without the hand, each operation refuses as it did. A point of a route gets no warning.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { takesAnything } from '../../../src/core/ground.js';
+import { forSearch, groundProblem, takesAnything } from '../../../src/core/ground.js';
 import { distance } from '../../../src/core/geo.js';
+import { blankMission } from '../../../src/core/blank.js';
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
+import { openTerrain } from '../../../src/terrain/terrain.js';
+import { bytesOf } from '../terrain/helpers.js';
 import { handMadeTerrain, smallMission, tables, textsOf } from './helpers.js';
 
 const terrain = handMadeTerrain();
@@ -66,9 +69,62 @@ for (const [name, [first, asked]] of Object.entries(IN_THE_WOOD)) {
     const result = done(hand.store, op, input);
     done(strict.store, op, input);
     assert.deepEqual(textsOf(hand.store.state), textsOf(strict.store.state), 'the same heights, routes and places');
-    assert.equal(result.unusual?.why, 'forest');
+    // a point of a route in the wood is taken without a word
+    assert.equal(result.unusual?.why ?? null, name.endsWith('_waypoint') ? null : 'forest');
   });
 }
+
+test('the round of a patrol may pass through a wood without a word; units that go there are said, whatever their route', async () => {
+  const [start, far] = [at(-22000, 61000), at(-23500, 61000)];
+  const first = [['add_group', { ...TANKS, pos: start, route: [{ pos: far }, { pos: start }] }]];
+  const hand = await storeOn({ first, hand: true }), refs = [group(hand.ids[0].groupId)];
+  const input = { refs, to: at(-24000, 61000), route: 'loop' };
+  assert.equal(refusal((await storeOn({ first })).store.run('move_objects', input)).params.why, 'forest');
+  assert.equal(done(hand.store, 'move_objects', input).unusual, null);
+  const both = done((await storeOn({ hand: true })).store, 'add_group', { ...TANKS, pos: WOOD, route: [{ pos: at(-25600, 61500) }] });
+  assert.deepEqual(both.unusual, { why: 'forest', type: 'T-55' });
+});
+
+test('a group that stays out of the water does not hide the wood where another one goes, nor does one that goes aside', async () => {
+  const first = [at(-8000, 50000), at(-21500, 58500)].map((pos, i) => ['add_group', { ...TANKS, pos, name: `G${i}` }]);
+  for (const nearbyM of [0, 500]) {
+    const { store, ids } = await storeOn({ hand: true, first });
+    const moved = done(store, 'move_objects', { refs: ids.map(({ groupId }) => group(groupId)), to: at(-12000, 52050), nearbyM });
+    assert.deepEqual([moved.left.length, moved.aside.length], nearbyM ? [0, 1] : [1, 0]);
+    assert.deepEqual(moved.unusual, { why: 'forest', type: 'T-55' });
+  }
+});
+
+test('on an airfield nothing is a fault, its slopes included', async () => {
+  const { MarianaIslands } = JSON.parse(new TextDecoder().decode(bytesOf('data/terrain/index.json')));
+  const andersen = await openTerrain(bytesOf(`data/terrain/${MarianaIslands.file}`), tables), pos = at(11425, 14223.9);
+  assert.equal(andersen.ground(pos), 'airfield');
+  assert.ok(andersen.slopeDeg(pos) > 25);
+  const store = createStore(blankMission(tables, { theatre: 'MarianaIslands' }), { terrain: andersen, tables });
+  store.byHand();
+  assert.equal(groundProblem(store.lookedAt, 'vehicle', pos), null);
+  const tank = { side: 'blue', country: 'USA', pos, units: [{ type: 'M-1 Abrams' }] };
+  assert.ok(store.dry('add_group', tank).ok);
+  assert.equal(done(store, 'add_group', tank).unusual, null);
+});
+
+test('a ship may be sent across an island, and the checks of the routes say it', async () => {
+  const isIsland = ({ x }) => x < -304000 && x > -306000;
+  const island = { ...terrain, ground: (point) => (isIsland(point) ? 'free' : terrain.ground(point)) };
+  const across = { ...SHIPS, pos: SEA, units: [{ type: 'PERRY', pos: SEA }], route: [{ pos: at(-302000, 0) }, { pos: at(-310000, 0) }] };
+  assert.equal((await storeOn({ land: island })).store.run('add_ships', across).error.params.why, 'land');
+  const { store } = await storeOn({ hand: true, land: island });
+  done(store, 'add_ships', across);
+  const findings = done(store, 'check_mission', {}).findings.filter(({ code }) => code === 'LAND_ON_ROUTE');
+  assert.deepEqual(findings.flatMap(({ params }) => params.found.map(({ from, to }) => [from, to])), [[1, 2]]);
+});
+
+test('a terrain that is looked at another way is made once, so that what is read of it is kept', () => {
+  const ctx = { terrain, anyGround: true };
+  assert.equal(forSearch(ctx).terrain, forSearch(ctx).terrain);
+  assert.equal(takesAnything(terrain, 'ship'), takesAnything(terrain, 'ship'));
+  assert.notEqual(takesAnything(terrain, 'ship'), takesAnything(terrain, 'vehicle'));
+});
 
 /** Each case: what is there already, what is asked for, and why neither the hand nor anything else may. */
 const NEVER = {

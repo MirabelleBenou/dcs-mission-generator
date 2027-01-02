@@ -5,7 +5,7 @@
 import { modelYear } from './roles.js';
 import { distance } from './geo.js';
 import { isLife } from './life.js';
-import { groundProblem, waterOnLeg, hasGround } from './ground.js';
+import { groundProblem, landOnLeg, waterOnLeg, hasGround } from './ground.js';
 import { roadLegs } from './route.js';
 import { brokenCitations } from './references.js';
 import {
@@ -109,6 +109,7 @@ const CHECKS = {
   HELICOPTER_WIND: { needs: ['players', 'steadyWeather'], find: helicopterWind },
   BAD_GROUND: { needs: ['terrain'], sees: 'ground', find: badGround },
   WATER_ON_ROUTE: { needs: ['terrain'], sees: 'ground', find: waterOnRoute },
+  LAND_ON_ROUTE: { needs: ['terrain'], sees: 'ground', find: landOnRoute },
   NO_ROAD_PATH: { needs: ['terrain', 'ground'], find: noRoadPath },
   FORCES_IN_SIGHT: { concerns: mayNotSee, needs: ['sureHeights'], find: () => [] },
   NEAR_AIRFIELD: { needs: ['terrain'], find: nearAirfield },
@@ -243,6 +244,18 @@ function waterOnRoute({ terrain, ours }) {
       const wet = waterOnLeg(terrain, from, to);
       return wet ? [{ params: { from: leg.from, to: leg.to, ...wet }, refs: [groupRef(group)] }] : [];
     });
+}
+
+/** DCS sends a ship across an island without a word. */
+function landOnRoute({ terrain, ours }) {
+  return ours
+    .filter((group) => group.category === 'ship')
+    .flatMap((group) =>
+      group.route.slice(1).flatMap((to, i) => {
+        const dry = landOnLeg(terrain, group.route[i], to);
+        return dry ? [{ params: { from: i, to: i + 1, ...dry }, refs: [groupRef(group)] }] : [];
+      }),
+    );
 }
 
 /** A column that must follow the roads and finds none does not start; one that goes a long way round is not what was meant. */

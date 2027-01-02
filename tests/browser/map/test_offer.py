@@ -145,15 +145,13 @@ def test_the_keyboard_takes_it_too(desk):
     assert far(place(group), place(offered)) < 1
 
 
-def test_a_point_of_a_route_in_a_town_is_offered_on_the_road(editor):
+def test_a_point_of_a_route_in_a_town_is_taken_without_a_word(editor):
     group = editor.put_tanks(FIELD)
     editor.button('choose.points').click()
     editor.look(TOWN, 13)
     editor.tap(TOWN)
-    assert len(editor.group(group)['route']) == 2 and warned(editor)
-    editor.tap_mark('offer')
-    route = editor.group(group)['route']
-    assert len(route) == 2 and off_the_road(editor, place(route[1])) < 2 and {point['formation'] for point in route} == {'On Road'}
+    assert len(editor.group(group)['route']) == 2 and editor.page.locator(OFFER).count() == 0
+    assert TEXTS['check.BAD_GROUND.town'].split('{type}')[1] not in editor.page.locator('#toast').text_content()
 
 
 def test_a_bridge_a_little_too_far_is_offered(desk):

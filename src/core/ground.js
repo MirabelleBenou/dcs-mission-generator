@@ -72,10 +72,17 @@ export function requireGround(terrain, category, point, { anyGround = false, ...
   throw new Refusal('BAD_GROUND', { ...who, why, x, y });
 }
 
+/** A terrain seen another way is made once: what is read of it and kept, as its railways, is kept with the object that was read. */
+const AS_SEA = new WeakMap(),
+  AS_LAND = new WeakMap(),
+  AS_SOUGHT = new WeakMap();
+
 /** The same ground, but for what `own` says of it. */
-function seenAs(terrain, own) {
+function seenAs(made, terrain, own) {
+  if (!terrain) return terrain;
   const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
-  return terrain && new Proxy(terrain, { get: read });
+  if (!made.has(terrain)) made.set(terrain, new Proxy(terrain, { get: read }));
+  return made.get(terrain);
 }
 
 /**
@@ -83,21 +90,22 @@ function seenAs(terrain, own) {
  * map.
  */
 export function takesAnything(terrain, category) {
-  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free');
-  return seenAs(terrain, { isBare: false, ground, slopeDeg: () => 0 });
+  const isShip = category === 'ship';
+  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : isShip ? 'water' : 'free');
+  return seenAs(isShip ? AS_SEA : AS_LAND, terrain, { isBare: false, ground, slopeDeg: () => 0 });
 }
 
 /**
- * What a search for a place reads. By hand too, the ground is looked at as it is, but that nothing is wrong with an airfield: the search
- * takes a place without fault when there is one.
+ * What a search for a place reads. By hand too, the ground is looked at as it is, but that nothing is wrong with an airfield, its slopes
+ * included: the search takes a place without fault when there is one.
  */
 export function forSearch(ctx) {
   if (!ctx.anyGround) return ctx;
-  const ground = (point) => {
-    const found = ctx.terrain.ground(point);
-    return found === 'airfield' ? 'free' : found;
-  };
-  return { ...ctx, anyGround: false, terrain: seenAs(ctx.terrain, { ground }) };
+  const { terrain } = ctx,
+    isField = (point) => terrain.ground(point) === 'airfield';
+  const ground = (point) => (isField(point) ? 'free' : terrain.ground(point));
+  const slopeDeg = (point) => (isField(point) ? 0 : terrain.slopeDeg(point));
+  return { ...ctx, anyGround: false, terrain: seenAs(AS_SOUGHT, terrain, { ground, slopeDeg }) };
 }
 
 /** Refuses a place outside of the map, for what is not on the ground. */

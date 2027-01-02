@@ -1250,6 +1250,8 @@
  "check.BAD_GROUND.outside": "{type} : hors de la carte.",
  "check.WATER_ON_ROUTE": "Eau sur les routes",
  "check.WATER_ON_ROUTE.wrong": "Du point {from} au point {to}, un groupe traverse l’eau.",
+ "check.LAND_ON_ROUTE": "Terre sur les routes",
+ "check.LAND_ON_ROUTE.wrong": "Du point {from} au point {to}, un groupe traverse la terre.",
  "check.NO_ROAD_PATH": "Chemins par la route",
  "check.FORCES_IN_SIGHT": "Deux forces en vue l’une de l’autre",
  "check.NO_ROAD_PATH.wrong": "Du point {from} au point {to} : pas de route, ou un grand détour.",

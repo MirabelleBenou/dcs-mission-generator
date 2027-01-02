@@ -11,7 +11,7 @@ import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, message, numberField, select } from '../../kit.js';
 import { localName } from '../../names.js';
-import { refusalText } from '../../refusals.js';
+import { groundText, refusalText } from '../../refusals.js';
 import { templateById } from '../../panels/templates/shelf.js';
 import { isInSight, language, map, showOnMap } from '../../rp.js';
 import { wayText } from '../../units.js';
@@ -55,7 +55,10 @@ export function laidInHand(app) {
   const country = countryNow(state, optionsOf(app)), parts = [state, terrain, ensemble, spot, side, country];
   if (!parts.every((part, i) => part === last.parts[i])) {
     const laid = laidAt(app.store, ensemble, spot, { side, country });
-    last = { parts, shown: { ensemble, spot, laid, side, country, texts: laidTexts(app.store, laid, { country }) } };
+    // what DCS takes nowhere, a vehicle in the water or a ship on the land: no button puts it there, and one of them is named
+    const barred = laid.units.find(({ why }) => why === 'water' || why === 'land');
+    const texts = [...laidTexts(app.store, laid, { country }), ...(barred ? [groundText(barred)] : [])];
+    last = { parts, shown: { ensemble, spot, laid, side, country, texts, isBarred: Boolean(barred) } };
   }
   return last.shown;
 }
@@ -126,7 +129,7 @@ export function ensembleOptions(app, chooseAnother) {
   const said = el('span', { class: isGood ? 'mg-ensemble-said' : 'mg-ensemble-said mg-wrong', role: 'status' },
     texts.join(' ') || t('ensemble.fits', { n: laid.units.length }));
   const put = button({ label: t(isWrong ? 'ensemble.placeAsIs' : 'ensemble.place'), primary: !isWrong, name: 'ensemble.place',
-    disabled: laid.isOff, onClick: () => placeIt(app) });
+    disabled: laid.isOff || shown.isBarred, onClick: () => placeIt(app) });
   put.classList.add('mg-stays');
   return [...first.slice(0, 2),
     numberField({ label: t('ensemble.heading'), name: 'ensemble.heading', value: spot.headingDeg, min: 0, max: 359, step: STEP_DEG,

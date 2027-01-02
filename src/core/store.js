@@ -4,27 +4,29 @@
 import { forSearch } from './ground.js';
 import { runOperation } from './ops/registry.js';
 import { Refusal } from './refusal.js';
-import { groupById } from './views.js';
 
 /** What goes where it is put by hand, and is warned of all the same. An airfield is a place like another. */
 const WARNED = ['forest', 'town', 'slope'];
+
+/** What the operations of a result say that they left as it was. */
+const leftBy = (result) => [result, ...(result.results ?? [])].flatMap(({ left = [] }) => left);
 
 /**
  * The first such thing that a search for a place would have refused, or null: what the screen warns of.
  * @returns {{ why: string, type: string } | null}
  */
-function unusualGround(tried, after, input) {
-  const refusals = tried.ok ? [tried, ...(tried.results ?? [])].flatMap(({ left = [] }) => left) : [tried.error];
-  const found = refusals.map((one) => (one.code === 'OPERATION_FAILED' ? one.params : one)).find(({ code }) => code === 'BAD_GROUND');
-  if (!found || !WARNED.includes(found.params.why)) return null;
-  const { why, type } = found.params;
-  if (type !== undefined) return { why, type };
-  // what is said of a point of a route names no type: that of its group
-  const groupId = found.id ?? input.groupId ?? input.operations?.[0].input.groupId
-    ?? after.changed.find(({ kind }) => kind === 'group')?.id;
-  const [first] = groupById(after.state, groupId)?.units ?? [];
-  return first ? { why, type: first.type } : null;
+function unusualGround(tried, done) {
+  const refusals = tried.ok ? leftBy(tried) : (tried.error.left ?? [tried.error]);
+  // what stayed, or went aside, is not where the search looked at it
+  const elsewhere = new Set([...leftBy(done), ...(done.aside ?? []).map(({ groupId }) => ({ kind: 'group', id: groupId }))].map(refKey));
+  for (const one of refusals.filter((refusal) => !elsewhere.has(refKey(refusal)))) {
+    const { code, params } = one.code === 'OPERATION_FAILED' ? one.params : one;
+    if (code === 'BAD_GROUND' && WARNED.includes(params.why)) return { why: params.why, type: params.type };
+  }
+  return null;
 }
+
+const refKey = ({ kind, id }) => `${kind} ${id}`;
 
 /**
  * @param {import('./state.js').State} first
@@ -63,7 +65,7 @@ export function createStore(first, { terrain = null, tables }) {
       return { ok: true, ...runOperation(ctx, op, input) };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      return { ok: false, error: { code: error.code, params: error.params } };
+      return { ok: false, error: { code: error.code, params: error.params, ...(error.left && { left: error.left }) } };
     }
   }
 
@@ -76,8 +78,9 @@ export function createStore(first, { terrain = null, tables }) {
     if (result.ok && isByHand && !strict) {
       // a group that the search would set aside is not set aside by hand: it is where the search would not have it
       const { nearbyM, ...there } = input;
-      // a leg across the water is let through without a word: the checks of the routes say it
-      Object.defineProperty(result, 'unusual', { get: () => unusualGround(search(from, op, there, { anyLeg: true }), result, there) });
+      // a point of a route is never a fault of the ground, and a leg across the water is said by the checks of the routes
+      const byHand = { anyLeg: true, anyPoint: true };
+      Object.defineProperty(result, 'unusual', { get: () => unusualGround(search(from, op, there, byHand), result) });
     }
     return result;
   }

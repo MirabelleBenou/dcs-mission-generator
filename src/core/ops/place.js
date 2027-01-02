@@ -107,7 +107,7 @@ export function eachOf(state, found, { allOrNothing = false, alone = false }, st
       left.push(...refs.map(({ kind, id }) => ({ kind, id, code: error.code, params: error.params })));
     }
   }
-  if (!done.length) throw refusal;
+  if (!done.length) throw Object.assign(refusal, { left });       // each reason, for who wants more than the first
   return { state: now, done, left };
 }
 

@@ -7,7 +7,7 @@ import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { groupOfUnit, groups } from '../../core/views.js';
 import { remove } from '../actions.js';
 import { copyAllButton, inSight } from './equipment/scope.js';
-import { act, tryTo } from './run.js';
+import { act, sayWarnings, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { stepBack } from '../held.js';
 import { t } from '../i18n.js';
@@ -78,20 +78,23 @@ const isStuck = (state, ref) => isSiteLocked(state, groupOfRef(state, ref).id);
 export function headingField(app, { headingDeg }, ref, label) {
   const refs = refsTogether(app.session, ref), input = deg => turnInput(app.store.state, refs, deg);
   if (isStuck(app.store.state, ref)) return note(t('lock.stays'));
-  let gesture = null;
+  let gesture = null, last = null;
   const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0,
     max: 359, unit: '°',
     onChange: deg => tryTo(app, 'rotate_objects', input(deg), 'op.turn') });
   const arrow = dial({ label: t('heading.turn'), name: `${ref.kind}.dial`, value: headingDeg,
     onTurn: deg => {
       gesture ??= app.session.gesture('op.turn');
-      gesture.update('rotate_objects', input(deg));
+      const result = gesture.update('rotate_objects', input(deg));
+      if (result.ok) last = result;
       number.querySelector('input').value = deg;
     },
     onChange: deg => {
-      if (gesture) gesture.commit();
-      else act(app, 'rotate_objects', input(deg), 'op.turn');
-      gesture = null;
+      if (gesture) {
+        gesture.commit();
+        sayWarnings([], last?.unusual);
+      } else act(app, 'rotate_objects', input(deg), 'op.turn');
+      gesture = last = null;
     } });
   return el('div', { class: 'mg-heading-field' }, number, arrow);
 }

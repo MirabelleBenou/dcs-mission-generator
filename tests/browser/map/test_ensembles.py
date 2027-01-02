@@ -13,6 +13,7 @@ MANY = 'missionGenerator.session.many.get()'
 GHOST = 'missionGenerator.session.tool.get().options.spot'
 AWAY = (40900, 9300)                                  # a little to the east
 SHORE = (40400, 2400)                                 # in the water, and the land is less than a kilometre away
+VILLAGE = (37600, 3700)
 # what the window of the templates keeps on the device
 KEPT = "JSON.parse(localStorage.getItem('templates_v1') ?? '[]')"
 
@@ -178,13 +179,18 @@ def test_when_nothing_around_takes_it_that_is_said_and_it_stays_where_it_was_sho
     assert desk.message() == TEXTS['ensemble.noRoom'] and desk.page.evaluate(GHOST) == before
 
 
-def test_it_goes_as_it_is_when_one_wants_it_and_the_checks_say_so(desk):
+def test_it_goes_as_it_is_in_a_village_when_one_wants_it_and_never_into_the_water(desk):
     fill(desk)
     circle(desk)
     keep(desk)
     desk.look(SEA, 14)
     desk.tap(SEA)
-    assert desk.page.locator('.mg-tools [name="ensemble.place"]').inner_text() == TEXTS['ensemble.placeAsIs']
+    put = desk.page.locator('.mg-tools [name="ensemble.place"]')
+    assert put.inner_text() == TEXTS['ensemble.placeAsIs'] and put.is_disabled()
+    assert TEXTS['check.BAD_GROUND.water'].split('{type}')[1] in says(desk)
+    desk.look((VILLAGE[0] + 600, VILLAGE[1] + 600), 14)          # not where the last tap was, which would be a second tap on it
+    desk.tap(VILLAGE)
+    assert put.inner_text() == TEXTS['ensemble.placeAsIs'] and put.is_enabled()
     press(desk, 'place')
     assert len(standing(desk)) == 7
     assert 'BAD_GROUND' in [check['code'] for check in desk.ask('check_mission')['findings']]

@@ -1250,6 +1250,8 @@
  "check.BAD_GROUND.outside": "{type}: off the map.",
  "check.WATER_ON_ROUTE": "Water on the routes",
  "check.WATER_ON_ROUTE.wrong": "From point {from} to point {to}, a group crosses water.",
+ "check.LAND_ON_ROUTE": "Land on the routes",
+ "check.LAND_ON_ROUTE.wrong": "From point {from} to point {to}, a group crosses land.",
  "check.NO_ROAD_PATH": "Ways by road",
  "check.FORCES_IN_SIGHT": "Two forces in sight of each other",
  "check.NO_ROAD_PATH.wrong": "From point {from} to point {to}: no road, or a long way round.",

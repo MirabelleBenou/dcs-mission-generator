@@ -73,7 +73,7 @@ def test_what_needs_the_ground_says_that_nobody_knows_it(online):
     mission.select('group', fly_from(mission, page.evaluate(BASE)))
     unseen = {one['code'] for one in page.evaluate("missionGenerator.store.run('check_mission', {}, 'x').notLooked")
               if one['why'] == 'noGround'}
-    assert unseen == {'RUNWAY_SHORT', 'BAD_GROUND', 'WATER_ON_ROUTE', 'NO_ROAD_PATH'}
+    assert unseen == {'RUNWAY_SHORT', 'BAD_GROUND', 'WATER_ON_ROUTE', 'LAND_ON_ROUTE', 'NO_ROAD_PATH'}
     page.locator('.mg-commands [name=view3d]').click()
     page.locator('.mg-3d-notes', has_text=mission.text('view3d.lack.relief.flat')).wait_for()
 

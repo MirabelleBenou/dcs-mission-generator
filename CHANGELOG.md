@@ -26,6 +26,7 @@ Between two releases, the page shows its build number at the foot of the panel â
   ground is unusual and shows the closest free place. Vehicles in the water and ships on land are still refused, as in the DCS editor.
 - **Several groups moved together keep their distances**, whatever the ground.
 - **Units on an airfield** are no longer reported by the checks.
+- **A ship that would cross land** is now reported by the checks.
 
 ## MG-V0.13.1 â€” 2027-01-02
 
