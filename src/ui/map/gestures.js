@@ -16,6 +16,7 @@ import { groupOfRef } from '../titles.js';
 import { wayText } from '../units.js';
 import { spoken } from '../words.js';
 import { baseDrag } from './bases.js';
+import { turnInput } from './handles.js';
 import { refuseAndOffer } from './offer.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
@@ -183,8 +184,7 @@ function targetMove({ store }, id) {
 
 function turning(state, ref) {
   const at = thingOf(state, ref), refs = refsOf(state, ref);
-  const pivot = refs.length > 1 ? 'together' : 'each';
-  const inputOf = deg => ({ refs, pivot, headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
+  const inputOf = deg => turnInput(state, refs, normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG));
   return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),
     inputBy: byDeg => inputOf(at.headingDeg + byDeg) };
 }

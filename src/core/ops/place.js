@@ -179,7 +179,8 @@ export function moveGroup(ctx, state, ref, by, route) {
     shift = (t) => assign(t, added(placeOf(t), by));
   const result =
     rest.length && (route === 'keep' || (route === 'loop' && !goesRound(state, placement)))
-      ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest])
+      // the route stays: a group of ships turns with its first leg, which now leaves from elsewhere
+      ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest], { swing: true })
       : shiftGroup(ctx, placement, by, { toRoads: route === 'loop' });
   requireStands(ctx, result.table, category);
   return saved(state, placement, result);

@@ -107,7 +107,7 @@ export const turnIntoWind = defineOp({
   touches: true,
   summary:
     'Sends a group of ships into the wind from where it is, fast enough for the deck of its first ship to have some 25 knots of it; ' +
-    'straight ahead when there is none. Its route becomes one leg, as long as the water lets it be.',
+    'straight ahead when there is none. Its route becomes one leg, as long as the water lets it be, and its ships turn with it.',
   input: fields({ groupId: ID }),
   refuses: [
     REFUSALS.notFound,
@@ -128,7 +128,7 @@ export const turnIntoWind = defineOp({
     if (!end) throw new Refusal('BAD_GROUND', { why: 'land', type, x, y });
     const speedKmh = speedIntoWind(ctx.tables, type, wind.speedKmh),
       point = waypoint(ctx, placement, { pos: end, speedKmh });
-    const { table: next } = putRoute(ctx, placement, [assign(start, { speed: get(point, 'speed') }), point]);
+    const { table: next } = putRoute(ctx, placement, [assign(start, { speed: get(point, 'speed') }), point], { swing: true });
     const state = saveGroup(ctx.state, placement, next);
     return { state, changed: [{ kind: 'group', id: groupId }], route: groupById(state, groupId).route };
   },

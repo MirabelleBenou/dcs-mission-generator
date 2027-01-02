@@ -1,5 +1,6 @@
 /** The handles of the chosen group, in edit mode: its waypoints, a "+" between two of them, and the one that turns it. */
 import { roadLegs } from '../../core/route.js';
+import { groupById } from '../../core/views.js';
 import { map } from '../rp.js';
 import { pointRef } from '../held.js';
 import { t } from '../i18n.js';
@@ -12,11 +13,22 @@ const HEADING_PX = 74, BEYOND_PX = 46, FARTHEST_PX = 260;
 const ROOM_FOR_INSERT_PX = 90;
 /** Closer than that, a mark hides the other from the finger. */
 export const COVERED_PX = 26;
+const HIDDEN_PX = 44;                          // the width of the handle for a finger
 
-/** Can its heading be set? DCS takes that of a group with a route from its first leg, unless it starts from the ground as an aircraft. */
-export function canTurn({ category, route }) {
-  if (category === 'static') return true;
-  return category === 'vehicle' && route.length < 2;
+/**
+ * Can its heading be set? DCS takes that of a group with a route from its first leg, unless it starts from the ground as an aircraft. A
+ * group of ships turns its route with it. `isAlone`: one of its units is in hand by itself.
+ */
+export function canTurn({ category, route }, isAlone = false) {
+  if (category === 'static' || (category === 'ship' && !isAlone)) return true;
+  return (category === 'vehicle' || category === 'ship') && route.length < 2;
+}
+
+/** What `rotate_objects` takes to turn what is in hand. The routes go along when all those that are there are of ships. */
+export function turnInput(state, refs, headingDeg) {
+  const routed = refs.filter(({ kind }) => kind === 'group').map(({ id }) => groupById(state, id)).filter(({ route }) => route.length > 1);
+  const isLed = routed.length > 0 && routed.every(({ category }) => category === 'ship');
+  return { refs, pivot: refs.length > 1 ? 'together' : 'each', headingDeg, ...(isLed && { route: 'turn' }) };
 }
 
 /** Where a new point goes in a leg: halfway along the road, or halfway. */
@@ -75,10 +87,20 @@ export function handleLayer() {
     return Math.round(Math.min(Math.max(HEADING_PX, edge + BEYOND_PX), FARTHEST_PX));
   };
 
-  const heading = ({ view, side }, { selection, touch, contours }) => {
+  /** A group of ships looks along its first leg: its handle goes past the « + » and the points that it would hide. */
+  const clearOf = ({ x, y }, angle, reached, marks) => {
+    const taken = marks.map(([, { at }]) => map().latLngToContainerPoint(at));
+    const hides = far => taken.some(mark => mark.distanceTo([x + far * Math.sin(angle), y - far * Math.cos(angle)]) < HIDDEN_PX);
+    let far = reached;
+    while (far < FARTHEST_PX && hides(far)) far += 8;
+    return far;
+  };
+
+  const heading = ({ view, side }, { selection, touch, contours }, marks) => {
     const thing = view.units.find(({ id }) => selection.kind === 'unit' && id === selection.id) ?? view;
     const turnDeg = Math.round(thing.headingDeg + northDeg(thing)), angle = turnDeg * Math.PI / 180;
-    const { x, y } = map().latLngToContainerPoint(where(thing).at), far = reach({ x, y }, angle, contours.at(-1));
+    const { x, y } = map().latLngToContainerPoint(where(thing).at);
+    const far = clearOf({ x, y }, angle, reach({ x, y }, angle, contours.at(-1)), marks);
     const line = `<i class="mg-stem mg-${side}" style="height:${far}px"></i>`;
     const spot = [x + far * Math.sin(angle), y - far * Math.cos(angle)];
     return [['heading', { at: map().containerPointToLatLng(spot), html: line + headingLook(side).html, size: 44, grip: 'heading', turnDeg,
@@ -101,17 +123,19 @@ export function handleLayer() {
 
   return {
     draw(scene) {
-      const { selected, editing, tool, gesturing, many } = scene;
+      const { selected, selection, editing, tool, gesturing, many } = scene;
       if (editing && tool.options.from) return layer.draw(new Map([start(tool.options)]));
       const isGathering = Boolean(tool.options.several && tool.options.circle);      // the circle has handles of its own
       if (editing && many.size && tool.name === 'choose') return layer.draw(new Map(isGathering ? [] : several(scene)));
       const group = editing && tool.name === 'choose' && selected?.kind === 'group' ? selected : null;
       if (!group) return layer.draw(new Map());
       if (scene.lockedInHand) return layer.draw(new Map(points(group, scene)));
+      // the « + » is not shown while the hand moves, and the handle stays as far all the same
+      const shown = points(group, scene), between = inserts(group, scene);
       return layer.draw(new Map([
-        ...points(group, scene),
-        ...(gesturing ? [] : inserts(group, scene)),
-        ...(canTurn(group.view) && !tool.options.addPoints ? heading(group, scene) : []),
+        ...shown,
+        ...(gesturing ? [] : between),
+        ...(canTurn(group.view, selection.kind === 'unit') && !tool.options.addPoints ? heading(group, scene, [...shown, ...between]) : []),
       ]));
     },
   };

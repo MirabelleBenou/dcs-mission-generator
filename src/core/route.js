@@ -4,9 +4,11 @@
  * has either a fixed speed, from which its hour follows, or a fixed hour, from which its speed follows.
  */
 import { assign, fromJS, get, isTable, keys, list, relist, setIn } from './lua.js';
-import { distance, headingTo, radians } from './geo.js';
+import { degrees, distance, headingTo, radians, turn } from './geo.js';
 import { landOnLeg, requireGround, requireInside, waterOnLeg } from './ground.js';
 import { mapUnits } from './edit.js';
+import { translated } from './dictionary.js';
+import { hullOf, requireHull } from './hulls.js';
 import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
 import { Refusal } from './refusal.js';
@@ -38,6 +40,8 @@ const LOOP_M = 300;
 /** A point « On Road » that is further than this from its road is a place across country, and is left there. */
 export const NEAR_ROAD_M = 600;
 const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId', 'padId'];
+/** Two points closer than this make no leg that a heading could be read from. */
+const NO_LEG_M = 1;
 
 /** The tables of the points of a group. */
 export function pointsOf(table) {
@@ -299,9 +303,10 @@ function requireRoute({ terrain }, category, before, points) {
  * @param {{ terrain: object | null }} ctx
  * @param {{ table: object, category: string }} placement
  * @param {object[]} points  the tables of the points, the start first
+ * @param {{ swing?: boolean }} [how]  the route was changed by hand: a group of ships turns with its first leg (see `swung`)
  * @returns {{ table: object, legs: object[] }}
  */
-export function putRoute(ctx, { table, category }, points) {
+export function putRoute(ctx, { table, category }, points, { swing = false } = {}) {
   const before = pointsOf(table),
     legs = legsOf(points, ctx.terrain);
   requireRoute(ctx, category, before, points);
@@ -312,7 +317,64 @@ export function putRoute(ctx, { table, category }, points) {
   const [moved, turned] = [0, 1].map((i) => !timed[i] !== !before[i] || (timed[i] && !sameLook(timed[i], before[i], ['x', 'y'])));
   if (moved) next = assign(next, placeOf(timed[0]));
   if (get(timed[0], 'ETA') !== get(before[0], 'ETA')) next = assign(next, { start_time: get(timed[0], 'ETA') });
-  return { table: moved || turned ? aimed(next, category) : next, legs };
+  const isFleet = swing && category === 'ship',
+    placed = isFleet ? swung(next, before, timed) : next,
+    // a point that was put on the start gives no heading: the ships keep theirs, which the next leg is measured from
+    isAimed = (moved || turned) && !(isFleet && timed.length > 1 && firstLeg(timed) === null),
+    done = isAimed ? aimed(placed, category) : placed;
+  if (placed !== next) requireSwing(ctx, table, done);
+  return { table: done, legs };
+}
+
+/** The heading of the first leg of these points, or null when there is none. */
+function firstLeg([start, next]) {
+  if (!next) return null;
+  const from = placeOf(start),
+    to = placeOf(next);
+  return distance(from, to) < NO_LEG_M ? null : headingTo(from, to);
+}
+
+/**
+ * The table of a group of ships whose first leg takes another heading: they turn with it, as one piece, around the first one, and by as
+ * much. Without a former leg, by what the first ship has to turn: a file whose headings do not follow its route does not jump.
+ */
+function swung(table, before, points) {
+  const heading = firstLeg(points),
+    [lead] = list(get(table, 'units')),
+    headingOf = (unit) => degrees(get(unit, 'heading') ?? 0);
+  if (heading === null) return table;
+  const byDeg = heading - (firstLeg(before) ?? headingOf(lead)),
+    pivot = placeOf(lead);
+  if (Math.abs(byDeg) < 1e-9) return table;
+  return mapUnits(table, (unit) => ({ ...turn(placeOf(unit), pivot, byDeg), ...headingFields('ship', headingOf(unit) + byDeg) }));
+}
+
+/** Why the hull of a ship does not fit where it is, or null. */
+function misfit(ctx, unit) {
+  try {
+    requireHull(ctx, hullOf(unit));
+    return null;
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    return error;
+  }
+}
+
+/**
+ * Refuses a turn that puts a ship on land: BAD_GROUND, `why` swing, with its name (OUTSIDE_THEATRE off the map). One that did not fit where
+ * it was, in a harbour or by a coast that we only know roughly, is no reason.
+ * @param {object} before  the table of the group before it turned
+ * @param {object} after  the same, turned
+ */
+export function requireSwing(ctx, before, after) {
+  const was = new Map(list(get(before, 'units')).map((unit) => [get(unit, 'unitId'), unit]));
+  for (const unit of list(get(after, 'units'))) {
+    const unitId = get(unit, 'unitId'),
+      refused = misfit(ctx, unit);
+    if (!refused || misfit(ctx, was.get(unitId))) continue;
+    if (refused.code !== 'BAD_GROUND') throw refused;
+    throw new Refusal('BAD_GROUND', { why: 'swing', name: translated(ctx.state, get(unit, 'name')), unitId, ...placeOf(unit) });
+  }
 }
 
 /**

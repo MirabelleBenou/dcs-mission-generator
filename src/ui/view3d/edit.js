@@ -146,8 +146,9 @@ export class Editing {
   /** What the handle turns, or null. */
   turning() {
     const { view, app } = this, { held, chosen, mates, place } = view;
-    if (!this.isChoosing || !chosen || !canTurn(held.group) || isSiteLocked(app.store.state, held.group.id)) return null;
-    const thing = held.level === 'unit' ? chosen.view : held.group, { x, z } = toView(place.centre, thing);
+    const isAlone = held?.level === 'unit';
+    if (!this.isChoosing || !chosen || !canTurn(held.group, isAlone) || isSiteLocked(app.store.state, held.group.id)) return null;
+    const thing = isAlone ? chosen.view : held.group, { x, z } = toView(place.centre, thing);
     if (!mates.length || !view.camera.ground.table.holds(x, z)) return null;
     const [east, south, radiusM] = view.marks().ring, way = headingWay(thing.headingDeg), aside = [x - east, z - south];
     const along = aside[0] * way[0] + aside[1] * way[1], within = radiusM ** 2 - aside[0] ** 2 - aside[1] ** 2 + along ** 2;

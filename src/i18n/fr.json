@@ -596,6 +596,7 @@
  "refusal.BAD_GROUND.airfield": "Refusé : une unité serait sur un aérodrome.",
  "refusal.BAD_GROUND.slope": "Refusé : la pente est trop forte.",
  "refusal.BAD_GROUND.land": "Refusé : un navire reste sur l’eau.",
+ "refusal.BAD_GROUND.swing": "Refusé : en tournant, {name} toucherait la terre.",
  "refusal.OUTSIDE_THEATRE": "Refusé : hors de la carte.",
  "refusal.NOT_FOUND": "Introuvable : cet objet n’est plus dans la mission.",
  "refusal.NOT_FOUND.airbase": "Base introuvable.",
@@ -802,6 +803,7 @@
  "choose.startOnly": "Le glisser ne déplace que son départ : le reste de la route ne bouge pas.",
  "choose.onRoute": "Il suit sa route, son cap vient d’elle : tournez-le par le point 1.",
  "choose.onRoute.tied": "Il suit sa route, son cap vient d’elle.",
+ "choose.onRoute.ship": "Glissez sa poignée : le groupe et sa route tournent ensemble.",
  "choose.parked": "Au parking : glissez-le sur une autre place ou un autre aérodrome.",
  "choose.parked.in3d": "Au parking de sa base : tirez-le sur une autre.",
  "choose.unit.parked": "Glissez cet appareil sur une autre place de l’aérodrome.",
@@ -1592,6 +1594,7 @@
  "formation.heading": "Cap du groupe",
  "formation.help": "La formation du départ. Celle de chaque point se choisit dans la route.",
  "formation.onRoute": "La formation du départ. En route, DCS oriente le groupe le long du chemin.",
+ "formation.onRoute.ship": "La formation du départ. Le cap tourne le groupe et sa route.",
 
  "heading.turn": "Tourner",
 

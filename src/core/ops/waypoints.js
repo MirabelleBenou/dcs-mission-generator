@@ -47,7 +47,7 @@ function saveRoute(ctx, { placement, points: before }, points, extra = {}) {
   // a flight that starts in the air needs somewhere to fly to, unless the file had it so
   if (points.length < 2 && before.length > 1 && isAircraft(placement.category) && !isParked(placement.table))
     throw new Refusal('FEW_POINTS', { minimum: 1 });
-  const { table, legs } = putRoute(ctx, placement, points),
+  const { table, legs } = putRoute(ctx, placement, points, { swing: true }),
     groupId = get(table, 'groupId'),
     ref = { kind: 'group', id: groupId };
   const state = saveGroup(ctx.state, placement, table);

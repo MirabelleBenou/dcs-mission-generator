@@ -2,7 +2,7 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { backOnRoads, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
+import { backOnRoads, headingFields, isParked, isTied, pointsOf, putRoute, requireSwing } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { USUAL_SHIP_SPACING_M } from '../ships.js';
 import { groupById } from '../views.js';
@@ -29,6 +29,12 @@ function requireOwnHeading(state, groupId, ref) {
   if (category !== 'static' && route.length > 1 && !OWN_HEADING.includes(route[0].type)) throw new Refusal('HEADING_FROM_ROUTE', ref);
 }
 
+/** What turned still stands where it is. A ship that did not fit before does not stop its group from turning. */
+function requireTurned(ctx, before, after, category) {
+  if (category === 'ship') requireSwing(ctx, before, after);
+  else requireStands(ctx, after, category);
+}
+
 function turnGroup(ctx, state, ref, pivot, byDeg, { route = null, shift = { x: 0, y: 0 } } = {}) {
   const placement = findGroup(state, ref.id),
     { table, category } = placement;
@@ -48,12 +54,12 @@ function turnGroup(ctx, state, ref, pivot, byDeg, { route = null, shift = { x: 0
       stays = (point, i) => isTied(point) || (i > 0 && route === 'loop' && !isLoop),
       way = points.map((point, i) => (stays(point, i) ? point : turned(point)));
     const { table: led } = putRoute(ctx, { table: next, category }, isLoop ? backOnRoads(ctx.terrain, way) : way);
-    requireStands(ctx, led, category);
+    requireTurned(ctx, table, led, category);
     return saveGroup(state, placement, led);
   }
   next = setIn(next, ['route', 'points', 1], turned(points[0]));
   if (category === 'static') next = setIn(next, ['heading'], get(next, 'units', 1, 'heading'));
-  requireStands(ctx, next, category);
+  requireTurned(ctx, table, next, category);
   return saveGroup(state, placement, next);
 }
 
@@ -64,12 +70,10 @@ function turnUnit(ctx, state, ref, pivot, byDeg) {
   if (category === 'static') return turnGroup(ctx, state, { kind: 'group', id: groupId }, pivot, byDeg);
   requireOwnHeading(state, groupId, ref);
   if (isParked(table)) throw new Refusal('PARKED', ref);
-  const heading = degrees(get(unitIn(table, ref.id), 'heading') ?? 0) + byDeg;
-  return saveGroup(
-    state,
-    placement,
-    mapUnits(table, (unit) => (get(unit, 'unitId') === ref.id ? headingFields(category, heading) : null)),
-  );
+  const heading = degrees(get(unitIn(table, ref.id), 'heading') ?? 0) + byDeg,
+    next = mapUnits(table, (unit) => (get(unit, 'unitId') === ref.id ? headingFields(category, heading) : null));
+  if (category === 'ship') requireSwing(ctx, table, next);
+  return saveGroup(state, placement, next);
 }
 
 /** A round zone looks the same from everywhere: only its place can change. */

@@ -11,6 +11,7 @@ import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { stepBack } from '../held.js';
 import { t } from '../i18n.js';
+import { canTurn, turnInput } from '../map/handles.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
 import { offerBase } from './equipment/start.js';
 import { isSiteLocked, refsTogether } from '../sets.js';
@@ -30,9 +31,6 @@ const canGrow = category => category === 'vehicle' || category === 'ship';
 
 // ---- how they stand
 
-/** On a route, DCS turns the group along the road: its heading is then not for us to give. */
-const headingIsFree = ({ route, category }) => category === 'static' || route.length <= 1;
-
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function formationSection(app, group) {
   const { formation = null, spacingM = group.category === 'ship' ? USUAL_SHIP_SPACING_M : USUAL_SPACING_M } = group.meta ?? {},
@@ -49,8 +47,14 @@ export function formationSection(app, group) {
         numberField({ label: t('formation.spacing', { unit: length.unit }), name: 'group.spacing', bare: true,
           value: length.shown(spacingM), min: Math.ceil(length.shown(MIN_SPACING_M)), max: length.shown(MOST_SPACING_M[group.category]),
           onChange: typed => arrange({ spacingM: Math.max(MIN_SPACING_M, length.kept(typed)) }) }),
-        headingIsFree(group) && headingField(app, group, { kind: 'group', id: group.id }, t('formation.heading'))),
-      note(t(headingIsFree(group) ? 'formation.help' : 'formation.onRoute'))] });
+        canTurn(group) && headingField(app, group, { kind: 'group', id: group.id }, t('formation.heading'))),
+      note(t(helpOf(group)))] });
+}
+
+/** On a route, DCS turns the group along the road; a group of ships takes its route along when it is turned. */
+function helpOf(group) {
+  if (!canTurn(group)) return 'formation.onRoute';
+  return group.category === 'ship' && group.route.length > 1 ? 'formation.onRoute.ship' : 'formation.help';
 }
 
 /** Four units laid out, seen from above, the front at the top. */
@@ -72,8 +76,7 @@ const isStuck = (state, ref) => isSiteLocked(state, groupOfRef(state, ref).id);
 
 /** A heading, as a number and as an arrow to turn. The map follows the arrow; letting go is one step of undo. A set turns as one. */
 export function headingField(app, { headingDeg }, ref, label) {
-  const refs = refsTogether(app.session, ref), pivot = refs.length > 1 ? 'together' : 'each';
-  const input = deg => ({ refs, pivot, headingDeg: deg });
+  const refs = refsTogether(app.session, ref), input = deg => turnInput(app.store.state, refs, deg);
   if (isStuck(app.store.state, ref)) return note(t('lock.stays'));
   let gesture = null;
   const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0,
@@ -202,7 +205,7 @@ function unitSettings(app, group, unit) {
   return [
     options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options,
       categories: category === 'static' ? buildingCategories() : unitCategories(), onChange: type => set({ type }, 'op.type') }),
-    !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
+    !flies && canTurn(group, true) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
     flies && standNote(app, group, unit),
     flies && units.length > 1 && copyAllButton(app, group, unit),

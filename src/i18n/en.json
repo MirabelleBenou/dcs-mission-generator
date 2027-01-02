@@ -596,6 +596,7 @@
  "refusal.BAD_GROUND.airfield": "Refused: a unit would be on an airfield.",
  "refusal.BAD_GROUND.slope": "Refused: the slope is too steep.",
  "refusal.BAD_GROUND.land": "Refused: a ship stays on the water.",
+ "refusal.BAD_GROUND.swing": "Refused: turning would put {name} on land.",
  "refusal.OUTSIDE_THEATRE": "Refused: off the map.",
  "refusal.NOT_FOUND": "Not found: this object is no longer in the mission.",
  "refusal.NOT_FOUND.airbase": "Airfield not found.",
@@ -802,6 +803,7 @@
  "choose.startOnly": "Dragging it moves its start only: the rest of the route stays.",
  "choose.onRoute": "Its heading comes from its route: turn it with point 1.",
  "choose.onRoute.tied": "Its heading comes from its route.",
+ "choose.onRoute.ship": "Drag its handle: the group and its route turn together.",
  "choose.parked": "Parked: drag it to another stand or another airfield.",
  "choose.parked.in3d": "On the parking of its base: drag it to another one.",
  "choose.unit.parked": "Drag this aircraft to another stand of this airfield.",
@@ -1592,6 +1594,7 @@
  "formation.heading": "Heading of the group",
  "formation.help": "The formation at the start. That of each point is chosen in the route.",
  "formation.onRoute": "The formation at the start. On a route, DCS turns the group along the way.",
+ "formation.onRoute.ship": "The formation at the start. The heading turns the group and its route.",
 
  "heading.turn": "Turn",
 

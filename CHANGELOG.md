@@ -17,6 +17,8 @@ Between two releases, the page shows its build number at the foot of the panel â
   aircraft takes the one that you tap, and the others those that follow.
 - **A parked flight moves from stand to stand**, whole or one aircraft at a time. An aircraft dropped on the stand of another one of its
   flight swaps with it.
+- **Ships keep their formation when their route turns.** The escort stays where it was around the first ship.
+- **A group of ships has a handle**, on the map and in 3D. It turns the group and its route together.
 
 ## MG-V0.13.1 â€” 2027-01-02
 

@@ -36,6 +36,7 @@ PARTS = ['''
     test_parts.py
     view3d/test_flotilla.py view3d/test_preview.py view3d/test_slide.py
 ''', '''
+    map/test_formation.py
     map/test_gestures.py
     map/test_hand.py
     map/test_map.py

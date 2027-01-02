@@ -270,3 +270,30 @@ def test_an_ensemble_stands_there_before_it_is_put(page_with):
     view.page.mouse.click(*middle)
     bar.locator('[name="ensemble.place"]').click()
     assert len(view.groups()) > before + 10
+
+
+@pytest.mark.parametrize('finger', [False, True], ids=['mouse', 'finger'])
+def test_in_3d_too_the_handle_of_ships_turns_them_with_their_route(page_with, finger):
+    view = page_with(*(1024, 768) if finger else (), touch=finger)
+    x, y = 40400, -1500
+    ships = view.run('add_ships', side='blue', country='USA', pos={'x': x, 'y': y}, route=[{'pos': {'x': x + 2500, 'y': y}}],
+                     units=[{'type': 'PERRY', 'pos': {'x': x, 'y': y}}, {'type': 'PERRY', 'pos': {'x': x - 600, 'y': y}}])['groupId']
+    view.select('group', ships)
+    view.look((x, y))
+    view.open().press('north')
+    (foot_x, foot_y), handle = view.foot(), view.handle()
+    to = (foot_x + math.dist((foot_x, foot_y), handle), foot_y)
+    if finger:
+        view.fingers('touchStart', handle)
+        for step in range(1, 5):
+            view.fingers('touchMove', (handle[0] + (to[0] - handle[0]) * step / 4, handle[1] + (to[1] - handle[1]) * step / 4))
+        view.fingers('touchEnd')
+    else:
+        view.press_at(*handle)
+        view.move(*to)
+        view.release()
+    (lead, escort), route = view.still().places(ships), view.run(
+        'get_object', ref={'kind': 'group', 'id': ships}, parts=['route'])['object']['route']
+    assert lead == (x, y) and math.dist(escort, (x, y - 600)) < 1 and math.dist((route[1]['x'], route[1]['y']), (x, y + 2500)) < 1
+    view.press('undo')
+    assert view.places(ships) == [(x, y), (x - 600, y)]

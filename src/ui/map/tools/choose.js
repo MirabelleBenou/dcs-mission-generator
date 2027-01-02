@@ -176,17 +176,23 @@ function textFor(app, { point }, { level, group }, addPoints) {
   if (level === 'unit' && !app.view3d && isAircraft(group.category) && isParked(group) && route[0].airbaseId !== null) {
     return t(units.length > 1 && isSeenClose(app, group) ? 'choose.unit.parked' : 'choose.parked');
   }
-  if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
+  if (level === 'unit') return t(canTurn(group, true) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
   if (level === 'group' && parked) {
     const padId = group.route[0]?.padUnitId;
     if (padId && groupOfUnit(state, padId)?.category === 'ship') return t('choose.onDeck');
     return t(app.view3d ? 'choose.parked.in3d' : 'choose.parked');
   }
   const drag = level === 'site' ? t('choose.dragSite') : units.length > 1 && t('choose.dragGroup');
-  const turn = onRoute && t(isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute');
+  const turn = onRoute && t(routeHelp(group));
   // a column that does not go round keeps its way: a drag moves where it sets off from, and nothing else
   const startOnly = onRoute && !isAircraft(group.category) && !goesRound(state, findGroup(state, group.id)) && t('choose.startOnly');
   return [drag, turn, startOnly].filter(Boolean).join(' ') || t('choose.drag');
+}
+
+/** What is said of the heading of a group on its route; a group of ships turns it with its handle. */
+function routeHelp({ category, route }) {
+  if (category === 'ship') return 'choose.onRoute.ship';
+  return isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute';
 }
 
 /** « Base… »: where the flight starts and comes back, or, with its last point in hand, where it comes down. */
