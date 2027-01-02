@@ -47,3 +47,17 @@ def test_the_handle_of_a_group_of_ships_turns_it_with_its_route_and_a_column_on_
     editor.ask('add_waypoint', groupId=tanks, point={'pos': {'x': FIELD[0] + 1500, 'y': FIELD[1]}})
     editor.look(FIELD, 13)
     assert TEXTS['choose.onRoute'] in words.inner_text() and editor.mark('heading').count() == 0
+    alone = editor.ask('add_ships', side='blue', country='USA', pos={'x': SEA[0] - 1500, 'y': SEA[1]}, units=[{'type': 'PERRY'}])
+    editor.choose('unit', alone['unitIds'][0])                                     # a ship in hand with no route: as a vehicle
+    editor.look((SEA[0] - 1500, SEA[1]), 13)
+    assert editor.mark('heading').count() == 1
+    editor.choose('group', group)
+    head = editor.page.locator('[data-fold="group.formation"] .ui-fold-head').first
+    if editor.finger and not head.is_visible():                                    # on a small screen, the card is to be opened
+        editor.page.locator('[name="choose-details"]').click()
+    head.click()                                                                   # the section is folded
+    field = editor.page.locator('[name="group.heading"]')
+    assert editor.page.get_by_text(TEXTS['formation.onRoute.ship']).count() == 1
+    field.fill('90')                                                               # the field turns the route as the handle does
+    field.press('Enter')
+    as_placed(editor, group, 90)
