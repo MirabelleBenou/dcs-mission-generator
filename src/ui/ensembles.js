@@ -137,9 +137,9 @@ const ownerIn = (state, { side, country }) => (own, category, types) => {
 export const givenFor = (state, { side, country }) => ({ side, country, countryOf: ownerIn(state, { side, country }),
   layersAt: layersAt(state.theatre, newId) });
 
-/** Where all of it would stand. @param {{ x: number, y: number, headingDeg: number }} spot */
-export const laidAt = ({ state, terrain }, ensemble, spot, whose) => layOut(ensemble, spot, givenFor(state, whose),
-  { state, terrain, tables: loadTables() });
+/** Where all of it would stand; by hand, nothing is wrong with an airfield. @param {{ x: number, y: number, headingDeg: number }} spot */
+export const laidAt = ({ state, terrain, lookedAt = terrain }, ensemble, spot, whose) => layOut(ensemble, spot, givenFor(state, whose),
+  { state, terrain: lookedAt, tables: loadTables() });
 
 const WHY_ORDER = ['water', 'land', 'building', 'town', 'forest', 'slope', 'airfield', 'taken'];
 

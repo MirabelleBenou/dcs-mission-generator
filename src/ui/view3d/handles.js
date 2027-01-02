@@ -60,7 +60,7 @@ export function createHandles({ hold, nudge, take }) {
         const { x, z } = toView(centre, point);
         return camera.toScreen([x, camera.ground.heightAt(x, z) * camera.stretch, z]);
       };
-      for (const [mark, point] of [[refused, offer?.from], [offered, offer?.to]]) {
+      for (const [mark, point] of [[refused, offer?.isThere ? null : offer?.from], [offered, offer?.to]]) {
         const spot = point && spotOf(point);
         mark.hidden = !spot || spot[2] <= 0;
         if (!mark.hidden) put(mark, spot, mark === offered ? ' translate(-50%, -100%)' : ' translate(-50%, -50%)');

@@ -7,7 +7,7 @@ This page is the contract between the parts of Mission Generator. A change here 
 1. **The mission file is the source of truth.** The page never copies a mission into a model of its own. It reads the Lua tables of the `.miz` into immutable trees that remember where each value sits in the original text.
 2. **What was not touched comes out byte for byte.** An edit rebuilds only the tables on its path; everything else is copied from the original text. What the tool cannot edit is kept, and listed.
 3. **Every change is a named operation.** The screen, the generator, and later a language model call the same ones. One operation is one step of undo; a batch is all or nothing, and one step.
-4. **Refuse or warn.** Refuse what DCS refuses, deletes or silently turns into something else, and a unit placed on impossible ground. Warn about the rest.
+4. **Refuse or warn.** Refuse what DCS refuses, deletes or silently turns into something else, its editor included: a vehicle in the water, a ship on the land. Warn about the rest. Where the page chooses the places itself (the generator, the assistant), it keeps to ground that is fit, and its operations refuse the other.
 5. **The core has no screen.** `src/core`, `src/terrain`, `src/engine` and `src/export` never read the DOM, the clock or `Math.random`. They run in Node as well as in the page, and give the same result for the same input.
 6. **It works alone.** The page is one HTML file. The Ready Room adds (a mission to start from, a place to hand things in), it is never needed.
 
@@ -149,6 +149,8 @@ defineOp({ name, summary, input /* JSON Schema */, refuses: [{ code, when }], ru
 
 An operation that changes a group marks it `touched`. One that adds a group takes a `meta` (`source`, `role`, `template`, `level`, `threatPoints`, `why`…) for `meta.groups`; without it the group is `placed`. What is new is checked against the ground when there is a terrain; without one, nothing is refused and `check` says that nobody looked.
 
+**By hand** (`ctx.anyGround`), the ground refuses only what the editor of DCS refuses: off the map, a vehicle or an object in the water, a ship on the land, ships that would turn onto it. Houses, a wood, a slope and an airfield take what is put there, and a leg may cross the water or the land (the checks of the routes say it). Without it, an operation refuses all that is not fit. One place decides: `openMission` calls `store.byHand()`, and every operation that the store then runs is a gesture of the person, but with `{ strict: true }` (the batch of the generator); `set_life` refuses as ever. The result of such a gesture says in `unusual`, `{ why, type }`, what a search would have refused for houses, a wood or a slope; it is worked out only when read, and an airfield is never said. Whoever looks for a place reads all of the ground: `forSearch(ctx)` of `src/core/ground.js` inside an operation (an airfield being no fault there), `store.dry(op, input)` and `store.lookedAt` outside.
+
 `apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation (`'$0.unitIds.1'` for the second of a list).
 
 | | operations |
@@ -176,7 +178,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 **Several things in one operation.** `move_objects`, `rotate_objects` and `duplicate_objects` take `refs`, and are one step of undo.
 
 - **The route** of a group that moves goes along (`shift`), or stays but for its start (`keep`). With `route: 'loop'`, which is what the page asks for, it goes along when it comes back to its start (a point within 300 m of the first, once it has gone away: `comesBack` of `src/core/route.js`), wherever it ends, or when the group is a patrol of the draw (its `slot`; its `role` is also that of a convoy): a patrol takes its round with it, a convoy still goes where it was going. That holds for ground groups and ships, never for an aircraft, whose points are aimed at something. A point of the round that follows the roads goes back on its road when that is less than 600 m away (`backOnRoads`), but for the start and what comes back on it; further, it stays, and the route says how much is across country. `rotate_objects` has `turn` and `loop`. The paths on the roads and the hours are worked out again.
-- **Room.** With `nearbyM`, a group that cannot stand where it falls takes the closest place around, up to that distance, and is named in `aside`.
+- **Room.** With `nearbyM`, a group that cannot stand where it falls takes the closest place around, up to that distance, and is named in `aside`. By hand, only what refuses it sets it aside, and ground without fault comes first around.
 - **What one cannot do does not stop the others**, in `move_objects`, `rotate_objects`, `duplicate_objects` and `change_sides` (`eachOf` of `src/core/ops/place.js`): whatever the reason, what cannot stays as it was, with all of its site, and is in `left`: `[{ kind, id, code, params }]`, in the form of a refusal. The operation is refused when none can, or as soon as one cannot with `allOrNothing: true`. A batch is still all or nothing.
 - `copy_settings({ fromGroupId, toGroupIds, sections })` gives the settings of a group to others: `orders`, `formation`, `skill`, `route`, `load`, `livery`, `radio`, `aircraftOptions`. `sectionsOf(group)` says what a group has to give, `canTake(section, from, to)` who can take it; what a group could not take is in `skipped`. A flight has no rules of engagement for the ground to give, the channels of a player go to players alone, and `lateActivation` is never given, for what makes a group appear calls nobody else. A route takes the place of the former one, whose tasks go away: they are in `removedTasks`, with the warning `TASKS_WENT_WITH_ROUTE`.
 - `lock_groups({ groupIds, locked, toDraw? })`: with `locked: false` and `toDraw: true`, a group of a draw goes back to it, whatever somebody changed: the next one draws it again. The next draw leaves a locked group where it is, and no operation moves it, turns it, takes it away, adds or takes a unit, or changes where its route goes: LOCKED, with its `name`. `runOperation` asks it of every operation, in one place (`src/core/locks.js`), by comparing what was with what would be. A site is held whole as soon as one of its groups is locked. Its settings, its tasks, its hours and its side stay open. `restore_group` keeps the padlock. Nothing of it is in the mission that DCS reads, and a group of the file that is only locked is not judged by the checks.
@@ -336,6 +338,8 @@ createStore(state, { terrain, tables })
   .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
   .undo()  .redo()  .replace(state, label)
   .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
+  .byHand()  .dry(op, input)  .lookedAt  // the gestures of a person, and a search for a place: see section 6
+  .amend(op, input, label)          // the last step done again another way: one undo takes all of it away
   .subscribe(fn)                    // fn({ state, changed })
 ```
 
@@ -663,8 +667,9 @@ session.many                         // { get(), set(ids), subscribe(fn) }: the 
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
                                      // true while each tap adds a group to those in hand, or takes it out
-session.offer                        // { get(), set({ from, to, take } | null), subscribe(fn) }: the place that the map offers instead of one that
-                                     // was refused; `take()` puts the thing there. It empties itself as soon as anything else changes
+session.offer                        // { get(), set({ from, to, isThere, take } | null), subscribe(fn) }: the place that the map offers instead of
+                                     // one that was refused, or, with `isThere`, of one where the ground has something wrong; `take()` puts
+                                     // the thing there. It empties itself as soon as anything else changes
 session.show(ref)                    // the map goes there; with { way: true }, it shows the whole route of a group, and the oval where it waits
 ```
 
@@ -692,10 +697,10 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `touch.js` | what a touch on a mark chooses |
 | `contour.js` | the line around what is in hand; it can be touched, and is the whole |
 | `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
-| `gestures.js` | what a drag does, on the map and in the view in 3D: one operation of the core, run again at each step; when it ends where nothing goes, the closest place that takes what is moved is offered |
+| `gestures.js` | what a drag does, on the map and in the view in 3D: one operation of the core, run again at each step; when it ends where nothing goes, or on unusual ground, it is said and the closest free place is offered |
 | `hint.js` | the words next to the hand: how far it went and where to (`wayText` of `src/ui/units.js`), or why it cannot go there |
-| `place.js` | `put(app, pos, order)`, for each tool that puts something: tries the place turned one way and another, then offers the closest one |
-| `room.js` | where something that was refused could go, within 3 km: rings around the place, and before them the roads for a column. The operation itself decides, in a dry run; pure |
+| `place.js` | `put(app, pos, order)`, for each tool that puts something: tries the place turned one way and another for ground without fault, else puts it where the finger is if the ground lets it; says what is wrong there and offers the closest free place |
+| `room.js` | where something that was refused, or that stands on unusual ground, could go, within 3 km: rings around the place, and before them the roads for a column. The operation itself decides, in a dry run; pure |
 | `offer.js` | that place on the map, with its distance: a touch on it, or on the button of the message, puts the thing there |
 | `lift.js` | moves the map just enough for what was chosen to stand above the editing bar |
 | `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |

@@ -10,14 +10,14 @@ import { groupRef, heldBy, pointRef, takenBy, wholeRef } from '../held.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { lateNews, whileLate } from '../late.js';
-import { refusalText } from '../refusals.js';
+import { groundText, refusalText } from '../refusals.js';
 import { isSiteLocked, refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { wayText } from '../units.js';
 import { spoken } from '../words.js';
 import { baseDrag } from './bases.js';
 import { turnInput } from './handles.js';
-import { refuseAndOffer } from './offer.js';
+import { refuseAndOffer, roomAround, sayUnusual } from './offer.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 import { zoneMove } from './zone.js';
@@ -64,20 +64,40 @@ export function createGestures(app, hint, dragToBase = baseDrag) {
     return isOnBase(flight.route[0]) ? dragToBase(app, hint, flight, comesHome(flight) ? 'both' : 'start', alone) : null;
   };
 
-  /** Nothing goes there: why, and the closest place that takes what is moved, when it is closer than where it stayed. */
-  const refuse = ({ op, ref, label, inputAt }, { error, wanted, after }) => {
-    if (op !== 'move_objects' || !['group', 'unit'].includes(ref.kind)) return void message(after, { kind: 'error' });
-    const { store } = session, now = thingOf(store.state, ref);
+  /** Where a group, or a unit, could go instead of the place that was wanted: what is looked for around it. */
+  const orderOf = ({ op, ref, label, inputAt }, wanted) => {
+    if (op !== 'move_objects' || !['group', 'unit'].includes(ref.kind)) return null;
+    const { state: now } = session.store;
     const moved = new Set(inputAt(wanted).refs.flatMap(one => (one.kind === 'unit' ? [one.id]
-      : groupOfRef(store.state, one).units.map(({ id }) => id))));
-    return refuseAndOffer(session, error, wanted, { why: after, label, category: groupOfRef(store.state, ref).category, moved,
-      withinM: distance(now, wanted), apartM: ref.kind === 'unit' ? BESIDE_ITS_OWN_M : undefined,
-      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] });
+      : groupOfRef(now, one).units.map(({ id }) => id))));
+    return { label, category: groupOfRef(now, ref).category, moved, apartM: ref.kind === 'unit' ? BESIDE_ITS_OWN_M : undefined,
+      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] };
+  };
+
+  /**
+   * Nothing goes there: why, and the closest free place that takes what is moved, when it is closer than where it stayed, or when the
+   * ground where it stayed has something wrong, which is said too.
+   */
+  const refuse = (what, { error, wanted, after }, { unusual = null } = {}) => {
+    const why = [after, unusual && groundText(unusual)].filter(Boolean).join(' ');
+    const order = orderOf(what, wanted);
+    if (!order) return void message(why, { kind: 'error' });
+    const now = thingOf(session.store.state, what.ref);
+    return refuseAndOffer(session, error, wanted, { ...order, why, withinM: unusual ? undefined : distance(now, wanted) });
+  };
+
+  /** It stays where it was let go, and the ground there is not the usual one: said, with the closest free place. */
+  const warn = (what, { result: { unusual }, wanted }, more) => {
+    const { op, label, inputAt } = what;
+    const order = op === 'move_waypoint' ? { label, category: heldBy(session).group.category, apartM: 0,
+      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] } : wanted && orderOf(what, wanted);
+    const said = [t('tool.placed'), groundText(unusual), ...more].join(' ');
+    sayUnusual(session, { said, from: wanted, room: order && roomAround(session.store, wanted, order), label });
   };
 
   const run = what => {
     const { op, label, ref, at, turns } = what;
-    let gesture = null, refused = null, followed = [];
+    let gesture = null, refused = null, followed = [], last = null;
     return {
       to(input, spot) {
         if (!gesture && ref) session.selection.set(ref);
@@ -85,7 +105,7 @@ export function createGestures(app, hint, dragToBase = baseDrag) {
         const result = input && gesture.update(op, input);
         refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null
           : { ...reasonOf(result.error), error: result.error, wanted: input.to };
-        if (result?.ok) followed = result.followed ?? [];
+        if (result?.ok) [followed, last] = [result.followed ?? [], { result, wanted: input.to }];
         if (refused) hint(spot, refused.near, true);
         else hint(spot, turns ? null : wayText(at, input.to ?? input.pos));
       },
@@ -93,8 +113,9 @@ export function createGestures(app, hint, dragToBase = baseDrag) {
         gesture?.commit();
         hint(null);
         const flight = gesture && op === 'move_waypoint' && heldBy(session).group, late = flight && lateNews(session, flight, state);
-        if (refused?.wanted) refuse(what, refused);
+        if (refused?.wanted) refuse(what, refused, last?.result);
         else if (refused) message(refused.after, { kind: 'error' });
+        else if (last?.result.unusual) warn(what, last, followed.length ? [followedText(followed)] : []);
         else if (late) whileLate(session, flight, message(late.text, { action: late.action }));
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },

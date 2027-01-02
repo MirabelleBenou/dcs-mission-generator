@@ -5,8 +5,6 @@
 import { carriageOf, carriedBy } from '../../core/carriage.js';
 import { distance } from '../../core/geo.js';
 import { closestLanding } from '../../core/landing.js';
-import { runOperation } from '../../core/ops/registry.js';
-import { Refusal } from '../../core/refusal.js';
 import { loadTables } from '../../core/tables.js';
 import { hasCabin, isInfantry, menFor, menRoom, squadSizes, wasSeenToCarry } from '../../core/transport.js';
 import { ownerOf } from '../../core/triggers/ours.js';
@@ -149,15 +147,10 @@ const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
 const pickDrop = (app, { write, op, inputAt }) => pickOnMap(app, { text: t('carry.where'), onTouch: ({ point }) => {
   const to = { x: Math.round(point.x), y: Math.round(point.y) }, why = write(to);
   if (!why) return '';
-  const { store: { state, terrain } } = app, ctx = { state, terrain, tables: loadTables() };
+  const { store } = app, { state, terrain } = store, ctx = { state, terrain, tables: loadTables() };
   const refusalAt = place => {
-    try {
-      runOperation(ctx, op, inputAt(place));
-      return null;
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      return error.code;
-    }
+    const tried = store.dry(op, inputAt(place));
+    return tried.ok ? null : tried.error.code;
   };
   const place = refusalAt(to) === 'BAD_GROUND' ? closestLanding(ctx, state, to, spot => !refusalAt(spot)) : null;
   return place ? { text: `${why} ${t('ensemble.elsewhere.shown', { way: wayText(to, place) })}`,

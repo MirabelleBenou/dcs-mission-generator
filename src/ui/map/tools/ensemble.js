@@ -97,7 +97,7 @@ function placeIt(app) {
 
 /** « Ailleurs »: the closest place where nothing is wrong, shown in its turn. */
 function goElsewhere(app) {
-  const { ensemble, spot, side, country } = laidInHand(app), { state, terrain } = app.store;
+  const { ensemble, spot, side, country } = laidInHand(app), { state, lookedAt: terrain } = app.store;
   const room = closestRoom(ensemble, spot, givenFor(state, { side, country }), { state, terrain, tables: loadTables() });
   if (!room) return void message(t('ensemble.noRoom'), { kind: 'error' });
   showAt(app, room.at);

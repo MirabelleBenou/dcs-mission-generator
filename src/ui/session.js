@@ -26,7 +26,8 @@
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
  * @property {{ get: () => Offer | null, set: (offer: Offer | null) => void, subscribe: (fn: (offer: Offer | null) => void)
- *   => (() => void) }} offer  the place that the map offers instead of one that was refused; it goes away as soon as anything else changes
+ *   => (() => void) }} offer  the place that the map offers instead of one that was refused, or that has unusual ground; it goes away as
+ *   soon as anything else changes
  * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
  *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone

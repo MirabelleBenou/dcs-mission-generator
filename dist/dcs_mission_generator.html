@@ -26545,7 +26545,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 
 <script data-profile-add="js">
 globalThis.MG_BUILD = Object.freeze({
- "version": "MG-V0.13.1+2",
+ "version": "MG-V0.13.1+4",
  "devMark": "data-dev-build",
  "inDcs": "opened",
  "pictogram": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==",
@@ -26671,6 +26671,237 @@ function shipOf({ types, countries }, country, type) {
   return place < 0 || !Object.hasOwn(countries, country) || countries[country].includes(place);
 }
 return { loadTables, typeInfo, MODULES, vehicleTypes, countryInfo, countryHas };
+})();
+
+/* src/core/geo.js */
+const $src_core_geo = (() => {
+/** Plane geometry in the frame of a DCS map: x north, y east, metres; headings clockwise from north. */
+
+const TURN = 2 * Math.PI;
+
+/** Degrees in [0, 360), without the noise of the conversion. */
+function degrees(radians) {
+  return normalDeg(Math.round(normalDeg(radians * (180 / Math.PI)) * 1e6) / 1e6);
+}
+
+/** The same direction, in [0, 360). */
+function normalDeg(deg) {
+  const rest = deg % 360;
+  return rest < 0 ? rest + 360 : rest || 0;
+}
+
+/** Radians in [0, 2π): the only form that every part of DCS reads. */
+function radians(deg) {
+  const angle = normalDeg(deg) * (Math.PI / 180);
+  return angle < TURN ? angle : 0;
+}
+
+function distance(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+/** The heading from one point to another, in degrees. */
+function headingTo(from, to) {
+  return normalDeg(Math.atan2(to.y - from.y, to.x - from.x) * (180 / Math.PI));
+}
+
+/** The point at `ahead` metres in the heading and `right` metres to its right. */
+function offset({ x, y }, headingDeg, ahead, right = 0) {
+  const a = headingDeg * (Math.PI / 180),
+    cos = Math.cos(a),
+    sin = Math.sin(a);
+  return { x: x + ahead * cos - right * sin, y: y + ahead * sin + right * cos };
+}
+
+/** The point turned around a pivot. */
+function turn(point, pivot, byDeg) {
+  return offset(pivot, byDeg, point.x - pivot.x, point.y - pivot.y);
+}
+
+function centre(points) {
+  const n = points.length;
+  return { x: points.reduce((sum, p) => sum + p.x, 0) / n, y: points.reduce((sum, p) => sum + p.y, 0) / n };
+}
+
+/** The points every `step` metres from one point to another, both ends included. */
+function along(from, to, step) {
+  const parts = Math.max(1, Math.ceil(distance(from, to) / step));
+  return Array.from({ length: parts + 1 }, (_, i) => ({
+    x: from.x + ((to.x - from.x) * i) / parts,
+    y: from.y + ((to.y - from.y) * i) / parts,
+  }));
+}
+
+/** The length of a broken line. */
+const pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + distance(points[i], p), 0);
+
+/** How far along the segment a-b a circle begins, 0 when a is in it; null when the segment stays outside. */
+function entryInCircle(a, b, centre, radiusM) {
+  if (distance(a, centre) < radiusM) return 0;
+  if (!lengthInCircle(a, b, centre, radiusM)) return null;
+  const length = distance(a, b);
+  const middle = ((centre.x - a.x) * (b.x - a.x) + (centre.y - a.y) * (b.y - a.y)) / length;
+  const off = distance(centre, { x: a.x + (b.x - a.x) * middle / length, y: a.y + (b.y - a.y) * middle / length });
+  return middle - Math.sqrt(radiusM * radiusM - off * off);
+}
+
+/** Length of the part of the segment a-b inside a circle. */
+function lengthInCircle(a, b, centre, radiusM) {
+  const length = distance(a, b);
+  if (length === 0) return 0;
+  const ux = (b.x - a.x) / length;
+  const uy = (b.y - a.y) / length;
+  const middle = (centre.x - a.x) * ux + (centre.y - a.y) * uy;
+  const off = Math.hypot(a.x + ux * middle - centre.x, a.y + uy * middle - centre.y);
+  if (off >= radiusM) return 0;
+  const half = Math.sqrt(radiusM * radiusM - off * off);
+  return Math.max(0, Math.min(length, middle + half) - Math.max(0, middle - half));
+}
+return { degrees, normalDeg, radians, distance, headingTo, offset, turn, centre, along, pathLength, entryInCircle, lengthInCircle };
+})();
+
+/* src/core/refusal.js */
+const $src_core_refusal = (() => {
+/**
+ * What the core says when it will not do something: a code that the screen turns into a sentence, and the values that go into it.
+ * Never a sentence here.
+ */
+class Refusal extends Error {
+  /**
+   * @param {string} code
+   * @param {object} [params]  plain JSON
+   */
+  constructor(code, params = {}) {
+    super(`${code} ${JSON.stringify(params)}`);
+    this.name = 'Refusal';
+    this.code = code;
+    this.params = params;
+  }
+}
+return { Refusal };
+})();
+
+/* src/core/ground.js */
+const $src_core_ground = (() => {
+const { along, distance } = $src_core_geo;
+const { Refusal } = $src_core_refusal;
+/**
+ * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
+ * On a map that has none (src/terrain/bare.js), only the open sea is known, and what is surely land.
+ *
+ * `ctx.anyGround`: a person puts things there by hand. As in the editor of DCS, the ground then refuses only a vehicle or an object in the
+ * water and a ship on the land; the screen warns of a wood, houses or a slope. Searches for a place still read all of it (`forSearch`).
+ */
+
+
+
+const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
+const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
+const WATER_STEP_M = 50;
+const NOT_LAND = ['water', 'outside', 'unknown'];
+const NEVER = ['outside', 'water', 'land']; // what the editor of DCS refuses too
+const LAND_STEP_M = 200; // a ship goes far, and no island that DCS shows is smaller
+
+/** Is the ground known: its slopes, its woods, its houses, its roads? @param {object | null} terrain */
+const hasGround = (terrain) => Boolean(terrain) && !terrain.isBare;
+
+/**
+ * Why a unit cannot stand here, or null.
+ * @param {object | null} terrain
+ * @param {string} category  of the group
+ * @param {{ x: number, y: number }} point
+ * @param {{ road?: boolean, aircraft?: boolean, ship?: boolean, onStand?: boolean, onDeck?: boolean }} [how]  the unit starts on a road;
+ *   a static is an aircraft, or a ship; it may be put on a parking stand, whatever the ground around is called; it is tied to a deck
+ * @returns {'outside' | 'water' | 'forest' | 'town' | 'airfield' | 'slope' | 'land' | null}
+ */
+function groundProblem(terrain, category, point, { onStand = false, onDeck = false, ...how } = {}) {
+  if (!terrain || onDeck) return null;
+  const why = problemOfGround(terrain, category, point, how);
+  return why && why !== 'outside' && onStand && isInStand(terrain, point) ? null : why;
+}
+
+function problemOfGround(terrain, category, point, { road = false, aircraft = false, ship = false }) {
+  const ground = terrain.ground(point);
+  if (ground === 'outside') return ground;
+  if (terrain.isBare) return bareProblem(ground, category, ship);
+  if (category === 'ship') return ground === 'water' ? null : 'land';
+  if (!(category in MAX_SLOPE_DEG) || (road && terrain.roads.nearest(point, ON_ROAD_M))) return null;
+  if (ground === 'water' && ship) return null;
+  if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
+  return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
+}
+
+/** An airfield has nothing further than this from its middle. */
+const FIELD_M = 8000;
+
+/** Is this point in the box of a stand of an airfield, whichever way that box is turned? The cells of the ground are wider than a stand. */
+const isInStand = ({ airfields = [] }, point) => airfields.some((field) => distance(field, point) < FIELD_M
+  && field.stands.some((stand) => distance(stand, point) <= Math.hypot(stand.lengthM || 0, stand.widthM || 0) / 2));
+
+/** Where the ground is not known: a ship on the land, or the rest on the open sea; near the coast nobody can tell. */
+function bareProblem(ground, category, ship) {
+  if (category === 'ship') return ground === 'land' ? ground : null;
+  return category in MAX_SLOPE_DEG && ground === 'water' && !ship ? ground : null;
+}
+
+/** Is a place refused for what is wrong with it? @param {string | null} why  of groundProblem() */
+const isRefused = (why, anyGround) => Boolean(why) && (!anyGround || NEVER.includes(why));
+
+/**
+ * Refuses a place that is outside of the map (OUTSIDE_THEATRE) or where the unit cannot stand (BAD_GROUND). `who` goes into the refusal.
+ * `anyGround`: put there by hand.
+ */
+function requireGround(terrain, category, point, { anyGround = false, ...how } = {}, who = {}) {
+  const why = groundProblem(terrain, category, point, how),
+    { x, y } = point;
+  if (!isRefused(why, anyGround)) return;
+  if (why === 'outside') throw new Refusal('OUTSIDE_THEATRE', { ...who, x, y });
+  throw new Refusal('BAD_GROUND', { ...who, why, x, y });
+}
+
+/** The same ground, but for what `own` says of it. */
+function seenAs(terrain, own) {
+  const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
+  return terrain && new Proxy(terrain, { get: read });
+}
+
+/**
+ * The same ground, for whoever was told what is wrong with a place and wants his things there all the same: it takes them anywhere on the
+ * map.
+ */
+function takesAnything(terrain, category) {
+  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free');
+  return seenAs(terrain, { isBare: false, ground, slopeDeg: () => 0 });
+}
+
+/**
+ * What a search for a place reads. By hand too, the ground is looked at as it is, but that nothing is wrong with an airfield: the search
+ * takes a place without fault when there is one.
+ */
+function forSearch(ctx) {
+  if (!ctx.anyGround) return ctx;
+  const ground = (point) => {
+    const found = ctx.terrain.ground(point);
+    return found === 'airfield' ? 'free' : found;
+  };
+  return { ...ctx, anyGround: false, terrain: seenAs(ctx.terrain, { ground }) };
+}
+
+/** Refuses a place outside of the map, for what is not on the ground. */
+function requireInside(terrain, { x, y }) {
+  if (terrain?.ground({ x, y }) === 'outside') throw new Refusal('OUTSIDE_THEATRE', { x, y });
+}
+
+/** The first point of a straight leg that is in the water, or null: DCS drives a column into a lake without a word. */
+function waterOnLeg(terrain, from, to) {
+  return terrain ? (along(from, to, WATER_STEP_M).find((point) => terrain.ground(point) === 'water') ?? null) : null;
+}
+
+/** The first point of a straight leg that is on land, or null: DCS sends a ship across an island without a word. */
+function landOnLeg(terrain, from, to) {
+  return terrain ? (along(from, to, LAND_STEP_M).find((point) => !NOT_LAND.includes(terrain.ground(point))) ?? null) : null;
+}
+return { hasGround, groundProblem, isInStand, isRefused, requireGround, takesAnything, forSearch, requireInside, waterOnLeg, landOnLeg };
 })();
 
 /* src/core/schema.js */
@@ -26949,27 +27180,6 @@ function utf8(bytes) {
   }
 }
 return { LuaError, Reader };
-})();
-
-/* src/core/refusal.js */
-const $src_core_refusal = (() => {
-/**
- * What the core says when it will not do something: a code that the screen turns into a sentence, and the values that go into it.
- * Never a sentence here.
- */
-class Refusal extends Error {
-  /**
-   * @param {string} code
-   * @param {object} [params]  plain JSON
-   */
-  constructor(code, params = {}) {
-    super(`${code} ${JSON.stringify(params)}`);
-    this.name = 'Refusal';
-    this.code = code;
-    this.params = params;
-  }
-}
-return { Refusal };
 })();
 
 /* src/core/lua.js */
@@ -27787,93 +27997,6 @@ function highestIds(root) {
   };
 }
 return { memo, highestOf, indexOf, zoneTables, idsOf, highestIds };
-})();
-
-/* src/core/geo.js */
-const $src_core_geo = (() => {
-/** Plane geometry in the frame of a DCS map: x north, y east, metres; headings clockwise from north. */
-
-const TURN = 2 * Math.PI;
-
-/** Degrees in [0, 360), without the noise of the conversion. */
-function degrees(radians) {
-  return normalDeg(Math.round(normalDeg(radians * (180 / Math.PI)) * 1e6) / 1e6);
-}
-
-/** The same direction, in [0, 360). */
-function normalDeg(deg) {
-  const rest = deg % 360;
-  return rest < 0 ? rest + 360 : rest || 0;
-}
-
-/** Radians in [0, 2π): the only form that every part of DCS reads. */
-function radians(deg) {
-  const angle = normalDeg(deg) * (Math.PI / 180);
-  return angle < TURN ? angle : 0;
-}
-
-function distance(a, b) {
-  return Math.hypot(b.x - a.x, b.y - a.y);
-}
-
-/** The heading from one point to another, in degrees. */
-function headingTo(from, to) {
-  return normalDeg(Math.atan2(to.y - from.y, to.x - from.x) * (180 / Math.PI));
-}
-
-/** The point at `ahead` metres in the heading and `right` metres to its right. */
-function offset({ x, y }, headingDeg, ahead, right = 0) {
-  const a = headingDeg * (Math.PI / 180),
-    cos = Math.cos(a),
-    sin = Math.sin(a);
-  return { x: x + ahead * cos - right * sin, y: y + ahead * sin + right * cos };
-}
-
-/** The point turned around a pivot. */
-function turn(point, pivot, byDeg) {
-  return offset(pivot, byDeg, point.x - pivot.x, point.y - pivot.y);
-}
-
-function centre(points) {
-  const n = points.length;
-  return { x: points.reduce((sum, p) => sum + p.x, 0) / n, y: points.reduce((sum, p) => sum + p.y, 0) / n };
-}
-
-/** The points every `step` metres from one point to another, both ends included. */
-function along(from, to, step) {
-  const parts = Math.max(1, Math.ceil(distance(from, to) / step));
-  return Array.from({ length: parts + 1 }, (_, i) => ({
-    x: from.x + ((to.x - from.x) * i) / parts,
-    y: from.y + ((to.y - from.y) * i) / parts,
-  }));
-}
-
-/** The length of a broken line. */
-const pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + distance(points[i], p), 0);
-
-/** How far along the segment a-b a circle begins, 0 when a is in it; null when the segment stays outside. */
-function entryInCircle(a, b, centre, radiusM) {
-  if (distance(a, centre) < radiusM) return 0;
-  if (!lengthInCircle(a, b, centre, radiusM)) return null;
-  const length = distance(a, b);
-  const middle = ((centre.x - a.x) * (b.x - a.x) + (centre.y - a.y) * (b.y - a.y)) / length;
-  const off = distance(centre, { x: a.x + (b.x - a.x) * middle / length, y: a.y + (b.y - a.y) * middle / length });
-  return middle - Math.sqrt(radiusM * radiusM - off * off);
-}
-
-/** Length of the part of the segment a-b inside a circle. */
-function lengthInCircle(a, b, centre, radiusM) {
-  const length = distance(a, b);
-  if (length === 0) return 0;
-  const ux = (b.x - a.x) / length;
-  const uy = (b.y - a.y) / length;
-  const middle = (centre.x - a.x) * ux + (centre.y - a.y) * uy;
-  const off = Math.hypot(a.x + ux * middle - centre.x, a.y + uy * middle - centre.y);
-  if (off >= radiusM) return 0;
-  const half = Math.sqrt(radiusM * radiusM - off * off);
-  return Math.max(0, Math.min(length, middle + half) - Math.max(0, middle - half));
-}
-return { degrees, normalDeg, radians, distance, headingTo, offset, turn, centre, along, pathLength, entryInCircle, lengthInCircle };
 })();
 
 /* src/core/dictionary.js */
@@ -31095,104 +31218,6 @@ function cruiseKmh(flights, players, tables) {
 return { aircraftFacts, threatPoints, rangeOf, threatBudget, countAircraft, canSuppress, cruiseKmh };
 })();
 
-/* src/core/ground.js */
-const $src_core_ground = (() => {
-const { along, distance } = $src_core_geo;
-const { Refusal } = $src_core_refusal;
-/**
- * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
- * On a map that has none (src/terrain/bare.js), only the open sea is known, and what is surely land.
- */
-
-
-
-const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
-const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
-const WATER_STEP_M = 50;
-const NOT_LAND = ['water', 'outside', 'unknown'];
-const LAND_STEP_M = 200; // a ship goes far, and no island that DCS shows is smaller
-
-/** Is the ground known: its slopes, its woods, its houses, its roads? @param {object | null} terrain */
-const hasGround = (terrain) => Boolean(terrain) && !terrain.isBare;
-
-/**
- * Why a unit cannot stand here, or null.
- * @param {object | null} terrain
- * @param {string} category  of the group
- * @param {{ x: number, y: number }} point
- * @param {{ road?: boolean, aircraft?: boolean, ship?: boolean, onStand?: boolean, onDeck?: boolean }} [how]  the unit starts on a road;
- *   a static is an aircraft, or a ship; it may be put on a parking stand, whatever the ground around is called; it is tied to a deck
- * @returns {'outside' | 'water' | 'forest' | 'town' | 'airfield' | 'slope' | 'land' | null}
- */
-function groundProblem(terrain, category, point, { onStand = false, onDeck = false, ...how } = {}) {
-  if (!terrain || onDeck) return null;
-  const why = problemOfGround(terrain, category, point, how);
-  return why && why !== 'outside' && onStand && isInStand(terrain, point) ? null : why;
-}
-
-function problemOfGround(terrain, category, point, { road = false, aircraft = false, ship = false }) {
-  const ground = terrain.ground(point);
-  if (ground === 'outside') return ground;
-  if (terrain.isBare) return bareProblem(ground, category, ship);
-  if (category === 'ship') return ground === 'water' ? null : 'land';
-  if (!(category in MAX_SLOPE_DEG) || (road && terrain.roads.nearest(point, ON_ROAD_M))) return null;
-  if (ground === 'water' && ship) return null;
-  if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
-  return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
-}
-
-/** An airfield has nothing further than this from its middle. */
-const FIELD_M = 8000;
-
-/** Is this point in the box of a stand of an airfield, whichever way that box is turned? The cells of the ground are wider than a stand. */
-const isInStand = ({ airfields = [] }, point) => airfields.some((field) => distance(field, point) < FIELD_M
-  && field.stands.some((stand) => distance(stand, point) <= Math.hypot(stand.lengthM || 0, stand.widthM || 0) / 2));
-
-/** Where the ground is not known: a ship on the land, or the rest on the open sea; near the coast nobody can tell. */
-function bareProblem(ground, category, ship) {
-  if (category === 'ship') return ground === 'land' ? ground : null;
-  return category in MAX_SLOPE_DEG && ground === 'water' && !ship ? ground : null;
-}
-
-/**
- * Refuses a place that is outside of the map (OUTSIDE_THEATRE) or where the unit cannot stand (BAD_GROUND). `who` goes into the refusal.
- */
-function requireGround(terrain, category, point, how, who = {}) {
-  const why = groundProblem(terrain, category, point, how),
-    { x, y } = point;
-  if (why === 'outside') throw new Refusal('OUTSIDE_THEATRE', { ...who, x, y });
-  if (why) throw new Refusal('BAD_GROUND', { ...who, why, x, y });
-}
-
-/**
- * The same ground, for whoever was told what is wrong with a place and wants his things there all the same: it takes them anywhere on the
- * map.
- */
-function takesAnything(terrain, category) {
-  if (!terrain) return terrain;
-  const ground = (point) => (terrain.ground(point) === 'outside' ? 'outside' : category === 'ship' ? 'water' : 'free'),
-    own = { isBare: false, ground, slopeDeg: () => 0 };
-  const read = (map, name) => own[name] ?? (typeof map[name] === 'function' ? map[name].bind(map) : map[name]);
-  return new Proxy(terrain, { get: read });
-}
-
-/** Refuses a place outside of the map, for what is not on the ground. */
-function requireInside(terrain, { x, y }) {
-  if (terrain?.ground({ x, y }) === 'outside') throw new Refusal('OUTSIDE_THEATRE', { x, y });
-}
-
-/** The first point of a straight leg that is in the water, or null: DCS drives a column into a lake without a word. */
-function waterOnLeg(terrain, from, to) {
-  return terrain ? (along(from, to, WATER_STEP_M).find((point) => terrain.ground(point) === 'water') ?? null) : null;
-}
-
-/** The first point of a straight leg that is on land, or null: DCS sends a ship across an island without a word. */
-function landOnLeg(terrain, from, to) {
-  return terrain ? (along(from, to, LAND_STEP_M).find((point) => !NOT_LAND.includes(terrain.ground(point))) ?? null) : null;
-}
-return { hasGround, groundProblem, isInStand, requireGround, takesAnything, requireInside, waterOnLeg, landOnLeg };
-})();
-
 /* src/core/deck-places.js */
 const $src_core_deck_places = (() => {
 const { typeInfo } = $src_core_tables;
@@ -31273,10 +31298,10 @@ function deckTakes(tables, shipType, category, type) {
 }
 
 /** Refuses a hull that does not fit in the water, one end after the other: BAD_GROUND, OUTSIDE_THEATRE. */
-function requireHull({ terrain, tables }, { type, x, y, headingDeg }, said = {}) {
-  requireGround(terrain, 'ship', { x, y }, {}, { ...said, type });
+function requireHull({ terrain, tables, anyGround }, { type, x, y, headingDeg }, said = {}) {
   const lengthM = shipInfo(tables, type)?.sizeM[0] ?? 0;
-  for (const end of HULL_ENDS) requireGround(terrain, 'ship', offset({ x, y }, headingDeg, end * lengthM), {}, { ...said, type });
+  for (const place of [{ x, y }, ...HULL_ENDS.map((end) => offset({ x, y }, headingDeg, end * lengthM))])
+    requireGround(terrain, 'ship', place, { anyGround }, { ...said, type });
 }
 
 /** A ship of this type, for this country. Refused: UNKNOWN_TYPE, TYPE_NOT_IN_COUNTRY, and what requireHull() refuses. */
@@ -31808,14 +31833,14 @@ function wasBarred(terrain, barred, before, point) {
 /**
  * Refuses a leg across the water, or across the land for a ship, and a point where the group cannot stand. Only what is new is looked at.
  */
-function requireRoute({ terrain }, category, before, points) {
+function requireRoute({ terrain, anyGround, anyLeg = anyGround }, category, before, points) {
   points.forEach((point, i) => {
     const place = placeOf(point),
       road = get(point, 'action') === ON_ROAD,
       isNew = !before.some((old) => sameSpot(old, point));
     if (isNew && isAircraft(category)) requireInside(terrain, place);
-    if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
-    if (!i || !(category in ACROSS) || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
+    if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, { anyGround }, { index: i });
+    if (anyLeg || !i || !(category in ACROSS) || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
     const { barred, why } = ACROSS[category],
       at = barred(terrain, placeOf(points[i - 1]), place);
     if (at && !wasBarred(terrain, barred, before, point)) throw new Refusal('BAD_GROUND', { why, index: i, ...at });
@@ -33433,7 +33458,7 @@ function placesOf(ctx, flight) {
   const places = Array.from({ length: count }, (_, i) => offset(pos, headingDeg, air ? -i * AIR_GAP_M : 0, i * beside));
   for (const place of places) {
     if (air) requireInside(ctx.terrain, place);
-    else requireGround(ctx.terrain, 'static', place, { aircraft: true }, { type });
+    else requireGround(ctx.terrain, 'static', place, { aircraft: true, anyGround: ctx.anyGround }, { type });
   }
   return places;
 }
@@ -34804,7 +34829,7 @@ const { assign, fromJS, get, list, relist, setIn } = $src_core_lua;
 const { vehicleGroup, vehicleUnit } = $src_core_build;
 const { findGroup, freeName, insertGroup, nextIds, saveGroup, takeOutGroup, usedNames } = $src_core_edit;
 const { distance, headingTo, offset } = $src_core_geo;
-const { groundProblem, requireGround } = $src_core_ground;
+const { forSearch, groundProblem, requireGround } = $src_core_ground;
 const { onTheGround } = $src_core_landing;
 const { placeOf } = $src_core_kinds;
 const { isNearRail } = $src_core_rails;
@@ -34854,7 +34879,8 @@ const rowsFrom = (first, headingDeg, count) =>
  * that it should have had: BAD_GROUND, OUTSIDE_THEATRE.
  * @param {{ x: number, y: number }[]} taken  where others stand
  */
-function roomFor({ terrain }, to, { headingDeg, count }, taken) {
+function roomFor(ctx, to, { headingDeg, count }, taken) {
+  const { terrain } = forSearch(ctx);
   const turns = Array.from({ length: 360 / STEP_DEG }, (_, i) => Math.ceil(i / 2) * STEP_DEG * (i % 2 ? 1 : -1));
   const isOnRails = (place) => Boolean(terrain) && isNearRail(terrain, place);
   const isFree = (place) =>
@@ -34895,7 +34921,7 @@ function putOne(ctx, state, source, old, { to, from, stays }, taken, fan) {
     now = old && groupById(state, old.id);
   const by = old && !stays ? { x: to.x - old.to.x, y: to.y - old.to.y } : { x: 0, y: 0 };
   const kept = now && sameMen(now, source) ? now.units.map(({ x, y }) => ({ x: x + by.x, y: y + by.y })) : null;
-  if (kept?.every((place) => (!by.x && !by.y) || !groundProblem(ctx.terrain, 'vehicle', place))) {
+  if (kept?.every((place) => (!by.x && !by.y) || !groundProblem(forSearch(ctx).terrain, 'vehicle', place))) {
     const placement = findGroup(state, now.id),
       units = list(get(placement.table, 'units')).map((unit, i) => assign(unit, kept[i])),
       isSame = now.lateActivation && !by.x && !by.y;
@@ -38228,16 +38254,16 @@ function requireAircraft({ tables }, { category, type, country, skill, stand = n
  * A vehicle, where it stands. `said` goes with the refusal of the ground: which unit it is.
  * @param {{ x: number, y: number } | null} place  null: it does not move
  */
-function requireVehicle({ tables, terrain }, { type, country, skill }, place, { road = false, ...said } = {}) {
+function requireVehicle({ tables, terrain, anyGround }, { type, country, skill }, place, { road = false, ...said } = {}) {
   requireType(tables, 'vehicle', type, country);
   requireCrew(tables, 'vehicle', type, skill);
-  if (place) requireGround(terrain, 'vehicle', place, { road }, { ...said, type });
+  if (place) requireGround(terrain, 'vehicle', place, { road, anyGround }, { ...said, type });
 }
 
 /** A static, where it stands. Refused too: UNKNOWN_SHAPE. @returns {object} what DCS must know to draw it */
-function requireStatic({ tables, terrain }, { type, look }, place) {
+function requireStatic({ tables, terrain, anyGround }, { type, look }, place) {
   const drawn = staticLook(tables, type, look);
-  if (place) requireGround(terrain, 'static', place, staysLike(drawn.category), { type });
+  if (place) requireGround(terrain, 'static', place, { ...staysLike(drawn.category), anyGround }, { type });
   return drawn;
 }
 
@@ -42790,7 +42816,7 @@ const { offset } = $src_core_geo;
 const { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } = $src_core_edit;
 const { comesBack, isParked, pointsOf, putRoute, shiftGroup } = $src_core_route;
 const { staysLike } = $src_core_fitness;
-const { requireGround, requireInside } = $src_core_ground;
+const { forSearch, requireGround, requireInside } = $src_core_ground;
 const { hullOf, requireApart, requireHull } = $src_core_hulls;
 const { requireHeld, siteKey } = $src_core_locks;
 const { withGroupMeta, withMeta } = $src_core_state;
@@ -42835,20 +42861,25 @@ const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
 
 /**
  * Puts a group at a place, or at the closest place around that takes it: among many groups there is always one that falls in a wood.
- * Refused with the reason of the place that was asked for.
+ * By hand, the place that was asked for is taken whenever it may be; around it, one without fault comes first. Refused with the reason of
+ * the place that was asked for.
  * @template T
+ * @param {object} ctx  of the operation
  * @param {{ x: number, y: number }} by  the shift that was asked for
  * @param {number} nearbyM  how far from it the group may go; 0: there or nowhere
- * @param {(by: { x: number, y: number }) => T} put  refuses a place that does not do
+ * @param {(by: { x: number, y: number }, how: object) => T} put  refuses a place that does not do; `how`: the context to do it in
  * @returns {{ put: T, asideM: number }}
  */
-function withRoom(by, nearbyM, put) {
+function withRoom(ctx, by, nearbyM, put) {
   const ring = (asideM) => WAYS_DEG.map((way) => ({ shift: offset(by, way, asideM), asideM })),
     around = RINGS_M.filter((far) => far <= nearbyM).flatMap(ring);
   let refusal = null;
-  for (const { shift, asideM } of [{ shift: by, asideM: 0 }, ...around]) {
+  const asked = { shift: by, asideM: 0, how: ctx },
+    search = forSearch(ctx),
+    sound = search === ctx ? [] : around.map((place) => ({ ...place, how: search }));
+  for (const { shift, asideM, how = ctx } of [asked, ...sound, ...around]) {
     try {
-      return { put: put(shift), asideM };
+      return { put: put(shift, how), asideM };
     } catch (error) {
       if (!(error instanceof Refusal) || !NO_ROOM.includes(error.code)) throw error;
       refusal ??= error;
@@ -42936,7 +42967,7 @@ function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
-    const how = { road, ...staysLike(kind) };
+    const how = { road, ...staysLike(kind), anyGround: ctx.anyGround };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
   }
 }
@@ -43002,7 +43033,10 @@ function moveUnit(ctx, state, ref, by) {
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   const next = mapUnits(table, (u) => (u === unit ? placeOf(moved) : null));
   if (category === 'ship') requireAfloat(ctx, next);
-  else requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
+  else {
+    const how = { road, anyGround: ctx.anyGround };
+    requireGround(ctx.terrain, category, placeOf(moved), how, { unitId: ref.id, type: get(unit, 'type') });
+  }
   const loose = outOfFormation(state, get(table, 'groupId'));
   if (get(table, 'units', 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
   const [start, ...rest] = pointsOf(table);
@@ -43075,11 +43109,11 @@ const moveObjects = defineOp({
       by = shiftOf(ctx.state, found[0], where);
     const roadLegs = {},
       aside = [];
-    const moves = { group: (state, ref, shift) => moveGroup(ctx, state, ref, shift, route) };
-    for (const [kind, move] of Object.entries({ unit: moveUnit, zone: moveZone, target: moveTarget }))
-      moves[kind] = (state, ref, shift) => move(ctx, state, ref, shift);
+    const moves = { group: (how, state, ref, shift) => moveGroup(how, state, ref, shift, route) };
+    Object.assign(moves, { unit: moveUnit, zone: moveZone, target: moveTarget });
     const { state, done, left } = eachOf(ctx.state, found, { allOrNothing }, (now, ref) => {
-      const { put, asideM } = withRoom(by, ref.kind === 'group' ? nearbyM : 0, (shift) => moves[ref.kind](now, ref, shift));
+      const near = ref.kind === 'group' ? nearbyM : 0;
+      const { put, asideM } = withRoom(ctx, by, near, (shift, how) => moves[ref.kind](how, now, ref, shift));
       return { ...put, asideM };
     });
     for (const { ref, step } of done) {
@@ -43101,7 +43135,7 @@ const { aircraftUnit, hasStock, usualRadio, vehicleUnit } = $src_core_build;
 const { nextCallsign, withCallsign } = $src_core_callsigns;
 const { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } = $src_core_fitness;
 const { isParked, pointsOf } = $src_core_route;
-const { groundProblem, requireGround } = $src_core_ground;
+const { forSearch, groundProblem, isRefused, requireGround } = $src_core_ground;
 const { offset } = $src_core_geo;
 const { ON_ROAD, isAircraft, isPlayer, placeOf } = $src_core_kinds;
 const { USUAL_SPACING_M, placesOf } = $src_core_layout;
@@ -43422,7 +43456,11 @@ function nextPlace(ctx, { units, meta, headingDeg }, road) {
     ? placesOf(meta.formation, units.length + 1, units[0], headingDeg, spacingM).at(-1)
     : offset(last, last.headingDeg, -spacingM);
   const around = RINGS_M.flatMap((radius) => Array.from({ length: 8 }, (_, i) => offset(next, headingDeg + i * 45, radius)));
-  return [next, ...around].find((place) => !groundProblem(ctx.terrain, 'vehicle', place, { road })) ?? next;
+  const places = [next, ...around],
+    { terrain } = forSearch(ctx),
+    why = (on, place) => groundProblem(on, 'vehicle', place, { road });
+  // a place without fault first; by hand, else the first that takes it all the same
+  return places.find((place) => !why(terrain, place)) ?? places.find((place) => !isRefused(why(ctx.terrain, place), ctx.anyGround)) ?? next;
 }
 
 function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
@@ -43433,7 +43471,7 @@ function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
   if (type !== last.type) requireVehicle(ctx, { type, country, skill }, place, { road });
   else {
     if (skill !== undefined) requireCrew(ctx.tables, 'vehicle', type, skill);
-    requireGround(ctx.terrain, 'vehicle', place, { road }, { type });
+    requireGround(ctx.terrain, 'vehicle', place, { road, anyGround: ctx.anyGround }, { type });
   }
   return vehicleUnit({ ...own, type, ...place, headingDeg: last.headingDeg, skill: skill ?? last.skill ?? 'Average' });
 }
@@ -44747,6 +44785,7 @@ const { withRoot } = $src_core_state;
 const { findGroup } = $src_core_edit;
 const { PAD_SERVICES, trucksOfPad, usualTruck } = $src_core_pad_trucks;
 const { requireVehicle } = $src_core_fitness;
+const { forSearch } = $src_core_ground;
 const { distance, headingTo, offset } = $src_core_geo;
 const { clock, groupById, groups } = $src_core_views;
 const { Refusal } = $src_core_refusal;
@@ -44755,6 +44794,7 @@ const { addOneStatic, addVehicles } = $src_core_ops_add;
 const { deleteObjects } = $src_core_ops_remove;
 const { addUnit, setUnit } = $src_core_ops_units;
 /** A place for helicopters outside of the airfields: the pad, its radio, its stock, and the trucks without which it gives nothing. */
+
 
 
 
@@ -44796,22 +44836,26 @@ function trucksOf({ state, tables }, country, asked = {}) {
 const TRUCKS_INPUT = fields(Object.fromEntries(Object.keys(PAD_SERVICES)
   .map((role) => [`${role}?`, { type: ['string', 'null'] }])));
 
-/** Where the trucks stand: in a row beside the pad, on the first side where the ground takes them all. Refused: BAD_GROUND. */
+/**
+ * Where the trucks stand: in a row beside the pad, on the first side where the ground takes them all; by hand, on a side without fault
+ * first. Refused: BAD_GROUND.
+ */
 function besidePad(ctx, { pos, headingDeg, country }, types) {
   const row = (bearing) =>
     types.map((_, i) => offset(offset(pos, bearing, FROM_PAD_M), bearing + 90, (i - (types.length - 1) / 2) * BETWEEN_M));
   const tries = Array.from({ length: 8 }, (_, i) => row(headingDeg + 180 + i * 45));
-  const stands = (places) => places.forEach((place, i) => requireVehicle(ctx, { type: types[i], country }, place));
-  const free = tries.find((places) => {
+  const stands = (by, places) => places.forEach((place, i) => requireVehicle(by, { type: types[i], country }, place));
+  const takes = (by) => (places) => {
     try {
-      stands(places);
+      stands(by, places);
       return true;
     } catch (error) {
       if (error instanceof Refusal) return false;
       throw error;
     }
-  });
-  if (!free) stands(tries[0]);
+  };
+  const free = tries.find(takes(forSearch(ctx))) ?? tries.find(takes(ctx));
+  if (!free) stands(ctx, tries[0]);
   return free;
 }
 
@@ -44969,7 +45013,7 @@ function besideLast(ctx, { units }, type, country) {
   const last = units.at(-1),
     pos = offset(last, last.headingDeg + 90, BETWEEN_M);
   try {
-    requireVehicle(ctx, { type, country }, pos);
+    requireVehicle(forSearch(ctx), { type, country }, pos);
     return { pos };
   } catch (error) {
     if (error instanceof Refusal) return {};
@@ -45790,9 +45834,9 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
     name = category === 'ship' ? numbered(view.name, used.group) : freeName(view.name, used.group);
   const { put: moved, asideM } = parked
     ? { put: besideParked(ctx, state, placement, copied), asideM: 0 }
-    : withRoom(by, nearbyM, (shift) => {
-        const { table } = shiftGroup(ctx, placement, shift);
-        requireStands(ctx, table, category);
+    : withRoom(ctx, by, nearbyM, (shift, how) => {
+        const { table } = shiftGroup(how, placement, shift);
+        requireStands(how, table, category);
         return table;
       });
   const unitIds = view.units.map((unit, i) => [unit.id, next.unit + i]);
@@ -46140,8 +46184,9 @@ const rotateObjects = defineOp({
     const angleOf = (ref, from) => byDeg ?? (headingDeg ?? headingTo(from, faceTo)) - headingOf(ctx.state, ref);
     const aside = [];
     const turns = {
-      group: (state, ref, ...how) => {
-        const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) => turnGroup(ctx, state, ref, ...how, { route, shift }));
+      group: (state, ref, ...turn) => {
+        const still = { x: 0, y: 0 };
+        const { put, asideM } = withRoom(ctx, still, nearbyM, (shift, how) => turnGroup(how, state, ref, ...turn, { route, shift }));
         return { state: put, asideM };
       },
       unit: (state, ...how) => ({ state: turnUnit(ctx, state, ...how) }),
@@ -47950,7 +47995,8 @@ const setLifeWith = (runAll) => defineOp({
       bare = refs.length ? runChecked(deleteObjects, ctx, { refs, evenIfReferenced: true }).state : ctx.state;
     // nothing follows a static: what each operation looks at afterwards is spared
     const put = (now, op, input) => (op === addStatic.name ? runChecked(addStatic, now, input) : null),
-      done = runAll({ ...ctx, state: bare }, operations, put);
+      // the generator has worked these places out: the ground refuses them as it always did, whoever asks
+      done = runAll({ ...ctx, state: bare, anyGround: false }, operations, put);
     return {
       state: withLife(done.state, asked && { asked, count, ...(told.length && { told }), ...(sites && { sites }) }),
       changed: [...refs, ...done.changed, { kind: 'mission', id: 'life' }],
@@ -48938,7 +48984,8 @@ function badGround({ terrain, ours }) {
         .filter((unit) => unit.linkedTo === null)
         .flatMap((unit) => {
           const why = groundProblem(terrain, group.category, unit, { road, ...staysLike(unit.kind) });
-          return why ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
+          // an airfield is a place like another: DCS takes a unit there
+          return why && why !== 'airfield' ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
         });
     });
 }
@@ -50418,13 +50465,37 @@ return { withEarlier, diffOf, listOperations, runOperation };
 
 /* src/core/store.js */
 const $src_core_store = (() => {
+const { forSearch } = $src_core_ground;
 const { runOperation } = $src_core_ops_registry;
 const { Refusal } = $src_core_refusal;
+const { groupById } = $src_core_views;
 /**
  * The mission on the screen: the state, what came before it, and what was undone. Nothing here knows the screen.
  */
 
 
+
+
+
+/** What goes where it is put by hand, and is warned of all the same. An airfield is a place like another. */
+const WARNED = ['forest', 'town', 'slope'];
+
+/**
+ * The first such thing that a search for a place would have refused, or null: what the screen warns of.
+ * @returns {{ why: string, type: string } | null}
+ */
+function unusualGround(tried, after, input) {
+  const refusals = tried.ok ? [tried, ...(tried.results ?? [])].flatMap(({ left = [] }) => left) : [tried.error];
+  const found = refusals.map((one) => (one.code === 'OPERATION_FAILED' ? one.params : one)).find(({ code }) => code === 'BAD_GROUND');
+  if (!found || !WARNED.includes(found.params.why)) return null;
+  const { why, type } = found.params;
+  if (type !== undefined) return { why, type };
+  // what is said of a point of a route names no type: that of its group
+  const groupId = found.id ?? input.groupId ?? input.operations?.[0].input.groupId
+    ?? after.changed.find(({ kind }) => kind === 'group')?.id;
+  const [first] = groupById(after.state, groupId)?.units ?? [];
+  return first ? { why, type: first.type } : null;
+}
 
 /**
  * @param {import('./state.js').State} first
@@ -50433,7 +50504,8 @@ const { Refusal } = $src_core_refusal;
 function createStore(first, { terrain = null, tables }) {
   let state = first,
     land = terrain,
-    open = null;
+    open = null,
+    isByHand = false;
   const past = [],
     future = [],
     listeners = new Set();
@@ -50454,14 +50526,31 @@ function createStore(first, { terrain = null, tables }) {
     future.length = 0;
   }
 
-  /** Runs an operation on a state. A refusal is an answer; anything else that is thrown is a fault of ours, and goes on. */
-  function attempt(from, op, input) {
+  const context = (from, strict = false) => ({ state: from, terrain: land, tables, ...(isByHand && !strict && { anyGround: true }) });
+
+  /** Runs an operation. A refusal is an answer; anything else that is thrown is a fault of ours, and goes on. */
+  function attempt(ctx, op, input) {
     try {
-      return { ok: true, ...runOperation({ state: from, terrain: land, tables }, op, input) };
+      return { ok: true, ...runOperation(ctx, op, input) };
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return { ok: false, error: { code: error.code, params: error.params } };
     }
+  }
+
+  /** Tries an operation as a search for a place does: by hand too, the ground says what is wrong. */
+  const search = (from, op, input, more = {}) => attempt({ ...forSearch(context(from)), ...more }, op, input);
+
+  /** The operation that is asked for. Done by hand, it says in `unusual` what its ground is, looked at only by who reads it. */
+  function ask(from, op, input, strict) {
+    const result = attempt(context(from, strict), op, input);
+    if (result.ok && isByHand && !strict) {
+      // a group that the search would set aside is not set aside by hand: it is where the search would not have it
+      const { nearbyM, ...there } = input;
+      // a leg across the water is let through without a word: the checks of the routes say it
+      Object.defineProperty(result, 'unusual', { get: () => unusualGround(search(from, op, there, { anyLeg: true }), result, there) });
+    }
+    return result;
   }
 
   function travel(from, to) {
@@ -50502,19 +50591,51 @@ function createStore(first, { terrain = null, tables }) {
       state = next;
     },
 
+    /** The terrain as a search for a place reads it. */
+    get lookedAt() {
+      return forSearch(context(state)).terrain;
+    },
+
+    /** From now on these are the gestures of a person: the ground refuses them less, and `unusual` says what to warn of. */
+    byHand() {
+      isByHand = true;
+    },
+
+    /** Tries an operation as a search for a place does, and changes nothing. */
+    dry: (op, input) => search(state, op, input),
+
     /** The terrain comes after the page: until then, what needs the ground says so. */
     setTerrain(next) {
       land = next;
     },
 
-    /** Runs an operation: one step of undo, or none if it changes nothing. A question, or a refusal, leaves an open gesture as it is. */
-    run(op, input, label = op) {
-      const result = attempt(state, op, input),
+    /**
+     * Runs an operation: one step of undo, or none if it changes nothing. A question, or a refusal, leaves an open gesture as it is.
+     * `strict`: not a gesture of the person, the ground refuses it.
+     */
+    run(op, input, label = op, { strict = false } = {}) {
+      const result = ask(state, op, input, strict),
         before = state;
       if (result.ok && result.state !== before) {
         open?.commit();
         step(before, label, result.changed);
         show(result.state, result.changed);
+      }
+      return result;
+    },
+
+    /**
+     * Does the last step again another way, on what was there before it: one undo takes all of it away. A refusal changes nothing, and
+     * the screen never shows the mission without either.
+     */
+    amend(op, input, label = op) {
+      open?.commit();
+      const last = past.at(-1),
+        result = ask(last.state, op, input);
+      if (result.ok) {
+        past.pop();
+        step(last.state, label, result.changed);
+        show(result.state, null);
       }
       return result;
     },
@@ -50550,7 +50671,7 @@ function createStore(first, { terrain = null, tables }) {
       const gesture = {
         update(op, input) {
           if (open !== gesture) throw new Error('this gesture is over');
-          const result = attempt(before, op, input);
+          const result = ask(before, op, input);
           if (result.ok) {
             changed = result.changed;
             show(result.state, changed);
@@ -59645,7 +59766,8 @@ const { groupById, groupOfUnit, zones } = $src_core_views;
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
  * @property {{ get: () => Offer | null, set: (offer: Offer | null) => void, subscribe: (fn: (offer: Offer | null) => void)
- *   => (() => void) }} offer  the place that the map offers instead of one that was refused; it goes away as soon as anything else changes
+ *   => (() => void) }} offer  the place that the map offers instead of one that was refused, or that has unusual ground; it goes away as
+ *   soon as anything else changes
  * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
  *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone
@@ -59840,6 +59962,7 @@ function createApp({ sayRefusal, pickTarget } = {}) {
       // the same draw, told with more words: the briefing of the file is still that of this one
       if (file.draw === drawOf(came)) app.work.file = { ...file, draw: drawOf(first) };
       store.begin(first);
+      store.byHand();       // what the person does on the screen goes where he says: the ground warns
       app.session = createSession({ store, sayRefusal, pickTarget: pickTarget && ((...what) => pickTarget(app, ...what)) });
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
@@ -62341,6 +62464,9 @@ function refusalText({ code, params = {} }) {
   return sentence('refusal', code, params);
 }
 
+/** What the check of the ground says of it. @param {{ why: string, type: string }} unusual  as `store.run` gives it */
+const groundText = ({ why, type }) => `⚠ ${t(`check.BAD_GROUND.${why}`, { type: anyTypeName(type) })}`;
+
 /** What an operation did but wants the user to know: `warning.<code>`. @param {{ code: string, params: Object }} warning */
 const warningText = ({ code, params }) => sentence('warning', code, params);
 
@@ -62364,7 +62490,7 @@ function written(params) {
 
 /** Says a refusal at the bottom of the page. @param {{ code: string, params: Object }} error */
 const sayRefusal = error => message(refusalText(error), { kind: 'error' });
-return { refusalText, warningText, written, sayRefusal };
+return { refusalText, groundText, warningText, written, sayRefusal };
 })();
 
 /* src/ui/panels/triggers/words.js */
@@ -62555,7 +62681,7 @@ const { t } = $src_ui_i18n;
 const { button, confirmLoss, message, openWindow } = $src_ui_kit;
 const { outOfOrder } = $src_ui_panels_asked;
 const { askNewTarget, attacksOn } = $src_ui_retarget;
-const { refusalText, sayRefusal, warningText } = $src_ui_refusals;
+const { groundText, refusalText, sayRefusal, warningText } = $src_ui_refusals;
 const { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } = $src_ui_sets;
 const { askSentences } = $src_ui_spoken_of;
 const { groupOfRef } = $src_ui_titles;
@@ -62648,17 +62774,27 @@ function sayOutOfOrder(before, after) {
   message(t(`delete.${key}`, { flight }));
 }
 
-/** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */
+const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
+
+/** Is the operation done without fault of the ground? As a search reads it: by hand, it is done anyway. */
+function isSound(store, op, input) {
+  const { ok, left = [] } = store.dry(op, input);
+  return ok && !left.some(({ code }) => NO_ROOM.includes(code));
+}
+
+/** Puts a copy of a group, and of what goes with it, beside it, on the first side where the ground has nothing wrong, and chooses it. */
 function duplicate(session, id) {
   const { store } = session, group = groupById(store.state, id), refs = refsTogether(session, { kind: 'group', id });
   const places = BESIDE_M.flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(group, way, far)));
+  const sound = places.find(to => isSound(store, 'duplicate_objects', { refs, to }));
   let result = null;
-  for (const to of places) {
+  for (const to of sound ? [sound] : places) {
     result = store.run('duplicate_objects', { refs, to }, 'op.duplicate');
-    if (result.ok || !['BAD_GROUND', 'OUTSIDE_THEATRE'].includes(result.error.code)) break;
+    if (result.ok || !NO_ROOM.includes(result.error.code)) break;
   }
-  if (result.ok) session.selection.set(result.created[0]);
-  else sayRefusal(result.error);
+  if (!result.ok) return sayRefusal(result.error);
+  session.selection.set(result.created[0]);
+  if (result.unusual) message(groundText(result.unusual));
 }
 
 /** One unit more, like the chosen one or the last; or one less, the chosen one or the last. */
@@ -62666,7 +62802,10 @@ function changeCount(session, way) {
   const { store, selection } = session, { state } = store, chosen = selection.get();
   const group = groupOfRef(state, chosen);
   const unit = group.units.find(({ id }) => id === chosen.id && chosen.kind === 'unit') ?? group.units.at(-1);
-  if (way > 0) session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
+  if (way > 0) {
+    const result = session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
+    if (result.ok && result.unusual) message(groundText(result.unusual));
+  }
   else if (group.units.length > 1) keepingGroup(session, () => takeOut(session, group, unit));
 }
 
@@ -62676,7 +62815,7 @@ function takeOut(session, { id: groupId, meta, units }, unit) {
   const closeUp = inOrder ? [{ op: 'arrange_units', input: { groupId, layout: meta.formation } }] : [];
   return removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
 }
-return { remove, removeAnd, duplicate, changeCount };
+return { remove, removeAnd, isSound, duplicate, changeCount };
 })();
 
 /* src/ui/countries.js */
@@ -62717,12 +62856,12 @@ const $src_ui_several = (() => {
 const { loadTables } = $src_core_tables;
 const { centre, offset } = $src_core_geo;
 const { groupById, groups } = $src_core_views;
-const { removeAnd } = $src_ui_actions;
+const { isSound, removeAnd } = $src_ui_actions;
 const { countryFor } = $src_ui_countries;
 const { wholeRef } = $src_ui_held;
 const { t } = $src_ui_i18n;
 const { message } = $src_ui_kit;
-const { refusalText, sayRefusal, warningText } = $src_ui_refusals;
+const { groundText, refusalText, sayRefusal, warningText } = $src_ui_refusals;
 const { isSiteLocked, setOf } = $src_ui_sets;
 const { spoken } = $src_ui_words;
 /**
@@ -62741,7 +62880,7 @@ const { spoken } = $src_ui_words;
 
 
 
-/** How far a group may stand aside when its place does not take it. */
+/** How far a group may stand aside when its place does not take it: never for the ground, by hand. */
 const NEARBY_M = 500;
 const BESIDE_M = 1000;
 const ref = id => ({ kind: 'group', id });
@@ -62848,13 +62987,17 @@ function duplicateAll(session) {
   for (const list of tries) {
     if (!list.length) continue;
     left = all.length - list.length;
-    const refs = list.map(({ id }) => ref(id)), to = offset(list[0], 90, BESIDE_M);
+    const refs = list.map(({ id }) => ref(id));
+    // beside them, on the first side where the ground has nothing wrong for any
+    const places = [1, 2].flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(list[0], way, far * BESIDE_M)));
+    const to = places.find(one => isSound(store, 'duplicate_objects', { refs, to: one })) ?? places[0];
     result = store.run('duplicate_objects', { refs, to, nearbyM: NEARBY_M }, 'op.duplicateSeveral');
     if (result.ok) break;
   }
   if (!result?.ok) return void sayRefusal(result?.error ?? { code: 'NO_STAND', params: {} });
   session.many.set(result.created.map(({ id }) => id));
-  return void say({ ...result, notCopied: left }, {}, t('several.copied', { n: result.created.length }));
+  const said = { ...result, unusual: result.unusual, notCopied: left };
+  return void say(said, {}, t('several.copied', { n: result.created.length }));
 }
 
 /** Takes them all away, but for those that are locked. Asks first when something still names one of them. */
@@ -62891,7 +63034,8 @@ function copySettings(session, fromId, sections) {
 
 // ---- what is said at the end
 
-const sayOf = (result, stays) => result.ok && say(result, stays);
+// `unusual` is not a field like the others: it is asked for
+const sayOf = (result, stays) => result.ok && say({ ...result, unusual: result.unusual }, stays);
 
 const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
 
@@ -62902,8 +63046,9 @@ function leftText(left) {
 }
 
 /** What did not go as the others, and what the operation wants the user to know: nothing is said when all went well. */
-function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [], others = [] }, stays, done = '') {
+function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [], others = [], unusual }, stays, done = '') {
   const said = [
+    unusual && groundText(unusual),
     ...others,
     followed.length && t('map.followed', { n: followed.length, flights: spoken().list(followed.map(({ name }) => name)) }),
     aside.length && t('several.aside', { n: aside.length }),
@@ -62912,7 +63057,8 @@ function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [
     ...Object.entries(stays).filter(([, n]) => n).map(([why, n]) => t(`several.stays.${why}`, { n })),
     ...new Set(warnings.map(warningText)),
   ].filter(Boolean);
-  if (done || said.length) message([done, ...said].filter(Boolean).join(' '), { kind: left.length || notCopied ? 'info' : 'done' });
+  const kind = left.length || notCopied || unusual ? 'info' : 'done';
+  if (done || said.length) message([done, ...said].filter(Boolean).join(' '), { kind });
 }
 return { withSites, groupsInHand, isSeveral, toggle, add, chooseSeveral, giveSettings, movable, middleOf, moveAll, turnAll, duplicateAll, removeAll, lock, changeSideOfAll, copySettings };
 })();
@@ -64284,9 +64430,9 @@ const ownerIn = (state, { side, country }) => (own, category, types) => {
 const givenFor = (state, { side, country }) => ({ side, country, countryOf: ownerIn(state, { side, country }),
   layersAt: layersAt(state.theatre, newId) });
 
-/** Where all of it would stand. @param {{ x: number, y: number, headingDeg: number }} spot */
-const laidAt = ({ state, terrain }, ensemble, spot, whose) => layOut(ensemble, spot, givenFor(state, whose),
-  { state, terrain, tables: loadTables() });
+/** Where all of it would stand; by hand, nothing is wrong with an airfield. @param {{ x: number, y: number, headingDeg: number }} spot */
+const laidAt = ({ state, terrain, lookedAt = terrain }, ensemble, spot, whose) => layOut(ensemble, spot, givenFor(state, whose),
+  { state, terrain: lookedAt, tables: loadTables() });
 
 const WHY_ORDER = ['water', 'land', 'building', 'town', 'forest', 'slope', 'airfield', 'taken'];
 
@@ -66011,7 +66157,8 @@ const { groundProblem } = $src_core_ground;
 const { groups } = $src_core_views;
 const { alongPath, legsM } = $src_engine_geometry;
 /**
- * Where something that was refused could go: the closest place around that takes it, for a column on a road. Pure: the tests run it in
+ * Where something that was refused, or that stands on unusual ground, could go: the closest place around that takes it without fault, for
+ * a column on a road. Pure: the tests run it in
  * Node. The operation itself says what goes, in a dry run; what is looked at before only spares it the places that it would refuse anyway.
  */
 
@@ -66047,7 +66194,7 @@ const NOBODY = new Set();
  */
 function closestRoom(store, point, { label, category, operationsAt, spotsFirst = () => [], apartM = APART_M, moved = NOBODY,
   withinM = Infinity }) {
-  const { state, terrain } = store;
+  const { state } = store, terrain = store.lookedAt ?? store.terrain;
   if (!terrain) return null;
   const isApart = apartFrom(state, point, apartM, moved), stands = (kind, pos, how) => !groundProblem(terrain, kind, pos, how);
   // where the ground is not known, near the coast say, nobody can call a place free
@@ -66055,7 +66202,9 @@ function closestRoom(store, point, { label, category, operationsAt, spotsFirst =
   // the units of a template, which say where they are
   const fits = ({ input }) => (input.groups ?? []).every(piece => piece.units
     .every(({ pos, look }) => stands(piece.category, pos, { aircraft: Boolean(look), ship: Boolean(look) }) && isApart(pos)));
-  const goes = operations => operations.every(fits) && store.run('apply_batch', { label, operations, dryRun: true }, label).ok;
+  // a search reads the ground, even when the person who asks for it may put things anywhere
+  const dry = asked => (store.dry ? store.dry('apply_batch', asked) : store.run('apply_batch', { ...asked, dryRun: true }, label));
+  const goes = operations => operations.every(fits) && dry({ label, operations }).ok;
   for (const spots of [spotsFirst(terrain, point), ringsAround(point)]) {
     for (const spot of spots) {
       if (distance(spot, point) >= withinM || !isSure(spot)) continue;
@@ -66143,7 +66292,10 @@ const { INK, PAPER } = $src_ui_map_look;
 const { markLayer } = $src_ui_map_marks;
 const { closestRoom } = $src_ui_map_room;
 const { where } = $src_ui_map_where;
-/** A place that is refused is not the end of it: the closest one that takes the same thing shows on the map, with its way, a touch away. */
+/**
+ * A place that is refused, or whose ground is not the usual one, is not the end of it: the closest free one shows on the map, with its way,
+ * a touch away.
+ */
 
 
 
@@ -66160,6 +66312,10 @@ const SIZE_PX = 48;
 const MESSAGE_PX = 130;               // the message stands above the bar, on four lines on a phone
 const STROKES = [{ color: PAPER, weight: 7, opacity: .85 }, { color: INK, weight: 3, dashArray: '2 7' }];
 
+/** The closest free place around, which takes it all when one does anywhere; or null. */
+const roomAround = (store, pos, { wholeAt = null, ...order }) =>
+  (wholeAt && closestRoom(store, pos, { ...order, operationsAt: wholeAt })) || closestRoom(store, pos, order);
+
 /**
  * Says why a place is refused and, when another one takes the same thing around, offers it.
  * @param {import('../session.js').Session} session
@@ -66170,9 +66326,7 @@ const STROKES = [{ color: PAPER, weight: 7, opacity: .85 }, { color: INK, weight
  */
 function refuseAndOffer(session, error, pos, { why = refusalText(error), done = () => {}, ...order }) {
   const { code } = error.code === 'OPERATION_FAILED' ? error.params : error;
-  const { wholeAt } = order;
-  const room = pos && PLACES.includes(code) && ((wholeAt && closestRoom(session.store, pos, { ...order, operationsAt: wholeAt }))
-    || closestRoom(session.store, pos, order));
+  const room = pos && PLACES.includes(code) && roomAround(session.store, pos, order);
   if (!room) return void message(why, { kind: 'error' });
   offerPlace(session, { from: pos, to: room.spot, why, take() {
     const result = session.run('apply_batch', { label: order.label, operations: room.operations }, order.label);
@@ -66181,15 +66335,33 @@ function refuseAndOffer(session, error, pos, { why = refusalText(error), done = 
 }
 
 /**
+ * Something stands where the ground is not the usual one: `said` says so and, with a free place around, that one is offered.
  * @param {import('../session.js').Session} session
- * @param {{ from: Object, to: import('./room.js').Spot, why: string, isTarget?: boolean, take: () => void }} offer  `why` nothing goes
- *   where the finger was; `isTarget`: something that is there already is marked, nothing is put
+ * @param {{ said: string, from: { x: number, y: number }, room: ReturnType<typeof closestRoom>, label: string, isNew?: boolean,
+ *   done?: (results: Object[]) => void }} what  `isNew`: what is taken there takes the place of the step of undo that put it
  */
-function offerPlace(session, { from, to, why, isTarget = false, take }) {
-  session.offer.set(Object.freeze({ from, to, isTarget, take }));
+function sayUnusual(session, { said, from, room, label, isNew = false, done = () => {} }) {
+  if (!room) return void message(said, { kind: 'info' });
+  const { store } = session, left = store.state;
+  offerPlace(session, { from, to: room.spot, why: said, isThere: true, take() {
+    if (store.state !== left) return;                    // the message may outlive what it speaks of
+    const asked = { label, operations: room.operations };
+    const result = isNew ? store.amend('apply_batch', asked, label) : session.run('apply_batch', asked, label);
+    if (result.ok) done(result.results);
+  } });
+}
+
+/**
+ * @param {import('../session.js').Session} session
+ * @param {{ from: Object, to: import('./room.js').Spot, why: string, isTarget?: boolean, isThere?: boolean, take: () => void }} offer
+ *   `why` the offer is made; `isTarget`: something that is there already is marked, nothing is put; `isThere`: the thing is where the
+ *   finger was, nothing was refused
+ */
+function offerPlace(session, { from, to, why, isTarget = false, isThere = false, take }) {
+  session.offer.set(Object.freeze({ from, to, isTarget, isThere, take }));
   if (!isInSight([to], MESSAGE_PX)) showOnMap([from, to], map().getZoom(), MESSAGE_PX);
   const text = t(isTarget ? 'offer.target' : to.isOnRoad ? 'offer.onRoad' : 'offer.place', { way: wayText(from, to) });
-  message(`${why} ${text}`, { kind: 'error', action: { label: verbOf({ isTarget }), run: take } });
+  message(`${why} ${text}`, { kind: isThere ? 'info' : 'error', action: { label: verbOf({ isTarget }), run: take } });
 }
 
 const verbOf = ({ isTarget }) => t(isTarget ? 'offer.take.target' : 'offer.take');
@@ -66219,12 +66391,12 @@ function marksOf(offer) {
   const way = wayText(from, to), { x } = map().latLngToContainerPoint(where(to).at), isAtRight = x > map().getSize().x / 2;
   const disc = el('span', { class: 'mg-offer' }, icon('check')), words = el('b', {}, way);
   return [
-    ['refused', { at: where(from).at, html: '<span class="mg-offer-no">×</span>', size: 24 }],
+    ...(offer.isThere ? [] : [['refused', { at: where(from).at, html: '<span class="mg-offer-no">×</span>', size: 24 }]]),
     ['offer', { at: where(to).at, html: disc.outerHTML + words.outerHTML, size: SIZE_PX, grip: 'offer', look: isAtRight ? 'mg-left' : '',
       title: t('offer.mark', { verb: verbOf(offer), way }), focusable: true }],
   ];
 }
-return { refuseAndOffer, offerPlace, offerLayer };
+return { roomAround, refuseAndOffer, sayUnusual, offerPlace, offerLayer };
 })();
 
 /* src/ui/map/place.js */
@@ -66234,9 +66406,9 @@ const { countryFor } = $src_ui_countries;
 const { el } = $src_ui_dom;
 const { language, t } = $src_ui_i18n;
 const { button, message, segmented, select } = $src_ui_kit;
-const { warningText } = $src_ui_refusals;
+const { groundText, warningText } = $src_ui_refusals;
 const { readName } = $src_ui_names;
-const { refuseAndOffer } = $src_ui_map_offer;
+const { refuseAndOffer, roomAround, sayUnusual } = $src_ui_map_offer;
 /** What the tools that put something on the map share. */
 
 
@@ -66249,10 +66421,27 @@ const { refuseAndOffer } = $src_ui_map_offer;
 
 const GROUND = ['BAD_GROUND'];
 
+/** Is this try done, or refused for something that another input would not change? */
+const isDone = ({ ok, error }) => ok || !GROUND.includes(error.code === 'OPERATION_FAILED' ? error.params.code : error.code);
+
 /**
- * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. When
- * the ground does not take it, the next input is tried: turned another way. When it takes none of them, the closest place that does is
- * offered.
+ * The input to put: the first without fault of the ground; else the first that goes there all the same, by hand; else the first of all,
+ * which says why nothing does. `isAsIs`: it goes, on ground that has something wrong.
+ */
+function choose(store, inputsAt, asked) {
+  for (const input of inputsAt()) if (isDone(store.dry('apply_batch', asked(input)))) return { input, isAsIs: false };
+  for (const input of inputsAt()) {
+    const result = store.run('apply_batch', { ...asked(input), dryRun: true });
+    if (isDone(result)) return { input, isAsIs: result.ok };
+  }
+  const [input] = inputsAt();
+  return { input, isAsIs: false };
+}
+
+/**
+ * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. The
+ * inputs are tried for one whose ground has nothing wrong: turned another way. When none has, one goes where the finger is if the ground
+ * lets it, and the message says what is unusual there; else the refusal says why. Either way the closest free place is offered.
  * @param {import('../app.js').App} app
  * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
  * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
@@ -66262,23 +66451,29 @@ const GROUND = ['BAD_GROUND'];
  * @returns {Object | null}  what the operation answered, when it was done
  */
 function put({ session, store }, pos, { op, inputsAt, refOf, after = null, isWhole = null, ...order }) {
+  const { label } = order;
+  const call = input => (after ? ['apply_batch', { label, operations: [{ op, input }, ...after] }] : [op, input]);
+  const stepsAt = (spot, isWanted = () => true) => [...inputsAt(spot)].filter(isWanted).map(input => [{ op, input }, ...(after ?? [])]);
+  const around = { ...order, operationsAt: spot => stepsAt(spot), wholeAt: isWhole && (spot => stepsAt(spot, isWhole)) };
+  const saidOf = ({ unusual, warnings }) => {
+    const seen = !unusual && !hasGround(store.terrain) ? (store.terrain ? '.noGround' : '.unseen') : '';
+    return [t(`tool.placed${seen}`), unusual && groundText(unusual), ...(warnings?.slice(0, 1) ?? []).map(one => `⚠ ${warningText(one)}`)]
+      .filter(Boolean).join(' ');
+  };
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
-    const said = t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen');
-    message([said, ...(result.warnings?.slice(0, 1) ?? []).map(one => `⚠ ${warningText(one)}`)].join(' '), { kind: 'done' });
+    message(saidOf(result), { kind: 'done' });
   };
-  let result = null;
-  for (const input of inputsAt(pos)) {
-    result = after ? store.run('apply_batch', { label: order.label, operations: [{ op, input }, ...after] }, order.label)
-      : store.run(op, input, order.label);
-    if (result.ok || !GROUND.includes(result.error.code)) break;
-  }
-  if (result.ok) done(result);
+  const asked = input => ({ label, operations: [{ op, input }, ...(after ?? [])] });
+  const { input, isAsIs } = choose(store, () => inputsAt(pos), asked);
+  // looked for before the thing is there: it would stand in its own way
+  const room = isAsIs && roomAround(store, pos, around);
+  const result = store.run(...call(input), label);
+  if (!result.ok) refuseAndOffer(session, result.error, pos, { ...around, done: ([first]) => done(first) });
   else {
-    const stepsAt = (spot, isWanted) => [...inputsAt(spot)].filter(isWanted).map(input => [{ op, input }, ...(after ?? [])]);
-    const operationsAt = spot => stepsAt(spot, () => true), wholeAt = isWhole && (spot => stepsAt(spot, isWhole));
-    refuseAndOffer(session, result.error, pos, { ...order, operationsAt, wholeAt, done: ([first]) => done(first) });
+    done(result);
+    if (result.unusual) sayUnusual(session, { said: saidOf(result), from: pos, room, label, isNew: true, done: ([first]) => done(first) });
   }
   return result.ok ? result : null;
 }
@@ -67911,11 +68106,15 @@ const { groupById } = $src_core_views;
 const { map } = $src_ui_rp;
 const { pointRef } = $src_ui_held;
 const { t } = $src_ui_i18n;
+const { message } = $src_ui_kit;
+const { groundText } = $src_ui_refusals;
 const { groupOfRef } = $src_ui_titles;
 const { headingLook } = $src_ui_map_look;
 const { markLayer } = $src_ui_map_marks;
 const { northDeg, where } = $src_ui_map_where;
 /** The handles of the chosen group, in edit mode: its waypoints, a "+" between two of them, and the one that turns it. */
+
+
 
 
 
@@ -68063,7 +68262,9 @@ function insertPoint(session, index) {
   const { store, selection } = session, group = groupOfRef(store.state, selection.get()), { id } = group;
   const pos = middleOfLeg(group.route, index, store.terrain);
   const result = session.run('add_waypoint', { groupId: id, point: { pos }, afterIndex: index }, 'op.addPoint');
-  if (result.ok) selection.set(pointRef(session, result.index));
+  if (!result.ok) return;
+  selection.set(pointRef(session, result.index));
+  if (result.unusual) message(groundText(result.unusual));
 }
 return { COVERED_PX, canTurn, turnInput, middleOfLeg, handleLayer, insertPoint };
 })();
@@ -68176,14 +68377,14 @@ const { groupRef, heldBy, pointRef, takenBy, wholeRef } = $src_ui_held;
 const { hasText, t } = $src_ui_i18n;
 const { message } = $src_ui_kit;
 const { lateNews, whileLate } = $src_ui_late;
-const { refusalText } = $src_ui_refusals;
+const { groundText, refusalText } = $src_ui_refusals;
 const { isSiteLocked, refsOf } = $src_ui_sets;
 const { groupOfRef } = $src_ui_titles;
 const { wayText } = $src_ui_units;
 const { spoken } = $src_ui_words;
 const { baseDrag } = $src_ui_map_bases;
 const { turnInput } = $src_ui_map_handles;
-const { refuseAndOffer } = $src_ui_map_offer;
+const { refuseAndOffer, roomAround, sayUnusual } = $src_ui_map_offer;
 const { sceneryNear } = $src_ui_map_scenery;
 const { movedOnScreen } = $src_ui_map_where;
 const { zoneMove } = $src_ui_map_zone;
@@ -68253,20 +68454,40 @@ function createGestures(app, hint, dragToBase = baseDrag) {
     return isOnBase(flight.route[0]) ? dragToBase(app, hint, flight, comesHome(flight) ? 'both' : 'start', alone) : null;
   };
 
-  /** Nothing goes there: why, and the closest place that takes what is moved, when it is closer than where it stayed. */
-  const refuse = ({ op, ref, label, inputAt }, { error, wanted, after }) => {
-    if (op !== 'move_objects' || !['group', 'unit'].includes(ref.kind)) return void message(after, { kind: 'error' });
-    const { store } = session, now = thingOf(store.state, ref);
+  /** Where a group, or a unit, could go instead of the place that was wanted: what is looked for around it. */
+  const orderOf = ({ op, ref, label, inputAt }, wanted) => {
+    if (op !== 'move_objects' || !['group', 'unit'].includes(ref.kind)) return null;
+    const { state: now } = session.store;
     const moved = new Set(inputAt(wanted).refs.flatMap(one => (one.kind === 'unit' ? [one.id]
-      : groupOfRef(store.state, one).units.map(({ id }) => id))));
-    return refuseAndOffer(session, error, wanted, { why: after, label, category: groupOfRef(store.state, ref).category, moved,
-      withinM: distance(now, wanted), apartM: ref.kind === 'unit' ? BESIDE_ITS_OWN_M : undefined,
-      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] });
+      : groupOfRef(now, one).units.map(({ id }) => id))));
+    return { label, category: groupOfRef(now, ref).category, moved, apartM: ref.kind === 'unit' ? BESIDE_ITS_OWN_M : undefined,
+      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] };
+  };
+
+  /**
+   * Nothing goes there: why, and the closest free place that takes what is moved, when it is closer than where it stayed, or when the
+   * ground where it stayed has something wrong, which is said too.
+   */
+  const refuse = (what, { error, wanted, after }, { unusual = null } = {}) => {
+    const why = [after, unusual && groundText(unusual)].filter(Boolean).join(' ');
+    const order = orderOf(what, wanted);
+    if (!order) return void message(why, { kind: 'error' });
+    const now = thingOf(session.store.state, what.ref);
+    return refuseAndOffer(session, error, wanted, { ...order, why, withinM: unusual ? undefined : distance(now, wanted) });
+  };
+
+  /** It stays where it was let go, and the ground there is not the usual one: said, with the closest free place. */
+  const warn = (what, { result: { unusual }, wanted }, more) => {
+    const { op, label, inputAt } = what;
+    const order = op === 'move_waypoint' ? { label, category: heldBy(session).group.category, apartM: 0,
+      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] } : wanted && orderOf(what, wanted);
+    const said = [t('tool.placed'), groundText(unusual), ...more].join(' ');
+    sayUnusual(session, { said, from: wanted, room: order && roomAround(session.store, wanted, order), label });
   };
 
   const run = what => {
     const { op, label, ref, at, turns } = what;
-    let gesture = null, refused = null, followed = [];
+    let gesture = null, refused = null, followed = [], last = null;
     return {
       to(input, spot) {
         if (!gesture && ref) session.selection.set(ref);
@@ -68274,7 +68495,7 @@ function createGestures(app, hint, dragToBase = baseDrag) {
         const result = input && gesture.update(op, input);
         refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null
           : { ...reasonOf(result.error), error: result.error, wanted: input.to };
-        if (result?.ok) followed = result.followed ?? [];
+        if (result?.ok) [followed, last] = [result.followed ?? [], { result, wanted: input.to }];
         if (refused) hint(spot, refused.near, true);
         else hint(spot, turns ? null : wayText(at, input.to ?? input.pos));
       },
@@ -68282,8 +68503,9 @@ function createGestures(app, hint, dragToBase = baseDrag) {
         gesture?.commit();
         hint(null);
         const flight = gesture && op === 'move_waypoint' && heldBy(session).group, late = flight && lateNews(session, flight, state);
-        if (refused?.wanted) refuse(what, refused);
+        if (refused?.wanted) refuse(what, refused, last?.result);
         else if (refused) message(refused.after, { kind: 'error' });
+        else if (last?.result.unusual) warn(what, last, followed.length ? [followedText(followed)] : []);
         else if (late) whileLate(session, flight, message(late.text, { action: late.action }));
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
@@ -68616,7 +68838,7 @@ function placeIt(app) {
 
 /** « Ailleurs »: the closest place where nothing is wrong, shown in its turn. */
 function goElsewhere(app) {
-  const { ensemble, spot, side, country } = laidInHand(app), { state, terrain } = app.store;
+  const { ensemble, spot, side, country } = laidInHand(app), { state, lookedAt: terrain } = app.store;
   const room = closestRoom(ensemble, spot, givenFor(state, { side, country }), { state, terrain, tables: loadTables() });
   if (!room) return void message(t('ensemble.noRoom'), { kind: 'error' });
   showAt(app, room.at);
@@ -70492,6 +70714,7 @@ const { groupRef, heldBy, heldName, pointRef, stepBack } = $src_ui_held;
 const { t } = $src_ui_i18n;
 const { button, message, numberField } = $src_ui_kit;
 const { typeName } = $src_ui_names;
+const { groundText } = $src_ui_refusals;
 const { landOn, padUnder } = $src_ui_pads;
 const { isLocked, isSiteLocked, setOf } = $src_ui_sets;
 const { LEAST_RADIUS_M, MOST_RADIUS_M, circleOf, inHandText, setCircle, startCircle } = $src_ui_ensembles;
@@ -70500,12 +70723,13 @@ const { groupOfRef, targetTitle } = $src_ui_titles;
 const { isClose } = $src_ui_map_aim;
 const { pickBase } = $src_ui_map_bases;
 const { COVERED_PX, canTurn } = $src_ui_map_handles;
-const { refuseAndOffer } = $src_ui_map_offer;
+const { refuseAndOffer, roomAround, sayUnusual } = $src_ui_map_offer;
 const { tapText } = $src_ui_map_place;
 const { openKeep } = $src_ui_panels_templates_keep;
 const { ROOM_M } = $src_ui_map_room;
 const { pixelsPerMetre } = $src_ui_map_where;
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
+
 
 
 
@@ -70744,12 +70968,17 @@ function extendRoute(session, id, pos) {
     const point = { pos: { x, y }, ...(isOnRoad && { formation: ON_ROAD }) }, add = { op: 'add_waypoint', input: { groupId: id, point } };
     return [follows ? [add, { op: 'set_road_mode', input: { groupId: id, follow: true } }] : [add]];
   };
-  const result = session.store.run('apply_batch', { label, operations: operationsAt(pos)[0] }, label);
-  if (result.ok) return category === 'helicopter' && offerPad(session, id, pos, result.results[0].index);
   const isMarch = category === 'vehicle' && (route.length === 1 || route.at(-1).formation === ON_ROAD);
   const spotsFirst = ({ roads }, point) => [isMarch && roads.nearest(point, ROOM_M)].filter(Boolean)
     .map(({ x, y }) => ({ x, y, isOnRoad: true }));
-  return refuseAndOffer(session, result.error, pos, { label, category, operationsAt, spotsFirst, apartM: 0, done: () => {} });
+  const order = { label, category, operationsAt, spotsFirst, apartM: 0 }, input = { label, operations: operationsAt(pos)[0] };
+  // looked for before the point is there, when the ground has something wrong and lets it there all the same
+  const isAsIs = !session.store.dry('apply_batch', input).ok && session.store.run('apply_batch', { ...input, dryRun: true }, label).ok;
+  const room = isAsIs && roomAround(session.store, pos, order);
+  const result = session.store.run('apply_batch', input, label);
+  if (!result.ok) return refuseAndOffer(session, result.error, pos, order);
+  if (!result.unusual) return category === 'helicopter' && offerPad(session, id, pos, result.results[0].index);
+  return sayUnusual(session, { said: `${t('tool.placed')} ${groundText(result.unusual)}`, from: pos, room, label, isNew: true });
 }
 
 /** A point that falls on a pad of its side may be where the flight comes down: said, never done without asking. */
@@ -72471,7 +72700,7 @@ return { WAYS, LIMITS, MOST_TOKENS, createChoices };
 /* src/ui/panels/run.js */
 const $src_ui_panels_run = (() => {
 const { message } = $src_ui_kit;
-const { refusalText, warningText } = $src_ui_refusals;
+const { groundText, refusalText, warningText } = $src_ui_refusals;
 /** How a panel changes the mission: always an operation of the core. */
 
 
@@ -72488,20 +72717,24 @@ const { refusalText, warningText } = $src_ui_refusals;
 function tryTo({ store }, op, input, labelKey, refused = refusalText) {
   const result = store.run(op, input, labelKey);
   if (!result.ok) return refused(result.error);
-  sayWarnings(result.warnings);
+  sayWarnings(result.warnings, result.unusual);
   return '';
 }
 
 /** Runs an operation for a button: the refusal is said at the bottom of the page. @returns {boolean} was it done? */
 function act({ session }, op, input, labelKey) {
   const result = session.run(op, input, labelKey);
-  if (result.ok) sayWarnings(result.warnings);
+  if (result.ok) sayWarnings(result.warnings, result.unusual);
   return result.ok;
 }
 
-/** Says the first thing that an operation wants the user to know. @param {{ code: string, params: Object }[]} warnings */
-function sayWarnings([first]) {
-  if (first) message(`⚠ ${warningText(first)}`);
+/**
+ * Says what is unusual about the ground, and the first thing that an operation wants the user to know.
+ * @param {{ code: string, params: Object }[]} warnings @param {Parameters<typeof groundText>[0] | null} [unusual]
+ */
+function sayWarnings([first], unusual = null) {
+  const said = [unusual && groundText(unusual), first && `⚠ ${warningText(first)}`].filter(Boolean);
+  if (said.length) message(said.join(' '));
 }
 return { tryTo, act, sayWarnings };
 })();
@@ -94901,8 +95134,6 @@ const $src_ui_panels_carry = (() => {
 const { carriageOf, carriedBy } = $src_core_carriage;
 const { distance } = $src_core_geo;
 const { closestLanding } = $src_core_landing;
-const { runOperation } = $src_core_ops_registry;
-const { Refusal } = $src_core_refusal;
 const { loadTables } = $src_core_tables;
 const { hasCabin, isInfantry, menFor, menRoom, squadSizes, wasSeenToCarry } = $src_core_transport;
 const { ownerOf } = $src_core_triggers_ours;
@@ -94927,8 +95158,6 @@ const { fullName, nameOf } = $src_ui_panels_triggers_words;
  * « Transport », in the settings of a group of infantry: who takes it, and where. One touch on the map writes the whole of it: the orders
  * of a flight of the AI, or the sentence of the triggers for one of players. In those of a flight: whom it takes.
  */
-
-
 
 
 
@@ -95074,15 +95303,10 @@ const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
 const pickDrop = (app, { write, op, inputAt }) => pickOnMap(app, { text: t('carry.where'), onTouch: ({ point }) => {
   const to = { x: Math.round(point.x), y: Math.round(point.y) }, why = write(to);
   if (!why) return '';
-  const { store: { state, terrain } } = app, ctx = { state, terrain, tables: loadTables() };
+  const { store } = app, { state, terrain } = store, ctx = { state, terrain, tables: loadTables() };
   const refusalAt = place => {
-    try {
-      runOperation(ctx, op, inputAt(place));
-      return null;
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      return error.code;
-    }
+    const tried = store.dry(op, inputAt(place));
+    return tried.ok ? null : tried.error.code;
   };
   const place = refusalAt(to) === 'BAD_GROUND' ? closestLanding(ctx, state, to, spot => !refusalAt(spot)) : null;
   return place ? { text: `${why} ${t('ensemble.elsewhere.shown', { way: wayText(to, place) })}`,
@@ -101674,7 +101898,7 @@ function place(app, form, tries = {}) {
   const store = app.store ?? createStore(state, { terrain, tables });
   const batch = { label: 'op.generate', operations };
   if (!app.store) app.openMission(store);
-  const done = store.run('apply_batch', batch, 'op.generate');
+  const done = store.run('apply_batch', batch, 'op.generate', { strict: true });      // the draw keeps to ground that is fit
   if (!done.ok) return refusalText(done.error);
   showDraw(app);
   if (isAsked) noteTypes(form.flights.filter(({ type, cast }) => type && !cast).map(({ type }) => type));
@@ -107347,7 +107571,7 @@ function createHandles({ hold, nudge, take }) {
         const { x, z } = toView(centre, point);
         return camera.toScreen([x, camera.ground.heightAt(x, z) * camera.stretch, z]);
       };
-      for (const [mark, point] of [[refused, offer?.from], [offered, offer?.to]]) {
+      for (const [mark, point] of [[refused, offer?.isThere ? null : offer?.from], [offered, offer?.to]]) {
         const spot = point && spotOf(point);
         mark.hidden = !spot || spot[2] <= 0;
         if (!mark.hidden) put(mark, spot, mark === offered ? ' translate(-50%, -100%)' : ' translate(-50%, -50%)');

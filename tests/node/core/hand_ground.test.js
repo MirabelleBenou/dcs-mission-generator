@@ -97,6 +97,12 @@ for (const [name, [first, asked, why]] of Object.entries(NEVER)) {
   });
 }
 
+test('a slope is taken by hand as a wood is, with its word', async () => {
+  const SLOPE = at(90000, 90000), asked = { ...TANKS, pos: SLOPE };
+  assert.equal(refusal((await storeOn()).store.run('add_group', asked)).params.why, 'slope');
+  assert.equal(done((await storeOn({ hand: true })).store, 'add_group', asked).unusual?.why, 'slope');
+});
+
 test('a place off the map is refused by hand too', async () => {
   const { store } = await storeOn({ hand: true });
   assert.equal(store.run('add_group', { ...TANKS, pos: at(0, 400100) }).error.code, 'OUTSIDE_THEATRE');

@@ -1,4 +1,4 @@
-"""A place that is refused is not the end of it: the closest one that takes the same thing is a touch away."""
+"""A place that is refused, or whose ground is unusual, is not the end of it: the closest free one is a touch away."""
 import math
 
 import pytest
@@ -40,15 +40,29 @@ def take_convoy(editor, **options):
                          {'template': 'east-convoy', 'side': 'red', 'level': 'normal', 'layout': 'A', **options})
 
 
-def refuse(editor, at=TOWN, why='refusal.BAD_GROUND.town'):
+def refuse(editor, at, why):
     editor.look(at, 13)
     editor.tap(at)
     assert editor.groups() == [] and editor.message().startswith(TEXTS[why])
 
 
+def warned(editor, why='check.BAD_GROUND.town'):
+    """Does the message say that it is there, and what is unusual about its ground?"""
+    said = editor.message()
+    return said.startswith(f"{TEXTS['tool.placed']} ⚠ ") and TEXTS[why].split('{type}')[1] in said
+
+
+def put_wrong(editor, at=TOWN):
+    """Puts something in a town: it is there, and the message says so."""
+    before = len(editor.groups())
+    editor.look(at, 13)
+    editor.tap(at)
+    assert len(editor.groups()) == before + 1 and warned(editor)
+
+
 def test_a_convoy_on_a_town_is_offered_the_closest_road_and_one_touch_puts_it_there(editor):
     take_convoy(editor)
-    refuse(editor)
+    put_wrong(editor)
     offered = editor.page.evaluate('missionGenerator.session.offer.get().to')
     mark = editor.page.locator(OFFER)
     way = mark.inner_text()
@@ -65,7 +79,7 @@ def test_a_convoy_on_a_town_is_offered_the_closest_road_and_one_touch_puts_it_th
 
 def test_the_message_has_the_same_place(editor):
     editor.tool('unit')
-    refuse(editor)
+    put_wrong(editor)
     offered = editor.page.evaluate('missionGenerator.session.offer.get().to')
     editor.page.locator('#toast').get_by_role('button', name=TEXTS['offer.take']).click()
     [group] = editor.groups()
@@ -78,7 +92,7 @@ def test_the_mark_is_never_under_the_bar_nor_under_the_message(editor):
     down = editor.page.locator('.mg-tools').bounding_box()['y'] - 40 - editor.spot(TOWN)[1]      # the finger just above the bar
     editor.page.evaluate('down => RPMM.map().panBy([0, -down], { animate: false })', down)
     editor.tap(TOWN)
-    assert editor.message().startswith(TEXTS['refusal.BAD_GROUND.town'])
+    assert warned(editor)
     editor.page.wait_for_timeout(400)
     mark, toast = editor.page.locator(OFFER).bounding_box(), editor.page.locator('#toast').bounding_box()
     assert mark['y'] + mark['height'] <= toast['y']
@@ -90,7 +104,7 @@ def test_the_mark_is_never_under_the_bar_nor_under_the_message(editor):
 def test_in_a_row_the_tool_stays_and_the_next_one_goes_elsewhere(desk, tool):
     desk.tool(tool)
     desk.button('tool.inARow').click()
-    refuse(desk)
+    put_wrong(desk)
     desk.tap_mark('offer')
     [first] = desk.groups()
     assert desk.tool_in_hand() == tool
@@ -116,15 +130,19 @@ def test_the_offer_goes_away_with_escape_another_tool_or_another_tap(desk):
         assert offered.count() == 1
         leave()
         desk.page.wait_for_timeout(50)
-        assert offered.count() == 0 and desk.groups() == []
+        assert offered.count() == 0
+        while desk.groups():                                  # what stays there would take the next tap
+            desk.undo()
 
 
 def test_the_keyboard_takes_it_too(desk):
     desk.tool('unit')
-    refuse(desk)
+    put_wrong(desk)
+    offered = desk.page.evaluate('missionGenerator.session.offer.get().to')
     desk.page.locator(OFFER).focus()
     desk.page.keyboard.press('Enter')
-    assert len(desk.groups()) == 1
+    [group] = desk.groups()
+    assert far(place(group), place(offered)) < 1
 
 
 def test_a_point_of_a_route_in_a_town_is_offered_on_the_road(editor):
@@ -132,7 +150,7 @@ def test_a_point_of_a_route_in_a_town_is_offered_on_the_road(editor):
     editor.button('choose.points').click()
     editor.look(TOWN, 13)
     editor.tap(TOWN)
-    assert len(editor.group(group)['route']) == 1 and editor.message().startswith(TEXTS['refusal.BAD_GROUND.town'])
+    assert len(editor.group(group)['route']) == 2 and warned(editor)
     editor.tap_mark('offer')
     route = editor.group(group)['route']
     assert len(route) == 2 and off_the_road(editor, place(route[1])) < 2 and {point['formation'] for point in route} == {'On Road'}

@@ -36,6 +36,9 @@ export function refusalText({ code, params = {} }) {
   return sentence('refusal', code, params);
 }
 
+/** What the check of the ground says of it. @param {{ why: string, type: string }} unusual  as `store.run` gives it */
+export const groundText = ({ why, type }) => `⚠ ${t(`check.BAD_GROUND.${why}`, { type: anyTypeName(type) })}`;
+
 /** What an operation did but wants the user to know: `warning.<code>`. @param {{ code: string, params: Object }} warning */
 export const warningText = ({ code, params }) => sentence('warning', code, params);
 

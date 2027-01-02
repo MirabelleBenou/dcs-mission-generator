@@ -12,6 +12,7 @@ import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
 import { button, message, numberField } from '../../kit.js';
 import { typeName } from '../../names.js';
+import { groundText } from '../../refusals.js';
 import { landOn, padUnder } from '../../pads.js';
 import { isLocked, isSiteLocked, setOf } from '../../sets.js';
 import { LEAST_RADIUS_M, MOST_RADIUS_M, circleOf, inHandText, setCircle, startCircle } from '../../ensembles.js';
@@ -20,7 +21,7 @@ import { groupOfRef, targetTitle } from '../../titles.js';
 import { isClose } from '../aim.js';
 import { pickBase } from '../bases.js';
 import { COVERED_PX, canTurn } from '../handles.js';
-import { refuseAndOffer } from '../offer.js';
+import { refuseAndOffer, roomAround, sayUnusual } from '../offer.js';
 import { tapText } from '../place.js';
 import { openKeep } from '../../panels/templates/keep.js';
 import { ROOM_M } from '../room.js';
@@ -237,12 +238,17 @@ function extendRoute(session, id, pos) {
     const point = { pos: { x, y }, ...(isOnRoad && { formation: ON_ROAD }) }, add = { op: 'add_waypoint', input: { groupId: id, point } };
     return [follows ? [add, { op: 'set_road_mode', input: { groupId: id, follow: true } }] : [add]];
   };
-  const result = session.store.run('apply_batch', { label, operations: operationsAt(pos)[0] }, label);
-  if (result.ok) return category === 'helicopter' && offerPad(session, id, pos, result.results[0].index);
   const isMarch = category === 'vehicle' && (route.length === 1 || route.at(-1).formation === ON_ROAD);
   const spotsFirst = ({ roads }, point) => [isMarch && roads.nearest(point, ROOM_M)].filter(Boolean)
     .map(({ x, y }) => ({ x, y, isOnRoad: true }));
-  return refuseAndOffer(session, result.error, pos, { label, category, operationsAt, spotsFirst, apartM: 0, done: () => {} });
+  const order = { label, category, operationsAt, spotsFirst, apartM: 0 }, input = { label, operations: operationsAt(pos)[0] };
+  // looked for before the point is there, when the ground has something wrong and lets it there all the same
+  const isAsIs = !session.store.dry('apply_batch', input).ok && session.store.run('apply_batch', { ...input, dryRun: true }, label).ok;
+  const room = isAsIs && roomAround(session.store, pos, order);
+  const result = session.store.run('apply_batch', input, label);
+  if (!result.ok) return refuseAndOffer(session, result.error, pos, order);
+  if (!result.unusual) return category === 'helicopter' && offerPad(session, id, pos, result.results[0].index);
+  return sayUnusual(session, { said: `${t('tool.placed')} ${groundText(result.unusual)}`, from: pos, room, label, isNew: true });
 }
 
 /** A point that falls on a pad of its side may be where the flight comes down: said, never done without asking. */

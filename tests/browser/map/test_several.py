@@ -215,7 +215,8 @@ def test_the_flights_follow_an_objective_that_moves_with_others(editor):
     editor.drag('several', (FIELD[0], FIELD[1] + 900))
     [place], aim = places(editor, [objective]), editor.group(flight)['route'][1]
     assert place[1] > FIELD[1] + 300 and math.dist(place, (aim['x'], aim['y'])) < 1
-    assert editor.message().startswith(TEXTS['map.followed.one'].replace('{flights}', 'Viper'))
+    said, wood = editor.message(), TEXTS['check.BAD_GROUND.forest'].split('{type}')[1]      # the first one is left in a wood
+    assert wood in said and said.endswith(TEXTS['map.followed.one'].replace('{flights}', 'Viper'))
 
 
 def test_a_copy_of_each_stands_beside_it_and_is_in_hand(desk):

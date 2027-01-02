@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 PARTS = ['''
-    map/test_offer.py map/test_retouches.py
+    map/test_offer.py map/test_retouches.py map/test_hand_ground.py
     map/test_profile.py
     map/test_several.py
     map/test_categories.py map/test_flights.py map/test_tools.py panels/test_order_ship.py

@@ -73,6 +73,7 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
       // the same draw, told with more words: the briefing of the file is still that of this one
       if (file.draw === drawOf(came)) app.work.file = { ...file, draw: drawOf(first) };
       store.begin(first);
+      store.byHand();       // what the person does on the screen goes where he says: the ground warns
       app.session = createSession({ store, sayRefusal, pickTarget: pickTarget && ((...what) => pickTarget(app, ...what)) });
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));

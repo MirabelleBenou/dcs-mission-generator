@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { button, confirmLoss, message, openWindow } from './kit.js';
 import { outOfOrder } from './panels/asked.js';
 import { askNewTarget, attacksOn } from './retarget.js';
-import { refusalText, sayRefusal, warningText } from './refusals.js';
+import { groundText, refusalText, sayRefusal, warningText } from './refusals.js';
 import { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
 import { askSentences } from './spoken_of.js';
 import { groupOfRef } from './titles.js';
@@ -86,17 +86,27 @@ function sayOutOfOrder(before, after) {
   message(t(`delete.${key}`, { flight }));
 }
 
-/** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */
+const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
+
+/** Is the operation done without fault of the ground? As a search reads it: by hand, it is done anyway. */
+export function isSound(store, op, input) {
+  const { ok, left = [] } = store.dry(op, input);
+  return ok && !left.some(({ code }) => NO_ROOM.includes(code));
+}
+
+/** Puts a copy of a group, and of what goes with it, beside it, on the first side where the ground has nothing wrong, and chooses it. */
 export function duplicate(session, id) {
   const { store } = session, group = groupById(store.state, id), refs = refsTogether(session, { kind: 'group', id });
   const places = BESIDE_M.flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(group, way, far)));
+  const sound = places.find(to => isSound(store, 'duplicate_objects', { refs, to }));
   let result = null;
-  for (const to of places) {
+  for (const to of sound ? [sound] : places) {
     result = store.run('duplicate_objects', { refs, to }, 'op.duplicate');
-    if (result.ok || !['BAD_GROUND', 'OUTSIDE_THEATRE'].includes(result.error.code)) break;
+    if (result.ok || !NO_ROOM.includes(result.error.code)) break;
   }
-  if (result.ok) session.selection.set(result.created[0]);
-  else sayRefusal(result.error);
+  if (!result.ok) return sayRefusal(result.error);
+  session.selection.set(result.created[0]);
+  if (result.unusual) message(groundText(result.unusual));
 }
 
 /** One unit more, like the chosen one or the last; or one less, the chosen one or the last. */
@@ -104,7 +114,10 @@ export function changeCount(session, way) {
   const { store, selection } = session, { state } = store, chosen = selection.get();
   const group = groupOfRef(state, chosen);
   const unit = group.units.find(({ id }) => id === chosen.id && chosen.kind === 'unit') ?? group.units.at(-1);
-  if (way > 0) session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
+  if (way > 0) {
+    const result = session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
+    if (result.ok && result.unusual) message(groundText(result.unusual));
+  }
   else if (group.units.length > 1) keepingGroup(session, () => takeOut(session, group, unit));
 }
 

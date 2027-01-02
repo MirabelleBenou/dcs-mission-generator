@@ -1,6 +1,6 @@
 /** How a panel changes the mission: always an operation of the core. */
 import { message } from '../kit.js';
-import { refusalText, warningText } from '../refusals.js';
+import { groundText, refusalText, warningText } from '../refusals.js';
 
 /**
  * Runs an operation for a field that says the refusal itself.
@@ -14,18 +14,22 @@ import { refusalText, warningText } from '../refusals.js';
 export function tryTo({ store }, op, input, labelKey, refused = refusalText) {
   const result = store.run(op, input, labelKey);
   if (!result.ok) return refused(result.error);
-  sayWarnings(result.warnings);
+  sayWarnings(result.warnings, result.unusual);
   return '';
 }
 
 /** Runs an operation for a button: the refusal is said at the bottom of the page. @returns {boolean} was it done? */
 export function act({ session }, op, input, labelKey) {
   const result = session.run(op, input, labelKey);
-  if (result.ok) sayWarnings(result.warnings);
+  if (result.ok) sayWarnings(result.warnings, result.unusual);
   return result.ok;
 }
 
-/** Says the first thing that an operation wants the user to know. @param {{ code: string, params: Object }[]} warnings */
-export function sayWarnings([first]) {
-  if (first) message(`⚠ ${warningText(first)}`);
+/**
+ * Says what is unusual about the ground, and the first thing that an operation wants the user to know.
+ * @param {{ code: string, params: Object }[]} warnings @param {Parameters<typeof groundText>[0] | null} [unusual]
+ */
+export function sayWarnings([first], unusual = null) {
+  const said = [unusual && groundText(unusual), first && `⚠ ${warningText(first)}`].filter(Boolean);
+  if (said.length) message(said.join(' '));
 }

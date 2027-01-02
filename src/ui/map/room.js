@@ -1,5 +1,6 @@
 /**
- * Where something that was refused could go: the closest place around that takes it, for a column on a road. Pure: the tests run it in
+ * Where something that was refused, or that stands on unusual ground, could go: the closest place around that takes it without fault, for
+ * a column on a road. Pure: the tests run it in
  * Node. The operation itself says what goes, in a dry run; what is looked at before only spares it the places that it would refuse anyway.
  */
 import { distance, headingTo, normalDeg, offset, pathLength } from '../../core/geo.js';
@@ -35,7 +36,7 @@ const NOBODY = new Set();
  */
 export function closestRoom(store, point, { label, category, operationsAt, spotsFirst = () => [], apartM = APART_M, moved = NOBODY,
   withinM = Infinity }) {
-  const { state, terrain } = store;
+  const { state } = store, terrain = store.lookedAt ?? store.terrain;
   if (!terrain) return null;
   const isApart = apartFrom(state, point, apartM, moved), stands = (kind, pos, how) => !groundProblem(terrain, kind, pos, how);
   // where the ground is not known, near the coast say, nobody can call a place free
@@ -43,7 +44,9 @@ export function closestRoom(store, point, { label, category, operationsAt, spots
   // the units of a template, which say where they are
   const fits = ({ input }) => (input.groups ?? []).every(piece => piece.units
     .every(({ pos, look }) => stands(piece.category, pos, { aircraft: Boolean(look), ship: Boolean(look) }) && isApart(pos)));
-  const goes = operations => operations.every(fits) && store.run('apply_batch', { label, operations, dryRun: true }, label).ok;
+  // a search reads the ground, even when the person who asks for it may put things anywhere
+  const dry = asked => (store.dry ? store.dry('apply_batch', asked) : store.run('apply_batch', { ...asked, dryRun: true }, label));
+  const goes = operations => operations.every(fits) && dry({ label, operations }).ok;
   for (const spots of [spotsFirst(terrain, point), ringsAround(point)]) {
     for (const spot of spots) {
       if (distance(spot, point) >= withinM || !isSure(spot)) continue;

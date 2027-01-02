@@ -4,6 +4,8 @@ import { groupById } from '../../core/views.js';
 import { map } from '../rp.js';
 import { pointRef } from '../held.js';
 import { t } from '../i18n.js';
+import { message } from '../kit.js';
+import { groundText } from '../refusals.js';
 import { groupOfRef } from '../titles.js';
 import { headingLook } from './look.js';
 import { markLayer } from './marks.js';
@@ -146,5 +148,7 @@ export function insertPoint(session, index) {
   const { store, selection } = session, group = groupOfRef(store.state, selection.get()), { id } = group;
   const pos = middleOfLeg(group.route, index, store.terrain);
   const result = session.run('add_waypoint', { groupId: id, point: { pos }, afterIndex: index }, 'op.addPoint');
-  if (result.ok) selection.set(pointRef(session, result.index));
+  if (!result.ok) return;
+  selection.set(pointRef(session, result.index));
+  if (result.unusual) message(groundText(result.unusual));
 }

@@ -251,7 +251,7 @@ function place(app, form, tries = {}) {
   const store = app.store ?? createStore(state, { terrain, tables });
   const batch = { label: 'op.generate', operations };
   if (!app.store) app.openMission(store);
-  const done = store.run('apply_batch', batch, 'op.generate');
+  const done = store.run('apply_batch', batch, 'op.generate', { strict: true });      // the draw keeps to ground that is fit
   if (!done.ok) return refusalText(done.error);
   showDraw(app);
   if (isAsked) noteTypes(form.flights.filter(({ type, cast }) => type && !cast).map(({ type }) => type));

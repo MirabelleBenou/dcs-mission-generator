@@ -19,6 +19,10 @@ Between two releases, the page shows its build number at the foot of the panel â
   flight swaps with it.
 - **Ships keep their formation when their route turns.** The escort stays where it was around the first ship.
 - **A group of ships has a handle**, on the map and in 3D. It turns the group and its route together.
+- **You can put things where the DCS editor takes them**: on an airfield, in a village, in a wood, on a slope. The page tells you when the
+  ground is unusual and shows the closest free place. Vehicles in the water and ships on land are still refused, as in the DCS editor.
+- **Several groups moved together keep their distances**, whatever the ground.
+- **Units on an airfield** are no longer reported by the checks.
 
 ## MG-V0.13.1 â€” 2027-01-02
 

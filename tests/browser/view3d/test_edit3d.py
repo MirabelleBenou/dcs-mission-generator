@@ -86,6 +86,33 @@ def test_it_stops_at_the_shore_says_why_and_offers_the_closest_place(page_with):
     assert far(taken[0], (to['x'], to['y'])) < 1 and taken != stayed and not offered.is_visible()
 
 
+@pytest.mark.parametrize('on, start, end', [('forest', (39700, 8100), (39700, 8700)), ('airfield', (41000, 6300), (41000, 5800))])
+def test_by_hand_it_follows_onto_a_wood_or_an_airfield_and_stays_there(page_with, on, start, end):
+    view = page_with()
+    view.run('move_objects', refs=[{'kind': 'group', 'id': view.truck}], to={'x': start[0], 'y': start[1]})
+    view.select('group', view.truck)
+    view.look(start)
+    view.open().press('north')
+    x, y = view.foot()
+    view.press_at(x, y)
+    view.move(x + 100, y)
+    view.release()
+    per_pixel = (view.places(view.truck)[0][1] - start[1]) / 100
+    view.press('undo')
+    x, y = view.foot()
+    to = x + (end[1] - start[1]) / per_pixel
+    view.press_at(x, y)
+    for step in range(1, 7):
+        view.move(x + (to - x) * step / 6, y, steps=2)
+        view.page.wait_for_timeout(100)
+        assert far(view.foot(), (x + (to - x) * step / 6, y)) < 3, 'under the hand all along'
+    [there] = view.release().places(view.truck)
+    ground = view.page.evaluate('([x, y]) => missionGenerator.terrain.ground({ x, y })', list(there))
+    assert ground == on and far(there, end) < 60
+    warning = view.texts['check.BAD_GROUND.forest'].split('{type}')[1]
+    assert (warning in view.message()) is (on == 'forest')
+
+
 def test_at_the_end_of_the_ground_that_is_shown_it_says_so_and_the_view_follows(page_with):
     view = page_with()
     view.select('group', view.truck)

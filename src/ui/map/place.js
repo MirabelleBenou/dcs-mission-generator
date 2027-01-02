@@ -4,16 +4,33 @@ import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, message, segmented, select } from '../kit.js';
-import { warningText } from '../refusals.js';
+import { groundText, warningText } from '../refusals.js';
 import { readName } from '../names.js';
-import { refuseAndOffer } from './offer.js';
+import { refuseAndOffer, roomAround, sayUnusual } from './offer.js';
 
 const GROUND = ['BAD_GROUND'];
 
+/** Is this try done, or refused for something that another input would not change? */
+const isDone = ({ ok, error }) => ok || !GROUND.includes(error.code === 'OPERATION_FAILED' ? error.params.code : error.code);
+
 /**
- * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. When
- * the ground does not take it, the next input is tried: turned another way. When it takes none of them, the closest place that does is
- * offered.
+ * The input to put: the first without fault of the ground; else the first that goes there all the same, by hand; else the first of all,
+ * which says why nothing does. `isAsIs`: it goes, on ground that has something wrong.
+ */
+function choose(store, inputsAt, asked) {
+  for (const input of inputsAt()) if (isDone(store.dry('apply_batch', asked(input)))) return { input, isAsIs: false };
+  for (const input of inputsAt()) {
+    const result = store.run('apply_batch', { ...asked(input), dryRun: true });
+    if (isDone(result)) return { input, isAsIs: result.ok };
+  }
+  const [input] = inputsAt();
+  return { input, isAsIs: false };
+}
+
+/**
+ * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. The
+ * inputs are tried for one whose ground has nothing wrong: turned another way. When none has, one goes where the finger is if the ground
+ * lets it, and the message says what is unusual there; else the refusal says why. Either way the closest free place is offered.
  * @param {import('../app.js').App} app
  * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
  * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
@@ -23,23 +40,29 @@ const GROUND = ['BAD_GROUND'];
  * @returns {Object | null}  what the operation answered, when it was done
  */
 export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, isWhole = null, ...order }) {
+  const { label } = order;
+  const call = input => (after ? ['apply_batch', { label, operations: [{ op, input }, ...after] }] : [op, input]);
+  const stepsAt = (spot, isWanted = () => true) => [...inputsAt(spot)].filter(isWanted).map(input => [{ op, input }, ...(after ?? [])]);
+  const around = { ...order, operationsAt: spot => stepsAt(spot), wholeAt: isWhole && (spot => stepsAt(spot, isWhole)) };
+  const saidOf = ({ unusual, warnings }) => {
+    const seen = !unusual && !hasGround(store.terrain) ? (store.terrain ? '.noGround' : '.unseen') : '';
+    return [t(`tool.placed${seen}`), unusual && groundText(unusual), ...(warnings?.slice(0, 1) ?? []).map(one => `⚠ ${warningText(one)}`)]
+      .filter(Boolean).join(' ');
+  };
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
-    const said = t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen');
-    message([said, ...(result.warnings?.slice(0, 1) ?? []).map(one => `⚠ ${warningText(one)}`)].join(' '), { kind: 'done' });
+    message(saidOf(result), { kind: 'done' });
   };
-  let result = null;
-  for (const input of inputsAt(pos)) {
-    result = after ? store.run('apply_batch', { label: order.label, operations: [{ op, input }, ...after] }, order.label)
-      : store.run(op, input, order.label);
-    if (result.ok || !GROUND.includes(result.error.code)) break;
-  }
-  if (result.ok) done(result);
+  const asked = input => ({ label, operations: [{ op, input }, ...(after ?? [])] });
+  const { input, isAsIs } = choose(store, () => inputsAt(pos), asked);
+  // looked for before the thing is there: it would stand in its own way
+  const room = isAsIs && roomAround(store, pos, around);
+  const result = store.run(...call(input), label);
+  if (!result.ok) refuseAndOffer(session, result.error, pos, { ...around, done: ([first]) => done(first) });
   else {
-    const stepsAt = (spot, isWanted) => [...inputsAt(spot)].filter(isWanted).map(input => [{ op, input }, ...(after ?? [])]);
-    const operationsAt = spot => stepsAt(spot, () => true), wholeAt = isWhole && (spot => stepsAt(spot, isWhole));
-    refuseAndOffer(session, result.error, pos, { ...order, operationsAt, wholeAt, done: ([first]) => done(first) });
+    done(result);
+    if (result.unusual) sayUnusual(session, { said: saidOf(result), from: pos, room, label, isNew: true, done: ([first]) => done(first) });
   }
   return result.ok ? result : null;
 }

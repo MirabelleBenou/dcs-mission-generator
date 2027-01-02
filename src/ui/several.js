@@ -5,16 +5,16 @@
 import { loadTables } from '../core/tables.js';
 import { centre, offset } from '../core/geo.js';
 import { groupById, groups } from '../core/views.js';
-import { removeAnd } from './actions.js';
+import { isSound, removeAnd } from './actions.js';
 import { countryFor } from './countries.js';
 import { wholeRef } from './held.js';
 import { t } from './i18n.js';
 import { message } from './kit.js';
-import { refusalText, sayRefusal, warningText } from './refusals.js';
+import { groundText, refusalText, sayRefusal, warningText } from './refusals.js';
 import { isSiteLocked, setOf } from './sets.js';
 import { spoken } from './words.js';
 
-/** How far a group may stand aside when its place does not take it. */
+/** How far a group may stand aside when its place does not take it: never for the ground, by hand. */
 const NEARBY_M = 500;
 const BESIDE_M = 1000;
 const ref = id => ({ kind: 'group', id });
@@ -121,13 +121,17 @@ export function duplicateAll(session) {
   for (const list of tries) {
     if (!list.length) continue;
     left = all.length - list.length;
-    const refs = list.map(({ id }) => ref(id)), to = offset(list[0], 90, BESIDE_M);
+    const refs = list.map(({ id }) => ref(id));
+    // beside them, on the first side where the ground has nothing wrong for any
+    const places = [1, 2].flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(list[0], way, far * BESIDE_M)));
+    const to = places.find(one => isSound(store, 'duplicate_objects', { refs, to: one })) ?? places[0];
     result = store.run('duplicate_objects', { refs, to, nearbyM: NEARBY_M }, 'op.duplicateSeveral');
     if (result.ok) break;
   }
   if (!result?.ok) return void sayRefusal(result?.error ?? { code: 'NO_STAND', params: {} });
   session.many.set(result.created.map(({ id }) => id));
-  return void say({ ...result, notCopied: left }, {}, t('several.copied', { n: result.created.length }));
+  const said = { ...result, unusual: result.unusual, notCopied: left };
+  return void say(said, {}, t('several.copied', { n: result.created.length }));
 }
 
 /** Takes them all away, but for those that are locked. Asks first when something still names one of them. */
@@ -164,7 +168,8 @@ export function copySettings(session, fromId, sections) {
 
 // ---- what is said at the end
 
-const sayOf = (result, stays) => result.ok && say(result, stays);
+// `unusual` is not a field like the others: it is asked for
+const sayOf = (result, stays) => result.ok && say({ ...result, unusual: result.unusual }, stays);
 
 const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
 
@@ -175,8 +180,9 @@ function leftText(left) {
 }
 
 /** What did not go as the others, and what the operation wants the user to know: nothing is said when all went well. */
-function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [], others = [] }, stays, done = '') {
+function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [], others = [], unusual }, stays, done = '') {
   const said = [
+    unusual && groundText(unusual),
     ...others,
     followed.length && t('map.followed', { n: followed.length, flights: spoken().list(followed.map(({ name }) => name)) }),
     aside.length && t('several.aside', { n: aside.length }),
@@ -185,5 +191,6 @@ function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [
     ...Object.entries(stays).filter(([, n]) => n).map(([why, n]) => t(`several.stays.${why}`, { n })),
     ...new Set(warnings.map(warningText)),
   ].filter(Boolean);
-  if (done || said.length) message([done, ...said].filter(Boolean).join(' '), { kind: left.length || notCopied ? 'info' : 'done' });
+  const kind = left.length || notCopied || unusual ? 'info' : 'done';
+  if (done || said.length) message([done, ...said].filter(Boolean).join(' '), { kind });
 }
