@@ -10,6 +10,32 @@ import { Refusal } from './refusal.js';
 
 export const TAKEN_M = 10; // an aircraft this close to the middle of a stand is on it, whatever number the file gives it
 const STATIC_AIRCRAFT = ['Planes', 'Helicopters'];
+const NEXT_DOOR = 1.5; // times the way from a stand to its closest neighbour: no further, the one that follows by name is beside it
+
+const NAMES = new Intl.Collator('en', { numeric: true });
+/** The order of the names of the stands, numbers read as numbers: 2 before 10. Two of one name keep the order of their ids. */
+export const byStandName = (a, b) => NAMES.compare(a.name, b.name) || a.id - b.id;
+
+const closest = (stands, from) => stands.reduce((best, stand) => (distance(from, stand) < distance(from, best) ? stand : best));
+
+/** From a stand of an airfield to the closest other one, in metres. */
+const neighbourM = ({ stands }, stand) => Math.min(...stands.filter(({ id }) => id !== stand.id).map((other) => distance(stand, other)));
+
+/** How far apart the stands of an airfield are: the median of the ways to the closest neighbour, in metres; 0 with a single stand. */
+export const standSpacingM = memo((field) => {
+  if (field.stands.length < 2) return 0;
+  const ways = field.stands.map((stand) => neighbourM(field, stand)).sort((a, b) => a - b),
+    half = ways.length / 2;
+  return (ways[Math.floor(half)] + ways[Math.ceil(half) - 1]) / 2;
+});
+
+/** The stand that follows `last` by name, when it is free and beside it. */
+function nextDoor(field, free, last) {
+  const ordered = [...field.stands].sort(byStandName),
+    after = ordered[ordered.findIndex(({ id }) => id === last.id) + 1],
+    next = free.find(({ id }) => id === after?.id);
+  return next && distance(last, next) <= NEXT_DOOR * neighbourM(field, last) ? next : undefined;
+}
 
 /** The airfield with this id. Refused: NO_TERRAIN_DATA, for without a terrain nobody knows where the stands are; NOT_FOUND. */
 export function findAirfield(terrain, id) {
@@ -84,18 +110,21 @@ export function standsFor({ state, terrain, tables }, airbaseId, category, type,
 
 /**
  * Free stands for a flight, close to one another, from `from` or from the middle of the airfield; `movingId` is the flight, if it is there.
+ * With `at`, the id of a stand that somebody points at: the first aircraft takes it, or, when it cannot, the free one closest to `from`;
+ * each of the others takes the stand that follows by name when it is beside the one before, else the closest to it.
  * Refused: NO_STAND; for the stands that were asked for by name, NOT_FOUND, STAND_TAKEN and WRONG_STAND.
  */
-export function chooseStands(ctx, airbaseId, category, type, count, { names, from, movingId } = {}) {
+export function chooseStands(ctx, airbaseId, category, type, count, { names, from, at, movingId } = {}) {
   const usable = standsFor(ctx, airbaseId, category, type, movingId),
     field = findAirfield(ctx.terrain, airbaseId);
   if (names) return names.reduce((chosen, name) => [...chosen, namedStand(field, usable, name, chosen)], []);
   const chosen = [];
   while (chosen.length < count) {
-    const near = chosen.at(-1) ?? from ?? field,
+    const last = chosen.at(-1),
       free = usable.filter((stand) => stand.takenBy === null && !chosen.includes(stand));
     if (!free.length) throw new Refusal('NO_STAND', { airbaseId, type, wanted: count, free: chosen.length });
-    chosen.push(free.reduce((best, stand) => (distance(near, stand) < distance(near, best) ? stand : best)));
+    const pointed = at !== undefined && (last ? nextDoor(field, free, last) : free.find(({ id }) => id === at));
+    chosen.push(pointed || closest(free, last ?? from ?? field));
   }
   return chosen;
 }

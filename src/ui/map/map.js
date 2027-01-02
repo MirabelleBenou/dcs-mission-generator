@@ -38,6 +38,7 @@ import { orbitsOf } from './orbits.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
 import { createSeveralGestures } from './several.js';
+import { standLayer } from './stand_marks.js';
 import { threatLayer } from './threats.js';
 import { zoneLayer } from './zone.js';
 import { thingsOf } from './things.js';
@@ -83,8 +84,8 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), lifeLayer(), groupLayer(), unitLayer(),
-    labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
+  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), standLayer(app), lifeLayer(), groupLayer(),
+    unitLayer(), labelLayer(), handleLayer(), zoneLayer(), circleLayer(), ghostLayer(app), offerLayer(), draftLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -146,9 +147,9 @@ export function drawMission(app, tapGround) {
       onChoose: ({ isGone, kind, id: chosen }) => (isGone ? readGone(chosen)
         : app.draft.session.selection.set(kind === 'group' ? wholeRef(scene.state, chosen) : { kind, id: chosen })) });
   }
-  const touchThing = (grip, shift) => {
+  const touchThing = (grip, shift, point) => {
     if (isLifeGrip(grip)) return openLifeSign(scene.state, grip);
-    if (!app.draft) return touchMission(grip, shift);
+    if (!app.draft) return touchMission(grip, shift, point);
     if (grip.startsWith('gone ')) return touchCross(Number(grip.slice(5)));
     closeGone();
     return touchDraft(grip, shift);

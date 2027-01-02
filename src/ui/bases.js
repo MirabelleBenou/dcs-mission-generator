@@ -16,6 +16,9 @@ import { anyTypeName } from './words.js';
 const PAD = 'Heliports';
 const PARKS = ['parkingCold', 'parkingHot'];
 
+/** Is the flight parked: on stands, or on a pad or a deck? @param {import('../core/views.js').GroupView} flight */
+export const isParked = ({ route: [{ type }] }) => PARKS.includes(type);
+
 /**
  * Which end of a route is meant: where it starts, where it comes down, or both, for a flight that comes back to its base.
  * @typedef {'both' | 'start' | 'end'} End
@@ -106,12 +109,16 @@ export const deckText = ({ name, places, isAtLeast }, count) => t(places < count
 /**
  * What gives a flight this base, as the operations of one batch. Its engines stay as they are; one that was in the air is then parked.
  * @param {import('../core/views.js').GroupView} flight @param {End} end @param {{ isPad: boolean, id: number }} base
+ * @param {string[]} [stands]  those that the flight takes there, as `set_start` is told of them; on the airfield where it starts already,
+ *   they are all that changes
  */
-export function baseOperations({ id: groupId, route }, end, { isPad, isDeck, id, x, y }) {
+export function baseOperations({ id: groupId, route }, end, { isPad, isDeck, id, x, y }, stands) {
   const place = isPad ? { padId: id } : { airbaseId: id }, [{ type }] = route, last = route.length - 1, home = route[last];
   const stays = PARKS.includes(type) || (type === 'runway' && (!isPad || isDeck)),
     start = stays ? type : type.endsWith('Hot') ? 'parkingHot' : 'parkingCold';
   const lands = isOnBase(home) ? { op: 'set_waypoint', input: { groupId, index: last, type: home.type, ...place } }
     : { op: 'add_waypoint', input: { groupId, point: { pos: { x, y }, type: 'land', ...place } } };
-  return [end !== 'end' && { op: 'set_start', input: { groupId, start, ...place } }, end !== 'start' && lands].filter(Boolean);
+  const isHere = stands && route[0].airbaseId === id;
+  return [end !== 'end' && { op: 'set_start', input: { groupId, start, ...place, ...(stands && { stands }) } },
+    end !== 'start' && !isHere && lands].filter(Boolean);
 }

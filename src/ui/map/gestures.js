@@ -59,7 +59,8 @@ export function createGestures(app, hint, dragToBase = baseDrag) {
     const flight = isPoint ? heldBy(session).group : kind === 'unit' ? groupOfUnit(state, id) : groupOfRef(state, { kind: 'group', id });
     if (!flight || !isAircraft(flight.category) || refsOf(state, wholeRef(state, flight.id)).length > 1) return null;
     if (isPoint) return id === flight.route.length - 1 && isOnBase(flight.route[id]) ? dragToBase(app, hint, flight, 'end') : null;
-    return isOnBase(flight.route[0]) ? dragToBase(app, hint, flight, comesHome(flight) ? 'both' : 'start') : null;
+    const chosen = session.selection.get(), alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id ? id : null;
+    return isOnBase(flight.route[0]) ? dragToBase(app, hint, flight, comesHome(flight) ? 'both' : 'start', alone) : null;
   };
 
   /** Nothing goes there: why, and the closest place that takes what is moved, when it is closer than where it stayed. */

@@ -9,7 +9,8 @@
  * @property {(grip: string, from: { x: number, y: number }) => Drag | null} hold  what moving this grip does; null leaves the map its pan
  * @property {(spot: { x: number, y: number }, shift: boolean) => Drag | null} frame  what a drag does where nothing is taken hold of, or
  *   with the Shift key; null leaves the map its pan
- * @property {(grip: string, shift: boolean) => void} tap  `shift`: with the Shift key
+ * @property {(grip: string, shift: boolean, point?: { x: number, y: number } | null) => void} tap  `shift`: with the Shift key; `point`:
+ *   where the hand is, in DCS metres, none for a key
  * @property {(grip: string) => Nudge | null} nudge  what the arrows do to this grip
  */
 import { map } from '../rp.js';
@@ -116,7 +117,7 @@ export function listenToHands({ hold, frame, tap, nudge }) {
     const grip = tapped(event), afterDrag = event.timeStamp < deafUntil;
     if (!grip && !afterDrag) return;
     event.stopPropagation();
-    if (!afterDrag) tap(grip, event.shiftKey);
+    if (!afterDrag) tap(grip, event.shiftKey, event.detail ? pointUnder(event) : null);
   }, true);
 
   listenToKeys(container, tap, nudge);

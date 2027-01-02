@@ -9,6 +9,7 @@ import { message } from '../kit.js';
 import { map, mode, showOnMap, toLatLng } from '../rp.js';
 import { setOf } from '../sets.js';
 import { toggle } from '../several.js';
+import { aimedAt } from './aim.js';
 import { COVERED_PX, insertPoint } from './handles.js';
 
 const DEEPEST_ZOOM = 17;
@@ -39,8 +40,8 @@ function goCloser(things) {
  * @param {import('../app.js').App} app
  * @param {() => Object | null} sceneNow  what is drawn: see map.js
  * @param {{ open: Function }} foldedList
- * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
- * @returns {(grip: string, shift: boolean) => void}
+ * @param {(point: { x: number, y: number }, place?: string) => void} tapGround  what a finger on the ground does
+ * @returns {(grip: string, shift: boolean, point?: { x: number, y: number } | null) => void}  `point`: where the finger is, none for a key
  */
 export function createTouch(app, sceneNow, foldedList, tapGround) {
   // what the last touch chose: only then does the next one go closer. What was just put, or chosen in the panel, is touched whole first
@@ -104,7 +105,7 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     return units.find(({ type }) => hasDeck(loadTables(), type)) ?? units[0];
   };
 
-  return (grip, shift) => {
+  return (grip, shift, point = null) => {
     const [kind, number] = grip.split(' '), id = Number(number), { session } = app, { state } = session.store, tool = session.tool.get();
     if (kind === 'offer') return void session.offer.get()?.take();
     if (kind.startsWith('ghost') || kind.startsWith('circle')) return;                   // they are there to be dragged
@@ -112,7 +113,11 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     if (mode() === 'edit' && tool.name === 'choose' && (tool.options.several || shift)) return void addOrTakeOut(grip);
     // with the flight tool in hand, a flight on its parking hides the base from the finger: it is the base that is meant
     const airfield = mode() === 'edit' && tool.name === 'flight' && airfieldUnder(grip);
-    if (airfield) return void tapGround(airfield);
+    if (airfield) {
+      // from close the finger means the stand that it is on; else it means the airfield, as on its mark
+      if (point && aimedAt(session.store.terrain, point)) return void tapGround(point);
+      return void tapGround(airfield, airfield.name);
+    }
     // and a ship takes a flight as an airfield does: the tool says so when it does not take the aircraft
     const ship = mode() === 'edit' && tool.name === 'flight' && shipAt(grip);
     if (ship) return void tapGround(ship);

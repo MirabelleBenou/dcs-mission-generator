@@ -7,14 +7,16 @@ import { distance } from '../../../core/geo.js';
 import { groupById, groupOfUnit, groups } from '../../../core/views.js';
 import { triedOn } from '../../../core/deck-places.js';
 import { shortRunwayM } from '../../../core/runways.js';
-import { chooseStands } from '../../../core/stands.js';
+import { chooseStands, standRef } from '../../../core/stands.js';
 import { postOf } from '../../../core/support.js';
 import { loadTables } from '../../../core/tables.js';
 import { padUnder } from '../../pads.js';
 import { t } from '../../i18n.js';
 import { message, numberField, segmented, select } from '../../kit.js';
 import { warningText } from '../../refusals.js';
+import { rowAt } from '../aim.js';
 import { typeName } from '../../names.js';
+import { listText } from '../../words.js';
 import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../place.js';
@@ -40,6 +42,17 @@ export function flightInHand(app) {
 }
 const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 
+/**
+ * Where the flight in hand would stand with its first aircraft on this point, from close (aim.js). Null: the point means what it means
+ * from far.
+ */
+export function rowInHand(app, point) {
+  const flight = flightInHand(app);
+  if (!flight || !app.store.terrain) return null;
+  const { count, who } = now(app), row = rowAt(app.store, { ...flight, count }, point);
+  return row && (who !== 'ai' || canPark(app, row.field)) ? row : null;
+}
+
 /** @type {import('../../tools.js').Tool} */
 export const flightTool = {
   id: 'flight',
@@ -63,12 +76,15 @@ export const flightTool = {
       tapText(t(serves ? 'tool.support.first' : !type ? 'tool.flight.choose.first' : from ? 'tool.flight.next' : 'tool.flight.first')),
     ];
   },
-  tap(app, point) {
+  tap(app, point, place) {
     const { from, type, side } = now(app);
     if (!type) return message(t('tool.flight.choose.first'));
     const serves = kindOf(now(app));
     if (serves) return tapCircuit(app, point, serves);
     if (from) return putInTheAir(app, from, point);
+    // from close, a finger means a stand; on the mark of an airfield, which has a name, it means the airfield
+    const row = !place && rowInHand(app, point);
+    if (row) return putOnStands(app, row);
     const flight = { side, category: categoryOf(loadTables(), type), units: [{ type }] };
     const pad = padUnder(app.store.state, flight, point, DECK_M);
     if (pad) return putFlight(app, null, () => ({ start: 'parkingCold', padId: pad.id }));
@@ -126,12 +142,20 @@ function nearestBase(terrain, point) {
 }
 
 const putOnParking = (app, { id }) => putFlight(app, null, () => ({ start: 'parkingCold', airbaseId: id }));
+function putOnStands(app, { field, stands, asked, isTaken }) {
+  const names = stands.map(stand => standRef(field, stand));
+  const said = done => [isTaken && t('tool.flight.standTaken', { stand: asked.name }),
+    t(done.stands.length > 1 ? 'tool.flight.onStands' : 'tool.flight.onStand',
+      { stands: listText(done.stands), stand: done.stands[0] })];
+  return putFlight(app, null, () => ({ start: 'parkingCold', airbaseId: field.id, stands: names }), said);
+}
 function putInTheAir(app, pos, next) {
   const point = { pos: next, ...(DRONES.includes(now(app).type) && OF_A_DRONE) };
   return putFlight(app, pos, ({ x, y }) => ({ start: 'air', pos: { x, y }, route: [point] }));
 }
 
-function putFlight(app, pos, startAt) {
+/** `placed`: what is said once it is there, from what the operation answered. */
+function putFlight(app, pos, startAt, placed = () => [t('tool.flight.route')]) {
   const { side, who, type, count } = now(app), tables = loadTables(), category = categoryOf(tables, type), player = who === 'players';
   const country = countryOf(app, tables, { side, category, types: [type] });
   if (!country) return;
@@ -142,7 +166,7 @@ function putFlight(app, pos, startAt) {
   if (!done) return;
   // those are what the players fly: the order offers them first
   if (player) noteTypes([type]);
-  const said = [t('tool.flight.route'), ...done.warnings.slice(0, 1).map(one => `⚠ ${warningText(one)}`),
+  const said = [...placed(done), ...done.warnings.slice(0, 1).map(one => `⚠ ${warningText(one)}`),
     untried(app, done.groupId)].filter(Boolean);
   message(said.join(' '), { kind: 'done' });
 }

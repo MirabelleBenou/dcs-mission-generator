@@ -13,6 +13,11 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **A flight goes on the stand that you tap.** From close, with the tool of the flights, the free stands that fit are circled; the first
+  aircraft takes the one that you tap, and the others those that follow.
+- **A parked flight moves from stand to stand**, whole or one aircraft at a time. An aircraft dropped on the stand of another one of its
+  flight swaps with it.
+
 ## MG-V0.13.1 — 2027-01-02
 
 - **Nothing stands on a parked aircraft any more.** « Give life » put the tool box under the wing, and DCS stood it on the wing; a cone or

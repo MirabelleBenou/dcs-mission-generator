@@ -242,7 +242,7 @@ set_weather({
 - `set_ai_option({ groupId, option, value, index? })`: how it behaves from that point on; `null` takes the option away. `optionsFor(category)` of `src/core/options.js` gives the options with their values, for a screen.
 - The forms are in `src/core/ops/job-forms.js`, with every field that the DCS editor fills in. `tests/node/core/private-forms.test.js` writes again every task of the real missions of this machine, and compares the two key by key.
 
-**Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. A stand is named in `stands` as it is painted; where several of an airfield have one name, `#id` says which (`standRef` of `src/core/stands.js`). `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
+**Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. A stand is named in `stands` as it is painted; where several of an airfield have one name, `#id` says which (`standRef` of `src/core/stands.js`). Without `stands`, `chooseStands` takes free stands close to one another from the middle of the airfield. With `at`, the id of a stand that somebody points at, the first aircraft takes it, or the free one closest to the finger, and each of the others takes the stand that follows by name (`byStandName`) when it is next door, else the closest free one: only the map asks for that, and sends the names. `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
 
 **Where it comes down.** A waypoint of type `land` or `landRefuelRearm` takes `airbaseId`, or `padId` for a helicopter: it is then tied to the pad as the DCS editor ties it, and stays on it when the pad moves (`src/core/landings.js`). `landRefuelRearm` stops for ten minutes, as in the editor.
 
@@ -682,6 +682,9 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
 | `decks.js` | while a flight is to be put: a ring around the ships of its side that take the aircraft in hand, with the places left |
+| `aim.js` | from close (two stands side by side 16 pixels apart at least), which stand a point means, and where a flight would stand from there; from further a point means its airfield. A point with the name of a `place` is on the mark of an airfield, and means it from any distance |
+| `stand_marks.js` | from close, a ring on each free stand that takes the aircraft in hand, with the tool of the flights or while a parked flight is dragged; under a mouse, the flight as it would stand |
+| `bases.js`, `stand_drag.js` | a parked flight dragged to another airfield, and from close onto a stand; one aircraft in hand goes alone to a free stand of its airfield, or trades with another one of its flight |
 | `routes.js`, `threats.js`, `outlines.js`, `orbits.js` | lines, circles and shapes, which nothing can touch; `orbits.js` works out the oval or the ring where the chosen flight goes round, from its `orbit` tasks: its width is supposed |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
 | `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |

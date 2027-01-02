@@ -33,6 +33,10 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   pointer-events: none;
 }
 .mg-deck-mark { pointer-events: none; }
+/* from close, a ring on each free stand that takes the aircraft in hand, and under the mouse the flight as it would stand */
+.mg-free-stand, .mg-next-stand { pointer-events: none; }
+.mg-free-stand span { position: absolute; inset: 0; border: 2.5px solid #1e7a34; border-radius: 50%; }
+.mg-next-stand { opacity: .85; }
 /* a ring around a ship that takes the aircraft in hand, and how many places it has */
 .mg-takes {
   position: absolute; inset: 0; border: 4px solid #2f7d32; border-radius: 50%; background: rgba(47, 125, 50, .18);

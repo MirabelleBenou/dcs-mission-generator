@@ -1,6 +1,6 @@
 /** What each stand of an airfield is for one aircraft of a flight, and which stands the flight then asks for. No page here. */
 import { distance } from '../../core/geo.js';
-import { fits, holdersOf, standOf, standRef } from '../../core/stands.js';
+import { byStandName, fits, holdersOf, standOf, standRef } from '../../core/stands.js';
 import { typeInfo } from '../../core/tables.js';
 
 /**
@@ -9,8 +9,6 @@ import { typeInfo } from '../../core/tables.js';
  * @typedef {{ stand: Object, kind: Kind, n: number | null, holders: number[] }} Seen  `n`: the number of the aircraft of the flight that
  *   is there, from 1; `holders`: the other groups that have it, at any hour
  */
-
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** The stand of each aircraft of the flight, or null. */
 export const standsOfFlight = (terrain, { units, route: [{ airbaseId }] }) => units.map(unit => standOf(terrain, airbaseId, unit));
@@ -30,7 +28,7 @@ const takes = (tables, { category, units: [{ type }] }) => {
 export function standsSeen(ctx, flight, index) {
   const { id, route: [{ airbaseId }] } = flight, holders = holdersOf(ctx, airbaseId, id), mine = standsOfFlight(ctx.terrain, flight);
   const field = ctx.terrain.airfields.find(one => one.id === airbaseId), isFit = takes(ctx.tables, flight);
-  return [...field.stands].sort((a, b) => byName(a.name, b.name) || a.id - b.id).map(stand => {
+  return [...field.stands].sort(byStandName).map(stand => {
     const of = mine[index]?.id === stand.id ? index : mine.findIndex(one => one?.id === stand.id), others = holders.get(stand.id);
     const kind = of === index ? 'own' : of >= 0 ? 'flight' : !isFit(stand) ? 'small' : others.length ? 'taken' : 'free';
     return { stand, kind, n: of >= 0 ? of + 1 : null, holders: others };
@@ -62,6 +60,13 @@ export function standsToTake(ctx, flight, index, target) {
     if (chosen[i]) used.add(chosen[i].id);
   });
   return refs(ctx.terrain, flight, chosen);
+}
+
+/** The aircraft `index` and `other` of the flight trade their stands. Null when one of the flight is on none that we know. */
+export function standsSwapped(ctx, flight, index, other) {
+  const mine = standsOfFlight(ctx.terrain, flight);
+  [mine[index], mine[other]] = [mine[other], mine[index]];
+  return refs(ctx.terrain, flight, mine);
 }
 
 /** The aircraft `index` stays, the others go on the free stands closest to it. Null without its stand, or without enough room. */

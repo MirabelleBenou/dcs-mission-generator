@@ -5,7 +5,7 @@ import { ON_ROAD, isAircraft } from '../../../core/kinds.js';
 import { goesRound } from '../../../core/ops/place.js';
 import { groupById, groupOfUnit, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
-import { endsOf, isOnBase } from '../../bases.js';
+import { endsOf, isOnBase, isParked } from '../../bases.js';
 import { el } from '../../dom.js';
 import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
@@ -157,6 +157,10 @@ function textFor(state, { point }, { level, group }, addPoints) {
     return t(isOnBase(route[point]) ? onBase : 'choose.point', { n: point });
   }
   const parked = isOnBase(route[0]), onRoute = route.length > 1 && !parked;          // its stand, or its first leg, gives its heading
+  // a parked aircraft of an airfield has stands to go to: alone, or with its flight when it is all of it
+  if (level === 'unit' && isAircraft(group.category) && isParked(group) && route[0].airbaseId !== null) {
+    return t(units.length > 1 ? 'choose.unit.parked' : 'choose.parked');
+  }
   if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
   if (level === 'group' && parked) {
     const padId = group.route[0]?.padUnitId;
