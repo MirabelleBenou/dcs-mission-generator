@@ -72,6 +72,8 @@
 .mg-a-key a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
 .mg-a-setup { padding-bottom: 12px; border-bottom: 1px solid var(--mg-line); }
 .mg-a-setup .mg-note { margin: 4px 0 8px; }
+/* what a limit is enough for is said whole, on a narrow phone too */
+.mg-helper .mg-field .tbm-trigger.tbm-field .tbm-lbl { display: block; overflow-wrap: anywhere; white-space: normal; }
 
 /* ---------- on the map: this is not the mission ---------- */
 .mg-draft-band {

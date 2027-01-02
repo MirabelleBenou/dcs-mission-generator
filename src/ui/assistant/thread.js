@@ -4,6 +4,7 @@ import { t } from '../i18n.js';
 import { button, message, note } from '../kit.js';
 import { spoken } from '../words.js';
 import { MOST_TURNS } from './talk.js';
+import { byTouch } from './tap.js';
 
 const CENTS = 2, MILLS = 3;
 
@@ -118,7 +119,7 @@ function pasteView({ text, isBack }, { paste }) {
     el('h4', {}, t('assistant.paste.text')), given,
     button({ label: t('assistant.paste.copy'), icon: 'copy', name: 'assistant.copy', onClick: () => copy(given) }),
     el('h4', {}, t('assistant.paste.answer')), answer, refusal,
-    button({ label: t('assistant.paste.read'), name: 'assistant.read', onClick: read }));
+    byTouch(button({ label: t('assistant.paste.read'), name: 'assistant.read', onClick: read })));
 }
 
 /** Some browsers only let a page copy over https: the text is then selected, and the device copies it. */

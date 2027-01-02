@@ -13,6 +13,7 @@ import { createChoices } from './choices.js';
 import { createDesk } from './desk.js';
 import { createKeyring } from './key.js';
 import { setupSection } from './setup.js';
+import { byTouch } from './tap.js';
 import { entryView, stayOpen, workingView } from './thread.js';
 
 const EXAMPLES = ['strike', 'convoy', 'short'], ON_A_MISSION = ['change', 'strike', 'convoy'];
@@ -48,7 +49,7 @@ export function buildAssistant(app, terrain) {
       message(t('assistant.applied'), { kind: 'done', action: before && undoTo(app.store, before) });
       if (isDraw) showDraw(app);
     } });
-  let isOpen = false, isSetup = false, modeBefore = null;
+  let isOpen = false, isSetup = false, modeBefore = null, viewBefore = null;
 
   const opener = el('button', { type: 'button', class: 'mg-assistant-open', name: 'assistant', 'aria-expanded': 'false',
     onclick: () => (isOpen ? close() : open()) });
@@ -62,8 +63,9 @@ export function buildAssistant(app, terrain) {
     send(typed.value);
   } }, sends, typed, deed);
   const head = el('header', { class: 'mg-a-head' });
+  const scroller = el('div', { class: 'mg-a-body' }, thread);
   const sheet = el('aside', { class: 'mg-assistant mg-helper', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
-    head, el('div', { class: 'mg-a-body' }, thread), foot);
+    head, scroller, foot);
   const band = el('div', { class: 'mg-draft-band mg-helper', role: 'status', hidden: true });
   document.body.append(sheet);
   document.querySelector('.mapwrap').append(band);
@@ -72,7 +74,7 @@ export function buildAssistant(app, terrain) {
   const isReady = () => choices.get().way === 'paste' || keyring.has();
 
   function open() {
-    [isOpen, isSetup] = [true, false];
+    [isOpen, isSetup, viewBefore] = [true, false, null];
     render();
     // the sheet covers the bottom of the map: what is proposed goes to what is left of it
     if (narrow.matches) desk.showAgain();
@@ -89,7 +91,7 @@ export function buildAssistant(app, terrain) {
   function send(text) {
     const request = text.trim();
     if (!request || desk.working || !isReady()) return;
-    isSetup = false;
+    [isSetup, viewBefore] = [false, null];
     typed.value = '';
     grow();
     if (!touch.matches) typed.focus({ preventScroll: true });
@@ -107,17 +109,30 @@ export function buildAssistant(app, terrain) {
     typed.style.height = `${Math.min(typed.scrollHeight + 2, 180)}px`;
   }
 
+  /** The settings come into sight; what was in sight is remembered, for when they are closed. */
+  function showSetup() {
+    if (!isSetup) viewBefore = scroller.scrollTop;
+    isSetup = true;
+    render();
+    thread.querySelector('.mg-a-setup').scrollIntoView({ block: 'start' });
+  }
+  function hideSetup() {
+    isSetup = false;
+    render();
+    // null: they were there without being asked for, and there is no view to go back to
+    if (viewBefore !== null) scroller.scrollTop = viewBefore;
+    viewBefore = null;
+  }
+
   // ---- the parts
 
   const drawHead = () => rewrite(head, [
     el('h2', { tabindex: -1 }, t('assistant.title')),
     desk.thread.length > 0 && button({ label: t('assistant.forget'), icon: 'trash', iconOnly: true, quiet: true, name: 'assistant.forget',
       disabled: Boolean(desk.working), onClick: desk.forget }),
-    button({ label: t('assistant.settings'), icon: 'settings', iconOnly: true, quiet: true, name: 'assistant.settings', pressed: isSetup,
-      onClick: () => {
-        isSetup = !isSetup;
-        render();
-      } }),
+    // as long as the settings are there of their own, there is nothing for their button to do
+    isReady() && byTouch(button({ label: t('assistant.settings'), icon: 'settings', iconOnly: true, quiet: true, name: 'assistant.settings',
+      pressed: isSetup, onClick: () => (isSetup ? hideSetup() : showSetup()) })),
     button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, name: 'assistant.close', onClick: close }),
   ]);
 
@@ -133,11 +148,7 @@ export function buildAssistant(app, terrain) {
 
   const { apply, drop, retry, again, takeAgain, canTake, paste } = desk;
   const actions = { get isHeld() { return Boolean(desk.working); }, get isWaiting() { return desk.isWaiting; }, apply, drop, retry, again,
-    takeAgain, canTake, paste, setup() {
-      isSetup = true;
-      render();
-      thread.scrollIntoView({ block: 'start' });
-    } };
+    takeAgain, canTake, paste, setup: showSetup };
   /** A text that is being pasted stays as it is, whatever is written around it. */
   const pastes = new WeakMap();
   function viewOf(entry) {
@@ -172,8 +183,8 @@ export function buildAssistant(app, terrain) {
     sends.textContent = t(isReady() ? 'assistant.sends.short' : 'assistant.send.why');
     rewrite(deed, [desk.working
       ? button({ label: t('assistant.stop'), icon: 'close', name: 'assistant.stop', onClick: desk.stop })
-      : button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
-        disabled: !isReady(), onClick: () => send(typed.value) })]);
+      : byTouch(button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
+        disabled: !isReady(), onClick: () => send(typed.value) }))]);
   }
 
   /** On the map, as long as a proposal waits: what is there is not the mission. */

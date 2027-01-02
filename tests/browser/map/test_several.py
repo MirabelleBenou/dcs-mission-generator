@@ -4,7 +4,7 @@ import math
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
-from editor import FIELD, TEXTS
+from editor import FIELD, TEXTS, Editor
 
 MANY = 'missionGenerator.session.many.get()'
 CENTRE = 'RPMM.map().getCenter().lat'
@@ -252,3 +252,50 @@ def test_the_bar_and_the_panel_of_several_can_be_read_in_every_theme(desk, theme
     desk.page.locator('[name="all.side.red"]').click()
     desk.page.evaluate("document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]').forEach(head => head.click())")
     assert many(desk) and desk.page.evaluate(CONTRAST) == []
+
+
+# what of the bar leaves it, or is cut; the sentence that gives up its place on a wide screen is hidden on purpose, and read out
+IN_THE_BAR = """() => {
+  const bar = document.querySelector('.mg-tool-options'), box = bar.getBoundingClientRect(), out = [];
+  const children = [...bar.children].filter(child => child.checkVisibility({ visibilityProperty: true })
+    && !child.matches('.mg-no-text > .mg-tool-text'));
+  for (const child of children) {
+    const { left, right, top, bottom } = child.getBoundingClientRect(), name = child.getAttribute('name') ?? child.className;
+    if (left < box.left - 1 || right > box.right + 1 || top < box.top - 1 || bottom > box.bottom + 1) out.push('outside: ' + name);
+    for (const one of [child, ...child.querySelectorAll('*:not(svg, svg *)')]) {
+      if (one.clientWidth && getComputedStyle(one).display !== 'inline'
+        && (one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 1)) out.push('cut: ' + name);
+    }
+  }
+  return out;
+}"""
+
+
+@pytest.mark.parametrize('language', ['fr', 'en'])
+@pytest.mark.parametrize('width, height', [(412, 915), (800, 1280), (1280, 800)])
+def test_the_bar_holds_the_button_of_several_by_its_full_name(open_page, width, height, language):
+    finger = width < 1024
+    editor = Editor(open_page(width, height, touch=finger), finger).start()
+    page, wrong = editor.page, {}
+    if finger:
+        page.locator('[data-tab=map]:visible').click()
+    if language == 'en':
+        page.evaluate("document.getElementById('btn-lang').click()")
+    groups = row(editor)
+    label = {'fr': 'Sélection multiple', 'en': 'Multi-select'}[language]
+
+    def look(state):
+        page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+        assert page.locator('.mg-tool-options [name="choose-several"]').inner_text().strip() == label
+        found = page.evaluate(IN_THE_BAR)
+        if found:
+            wrong[state] = found
+    editor.choose('group', groups[0])
+    look('one group')
+    page.evaluate('missionGenerator.session.selection.set(null)')
+    look('nothing')
+    page.click('[name="choose-several"]')
+    look('several, none yet')
+    page.evaluate('ids => missionGenerator.session.many.set(ids)', groups)
+    look('several, three')
+    assert wrong == {}
