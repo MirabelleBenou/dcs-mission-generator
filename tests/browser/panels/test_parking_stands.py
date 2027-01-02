@@ -143,6 +143,16 @@ def test_one_aircraft_goes_from_stand_to_stand(hands):
     editor.choose('unit', second)
     settle(editor)
     assert page.locator('.mg-tool-text').inner_text() == mission.text('choose.unit.parked')
+    # while it is dragged, a ring on each free stand that takes it; put back on its own stand, nothing changes
+    page.evaluate('void (window.before = missionGenerator.store.state)')
+    x, y = editor.hold(f'unit {second}')
+    editor.move(*editor.spot(at['06']))
+    settle(editor)
+    assert rings(editor) > 0
+    editor.move(x, y)
+    editor.release()
+    settle(editor)
+    assert page.evaluate('missionGenerator.store.state === before') and parked(editor, mine) == (SOUTH, ['09', '08'])
     # a free stand: it goes alone
     said = one_step(editor, lambda: drag(second, at['06']))
     assert parked(editor, mine) == (SOUTH, ['09', '06']) and said == mission.text('stand.moved', name=name, n=2, stand='06')
