@@ -16,8 +16,11 @@ Between two releases, the page shows its build number at the foot of the panel �
 ## MG-V0.13.1 — 2027-01-02
 
 - **Nothing stands on a parked aircraft any more.** « Give life » put the tool box under the wing, and DCS stood it on the wing; a cone or
-  a tug could also be on a nose or a tail. The tools are now beside the nose, and all the rest is clear of the body, the wing and the tail.
-  In a mission that you have already made, take the life away and give it again.
+  a tug could also be on a nose or a tail. The tools are now beside the nose, and all the rest is clear of the body, the wing and the tail;
+  the ladder of an aircraft with propellers is behind its wing.
+- **A mission that you have already made does not change by itself.** Open « Settings… » beside its life, then touch « Draw again »: the
+  level, the bases and the stands kept free stay as you had asked, and other aircraft are drawn, with what stands around them. Wherever you
+  moved, changed or locked something, that aircraft and all that stands around it stay as they are: move its tool box by hand.
 
 ## MG-V0.13.0 — 2027-01-01
 
