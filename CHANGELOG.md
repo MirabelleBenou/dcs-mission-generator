@@ -13,6 +13,10 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Nothing stands on a parked aircraft any more.** « Give life » put the tool box under the wing, and DCS stood it on the wing; a cone or
+  a tug could also be on a nose or a tail. The tools are now beside the nose, and all the rest is clear of the body, the wing and the tail.
+  In a mission that you have already made, take the life away and give it again.
+
 ## MG-V0.13.0 — 2027-01-01
 
 **Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
