@@ -239,7 +239,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
-/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the last buttons go under « … » */
+/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the pictures of the buttons that have a
+   word, then the last buttons go under « … » */
 .mg-tool-options.mg-one-line { flex-wrap: nowrap; }
 .mg-tool-options.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
 .mg-tool-options.mg-one-line > .mg-tool-name { flex: none; max-width: none; }
@@ -248,6 +249,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tool-options.mg-one-line.mg-no-text > .mg-tool-text {
   position: absolute; top: 0; left: 0; min-width: 0; clip-path: inset(50%); pointer-events: none;
 }
+/* a button that says its word gives up its picture before it goes under « … » */
+.mg-tool-options.mg-no-icons > .mg-button:not(.mg-icon-only) > .mg-icon { display: none; }
 .mg-tool-more { position: relative; flex: none; margin-left: auto; }
 .mg-tool-menu {
   position: absolute; right: 0; bottom: calc(100% + 14px); display: grid; gap: 6px; min-width: 190px; padding: 8px;
