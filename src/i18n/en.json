@@ -803,6 +803,7 @@
  "choose.onRoute": "Its heading comes from its route: turn it with point 1.",
  "choose.onRoute.tied": "Its heading comes from its route.",
  "choose.parked": "Parked: drag it to another stand or another airfield.",
+ "choose.parked.in3d": "On the parking of its base: drag it to another one.",
  "choose.unit.parked": "Drag this aircraft to another stand of this airfield.",
  "choose.onDeck": "On the deck of its ship: move the ship.",
  "choose.addPoints": "Each tap adds a point.",

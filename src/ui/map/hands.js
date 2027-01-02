@@ -33,7 +33,7 @@ function gripOf(event) {
 }
 
 /** What a tap is for: the disc of several groups is there to be dragged, a tap goes through it to the group that it covers. */
-function tapped(event) {
+export function tapped(event) {
   const grip = gripOf(event), { clientX: x, clientY: y } = event;
   if (!grip?.startsWith('several') || x === undefined) return grip;
   const under = document.elementsFromPoint(x, y).map(element => element.closest('.mg-mark[data-grip]')?.dataset.grip);

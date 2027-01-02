@@ -3,13 +3,14 @@
  * two stands side by side are far enough on the screen to be told apart; from further, nothing of this applies.
  */
 import { distance } from '../../core/geo.js';
+import { isAircraft } from '../../core/kinds.js';
 import { chooseStands, standSpacingM } from '../../core/stands.js';
 import { loadTables } from '../../core/tables.js';
-import { airbaseSides } from '../../core/views.js';
+import { airbaseSides, groupOfUnit } from '../../core/views.js';
+import { map, toLatLng } from '../rp.js';
 import { pixelsPerMetre } from './where.js';
 
 const CLOSE_PX = 16;          // between two stands side by side
-const SYMBOL_PX = 15;         // half of the square of the mark of an airfield that takes a finger
 const ACROSS_M = 8000;        // no stand is further from the place of its airfield
 
 /** Is the view close enough to this airfield to tell its stands apart? */
@@ -18,8 +19,19 @@ export const isClose = field => standSpacingM(field) * pixelsPerMetre(field) >= 
 /** Is this side at home on this airfield, or can it be? */
 export const isFriendly = (state, { id }, side) => [undefined, side, 'neutrals'].includes(airbaseSides(state)[id]);
 
-/** Is this point on the mark of the airfield, which means the airfield from any distance? */
-export const isOnSymbol = (field, point) => distance(field, point) * pixelsPerMetre(field) <= SYMBOL_PX;
+/** Is this point under the symbol or the name of an airfield or a town, as drawn? A click takes that before the ground. */
+export function isUnderSymbol(point) {
+  const { left, top } = map().getContainer().getBoundingClientRect(), { x, y } = map().latLngToContainerPoint(toLatLng(point));
+  return document.elementsFromPoint(left + x, top + y).some(element => element.closest('.af-icon, .tw-icon'));
+}
+
+/** The airfield where a flight under this mark is parked, or undefined. @param {Object | null} scene  what is drawn: see map.js */
+export function airfieldUnder({ state, terrain }, scene, grip) {
+  const [kind, number] = grip.split(' '), lead = scene?.leads.find(({ thing }) => thing.key === grip);
+  const views = kind === 'unit' ? [groupOfUnit(state, Number(number))] : lead ? [lead.thing, ...lead.under].map(({ view }) => view) : [];
+  const base = views.map(({ category, route }) => isAircraft(category) && route[0]?.airbaseId).find(Boolean);
+  return terrain?.airfields.find(({ id }) => id === base);
+}
 
 /**
  * The stand that a point means: the closest one within half of what separates two of them, from close. Null for none.

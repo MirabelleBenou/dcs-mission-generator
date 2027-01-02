@@ -803,6 +803,7 @@
  "choose.onRoute": "Il suit sa route, son cap vient d’elle : tournez-le par le point 1.",
  "choose.onRoute.tied": "Il suit sa route, son cap vient d’elle.",
  "choose.parked": "Au parking : glissez-le sur une autre place ou un autre aérodrome.",
+ "choose.parked.in3d": "Au parking de sa base : tirez-le sur une autre.",
  "choose.unit.parked": "Glissez cet appareil sur une autre place de l’aérodrome.",
  "choose.onDeck": "Sur le pont de son navire : déplacez le navire.",
  "choose.addPoints": "Chaque toucher ajoute un point.",

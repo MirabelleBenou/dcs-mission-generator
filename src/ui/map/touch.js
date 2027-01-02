@@ -1,7 +1,6 @@
 /** What a finger on a mark does: it chooses. The whole comes first, a step closer comes with the next touch (held.js says which). */
 import { hasDeck } from '../../core/hulls.js';
 import { loadTables } from '../../core/tables.js';
-import { isAircraft } from '../../core/kinds.js';
 import { groupOfUnit } from '../../core/views.js';
 import { groupRef, pointRef, touched, wholeRef } from '../held.js';
 import { t } from '../i18n.js';
@@ -9,8 +8,9 @@ import { message } from '../kit.js';
 import { map, mode, showOnMap, toLatLng } from '../rp.js';
 import { setOf } from '../sets.js';
 import { toggle } from '../several.js';
-import { aimedAt } from './aim.js';
+import { airfieldUnder, isUnderSymbol } from './aim.js';
 import { COVERED_PX, insertPoint } from './handles.js';
+import { rowInHand } from './tools/flight.js';
 
 const DEEPEST_ZOOM = 17;
 
@@ -85,14 +85,6 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     return ['group', 'whole', 'site'].includes(kind) && toggle(session, [id]);
   };
 
-  /** The airfield where a flight under this symbol is parked, or undefined. */
-  const airfieldUnder = grip => {
-    const [kind, number] = grip.split(' '), { state, terrain } = app.session.store, lead = leadOf(sceneNow(), grip);
-    const views = kind === 'unit' ? [groupOfUnit(state, Number(number))] : lead ? [lead.thing, ...lead.under].map(({ view }) => view) : [];
-    const base = views.map(({ category, route }) => isAircraft(category) && route[0]?.airbaseId).find(Boolean);
-    return terrain?.airfields.find(({ id }) => id === base);
-  };
-
   /** The ship under this symbol, one with a deck first, or undefined. */
   const shipAt = grip => {
     const [kind, number] = grip.split(' '), { state } = app.session.store, lead = leadOf(sceneNow(), grip);
@@ -112,10 +104,10 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     if (kind.startsWith('several')) return void app.show('mission');
     if (mode() === 'edit' && tool.name === 'choose' && (tool.options.several || shift)) return void addOrTakeOut(grip);
     // with the flight tool in hand, a flight on its parking hides the base from the finger: it is the base that is meant
-    const airfield = mode() === 'edit' && tool.name === 'flight' && airfieldUnder(grip);
+    const airfield = mode() === 'edit' && tool.name === 'flight' && airfieldUnder(session.store, sceneNow(), grip);
     if (airfield) {
-      // from close the finger means the stand that it is on; else it means the airfield, as on its mark
-      if (point && aimedAt(session.store.terrain, point)) return void tapGround(point);
+      // from close the finger means the stand that it is on, when the flight can stand from there; else the airfield, as on its mark
+      if (point && !isUnderSymbol(point) && rowInHand(app, point)) return void tapGround(point);
       return void tapGround(airfield, airfield.name);
     }
     // and a ship takes a flight as an airfield does: the tool says so when it does not take the aircraft

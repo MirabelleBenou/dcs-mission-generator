@@ -4,6 +4,7 @@ import { findGroup } from '../../../core/edit.js';
 import { ON_ROAD, isAircraft } from '../../../core/kinds.js';
 import { goesRound } from '../../../core/ops/place.js';
 import { groupById, groupOfUnit, groups } from '../../../core/views.js';
+import { map } from '../../rp.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { endsOf, isOnBase, isParked } from '../../bases.js';
 import { el } from '../../dom.js';
@@ -16,6 +17,7 @@ import { isLocked, isSiteLocked, setOf } from '../../sets.js';
 import { LEAST_RADIUS_M, MOST_RADIUS_M, circleOf, inHandText, setCircle, startCircle } from '../../ensembles.js';
 import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
+import { isClose } from '../aim.js';
 import { pickBase } from '../bases.js';
 import { COVERED_PX, canTurn } from '../handles.js';
 import { refuseAndOffer } from '../offer.js';
@@ -117,7 +119,7 @@ function groupOptions(app, chosen, group) {
     el('b', { class: 'mg-tool-name' }, heldText(session.store.state, held)),
     wholeButton(session, held),
     !addPoints && onMap && severalButton(session),
-    tapText(locked ? t('choose.locked') : textFor(session.store.state, chosen, held, addPoints)),
+    locked ? tapText(t('choose.locked')) : followingZoom(() => textFor(app, chosen, held, addPoints)),
     locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
       onClick: () => lock(session, [group.id], false) }),
     app.in3d?.fromUnit,
@@ -131,6 +133,19 @@ function groupOptions(app, chosen, group) {
     deleteButton(app),
   ];
 }
+
+/** The line of the bar that says what a drag does: some of it depends on the zoom, and is then written again where it is. */
+function followingZoom(text) {
+  const line = tapText(text()), say = () => (line.isConnected ? (line.textContent = text()) : map().off('zoomend', say));
+  map().on('zoomend', say);
+  return line;
+}
+
+/** Is the map close enough to the airfield of a parked flight for one of its aircraft to go alone? */
+const isSeenClose = ({ store }, { route: [{ airbaseId }] }) => {
+  const field = store.terrain?.airfields.find(one => one.id === airbaseId);
+  return Boolean(field) && isClose(field);
+};
 
 /** « PTL-01 · 4 unités », « PTL-01 › BMP-2 n° 3 », « Section SA-8 · 3 groupes ». */
 function heldText(state, held) {
@@ -149,22 +164,23 @@ function wholeButton(session, { level, group, inSite }) {
     pressed: whole || top, onClick: () => session.selection.set(whole ? groupRef(state, group.id) : stepBack(session)) });
 }
 
-function textFor(state, { point }, { level, group }, addPoints) {
-  const { units, route } = group;
+function textFor(app, { point }, { level, group }, addPoints) {
+  const { state } = app.store, { units, route } = group;
   if (addPoints) return t('choose.addPoints');
   if (point !== null) {
     const onBase = point === route.length - 1 ? 'choose.point.home' : 'choose.point.onBase';
     return t(isOnBase(route[point]) ? onBase : 'choose.point', { n: point });
   }
   const parked = isOnBase(route[0]), onRoute = route.length > 1 && !parked;          // its stand, or its first leg, gives its heading
-  // a parked aircraft of an airfield has stands to go to: alone, or with its flight when it is all of it
-  if (level === 'unit' && isAircraft(group.category) && isParked(group) && route[0].airbaseId !== null) {
-    return t(units.length > 1 ? 'choose.unit.parked' : 'choose.parked');
+  // on the map, a parked aircraft of an airfield has stands to go to: alone from close, else with its flight; the view in 3D has none
+  if (level === 'unit' && !app.view3d && isAircraft(group.category) && isParked(group) && route[0].airbaseId !== null) {
+    return t(units.length > 1 && isSeenClose(app, group) ? 'choose.unit.parked' : 'choose.parked');
   }
   if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
   if (level === 'group' && parked) {
     const padId = group.route[0]?.padUnitId;
-    return t(padId && groupOfUnit(state, padId)?.category === 'ship' ? 'choose.onDeck' : 'choose.parked');
+    if (padId && groupOfUnit(state, padId)?.category === 'ship') return t('choose.onDeck');
+    return t(app.view3d ? 'choose.parked.in3d' : 'choose.parked');
   }
   const drag = level === 'site' ? t('choose.dragSite') : units.length > 1 && t('choose.dragGroup');
   const turn = onRoute && t(isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute');

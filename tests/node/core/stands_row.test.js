@@ -6,7 +6,7 @@ import { chooseStands, findAirfield, standRef, standsFor, standSpacingM } from '
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
 import { baseOperations } from '../../../src/ui/bases.js';
-import { standsOfFlight, standsSwapped, standsToTake } from '../../../src/ui/stand_plan/model.js';
+import { standsDropped, standsOfFlight, standsToTake } from '../../../src/ui/stand_plan/model.js';
 import { blank, tables } from '../engine/mission_kit.js';
 import { syria } from '../engine/syria.js';
 
@@ -101,9 +101,11 @@ test('two aircraft trade their stands, and nothing else of the flight changes', 
     const done = store.run('set_start', { groupId: id, start: 'parkingCold', airbaseId: HERZLIYA, stands });
     assert.ok(done.ok, JSON.stringify(done.error));
   };
-  give(standsSwapped(ctx(), now(), 0, 2));
+  const swap = standsDropped(ctx(), now(), 0, named('30'));
+  assert.ok(swap.isSwap);
+  give(swap.stands);
   assert.deepEqual(names(), ['30', '29', '28']);
-  give(standsToTake(ctx(), now(), 1, named('33')));
+  give(standsDropped(ctx(), now(), 1, named('33')).stands);
   assert.deepEqual(names(), ['30', '33', '28']);
   assert.deepEqual(kept(), before);
 });
@@ -118,4 +120,17 @@ test('on its own airfield the stands are all that a drag changes; on another one
     [{ op: 'set_start', input: { groupId: id, start: 'parkingCold', airbaseId: HERZLIYA, stands } }]);
   const other = { isPad: false, id: 16, x: 0, y: 0 };
   assert.deepEqual(baseOperations(flight, 'both', other, ['1', '2']).map(({ op }) => op), ['set_start', 'set_waypoint']);
+});
+
+test('an aircraft on no stand that we know is not put on that of another of its flight, which has nothing to take from it', () => {
+  const { store, add, ctx } = mission(), id = add({ count: 3, stands: ['28', '29', '30'] });
+  const flight = groupById(store.state, id);
+  /** The flight, as a mission from elsewhere may have it: some of its aircraft away from every stand. */
+  const astray = (...away) => ({ ...flight, units: flight.units.map((unit, i) => (away.includes(i)
+    ? { ...unit, stand: undefined, standId: undefined, x: unit.x + 500, y: unit.y + 500 } : unit)) });
+  assert.deepEqual(standsDropped(ctx(), astray(0), 0, named('29')), { code: 'STAND_TAKEN' });
+  assert.equal(standsDropped(ctx(), astray(0), 0, named('33')).isSwap, false);
+  // a third one astray changes nothing to the trade of the two others
+  const { stands, isSwap } = standsDropped(ctx(), astray(2), 0, named('29'));
+  assert.deepEqual([isSwap, ...stands.slice(0, 2)], [true, '29', '28']);
 });

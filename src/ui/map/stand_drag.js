@@ -6,8 +6,8 @@ import { loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
-import { standsOfFlight, standsSwapped, standsToTake } from '../stand_plan/model.js';
-import { aimedAt, isOnSymbol } from './aim.js';
+import { standsDropped, standsOfFlight } from '../stand_plan/model.js';
+import { aimedAt } from './aim.js';
 import { showFree } from './stand_marks.js';
 
 /**
@@ -24,17 +24,15 @@ export function standDrag({ session }, hint, flight, index, isOtherBase) {
   /** What putting the aircraft there would do: the stands to ask for and what is then said, why it cannot go there, or nothing. */
   const judge = (point, spot) => {
     const aimed = aimedAt(terrain, point);
-    if (!aimed || isOnSymbol(aimed.field, point)) {
+    if (!aimed) {
       return isOtherBase(spot) ? { why: t('stand.otherField') } : { why: t('stand.nowhere'), isNowhere: true };
     }
     const { field, stand } = aimed;
     if (field.id !== airbaseId) return { why: t('stand.otherField') };
     if (mine[index]?.id === stand.id) return {};                                     // back on its own stand
-    const mate = mine.findIndex(one => one?.id === stand.id);
-    const swapped = mate >= 0 ? standsSwapped(ctx, flight, index, mate) : null;
-    const stands = swapped ?? standsToTake(ctx, flight, index, stand);
-    if (!stands) return { why: t('refusal.NO_STAND') };
-    return { stands, done: swapped ? t('stand.swapped') : t('stand.moved', { name: flight.name, n: index + 1, stand: stand.name }) };
+    const { stands, isSwap, code } = standsDropped(ctx, flight, index, stand);
+    if (code) return { why: t(`refusal.${code}`, { stand: stand.name }) };
+    return { stands, done: isSwap ? t('stand.swapped') : t('stand.moved', { name: flight.name, n: index + 1, stand: stand.name }) };
   };
 
   const letGo = () => {

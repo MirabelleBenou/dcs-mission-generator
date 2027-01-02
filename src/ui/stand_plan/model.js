@@ -46,8 +46,8 @@ function closestFree(seen, from, kept) {
  * given the free stand closest to it. Null when there is not one for each.
  * @returns {string[] | null}
  */
-export function standsToTake(ctx, flight, index, target) {
-  const mine = standsOfFlight(ctx.terrain, flight), seen = standsSeen(ctx, flight, index);
+export function standsToTake(ctx, flight, index, target, mine = standsOfFlight(ctx.terrain, flight)) {
+  const seen = standsSeen(ctx, flight, index);
   const chosen = flight.units.map((unit, i) => (i === index ? target : mine[i]));
   const used = new Set();
   chosen.forEach((stand, i) => {
@@ -62,11 +62,16 @@ export function standsToTake(ctx, flight, index, target) {
   return refs(ctx.terrain, flight, chosen);
 }
 
-/** The aircraft `index` and `other` of the flight trade their stands. Null when one of the flight is on none that we know. */
-export function standsSwapped(ctx, flight, index, other) {
-  const mine = standsOfFlight(ctx.terrain, flight);
-  [mine[index], mine[other]] = [mine[other], mine[index]];
-  return refs(ctx.terrain, flight, mine);
+/**
+ * What `set_start` is told when the aircraft `index` is put down on `target`: one of its flight that is there takes the stand it leaves.
+ * @returns {{ stands: string[], isSwap: boolean } | { code: 'STAND_TAKEN' | 'NO_STAND' }}  `code`: why it cannot go there
+ */
+export function standsDropped(ctx, flight, index, target) {
+  const mine = standsOfFlight(ctx.terrain, flight), other = mine.findIndex((stand, i) => i !== index && stand?.id === target.id);
+  if (other >= 0 && !mine[index]) return { code: 'STAND_TAKEN' };                   // on no stand that we know, it has none to give
+  if (other >= 0) mine[other] = mine[index];
+  const stands = standsToTake(ctx, flight, index, target, mine);
+  return stands ? { stands, isSwap: other >= 0 } : { code: 'NO_STAND' };
 }
 
 /** The aircraft `index` stays, the others go on the free stands closest to it. Null without its stand, or without enough room. */

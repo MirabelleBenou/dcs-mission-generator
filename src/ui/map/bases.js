@@ -17,7 +17,7 @@ import { map, showOnMap } from '../rp.js';
 import { pickOnMap } from '../panels/equipment/pick.js';
 import { standsOfFlight } from '../stand_plan/model.js';
 import { listText } from '../words.js';
-import { aimedAt, isClose, isOnSymbol, rowAt } from './aim.js';
+import { aimedAt, isClose, rowAt } from './aim.js';
 import { carry } from './carried.js';
 import { markLayer } from './marks.js';
 import { standDrag } from './stand_drag.js';
@@ -131,10 +131,10 @@ export function baseDrag(app, hint, flight, end, unitId = null) {
     from = spot;
     if (end !== 'end') ghost = carry([flight], loadTables(), spotOf(flight));
   };
-  /** The base and the stands that a point means, from close; nothing from far, or on the mark of an airfield. */
+  /** The base and the stands that a point means, from close, even under the mark of an airfield; nothing from far. */
   const standUnder = point => {
     const aimed = onStands && aimedAt(store.terrain, point);
-    if (!aimed || isOnSymbol(aimed.field, point)) return {};
+    if (!aimed) return {};
     const base = bases.find(({ key }) => key === `base ${aimed.field.id}`);
     return { base, row: base?.why ? null : rowAt({ state, terrain: store.terrain }, { ...subject, count }, point) };
   };

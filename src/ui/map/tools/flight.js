@@ -42,15 +42,18 @@ export function flightInHand(app) {
 }
 const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 
+/** Would the flight in hand be parked there? A flight of the AI that cannot be is put in the air instead. */
+export const parksOn = (app, airfield) => now(app).who !== 'ai' || canPark(app, airfield);
+
 /**
  * Where the flight in hand would stand with its first aircraft on this point, from close (aim.js). Null: the point means what it means
- * from far.
+ * from far, as it always does in the view in 3D.
  */
 export function rowInHand(app, point) {
   const flight = flightInHand(app);
-  if (!flight || !app.store.terrain) return null;
-  const { count, who } = now(app), row = rowAt(app.store, { ...flight, count }, point);
-  return row && (who !== 'ai' || canPark(app, row.field)) ? row : null;
+  if (!flight || app.view3d || !app.store.terrain) return null;
+  const row = rowAt(app.store, { ...flight, count: now(app).count }, point);
+  return row && parksOn(app, row.field) ? row : null;
 }
 
 /** @type {import('../../tools.js').Tool} */

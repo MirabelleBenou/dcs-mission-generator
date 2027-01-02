@@ -5,10 +5,11 @@
 import { standSpacingM, standsFor } from '../../core/stands.js';
 import { loadTables } from '../../core/tables.js';
 import { map, mode } from '../rp.js';
-import { isClose, isFriendly } from './aim.js';
+import { airfieldUnder, isClose, isFriendly, isUnderSymbol } from './aim.js';
+import { tapped } from './hands.js';
 import { unitLook } from './look.js';
 import { markLayer } from './marks.js';
-import { flightInHand, rowInHand } from './tools/flight.js';
+import { flightInHand, parksOn, rowInHand } from './tools/flight.js';
 import { inside, pixelsPerMetre, pointUnder, sight, where } from './where.js';
 
 const RING_PX = { least: 14, most: 36 };
@@ -32,18 +33,30 @@ export function showFree(subject) {
   paint();
 }
 
-/** A ring on each free stand in sight that takes the subject. */
-function ringsOf(terrain, { state, side, type, category, movingId }) {
+/** A ring on each free stand in sight that takes the subject, on the airfields and the stands that `takes` lets through. */
+function ringsOf(terrain, { state, side, type, category, movingId }, takes) {
   const frame = sight(0), isSeen = stand => inside(frame, where(stand)), tables = loadTables();
-  const fields = terrain.airfields.filter(field => field.stands.some(isSeen) && isClose(field) && isFriendly(state, field, side));
+  const fields = terrain.airfields.filter(field => field.stands.some(isSeen) && isClose(field) && isFriendly(state, field, side)
+    && takes.field(field));
   return fields.flatMap(field => {
     const gapPx = standSpacingM(field) * pixelsPerMetre(field) * PART_OF_THE_GAP;
     const size = Math.round(Math.max(RING_PX.least, Math.min(gapPx, RING_PX.most)));
     const free = new Set(standsFor({ state, terrain, tables }, field.id, category, type, movingId)
       .filter(({ takenBy }) => takenBy === null).map(({ id }) => id));
-    return field.stands.filter(stand => free.has(stand.id) && isSeen(stand))
+    return field.stands.filter(stand => free.has(stand.id) && isSeen(stand) && takes.stand(stand))
       .map(stand => [`ring ${field.id} ${stand.id}`, { at: where(stand).at, size, html: '<span></span>' }]);
   });
+}
+
+/** A drag takes any of them. The tool puts nothing in the air from there, nor on a stand whose click a symbol takes. */
+const ringsAllowed = (app, isDragged) => ({ field: field => isDragged || parksOn(app, field),
+  stand: stand => isDragged || !isUnderSymbol(stand) });
+
+/** Where a click would put the flight in hand: nothing over a mark that it would choose instead, nor under a symbol that takes it. */
+function previewAt(app, scene, event) {
+  const grip = tapped(event), point = pointUnder(event);
+  if ((grip && !airfieldUnder(app.store, scene, grip)) || isUnderSymbol(point)) return null;
+  return rowInHand(app, point);
 }
 
 export function standLayer(app) {
@@ -54,11 +67,12 @@ export function standLayer(app) {
   paint = () => {
     const flight = dragged ?? (inHand() && flightInHand(app));
     const subject = flight && { state: app.store.state, ...flight };
-    rings.draw(new Map(scene?.editing && subject && app.store.terrain ? ringsOf(app.store.terrain, subject) : []));
+    const isShown = scene?.editing && subject && app.store.terrain;
+    rings.draw(new Map(isShown ? ringsOf(app.store.terrain, subject, ringsAllowed(app, Boolean(dragged))) : []));
   };
   const follow = event => {
     const isOnGround = event.pointerType === 'mouse' && !event.buttons && mode() === 'edit' && !event.target.closest(NOT_GROUND);
-    const found = isOnGround && inHand() && rowInHand(app, pointUnder(event));
+    const found = isOnGround && inHand() && previewAt(app, scene, event);
     if (!found) return clear();
     const look = unitLook(flightInHand(app).side);
     return row.draw(new Map(found.stands.map(stand => [`next ${stand.id}`, { at: where(stand).at, ...look }])));
