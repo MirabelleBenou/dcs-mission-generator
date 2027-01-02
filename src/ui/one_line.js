@@ -1,7 +1,7 @@
 /**
  * The options of a tool on one line, from 1024 px on. What has no room gives way: the sentence first, which the tooltip of the name then
- * says, and the buttons after it, the last first, under « … »: the main one stays, and so does one with `mg-stays`. When even that is not
- * enough, the line wraps as on a phone.
+ * says, the pictures of the buttons that have a word next, and the buttons after them, the last first, under « … »: the main one stays,
+ * and so does one with `mg-stays`. When even that is not enough, the line wraps as on a phone.
  */
 import { el } from './dom.js';
 import { t } from './i18n.js';
@@ -28,7 +28,7 @@ export function fitOnOneLine(line) {
   follow(line);
   const old = line.querySelector('.mg-tool-more');
   if (old) old.replaceWith(...old.querySelector('.mg-tool-menu').children);
-  line.classList.remove('mg-one-line', 'mg-no-text');
+  line.classList.remove('mg-one-line', 'mg-no-text', 'mg-no-icons');
   if (!matchMedia(WIDE).matches) return;
   line.classList.add('mg-one-line');
   const isTooLong = () => line.scrollWidth > line.clientWidth;
@@ -37,13 +37,15 @@ export function fitOnOneLine(line) {
   const [name, text] = ['.mg-tool-name', '.mg-tool-text'].map(one => line.querySelector(`:scope > ${one}`));
   if (name && text) name.title = text.textContent;
   if (!isTooLong()) return;
+  line.classList.add('mg-no-icons');
+  if (!isTooLong()) return;
   const isLast = child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true], .mg-primary, .mg-stays)');
   const last = [...line.children].filter(isLast), menu = menuOf();
   line.append(menu.element);
   while (isTooLong() && last.length) menu.list.prepend(last.pop());
   if (!isTooLong() && menu.list.children.length) return;
   menu.element.replaceWith(...menu.list.children);
-  line.classList.remove('mg-one-line', 'mg-no-text');
+  line.classList.remove('mg-one-line', 'mg-no-text', 'mg-no-icons');
 }
 
 function menuOf() {

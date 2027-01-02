@@ -271,31 +271,51 @@ IN_THE_BAR = """() => {
 }"""
 
 
+# the buttons, in their order, that were in sight when the button of several had a short name: of one group, and of three. On a wide
+# screen, French had less room than English for those of three
+IN_SIGHT = {
+    412: ('less more points details delete', 'details keep lock delete'),
+    800: ('less more points details duplicate delete', 'circle details keep duplicate lock delete'),
+    1024: ('less more points delete', 'keep'),
+    1280: ('less more points duplicate delete', 'circle keep duplicate'),
+}
+SEEN = """() => [...document.querySelectorAll('.mg-tool-options button')]
+  .filter(button => !button.closest('.mg-tool-menu') && button.checkVisibility({ visibilityProperty: true })).map(button => button.name)"""
+
+
 @pytest.mark.parametrize('language', ['fr', 'en'])
-@pytest.mark.parametrize('width, height', [(412, 915), (800, 1280), (1280, 800)])
+@pytest.mark.parametrize('width, height', [(412, 915), (800, 1280), (1024, 768), (1280, 800)])
 def test_the_bar_holds_the_button_of_several_by_its_full_name(open_page, width, height, language):
-    finger = width < 1024
+    finger = width <= 1024
     editor = Editor(open_page(width, height, touch=finger), finger).start()
     page, wrong = editor.page, {}
-    if finger:
+    if width < 1024:
         page.locator('[data-tab=map]:visible').click()
     if language == 'en':
         page.evaluate("document.getElementById('btn-lang').click()")
     groups = row(editor)
     label = {'fr': 'Sélection multiple', 'en': 'Multi-select'}[language]
 
-    def look(state):
+    one, three = (names.split() for names in IN_SIGHT[width])
+    if width >= 1024 and language == 'en':
+        three += ['lock', 'delete']
+
+    def look(state, names):
         page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
         assert page.locator('.mg-tool-options [name="choose-several"]').inner_text().strip() == label
         found = page.evaluate(IN_THE_BAR)
+        wanted = ['choose-several', *(f'choose-{name}' for name in names)]
+        seen = [name for name in page.evaluate(SEEN) if name in wanted]
+        if seen != wanted:
+            found.append(f'in sight: {seen}, and not {wanted}')
         if found:
             wrong[state] = found
     editor.choose('group', groups[0])
-    look('one group')
+    look('one group', one)
     page.evaluate('missionGenerator.session.selection.set(null)')
-    look('nothing')
+    look('nothing', [])
     page.click('[name="choose-several"]')
-    look('several, none yet')
+    look('several, none yet', ['circle'])
     page.evaluate('ids => missionGenerator.session.many.set(ids)', groups)
-    look('several, three')
+    look('several, three', three)
     assert wrong == {}

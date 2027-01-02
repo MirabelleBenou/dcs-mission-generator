@@ -4340,7 +4340,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
-/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the last buttons go under « … » */
+/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the pictures of the buttons that have a
+   word, then the last buttons go under « … » */
 .mg-tool-options.mg-one-line { flex-wrap: nowrap; }
 .mg-tool-options.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
 .mg-tool-options.mg-one-line > .mg-tool-name { flex: none; max-width: none; }
@@ -4349,6 +4350,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tool-options.mg-one-line.mg-no-text > .mg-tool-text {
   position: absolute; top: 0; left: 0; min-width: 0; clip-path: inset(50%); pointer-events: none;
 }
+/* a button that says its word gives up its picture before it goes under « … » */
+.mg-tool-options.mg-no-icons > .mg-button:not(.mg-icon-only) > .mg-icon { display: none; }
 .mg-tool-more { position: relative; flex: none; margin-left: auto; }
 .mg-tool-menu {
   position: absolute; right: 0; bottom: calc(100% + 14px); display: grid; gap: 6px; min-width: 190px; padding: 8px;
@@ -104876,8 +104879,8 @@ const { t } = $src_ui_i18n;
 const { button } = $src_ui_kit;
 /**
  * The options of a tool on one line, from 1024 px on. What has no room gives way: the sentence first, which the tooltip of the name then
- * says, and the buttons after it, the last first, under « … »: the main one stays, and so does one with `mg-stays`. When even that is not
- * enough, the line wraps as on a phone.
+ * says, the pictures of the buttons that have a word next, and the buttons after them, the last first, under « … »: the main one stays,
+ * and so does one with `mg-stays`. When even that is not enough, the line wraps as on a phone.
  */
 
 
@@ -104904,7 +104907,7 @@ function fitOnOneLine(line) {
   follow(line);
   const old = line.querySelector('.mg-tool-more');
   if (old) old.replaceWith(...old.querySelector('.mg-tool-menu').children);
-  line.classList.remove('mg-one-line', 'mg-no-text');
+  line.classList.remove('mg-one-line', 'mg-no-text', 'mg-no-icons');
   if (!matchMedia(WIDE).matches) return;
   line.classList.add('mg-one-line');
   const isTooLong = () => line.scrollWidth > line.clientWidth;
@@ -104913,13 +104916,15 @@ function fitOnOneLine(line) {
   const [name, text] = ['.mg-tool-name', '.mg-tool-text'].map(one => line.querySelector(`:scope > ${one}`));
   if (name && text) name.title = text.textContent;
   if (!isTooLong()) return;
+  line.classList.add('mg-no-icons');
+  if (!isTooLong()) return;
   const isLast = child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true], .mg-primary, .mg-stays)');
   const last = [...line.children].filter(isLast), menu = menuOf();
   line.append(menu.element);
   while (isTooLong() && last.length) menu.list.prepend(last.pop());
   if (!isTooLong() && menu.list.children.length) return;
   menu.element.replaceWith(...menu.list.children);
-  line.classList.remove('mg-one-line', 'mg-no-text');
+  line.classList.remove('mg-one-line', 'mg-no-text', 'mg-no-icons');
 }
 
 function menuOf() {
