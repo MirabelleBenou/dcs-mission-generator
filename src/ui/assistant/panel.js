@@ -66,6 +66,7 @@ export function buildAssistant(app, terrain) {
   const scroller = el('div', { class: 'mg-a-body' }, thread);
   const sheet = el('aside', { class: 'mg-assistant mg-helper', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
     head, scroller, foot);
+  byTouch(sheet);
   const band = el('div', { class: 'mg-draft-band mg-helper', role: 'status', hidden: true });
   document.body.append(sheet);
   document.querySelector('.mapwrap').append(band);
@@ -131,8 +132,8 @@ export function buildAssistant(app, terrain) {
     desk.thread.length > 0 && button({ label: t('assistant.forget'), icon: 'trash', iconOnly: true, quiet: true, name: 'assistant.forget',
       disabled: Boolean(desk.working), onClick: desk.forget }),
     // as long as the settings are there of their own, there is nothing for their button to do
-    isReady() && byTouch(button({ label: t('assistant.settings'), icon: 'settings', iconOnly: true, quiet: true, name: 'assistant.settings',
-      pressed: isSetup, onClick: () => (isSetup ? hideSetup() : showSetup()) })),
+    isReady() && button({ label: t('assistant.settings'), icon: 'settings', iconOnly: true, quiet: true, name: 'assistant.settings',
+      pressed: isSetup, onClick: () => (isSetup ? hideSetup() : showSetup()) }),
     button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, name: 'assistant.close', onClick: close }),
   ]);
 
@@ -183,8 +184,8 @@ export function buildAssistant(app, terrain) {
     sends.textContent = t(isReady() ? 'assistant.sends.short' : 'assistant.send.why');
     rewrite(deed, [desk.working
       ? button({ label: t('assistant.stop'), icon: 'close', name: 'assistant.stop', onClick: desk.stop })
-      : byTouch(button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
-        disabled: !isReady(), onClick: () => send(typed.value) }))]);
+      : button({ label: t(isPaste ? 'assistant.paste.make' : 'assistant.send'), name: 'assistant.send', primary: !desk.isWaiting,
+        disabled: !isReady(), onClick: () => send(typed.value) })]);
   }
 
   /** On the map, as long as a proposal waits: what is there is not the mission. */

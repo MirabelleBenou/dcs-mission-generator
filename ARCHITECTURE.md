@@ -985,6 +985,6 @@ Somebody says what he wants; a model answers by calling tools; they work on a **
 
 **The key** lives in the closure of `key.js`, and on the device if the box is ticked. Only `claude.js` reads it, for one header to one address. It is never put in `app`, in the thread, in an error or in a log; `tests/browser/panels/test_assistant.py` looks for it in all that leaves the page.
 
-**A touch with the keyboard open** (`tap.js`, `byTouch`). The focus that a button takes makes the keyboard leave and the sheet move before the click, which is then lost. « Send », « Prepare the prompt », « Read the answer » and the button of the settings are therefore run as the finger lifts, where the button was when it came down, and the browser makes no click of its own. The mouse and the keys are left to the browser.
+**A touch with the keyboard open** (`tap.js`, `byTouch`). The focus that a button takes makes the keyboard leave and the sheet move before the click, which is then lost. Every button of the panel is therefore run as the finger lifts, where it was when the finger came down, and the browser makes no click of its own: one listener on the sheet. The mouse and the keys are left to the browser, and so is all that is no button, the lists included, though a button opens them.
 
 **The bench**: `node tools/assistant/bench.js start <folder> --request 2`, then `answer <folder> <file>`. It shows what the model would get, runs what it answers and goes on, without a network. `requests.json` holds twenty requests to try after a change of the texts.
